@@ -1795,6 +1795,21 @@ static func _flame_blade(a: Vector3, b: Vector3, w: float, pat: float, seed: flo
 
 
 # ================================================================== Sōzō Saisei
+## Bedel (kanon: hücre bölünmesi ömürden yer): oyuncu her yapışta SOZO_LIFE yıl, yapay zekâ azami canının SOZO_NPC_HP kadarını kaybeder
+const SOZO_LIFE := 0.1   # ~8 dk oyun; Kahraman Suyu 6 yıl
+const SOZO_NPC_HP := 0.01
+
+
+static func _sozo_price(c: Node3D) -> void:
+	if Game.has_meta("sandbox"):   # deneme alanı bedelsiz
+		return
+	if c is Player:
+		Game.profile["life"] = Aging.lifespan() - SOZO_LIFE
+		Combat.popup_text(c.global_position + UP * 2.8, "Ömrün kısaldı", Color(0.85, 0.75, 0.9))
+	else:
+		c.max_hp = maxf(1.0, float(c.max_hp) * (1.0 - SOZO_NPC_HP))
+
+
 ## Ref (Tsunade): alındaki Byakugō elması parlar, mühür çizgileri yüze/bedene yayılır (gerçek ten shader'ı), bedenin
 ## çevresinde kızıl-turuncu ışık konturu atar; yaralar buharlaşarak kapanır — 10 sn boyunca bedenin farklı yerlerinden
 ## kıvrılarak yükselen beyaz yenilenme buharı (ilk saniyelerde yoğun).
@@ -1833,6 +1848,7 @@ static func sozo_saisei(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 			_ghost(pj, c, Color(1.0, 0.6, 0.25), 0.55, 0.5, [Vector3.ZERO], false, 1.08))
 	_light(pj, c.global_position + UP * 1.2, Color(1.0, 0.55, 0.3), 2.0, 5.0, 0.8)
 	Sfx.play("heal", c.global_position, 0.8)
+	_sozo_price(c)
 	pj.heal(c, c.max_hp)
 	if c is Player:
 		Buffs.add("sozo_saisei", 10.0, {"armor": 0.92, "_name": "Yaradılış Yenilenmesi", "_desc": "tam iyileşme + 10 sn her sn canın %2'si yenilenir (ömürden yer)"})
