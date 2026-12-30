@@ -818,6 +818,9 @@ func travel_to_map(mx: float, my: float, name: String) -> void:
 	resume()
 	_leave_interior()
 	FX.smoke_puff(player.global_position + Vector3.UP, 1.0, 14)
+	if preload("res://scripts/world/travel_spots.gd").land(player, mx, my):
+		Hud.banner(name, "Işınlanma", Color(0.8, 0.95, 1.0))
+		return
 	var q = Missions.open_ground(Game.from_map(Vector2(mx, my)), 80.0)
 	var HZ = preload("res://scripts/world/hozuki_castle.gd")
 	if Vector2(mx, my).distance_to(HZ.MAP) < HZ.LAKE_R + 60.0:
