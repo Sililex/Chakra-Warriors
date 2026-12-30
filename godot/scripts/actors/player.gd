@@ -80,6 +80,8 @@ var leap_ui: Control
 var leap_bar: ProgressBar
 var leap_arc: MeshInstance3D
 const LEAP_CHARGE_TIME := 0.75
+const StepUp = preload("res://scripts/actors/step_up.gd")
+var _step_vis := 0.0          # height just stepped up: the body eases up instead of popping
 var air_dash_ok = true
 var air_dash_used = 0
 var dash_t = 0.0
@@ -823,7 +825,14 @@ func _ground_air_move(dt: float) -> void:
 	if not grounded:
 		last_air_vy = velocity.y
 	var pre_pos = global_position
+	var pre_vel = velocity
 	move_and_slide()
+	if was_grounded and not swimming and not cam_giant and wish.dot(pre_vel) > 0.0:
+		var up := StepUp.climb(self, pre_vel, dt)
+		if up > 0.0:
+			_step_vis = minf(_step_vis + up, 1.0)
+			wall_cd = maxf(wall_cd, 0.1)
+	_step_vis = lerpf(_step_vis, 0.0, minf(1.0, dt * 14.0))
 	# bir dövüşçünün (düşman/klon/çağrı) kapsülünün üstüne basıp havada asılı kalmasın: kenara kayıp düş
 	for i in get_slide_collision_count():
 		var col = get_slide_collision(i)
@@ -939,7 +948,7 @@ func _ground_air_move(dt: float) -> void:
 	if grounded:
 		var tn = Game.terrain_normal(global_position.x, global_position.z)
 		drop = clampf(0.16 * tan(acos(clampf(tn.y, 0.5, 1.0))), 0.0, 0.28)
-	model.position = Vector3(0, model_lift - drop, 0)
+	model.position = Vector3(0, model_lift - drop - _step_vis, 0)
 	if combat == null or not combat.busy():
 		_animate(sp, sprint)
 	elif combat.action != "chakra_dash":
