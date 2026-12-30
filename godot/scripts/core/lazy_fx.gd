@@ -163,6 +163,7 @@ const PATHS := {
 	"KunaiAnim": "res://scripts/combat/kunai_anim.gd",
 	"KurabuFXA": "res://scripts/combat/fx/kurabu_fx_a.gd",
 	"Lang": "res://scripts/core/lang.gd",
+	"MapView": "res://scripts/ui/map_view.gd",
 	"JutsuNames": "res://scripts/core/jutsu_names.gd",
 	"StepSurface": "res://scripts/core/step_surface.gd",
 	"NotifyLog": "res://scripts/ui/notify_log.gd",

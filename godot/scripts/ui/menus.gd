@@ -5302,6 +5302,8 @@ static func region_map(main: Node) -> void:
 	if Game.has_meta("kamui_space"):
 		kamui_map(main)
 		return
+	if LazyFx.g("MapView").open(main):   # fork: one modern map for both; the old pictures stay as fallback
+		return
 	var rm = Game.world.get("road_map") if Game.world else null
 	if rm == null or rm.local_map == null or rm.local_rect.z <= 0.0 or Game.player == null:
 		world_map(main)
@@ -5476,6 +5478,8 @@ static func kamui_map(main: Node) -> void:
 static func world_map(main: Node) -> void:
 	if Game.has_meta("kamui_space"):
 		kamui_map(main)
+		return
+	if LazyFx.g("MapView").open(main, true):   # fork: one modern map for both; the old pictures stay as fallback
 		return
 	var bg = _full(0.7)
 	var tex: Texture2D = Game.world_map_tex()

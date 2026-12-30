@@ -1,0 +1,11 @@
+Map icons (icons.json)
+======================
+62 icons from https://github.com/game-icons/icons (commit 82d948812bfe3f269ef8f731dcdb07b08160edc4), also at https://game-icons.net
+License: Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/
+Changes: the black background square was removed and the path data was packed into one JSON file; the game tints and scales the shapes.
+
+Icons made by Lorc (http://lorcblog.blogspot.com):
+  archery-target, big-wave, campfire, compass, crossed-swords, falling-leaf, fox-head, hood, hospital-cross, lightning-storm, ninja-mask, padlock, peaks, pine-tree, raining, sands-of-time, scroll-unfurled, snowflake-1, stone-tablet, swirl-ring, swords-emblem, teapot, tombstone, water-splash, waves, wax-seal, white-tower
+
+Icons made by Delapouite (http://delapouite.com):
+  ancient-ruins, barbecue, barracks, camping-tent, castle, coins, family-house, forest, graduate-cap, harbor-dock, high-grass, hot-meal, katana, kimono, laurels-trophy, medicines, mountain-cave, musical-notes, night-sleep, noodles, obelisk, pagoda, person, position-marker, rolling-dices, samurai-helmet, scroll-quill, shinto-shrine, shop, stone-bridge, stone-pile, village, wanted-reward, watchtower, waterfall
