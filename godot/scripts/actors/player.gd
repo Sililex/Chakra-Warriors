@@ -80,7 +80,11 @@ var leap_ui: Control
 var leap_bar: ProgressBar
 var leap_arc: MeshInstance3D
 const LEAP_CHARGE_TIME := 0.75
+const JUMP_HOLD := 0.25       # s: Space held longer than this on the ground = super jump charge, shorter = normal jump
+const JUMP_MIN_CHARGE := 0.15 # let go right after the charge began: still a normal jump (no accidental 40 m leap)
 const StepUp = preload("res://scripts/actors/step_up.gd")
+var _jump_hold := -1.0         # ground press of Space still undecided (tap or hold)
+var _leap_key := "leap"       # key that charges the super jump: leap (Ctrl) or jump (held Space)
 var _step_vis := 0.0          # height just stepped up: the body eases up instead of popping
 var air_dash_ok = true
 var air_dash_used = 0
@@ -263,6 +267,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			return
 		# 2026-11-28 akşam: kullanıcı "Ctrl'yi tamamen eski haline getir" — basılı tutup şarj etme geri geldi
 		if (grounded or swimming) and wall_n == Vector3.ZERO:
+			_leap_key = "leap"
 			leap_charge = 0.0   # basarken ses yok: ses bırakınca (sıçrayışta) çıkar
 		else:
 			_leap(0.55)
@@ -271,7 +276,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		leap_charge = -1.0
 		_leap(p)
 	elif e.is_action_pressed("jump"):
-		_jump()
+		# held Space = super jump. In a fight (no super jump there), on walls and in the air Space acts at once, as before
+		if (grounded or swimming) and wall_n == Vector3.ZERO and input_locked <= 0.0 and leap_charge < 0.0 and not in_fight():
+			_jump_hold = 0.0
+		else:
+			_jump()
 	elif e.is_action_pressed("dash"):
 		if wall_n != Vector3.ZERO and not limb_on and input_locked <= 0.0:
 			_wall_dodge()
@@ -604,6 +613,33 @@ func _show_leap_ui(on: bool) -> void:
 	leap_arc.visible = on
 
 
+## Space on the ground: released quickly = jump, held = super jump charge, released after that = leap
+func _jump_hold_tick(dt: float) -> void:
+	var held := Input.is_action_pressed("jump")
+	if _jump_hold >= 0.0:
+		_jump_hold += dt   # game time: a hitch does not turn a tap into a hold
+		if input_locked > 0.0 or Game.ui_open or fly_src != "" or wall_n != Vector3.ZERO:
+			_jump_hold = -1.0
+		elif not held or not (grounded or swimming) or in_fight():
+			_jump_hold = -1.0
+			if not swimming:
+				grounded = true   # ran off an edge while deciding: still a ground jump
+			_jump()
+		elif _jump_hold >= JUMP_HOLD:
+			_jump_hold = -1.0
+			_leap_key = "jump"
+			leap_charge = 0.0
+	elif leap_charge >= 0.0 and _leap_key == "jump" and not held:
+		var p: float = leap_charge
+		leap_charge = -1.0
+		if input_locked <= 0.0 and not Game.ui_open and not in_fight():
+			if p < JUMP_MIN_CHARGE:
+				_show_leap_ui(false)
+				_jump()
+			else:
+				_leap(p)
+
+
 func _update_leap_charge(dt: float) -> void:
 	if leap_charge < 0.0:
 		# 2026-12-10 kullanıcı: "Ctrl ile tam atlayacakken skill / vuruş yersen karakter domalmış kalıyor" — darbe yiyince dövüşe
@@ -614,7 +650,7 @@ func _update_leap_charge(dt: float) -> void:
 			model.overlay.set_pose("charge", 0.0)
 		return
 	# darbe / sersemleme / dövüşe girme / tuşun bırakıldığının kaçması (pencere, sahne): şarj iptal
-	if not (grounded or swimming) or input_locked > 0.0 or in_fight() or not Input.is_action_pressed("leap"):
+	if not (grounded or swimming) or input_locked > 0.0 or in_fight() or not Input.is_action_pressed(_leap_key):
 		leap_charge = -1.0
 		_leap_posed = false
 		_show_leap_ui(false)
@@ -753,6 +789,7 @@ func _physics_process(dt: float) -> void:
 				Progress.on_player_died()
 		return
 	_death_sent = false
+	_jump_hold_tick(dt)
 	_update_leap_charge(dt)
 	if combat and combat.has_method("tick_shared"):
 		combat.tick_shared(dt)   # bekleme / dokunulmazlık / son darbe sayaçları her hareket kipinde (tırmanış, tutunma, uçuş) adım başına bir kez
