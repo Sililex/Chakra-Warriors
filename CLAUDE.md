@@ -3,6 +3,18 @@
 Godot 4.7.2 projesi (`godot/`), GDScript. Naruto evreninde açık dünya ninja oyunu; kanon karakter yok.
 Ayrıntılı kurallar ve süren işler hafıza dizininde (`MEMORY.md` dizini); burası yalnız her oturumda gereken çekirdek.
 
+## THIS IS A PERSONAL FORK (these rules override anything below)
+- Owner: Sililex. Always reply in **English**.
+- `upstream` = the original game (Sokucushindo/Chakra-Warriors): fetch only, never push, open PRs or publish releases there.
+- `origin` = the fork (Sililex/Chakra-Warriors). Work on `my-game`; `main` is an untouched mirror of `upstream/main`, never commit to it.
+- "güncelle" does NOT publish here. Never run `tools/github_release.py`. Commit and push to `my-game` only when asked.
+- "merge upstream" = `git fetch upstream` -> `git switch main` -> `git merge --ff-only upstream/main` -> `git push origin main`
+  -> `git switch my-game` -> `git merge main`, resolve conflicts, run `python tools/gdcheck.py`, report what changed.
+- Keep merges easy: put new things in new files with small hooks into existing ones; no reformatting, renaming or tidying of
+  upstream code; one commit per feature.
+- Never commit Godot's automatic `.import` changes; stage files by name, not `git add -A`.
+- `_tmp/` is not in git, so helpers mentioned below (`_tmp/hd.py`, `_tmp/instr.py`, `_tmp/run_ht.sh`) may not exist in this clone.
+
 ## Dizin
 - `godot/scripts/` oyun kodu (`core`, `actors`, `world`, `combat`…), `godot/tests/` test betikleri, `godot/data/` veri
 - `tools/` yardımcı betikler ve Godot konsol exe'si (`tools/Godot_v4.7.2-stable_win64_console.exe`)
@@ -32,13 +44,13 @@ TAG=X PROFV=1 bash _tmp/run_ht.sh       # 16 / 70 / 300 m/sn; 10 dakikayı aşar
 - Her Godot koşusunda `--log-file` ver (yukarıdaki gibi): vermezsen oyunun kayıt klasörüne yazar ve 30 dosya sınırı yüzünden
   kullanıcının oynadığı oturumun FPS kaydını siler.
 
-## "güncelle" = yayın
+## "güncelle" = yayın (UPSTREAM ONLY: do not run in this fork)
 `python build.py main` → `python tools/make_zip.py` → commit → `git push origin HEAD:main` →
 `python tools/github_release.py "notlar"`. Sürüm notu İNGİLİZCE, oyuncu gözüyle (iç değişken adı yok).
 "güncelle" denmeden yayınlama, commit atma.
 
 ## Çalışma kuralları
-1. Kullanıcıya her zaman Türkçe yaz; iç değişken / işlev adı yazma, oyundaki karşılığını söyle.
+1. Kullanıcıya her zaman İngilizce yaz (fork); iç değişken / işlev adı yazma, oyundaki karşılığını söyle.
 2. Sorma, yap. Açık karar gerektirmeyen her şeyde kendi kararını ver, sonunda kısaca bildir.
 3. Alt ajan kullanma; işi doğrudan ve sırayla yap.
 4. Godot pencereleri kullanıcının ekranına gelmez: oyun testleri yalnız `_tmp/hd.py` ile açılır (`--position 9000,0` işe yaramıyor; konsol exe'sini doğrudan çağırma).
