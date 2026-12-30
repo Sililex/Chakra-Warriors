@@ -23,6 +23,7 @@ var settings := {
 	"ui_vol": 1.0, "bg_mute": false,   # arayüz tık sesleri; pencere arka plandayken sessiz
 	"save_dir": "",   # 2026-12-04: kayıt klasörü (boş = AppData; C dolu oyuncu için başka sürücü seçilebilir)
 	"autosave": 10, "shake": 2,   # otomatik kayıt (dakika, 0: kapalı); kamera sarsıntısı (0 kapalı, 1 az, 2 normal)
+	"jutsu_en": true,   # FORK: jutsu adları İngilizce (yalnız oyun dili İngilizceyken)
 	"lang": "",   # arayüz dili: "tr" / "en" ("": bilgisayarın diline göre)
 	# ayrıntılı grafik (kalite ön ayarı bunları birlikte kurar; tek tek de değişir)
 	"look": 2,   # görünüm sürümü: 2 = yumuşak filtre kapalı + hafif doygun renk (eski kayıtlarda bir kez uygulanır)

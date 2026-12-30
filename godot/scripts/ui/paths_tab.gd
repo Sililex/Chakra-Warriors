@@ -70,7 +70,7 @@ static func _card(main: Node, pid: String) -> Control:
 	var learned: Array = Game.profile.get("learned", [])
 	for jid in P["order"]:
 		var j: Dictionary = Data.jutsu.get(jid, {})
-		var nm = String(j.get("name", jid)).split(" (")[0]
+		var nm = LazyFx.g("JutsuNames").of(jid, j).split(" (")[0]
 		var have = jid in learned
 		var dark = int(P["dark"].get(jid, 0)) > 0
 		var tx = "%s  Güç %d%s%s" % [nm, int(j.get("level", 1)), "  ⚠" if dark else "", "  ✦" if P["quest"].has(jid) else ""]

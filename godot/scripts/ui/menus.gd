@@ -2016,8 +2016,11 @@ static func _settings_revert() -> void:
 		Keys.restore(_set_keys)
 	var s = Game.settings
 	var win = s.get("display") != _set_snap.get("display") or s.get("fullscreen") != _set_snap.get("fullscreen") or s.get("ui_scale") != _set_snap.get("ui_scale") or s.get("win_mode") != _set_snap.get("win_mode") or s.get("resolution") != _set_snap.get("resolution")
+	var jn = s.get("jutsu_en") != _set_snap.get("jutsu_en")
 	for k in _set_snap:
 		s[k] = _set_snap[k]
+	if jn:
+		LazyFx.g("Lang").apply(Game.lang())
 	if win:
 		Game.apply_settings()
 	Game.apply_graphics()
@@ -2611,6 +2614,10 @@ static func settings(back: Callable) -> void:
 				s["lang"] = LazyFx.g("Lang").CODES[posmod(LazyFx.g("Lang").CODES.find(Game.lang()) + d, LazyFx.g("Lang").CODES.size())]
 				LazyFx.g("Lang").apply(s["lang"]), true, Vector2i(LazyFx.g("Lang").CODES.find(Game.lang()), LazyFx.g("Lang").CODES.size()))
 			dirty.call(lr, ["lang"])
+			if Game.lang() == "en":   # FORK: jutsu adları Japonca / İngilizce
+				dirty.call(pick.call(g, "Jutsu ve element adları", "İngilizce" if bool(s.get("jutsu_en", true)) else "Japonca", func(_d):
+					s["jutsu_en"] = not bool(s.get("jutsu_en", true))
+					LazyFx.g("Lang").apply(Game.lang()), false, Vector2i(int(bool(s.get("jutsu_en", true))), 2)), ["jutsu_en"])
 			choose.call(g, "Otomatik kayıt", "autosave", [0, 5, 10, 15], ["Kapalı", "5 dakikada bir", "10 dakikada bir", "15 dakikada bir"], 10)
 			# kayıt yeri (2026-12-04: C sürücüsü dolu oyuncunun kaydı yazılamıyordu): seçince kayıtlar yeni yere kopyalanır, hemen geçerli
 			var sdo: Array = Game.save_dir_options()
@@ -2737,6 +2744,7 @@ static func settings(back: Callable) -> void:
 		var win = s.get("display") != Game.settings_defaults.get("display") or s.get("fullscreen") != Game.settings_defaults.get("fullscreen") or s.get("ui_scale") != Game.settings_defaults.get("ui_scale") or s.get("win_mode") != Game.settings_defaults.get("win_mode") or s.get("resolution") != Game.settings_defaults.get("resolution")
 		for key in Game.settings_defaults:
 			s[key] = Game.settings_defaults[key]
+		LazyFx.g("Lang").apply(Game.lang())
 		if win:
 			Game.apply_settings()
 		Game.apply_graphics()
@@ -3846,7 +3854,7 @@ const JUTSU_ELEMS := [["", "Tüm elementler"], ["katon", "Katon"], ["suiton", "S
 static func _el_name(e: String) -> String:
 	for r in JUTSU_ELEMS:
 		if r[0] == e and e != "":
-			return r[1]
+			return LazyFx.g("JutsuNames").element(e, r[1])
 	return String(LazyFx.g("Elements").NAMES.get(e, e.capitalize()))
 
 
@@ -3909,7 +3917,7 @@ static func _tab_jutsu(main: Node, body: Control, picked: String) -> void:
 			continue
 		if _jf_el != "" and String(jj.get("element", "")) != _jf_el and not _jf_el in jj.get("elements", []):
 			continue
-		if _jf_text != "" and not String(jj.get("name", jid)).to_lower().contains(_jf_text.to_lower()):
+		if _jf_text != "" and not LazyFx.g("JutsuNames").matches(String(jid), jj, _jf_text):
 			continue
 		shown.append(jid)
 	# sayfalama: liste ne kadar uzun olursa olsun hepsi görülebilir (◀ ▶)
@@ -3991,7 +3999,7 @@ static func _tab_jutsu(main: Node, body: Control, picked: String) -> void:
 		var j: Dictionary = Data.jutsu.get(cur, {}) if cur != null and cur != "" else {}
 		var el = String(j.get("element", ""))
 		var view = LazyFx.g("Icons").view(LazyFx.g("UI").ELEMENT_ICONS.get(el, "chakra") if not j.is_empty() else "plus", 40, LazyFx.g("UI").ELEMENT_COLORS.get(el, LazyFx.g("UI").TEXT) if not j.is_empty() else Color(1, 1, 1, 0.15))
-		var nm = String(j.get("name", "Boş")).split(":")[-1].split("(")[0].strip_edges()
+		var nm = LazyFx.g("JutsuNames").short_of(String(cur), j, "Boş")
 		var t = _tile(view, "[%d] %s" % [i + 1, nm], LazyFx.g("UI").ELEMENT_COLORS.get(el, Color(1, 1, 1, 0.2)) if not j.is_empty() else Color(1, 1, 1, 0.15), false, func():
 			if picked != "" and picked in learned:
 				assign.call(i, picked, -1)
@@ -4000,7 +4008,7 @@ static func _tab_jutsu(main: Node, body: Control, picked: String) -> void:
 		t.tooltip_text = nm
 		if not j.is_empty():
 			var sfx_t = _jutsu_effects(String(cur), j)
-			t.tooltip_text = String(j.get("name", nm)) + ("
+			t.tooltip_text = LazyFx.g("JutsuNames").of(String(cur), j, nm) + ("
 " + sfx_t.replace("  •  ", "
 ") if sfx_t != "" else "")
 		var tref = t
@@ -4100,7 +4108,7 @@ static func _tab_jutsu(main: Node, body: Control, picked: String) -> void:
 	badge.add_child(bi)
 	top.add_child(badge)
 	var tv = LazyFx.g("UI").vbox(2)
-	var nm = LazyFx.g("UI").label(String(j.get("name", picked)), 22, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
+	var nm = LazyFx.g("UI").label(LazyFx.g("JutsuNames").of(String(picked), j), 22, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
 	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	nm.custom_minimum_size = Vector2(300, 0)
 	tv.add_child(nm)
@@ -4125,8 +4133,11 @@ static func _tab_jutsu(main: Node, body: Control, picked: String) -> void:
 			p.add_child(LazyFx.g("UI").label(String(s), 13, LazyFx.g("UI").CREAM))
 			fl.add_child(p)
 		rv.add_child(fl)
-	var mean = String(j.get("meaning", ""))
+	var jn_en = LazyFx.g("JutsuNames").on()
+	var mean = String(j.get("name", "")) if jn_en else String(j.get("meaning", ""))   # başlık İngilizceyse burada Japonca adı yazar
 	var d = LazyFx.g("UI").label(("“%s” — " % mean if mean != "" else "") + String(j.get("desc", "")), 15, LazyFx.g("UI").MUTED)   # ad Japonca; Türkçe anlamı açıklamada
+	if jn_en:
+		d.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # Japonca ad yeniden çevrilmesin (açıklama zaten çevrili)
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.custom_minimum_size = Vector2(380, 0)
 	rv.add_child(d)
@@ -4180,7 +4191,7 @@ static func _jutsu_drag_preview(jid: String) -> Control:
 	var hb = LazyFx.g("UI").hbox(8)
 	p.add_child(hb)
 	hb.add_child(LazyFx.g("Icons").view(LazyFx.g("UI").ELEMENT_ICONS.get(el, "chakra"), 32, ec))
-	hb.add_child(LazyFx.g("UI").label(String(j.get("name", jid)).split("(")[0].strip_edges(), 15, LazyFx.g("UI").TEXT))
+	hb.add_child(LazyFx.g("UI").label(LazyFx.g("JutsuNames").of(jid, j).split("(")[0].strip_edges(), 15, LazyFx.g("UI").TEXT))
 	p.position = Vector2(-20, -20)
 	return p
 
@@ -4208,10 +4219,13 @@ static func _jutsu_card(jid: String, selected: bool, cb: Callable) -> Button:
 	var ic = LazyFx.g("Icons").view(LazyFx.g("UI").ELEMENT_ICONS.get(el, "chakra"), 38, ec)
 	ic.position = Vector2(16, 26)
 	b.add_child(ic)
-	var nm = LazyFx.g("UI").label(String(j.get("name", jid)).split("(")[0].strip_edges(), 16, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
+	var nm = LazyFx.g("UI").label(LazyFx.g("JutsuNames").short_of(jid, j) if LazyFx.g("JutsuNames").on() else String(j.get("name", jid)).split("(")[0].strip_edges(), 16, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
 	nm.position = Vector2(66, 16)
 	nm.size = Vector2(222, 22)
 	nm.clip_text = true
+	if LazyFx.g("JutsuNames").on():   # kart dar: kısa ad + üç nokta, tam ad ipucunda
+		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		b.tooltip_text = LazyFx.g("JutsuNames").of(jid, j)
 	b.add_child(nm)
 	var sub = LazyFx.g("UI").label("%s-rank  •  %s  •  %d mühür" % [j.get("canon_rank", "?"), _cost_text(j), (j.get("seals", []) as Array).size()], 12, LazyFx.g("UI").MUTED)
 	sub.position = Vector2(66, 46)

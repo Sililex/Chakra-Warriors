@@ -28,10 +28,12 @@ static func apply(code: String) -> void:
 	elif code != "en" and has:
 		TranslationServer.remove_translation(inst)
 	TranslationServer.set_locale(code)
+	LazyFx.g("JutsuNames").sync(inst)
 	var ml = Engine.get_main_loop()
 	var data = ml.root.get_node_or_null("Data") if ml is SceneTree else null
 	if data and not data.jutsu.is_empty():
 		data.apply_lang()   # veri yazıları (açıklamalar, eşya adları)
+		LazyFx.g("JutsuNames").refresh()
 	var pg = ml.root.get_node_or_null("Progress") if ml is SceneTree else null
 	var gm = ml.root.get_node_or_null("Game") if ml is SceneTree else null
 	if pg and gm and not gm.profile.is_empty():

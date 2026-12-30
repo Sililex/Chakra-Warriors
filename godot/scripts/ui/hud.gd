@@ -1378,7 +1378,7 @@ func _process(dt: float) -> void:
 			_ss_t = Time.get_ticks_msec() + 2000
 			LazyFx.g("SpecialSlots").refresh(pr)
 		var j: Dictionary = Data.jutsu.get(jid, {})
-		sn[1].text = LazyFx.g("Lang").t(String(j.get("name", jid))).split(":")[-1].split("(")[0].strip_edges()
+		sn[1].text = LazyFx.g("Lang").t(LazyFx.g("JutsuNames").of(jid, j)).split(":")[-1].split("(")[0].strip_edges()
 		var cd: float = LazyFx.g("SpecialSlots").cooldown(pl, jid) if j.has("virtual") else (comb.cooldowns.get(jid, 0.0) if comb else 0.0)
 		var cost = PlayerCombat.cast_cost(j)
 		var tai = LazyFx.g("Stats").is_taijutsu(j)

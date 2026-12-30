@@ -2431,5 +2431,5 @@ static func stats_text(id: String) -> String:
 	var en = {"katon": "Katon", "suiton": "Suiton", "fuuton": "Fūton", "raiton": "Raiton", "doton": "Doton"}
 	var bo: Dictionary = it.get("boost", it.get("weapon", {}).get("boost", {}))
 	for e in bo:
-		parts.append(Lang.t("%s hasarı %+d%%") % [en.get(e, e), int(round(float(bo[e]) * 100))])
+		parts.append(Lang.t("%s hasarı %+d%%") % [LazyFx.g("JutsuNames").element(e, en.get(e, e)), int(round(float(bo[e]) * 100))])
 	return ", ".join(parts) if not parts.is_empty() else "—"
