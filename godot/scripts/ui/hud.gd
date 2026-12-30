@@ -1492,6 +1492,8 @@ func _near_talker(pl: Node3D) -> Node:
 	for am in [LazyFx.g("AkatsukiPanel").mate, WorldAkatsuki.mate, LazyFx.g("AkaRecruit").node]:   # Akatsuki ortağı / aday da konuşulur
 		if am != null and is_instance_valid(am) and not am.is_dead() and am.has_meta("on_talk") and not am in cands:
 			cands.append(am)
+	var mates: Array = LazyFx.g("FieldTalk").near(pl)   # students and party friends walking with you
+	cands.append_array(mates)
 	for c in cands:
 		if not is_instance_valid(c) or c.get("dead") == true or c.has_meta("corpse"):
 			continue   # ölüyle konuşulmaz (Discord 2026-12-03: idam edilen kardeşin cesedi konuşuyor, ders seçeneği çöküyordu)
@@ -1500,11 +1502,12 @@ func _near_talker(pl: Node3D) -> Node:
 			continue
 		var to: Vector3 = c.global_position - pl.global_position
 		var d = to.length()
-		if d >= 3.4:
+		var mate: bool = c in mates
+		if d >= (6.0 if mate else 3.4):
 			continue
 		to.y = 0.0
 		var facing = to.normalized().dot(fw) if to.length() > 0.3 and fw != Vector3.ZERO else 1.0
-		if (c.has_meta("kage_guard") or c.has_meta("talk_face")) and facing < 0.85:
+		if (c.has_meta("kage_guard") or c.has_meta("talk_face") or mate) and facing < 0.85:
 			continue   # korumalar hep yanında: yalnız doğrudan ona bakınca "Konuş" çıkar
 		var sc = d - 2.4 * facing
 		if c.get("follow") != null and is_instance_valid(c.get("follow")) and facing < 0.85:

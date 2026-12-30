@@ -203,6 +203,7 @@ const PATHS := {
 	"PathLairs": "res://scripts/world/path_lairs.gd",
 	"FamilyTab": "res://scripts/ui/family_tab.gd",
 	"PeopleTab": "res://scripts/ui/people_tab.gd",
+	"FieldTalk": "res://scripts/actors/field_talk.gd",
 	"Modes": "res://scripts/combat/modes.gd",
 	"CloakLook": "res://scripts/combat/cloak_look.gd",
 	"ModesTab": "res://scripts/ui/modes_tab.gd",

@@ -75,6 +75,8 @@ var display: String:
 func talk() -> void:
 	if has_meta("on_talk"):
 		(get_meta("on_talk") as Callable).call(self)
+	elif has_meta("teammate") and has_meta("friend_id"):
+		LazyFx.g("FieldTalk").talk(self)   # student / party friend travelling with you
 var nameplate: Label3D
 var hp_bar: MeshInstance3D   # başın üstünde can barı (savaşta / hasar alınca); tüm düşmanlarda
 var _hp_lag := 1.0
