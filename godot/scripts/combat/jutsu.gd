@@ -1721,6 +1721,7 @@ func j_mokuton_spikes(c: Node3D, t: Node3D) -> void:
 func j_mokuton_wall(c: Node3D, _t: Node3D) -> void:
 	var center = _ground(c.global_position)
 	var wall = StaticBody3D.new()
+	wall.set_meta("step", "wood")   # footstep sound (StepSurface)
 	var b = MB.new()
 	for k in 12:
 		var a = k * TAU / 12.0

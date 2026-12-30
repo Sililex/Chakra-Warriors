@@ -899,6 +899,7 @@ static func _wall(c: Node3D, d: Dictionary, t: Node3D) -> void:
 	var pos = J()._ground(c.global_position + dir * 3.5)
 	var size = Vector3((7.0 + tier * 1.5) * vary(d)["size"], 4.0 + tier * 0.8, 1.6) * Vector3(clampf(VFX.epic, 1.0, 1.6), clampf(VFX.epic, 1.0, 1.8), 1.0)
 	var wall = StaticBody3D.new()
+	wall.set_meta("step", {"hyoton": "ice", "shoton": "ice", "mokuton": "wood"}.get(String(d.get("element", "")), "stone"))   # footstep sound (StepSurface)
 	var cs = CollisionShape3D.new()
 	var sh = BoxShape3D.new()
 	sh.size = size

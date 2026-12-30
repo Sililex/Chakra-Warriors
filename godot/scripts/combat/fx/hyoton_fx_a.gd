@@ -167,6 +167,7 @@ static func hyoton_suishoheki(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var side = d.cross(Vector3.UP)
 	# katı buz duvarı: içinden geçilemez (çarpışma), fışkırırken önündekileri savurur, mermileri durdurur
 	var wall = StaticBody3D.new()
+	wall.set_meta("step", "ice")   # footstep sound (StepSurface)
 	pj.get_tree().current_scene.add_child(wall)
 	wall.global_position = at
 	wall.look_at(at + d, Vector3.UP)
@@ -631,6 +632,7 @@ static func hyoton_ikkaku_hakugei(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 					var a = q * TAU / 5.0 + randf() * 0.5
 					var bp = pj.gp(land + Vector3(cos(a), 0, sin(a)) * randf_range(2.6, 4.6))
 					var blk = StaticBody3D.new()
+					blk.set_meta("step", "ice")
 					pj.scene_add(blk, bp)
 					var hgt = randf_range(2.6, 4.2)
 					var sp = L.imi(L.shard_mesh(hgt, 0.95, q, 6), {"alpha": 0.85, "frost": 0.4, "outline": true, "ow": 0.025})

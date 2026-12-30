@@ -164,6 +164,7 @@ const PATHS := {
 	"KurabuFXA": "res://scripts/combat/fx/kurabu_fx_a.gd",
 	"Lang": "res://scripts/core/lang.gd",
 	"JutsuNames": "res://scripts/core/jutsu_names.gd",
+	"StepSurface": "res://scripts/core/step_surface.gd",
 	"NotifyLog": "res://scripts/ui/notify_log.gd",
 	"Legacy": "res://scripts/core/legacy.gd",
 	"LightRibbon": "res://scripts/combat/light_ribbon.gd",
