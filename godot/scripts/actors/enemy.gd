@@ -739,6 +739,8 @@ func _physics_process(dt: float) -> void:
 		model.overlay.stop_keys()   # vurulup saldırıdan çıktı: kombo pozu kalmasın
 	if _wph == 1 and state != "wall":
 		_wall_end()   # duvardayken vuruldu / sersemledi: model duvar eğiminde kalmasın
+	if state != "idle":
+		FollowRun.stop(self)
 	match state:
 		"idle":
 			if not (has_meta("aw_st") and LazyFx.g("Awareness").idle_step(self, dt)):
@@ -936,11 +938,14 @@ func _think(dt: float) -> void:
 		wander_to = home
 
 
+const FollowRun = preload("res://scripts/actors/follow_run.gd")
 func _patrol(dt: float) -> void:
 	var v = wander_to - global_position
 	v.y = 0
 	# seni takip eden (takım arkadaşı, Pein bedeni, çağrı): yerine varınca DURUR — eskiden herkes gibi evinin 15 m çevresinde
 	# rastgele gezinti noktası seçiyordu, sen dururken de sürekli dolaşıyorlardı
+	if FollowRun.step(self, dt):   # teammates keep pace with the travelling player
+		return
 	var follower: bool = has_meta("teammate") or has_meta("post")   # post: nöbet yerinde duran (Akatsuki mağara nöbetçisi)
 	if follower and v.length() < 2.0:
 		wander_to = home
