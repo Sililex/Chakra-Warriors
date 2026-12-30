@@ -201,6 +201,7 @@ const PATHS := {
 	"PathJutsu": "res://scripts/combat/path_jutsu.gd",
 	"PathLairs": "res://scripts/world/path_lairs.gd",
 	"FamilyTab": "res://scripts/ui/family_tab.gd",
+	"PeopleTab": "res://scripts/ui/people_tab.gd",
 	"Modes": "res://scripts/combat/modes.gd",
 	"CloakLook": "res://scripts/combat/cloak_look.gd",
 	"ModesTab": "res://scripts/ui/modes_tab.gd",
