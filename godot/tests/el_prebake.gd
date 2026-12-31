@@ -23,7 +23,7 @@ func _ready() -> void:
 	for sid in (ids if OS.get_environment("EL_HAIRONLY") == "" else []):   # EL_HAIRONLY=1: yalnız saçlar (kıyafet kodu değişmediyse)
 		for gd in ["m", "f"]:
 			jobs.append(["set", String(sid), gd])
-	for gd in ["m", "f"]:
+	for gd in (["m", "f"] if load("res://scripts/actors/proto_body.gd").mode != 0 else []):   # new body switched off: its hair is never used
 		for hs in load("res://scripts/actors/anime_hair.gd").STYLES:   # NPC'ler kütüphanedeki bütün saçları kullanır (yalnız seçilebilenler değil)
 			jobs.append(["hair", String(hs), gd])
 	var start := 0
@@ -51,7 +51,7 @@ func _ready() -> void:
 		holder.add_child(m)
 		m.setup(lk)
 		var w := 0
-		while not (m.built and m.has_meta("proto_body")) and w < 200:
+		while not (m.built and (m.has_meta("proto_body") or (PB.mode == 0 and w >= 6))) and w < 200:   # new body off: it never comes, do not wait for it
 			await get_tree().process_frame
 			w += 1
 		PB.hair_override = ""

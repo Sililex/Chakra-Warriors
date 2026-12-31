@@ -398,10 +398,10 @@ func handle_input(e: InputEvent) -> bool:
 	if phasing and (e.is_action_pressed("attack") or e.is_action_pressed("throw") or Keys.slot_pressed(e) >= 0):
 		Hud.msg("Kamui'deyken saldıramazsın — bırak, katılaş.", Color(0.75, 0.6, 0.9), 1.2)
 		return true
-	if e.is_action_pressed("interact") and steal_target != null:
+	if e.is_action_pressed("interact") and steal_target != null and LazyFx.g("Focus").on(steal_target, "eyes"):
 		_steal(steal_target)
 		return true
-	if e.is_action_pressed("interact") and cell_target != null:
+	if e.is_action_pressed("interact") and cell_target != null and LazyFx.g("Focus").on(cell_target, "cells"):
 		_take_cells(cell_target)
 		return true
 	return false

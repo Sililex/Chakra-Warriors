@@ -534,7 +534,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	for m in members:
 		var n = m.get("node")
-		if n != null and is_instance_valid(n) and not n.is_dead() and n.global_position.distance_to(Game.player.global_position) < 3.0:
+		if n != null and is_instance_valid(n) and not n.is_dead() and LazyFx.g("Focus").on(n, "talk"):   # only when the prompt names this person
 			get_viewport().set_input_as_handled()
 			_talk(m["key"])
 			return

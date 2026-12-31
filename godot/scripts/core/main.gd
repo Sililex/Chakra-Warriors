@@ -639,6 +639,8 @@ func _route(e: InputEvent) -> void:
 		Missions.cycle_track()   # harita işaretçisi: görev / dost / aranan / hedef arasında geç
 	elif Game.paused:
 		return
+	elif e.is_action_pressed("interact") and LazyFx.g("Focus").press(self):
+		pass   # did what the prompt says; the lines below only run when nothing was offered
 	elif e.is_action_pressed("interact") and TailedBeasts.ride_toggle(player):
 		pass   # Mangekyō ile çağrılmış canavara bin / in
 	elif e.is_action_pressed("interact") and LazyFx.g("GedoWalker").ride_toggle(player):
