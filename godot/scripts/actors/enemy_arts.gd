@@ -106,30 +106,32 @@ static func tick(e: Enemy, dt: float) -> void:
 					_gaze(e, t, 1.2, Color(0.9, 0.05, 0.05), "Genjutsu!")   # kör Mangekyō: yalnız sıradan Sharingan genjutsusu
 					e.set_meta("ea_cd", randf_range(10.0, 14.0))
 				return
-			ms_open(e)
-			if kind == 4:
-				_ms_strain(e, 0.03)
+			ms_open(e)   # blindness is charged by _ms_cost below, only when a technique is really used
 			# göz teknikleri Mangekyō tarzına göre (oyuncuyla aynı Eyes.MS_STYLES; 2026-11-27, kullanıcı: "NPC hem Amaterasu hem Kamui
 			# kullanıyor"): Kamui tarzı (Obito / Kakashi) Amaterasu / Tsukuyomi kullanmaz; Amaterasu Itachi + Sasuke, Tsukuyomi Itachi
 			var sty = ms_style(e)
 			if e.get_meta("kamui_user", false):
 				if _kamui_react(e, t, d):
-					pass   # Kamui: gelen saldırıyı yuttu / Hōshutsu ile geri çıkardı (oyuncuyla aynı kural ve sayılar)
+					_ms_cost(e, kind)   # Kamui: gelen saldırıyı yuttu / Hōshutsu ile geri çıkardı (oyuncuyla aynı kural ve sayılar)
 				elif d < (20.0 if sty == "kakashi" else 7.0) and randf() < 0.4:   # Kakashi'nin Kamui'si uzak menzil
+					_ms_cost(e, kind)
 					_kamui_pull(e, t)
 					e.set_meta("ea_cd", randf_range(14.0, 18.0))
 				return
 			if not sty in ["itachi", "sasuke"]:
 				if d < 12.0 and randf() < 0.4:   # Madara / Shisui: Sharingan genjutsusu (Shisui'de Kotoamatsukami gücünde)
+					_ms_cost(e, kind)
 					_gaze(e, t, 2.2 if sty == "shisui" else 1.6, Color(0.7, 0.0, 0.05), "Kotoamatsukami!" if sty == "shisui" else "Genjutsu!")
 					e.set_meta("ea_cd", randf_range(12.0, 16.0))
 				return
 			if sty == "itachi" and d < 9.0 and randf() < 0.45:
+				_ms_cost(e, kind)
 				_gaze(e, t, 2.6, Color(0.6, 0.0, 0.05), "Tsukuyomi!")
 				if t == Game.player and Game.world:
 					Game.world.env.flash_tint(Color(0.55, 0.0, 0.05, 0.5), 1.2)
 				e.set_meta("ea_cd", randf_range(14.0, 18.0))
 			elif d < 30.0:
+				_ms_cost(e, kind)
 				_amaterasu(e, t)
 				e.set_meta("ea_cd", randf_range(12.0, 16.0))
 
@@ -223,6 +225,12 @@ static func ms_open(e: Enemy) -> void:
 	e.set_meta("ms_open", true)
 	Eyes.npc_eyes_show(e, true)   # göz başına (nakille tek gözü Mangekyō olan dost: yalnız o göz döner)
 	Combat.popup_text(e.global_position + Vector3.UP * 2.7, "Mangekyō!", Color(0.85, 0.05, 0.08))
+
+
+## Blindness price of one Mangekyō technique (Eternal Mangekyō pays nothing)
+static func _ms_cost(e: Enemy, kind: int) -> void:
+	if kind == 4:
+		_ms_strain(e, 0.03)
 
 
 ## Düşman Mangekyō körlüğü (oyuncuyla aynı kural): dolunca Mangekyō teknikleri ve Susanoo kapanır
