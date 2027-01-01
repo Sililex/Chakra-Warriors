@@ -343,6 +343,9 @@ static func _susanoo(e: Enemy) -> void:
 	_susanoo_after(e, sn, col)
 
 
+const SUS_IDLE_CLOSE := 5.0   # seconds without a target before an NPC drops Susanoo
+
+
 ## Açık Susanoo düşmanın da chakrasını yer (oyuncuyla aynı oran, Eyes): chakra bitince dağılır. Eskiden bedelsizdi,
 ## bir kez açan Uchiha sonsuza dek Susanoo'da kalıyordu
 static func _susanoo_drain(e: Enemy, dt: float) -> void:
@@ -351,14 +354,19 @@ static func _susanoo_drain(e: Enemy, dt: float) -> void:
 	var sn = e.get_meta("ea_susanoo")
 	if not is_instance_valid(sn):
 		return
+	# fight over: out-of-combat chakra recovery outpaces the drain, so chakra alone never closed it (allies walked around in Susanoo)
+	var fighting: bool = e.target != null and is_instance_valid(e.target) and not e.target.is_dead()
+	var idle: float = 0.0 if fighting else float(e.get_meta("ea_sus_idle", 0.0)) + dt
+	e.set_meta("ea_sus_idle", idle)
 	e.chakra = maxf(0.0, e.chakra - e.max_chakra * (0.012 + 0.004 * sn.tier) * dt)
-	if e.chakra > 0.0:
+	if e.chakra > 0.0 and idle < SUS_IDLE_CLOSE:
 		return
 	sn.queue_free()
 	e.remove_meta("ea_susanoo")
 	e.buffs.erase("susanoo")
 	e.arch["guard"] = e.get_meta("ea_guard0", 0.15)
-	e.set_meta("ea_sus_next", Game.now() + 30.0)
+	if e.chakra <= 0.0:   # only running dry locks it; after a calm close it can open again in the next fight
+		e.set_meta("ea_sus_next", Game.now() + 30.0)
 	Combat.popup_text(e.global_position + Vector3.UP * (e.height + 0.6), "Susanoo dağıldı", Color(0.8, 0.8, 1.0))
 
 
@@ -385,6 +393,7 @@ static func random_susanoo(n: Node) -> Dictionary:
 
 static func _susanoo_after(e: Enemy, sn: Susanoo, col: Array) -> void:
 	e.set_meta("ea_susanoo", sn)
+	e.set_meta("ea_sus_idle", 0.0)
 	e.set_meta("ea_guard0", e.arch.get("guard", 0.15))
 	e.arch["guard"] = 0.7   # Susanoo içinde darbeleri çoğunlukla tutar
 	# oyuncunun Susanoo'suyla aynı kalkan (kademeye göre canın %50-140'ı, darbe almadan 3 sn sonra yeniden şekillenir)
