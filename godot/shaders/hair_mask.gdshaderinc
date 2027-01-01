@@ -17,6 +17,7 @@ uniform vec2 hm_press = vec2(0.0);   // bant saçı sıkar: şeridin üstünde s
 uniform float hm_ring[24];            // bandın kendi çevresi: merkezden (hm_rc) 24 yönde yarıçap
 uniform vec2 hm_rc = vec2(0.0);
 uniform vec4 hm_pt = vec4(0.0);        // sıkan bandın eğimi: dilim 0 (y/x, y/z), dilim 1 (y/x, y/z)
+uniform float hm_uzak = 99.0;         // bandın bu kadar (m) dışından geçen saç serbest: yüksek at kuyruğu bandın arkasından iner
 varying vec3 hm_p;
 
 float hm_ring_at(vec2 q) {
@@ -36,7 +37,8 @@ bool hm_out_band(vec3 p, vec4 s, vec2 tl) {
 	vec2 q = p.xz - hm_rc;
 	float y = p.y - dot(tl, q);
 	if (y < s.x || y > s.y) return false;
-	return length(q) > hm_ring_at(q) + 0.004;
+	float tas = length(q) - hm_ring_at(q);
+	return tas > 0.004 && tas < hm_uzak;
 }
 
 bool hm_cut(vec3 p) {
@@ -57,6 +59,7 @@ vec3 hm_squeeze(vec3 p, vec4 s, float f, vec2 tl) {
 	float l = length(q);
 	float r = hm_ring_at(q);
 	if (w <= 0.0 || l <= r) return p;
+	w *= 1.0 - smoothstep(hm_uzak * 0.55, hm_uzak, l - r);
 	p.xz = hm_rc + q / l * mix(l, r, w);
 	return p;
 }

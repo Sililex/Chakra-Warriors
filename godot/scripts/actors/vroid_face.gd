@@ -59,6 +59,10 @@ static func cat() -> Dictionary:
 	if _cat.is_empty():
 		var t = FileAccess.get_file_as_string(CAT)
 		_cat = JSON.parse_string(t) if t != "" else {}
+		if _cat.has("sets"):
+			var yt: Dictionary = load("res://scripts/actors/vroid_hair.gd").yeni().get("takim", {})
+			for k in yt:
+				_cat["sets"]["HairSet"][k] = (yt[k] as Array).map(func(x): return "Hair/N00/" + String(x))
 	return _cat
 
 
@@ -470,6 +474,11 @@ static func random_vr(seed_s: String, gender: String) -> Dictionary:
 static func random_hair(seed_s: String, gender: String) -> String:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(seed_s + "|vh")
+	# kendi uzun saçlarımız: adı olmayan köylülerin beşte biri (adı olan tanıdığın saçı eski kayıtta değişmesin)
+	var bol := seed_s.split("|")
+	if (bol.size() < 3 or bol[2] == "") and hash(seed_s + "|uzun") % 5 == 0:
+		var yl: Array = ["903", "908", "911", "912", "913", "914", "915", "916", "917", "918", "919", "927", "931", "932"] if gender == "m" else ["901", "902", "903", "904", "905", "906", "907", "917", "918", "920", "921", "922", "923", "924", "925", "926", "927", "928", "929", "930", "931"]
+		return hair_set(yl[absi(hash(seed_s + "|uz")) % yl.size()])
 	if gender == "m":
 		if rng.randf() < 0.6:
 			return hair_set(MALE_HAIRSETS[rng.randi() % MALE_HAIRSETS.size()])
@@ -480,7 +489,7 @@ static func random_hair(seed_s: String, gender: String) -> String:
 					fr.append(String(pth).replace("Hair/N00/", ""))
 		var bk: String = MALE_BACKS[rng.randi() % MALE_BACKS.size()]
 		return "vh:" + bk if bk.begins_with("AllHair") else "vh:%s+%s" % [fr[rng.randi() % fr.size()], bk]
-	var hs: Array = sets("HairSet").keys().filter(func(k): return not (k in NPC_SKIP_HAIRSETS))
+	var hs: Array = sets("HairSet").keys().filter(func(k): return not (k in NPC_SKIP_HAIRSETS) and not String(k).begins_with("9"))
 	hs.sort()
 	return hair_set(hs[rng.randi() % hs.size()])
 

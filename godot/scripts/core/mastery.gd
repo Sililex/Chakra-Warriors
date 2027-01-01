@@ -279,6 +279,7 @@ static func sart_yazi(j: Dictionary) -> String:
 
 
 ## Ninjutsu yeterliliği: jutsunun rütbe şartına göre (j.level 1..100). "" = atabilir, "fail:x" = x olasılıkla mühür bozulur, aksi engel
+const MUHURSUZ := ["dokugiri", "shirogane_doku_kiri"]   # ağızdan / kukladan üflenen zehir: el mührü yok, "mühür bozuldu" olmaz (2027-01-01 oyuncu)
 static func cast_check(p: Dictionary, j: Dictionary) -> String:
 	var cat = String(j.get("category", "ninjutsu"))
 	if cat == "taijutsu" or branch_of(j) == "taijutsu" or String(j.get("virtual", "")) != "":   # yumruk / tekmede bozulacak mühür yok: şartı öğrenirken
@@ -298,6 +299,8 @@ static func cast_check(p: Dictionary, j: Dictionary) -> String:
 		return ""
 	if nin < need * 0.55 and br != "genjutsu":   # bu dalda bilinen teknik denenebilir (çoğu tutmaz ama öğretir)
 		return "%s ustalığın yetersiz (%d / %d) — bu tekniği yapamazsın" % [NAMES.get(br, "Ninjutsu"), int(nin), int(need)]
+	if nin < need and String(j.get("id", "")) in MUHURSUZ:
+		return ""
 	if nin < need:
 		return "fail:%.3f" % clampf((need - nin) / (need * 0.45), 0.05, 0.85)
 	return ""

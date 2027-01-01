@@ -2027,7 +2027,9 @@ func _do_cast(dt: float) -> bool:
 		if br == "kuchiyose":
 			LazyFx.g("Mastery").gain(Game.profile, "kuchiyose", 7.0)   # her çağrı ~1 ustalık: dev çağrı (80) yaklaşık 50-60 çağrıda (2026-12-22)
 		if br != "ninjutsu" and br != "taijutsu" and br != "kenjutsu":
-			LazyFx.g("Mastery").gain(Game.profile, "ninjutsu", 0.06)   # chakra şekillendirme ortak temel
+			# chakra şekillendirme ortak temel; klan tekniği (Uzumaki mühürleri) kendi dalının yarısı kadar ninjutsuyu da geliştirir (2027-01-01)
+			var klan_pay: float = 0.15 * (1.0 + int(jd.get("tier", 2)) * 0.35) if String(jd.get("clan", "")) != "" and br == "fuinjutsu" else 0.06
+			LazyFx.g("Mastery").gain(Game.profile, "ninjutsu", klan_pay)
 		LazyFx.g("Mastery").gain(Game.profile, "chakra", jutsu_cost(jd) / 60.0)   # /360 idi: ninjutsudan ~7 kat yavaştı
 		if not Game.profile.has("jcast"):
 			Game.profile["jcast"] = {}

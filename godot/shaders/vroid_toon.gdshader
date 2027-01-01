@@ -98,6 +98,7 @@ void fragment() {
 		float l = dot(tx.rgb, vec3(0.3, 0.59, 0.11));
 		// saç: dokunun ışık/gölge detayı korunur, renk oyuncunun saç rengi
 		c = (sac2_d > 0 ? mix(tint.rgb, sac2_c.rgb, sac2_oran(UV)) : tint.rgb) * (0.45 + l * 1.15);
+		if (UV.x >= 299.5) c = vec3(0.16, 0.16, 0.19);   // saça takılı koyu metal halka
 	} else if (mode == 2) {
 		c = tx.rgb;
 	}

@@ -404,6 +404,8 @@ func _creator_look() -> Dictionary:
 	for s2 in CharacterModel.SAC2_KEYS:   # iki renkli saç
 		if s.has(s2):
 			L[s2] = s[s2]
+	if String(s["gender"]) == "m" and String(s.get("beard", "yok")) != "yok":   # sakal: yaşı gelince çıkar
+		L["beard"] = String(s["beard"])
 	L["face_paint"] = String(s.get("face_paint", CharacterModel.CLAN_FACE_PAINT.get(String(s["clan"]), "yok")))
 	L["face_paint_col"] = CharacterModel.FACE_PAINT_COLORS.get(String(s.get("face_paint_col_name", "Doğal")), Color(0, 0, 0, 0))
 	if CharacterModel.VROID_ON and s.get("vr") is Dictionary:
@@ -418,6 +420,7 @@ func _update_preview() -> void:
 	add_child(preview)
 	var cl = _creator_look()
 	cl["own_hair"] = true
+	cl["sakal_onizle"] = true
 	preview.setup(cl)
 	# arka plan: seçilen köyün renklerinde shinobi evi (gökte kurulan oda)
 	var base: Vector3
@@ -435,7 +438,7 @@ func _update_preview() -> void:
 ## Yaratıcıda değiştirilen ayar -> kameranın yaklaşacağı bölge
 const CREATOR_FOCUS := {"eye_art": "eye", "face_eye": "eye", "face_iris": "eye", "eye": "eye", "face_brow": "brow", "face_mouth": "mouth",
 	"face_base": "face", "face_head": "face", "mouth_art": "mouth", "fs_mh": "mouth", "fs_nh": "face", "fs_eg": "eye", "fs_eh": "eye", "fs_es": "eye", "fs_jw": "face", "fs_ch": "face", "face_paint": "face", "face_paint_col_name": "face", "skin": "face",
-	"hair_style": "hair", "hair": "hair", "sac2": "hair", "sac2_c": "hair", "sac2_n": "hair", "sac2_k": "hair", "top": "top", "pants": "pants",
+	"hair_style": "hair", "hair": "hair", "sac2": "hair", "sac2_c": "hair", "sac2_n": "hair", "sac2_k": "hair", "beard": "mouth", "top": "top", "pants": "pants",
 	"vr_Hazır Takımlar": "face", "vr_Saç": "hair", "vr_Yüz": "face", "vr_Göz": "eye", "vr_Kaş": "brow", "vr_Burun": "face", "vr_Ağız": "mouth", "vr_Kulak": "face",
 	"vr_Beden": "body", "vr_Renk": "face"}
 

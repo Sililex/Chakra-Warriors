@@ -1076,7 +1076,7 @@ static func dress(a: Dictionary, p: Dictionary) -> void:
 	var lk: Dictionary = a.get("look", {})
 	# oyuncununkiyle aynı el yapımı Akatsuki seti: kişinin kendi seti (set_id) varsa pelerinin önüne geçiyor, üye pelerinsiz görünüyordu
 	var keep = {}
-	for k in ["hair", "hair_style", "gender", "skin", "eye", "age", "face_paint", "face_paint_col", "keep_hair", "own_hair", "face_id", "face_cut", "face_v", "years", "age_seed", "sac2", "sac2_c", "sac2_n", "sac2_k"]:
+	for k in ["hair", "hair_style", "gender", "skin", "eye", "age", "face_paint", "face_paint_col", "keep_hair", "own_hair", "face_id", "face_cut", "face_v", "years", "age_seed", "beard", "sac2", "sac2_c", "sac2_n", "sac2_k"]:
 		if lk.has(k):
 			keep[k] = lk[k]
 	LazyFx.g("Gear").preview_set_look(lk, "set_akatsuki")

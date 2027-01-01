@@ -237,10 +237,8 @@ func build(v_id: String, force := false) -> void:
 				continue
 			var p = Vector3(t, 0, 9.0) if side == 0 else (Vector3(t, 0, -9.0) if side == 1 else Vector3(-13.0 if side == 2 else 13.0, 0, t * 0.7))
 			b.add("box", p + Vector3(0, gy.call(p.x, p.z) + 0.4, 0), Vector3(2.0 if side < 2 else 0.5, 0.8, 0.5 if side < 2 else 1.5), stone.darkened(0.08 * (k % 3)))
-	# giriş fenerleri + küçük tapınak (sunak) + tütsü kabı
-	for sx in ([] if elle else [-1.0, 1.0]):
-		b.add("box", Vector3(sx * 2.4, gy.call(sx * 2.4, 9.5) + 0.7, 9.5), Vector3(0.4, 1.4, 0.4), stone)
-		b.add("box", Vector3(sx * 2.4, gy.call(sx * 2.4, 9.5) + 1.55, 9.5), Vector3(0.6, 0.35, 0.6), stone.lightened(0.1))
+	_fenerler(gy)
+	# küçük tapınak (sunak) + tütsü kabı
 	if not elle:
 		b.add("box", Vector3(0, gy.call(0, -6.5) + 0.3, -6.5), Vector3(3.0, 0.6, 2.0), stone.darkened(0.1))
 		b.add("box", Vector3(0, gy.call(0, -6.5) + 1.3, -6.5), Vector3(2.0, 1.4, 1.4), wood)
@@ -285,6 +283,31 @@ func build(v_id: String, force := false) -> void:
 	Interact.add(item)
 	tree_exiting.connect(func(): Interact.items.erase(item))
 	WorldKin.mourn_at(v_id, self)
+
+
+## Gece yanan taş fenerler (2027-01-01, oyuncu: "Konoha cemetery is blacked out"): yol boyu, mezar sıralarının arası, köşeler.
+## Törende durulan yerler ve mezar taşları boş kalır.
+const FENER := "res://assets/world_bl/common/stone_toro.glb"
+const FENER_ELLE := [Vector2(2.1, 2.85), Vector2(9.2, 2.85), Vector2(2.1, 9.35), Vector2(9.2, 9.35), Vector2(5.2, -4.9), Vector2(11.9, -4.9)]
+const FENER_KOY := [Vector2(2.4, 9.7), Vector2(11.4, 7.2), Vector2(11.4, -0.2), Vector2(11.4, -7.2), Vector2(2.9, -6.4)]
+
+
+func _fenerler(gy: Callable) -> void:
+	if not ResourceLoader.exists(FENER):
+		return
+	var ps: PackedScene = load(FENER)
+	var isik := []
+	for p in (FENER_ELLE if ELLE.has(vid) else FENER_KOY):
+		for sx in [-1.0, 1.0]:
+			var n: Node3D = ps.instantiate()
+			n.position = Vector3(p.x * sx, gy.call(p.x * sx, p.y) - 0.04, p.y)
+			add_child(n)
+			for m in n.find_children("*", "GeometryInstance3D", true, false):
+				m.visibility_range_end = 160.0
+			Lights.model("stone_toro", n.global_transform, isik)
+	var ad := "mezarlik:" + vid
+	Lights.kaydet(ad, isik)
+	tree_exiting.connect(func(): Lights.sil(ad))
 
 
 ## [F] mezarlıkta: yatanlar ve dua

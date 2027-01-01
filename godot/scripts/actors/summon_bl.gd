@@ -267,6 +267,8 @@ static func build(out: Dictionary, model: String, h: float) -> void:
 				mi.set_surface_override_material(si, bm)
 	var ap0: AnimationPlayer = inst.find_children("*", "AnimationPlayer", true, false)[0]
 	var sk: Skeleton3D = inst.find_children("*", "Skeleton3D", true, false)[0]
+	if not d.get("fly", false) and not String(d["path"]).contains("karga") and not String(d["path"]).contains("garuda") and not String(d["path"]).contains("komori") and not String(d["path"]).contains("pain_kus"):
+		load("res://scripts/actors/ayak_zemin.gd").tak(sk)   # ayaklar eğimde zemine basar
 	for a in LOOPS:
 		if ap0.has_animation(a):
 			ap0.get_animation(a).loop_mode = Animation.LOOP_LINEAR

@@ -200,6 +200,7 @@ static func build(r: BeastRig, root: Node3D, id: String) -> void:
 				bm.set_shader_parameter("vcol", true)   # gölge / leke boyası köşe renginde
 			m3.set_surface_override_material(si, bm)
 	var sk: Skeleton3D = sks[0]
+	load("res://scripts/actors/ayak_zemin.gd").tak(sk)   # ayaklar eğimde zemine basar
 	var ap: AnimationPlayer = aps[0]
 	for a in LOOPS:
 		if ap.has_animation(a):

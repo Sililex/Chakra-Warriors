@@ -198,6 +198,8 @@ const VROID_SKIN := Color(0.99, 0.89, 0.82)  # VRoid doku ten rengi (oyuncu teni
 static var _scenes := {}
 static var _donor_cache := {}
 var face_mi: MeshInstance3D
+var sakal_mi: MeshInstance3D      # sakal / bıyık (varsa)
+const Sakal := preload("res://scripts/actors/sakal.gd")
 var _face_xf := Transform3D.IDENTITY   # yüz mesh'i yerel -> model uzayı
 var head_fix := Transform3D.IDENTITY
 var eye_center_model := Vector3(0, 1.62, 0.08)
@@ -1472,6 +1474,7 @@ func _face_and_hair() -> void:
 	head_fix = head_rest.affine_inverse() * r180 * g0
 	var place = head_rest * head_fix
 	if not fd.is_empty():
+		var fc_sakal = null
 		var holder = _attach("Head", head_rest).get_child(0)
 		face_mi = MeshInstance3D.new()
 		face_mi.name = "VFace"
@@ -1489,6 +1492,7 @@ func _face_and_hair() -> void:
 				add_child(fc)
 				set_meta("face_ctl", fc)
 			fc.body = face_mi
+			fc_sakal = fc
 			fc._son1 = Vector4(9, 9, 9, 9)
 			fc._son2 = Vector4(9, 9, 9, 9)
 		var ratio = _skin_ratio()
@@ -1618,6 +1622,26 @@ func _face_and_hair() -> void:
 			_measure_skull(fd["mesh"], place)
 			_skull_cache[sk_key] = [skull_c, skull_r, band_ring]
 			if PROF: print("PROF  skull %.0f" % [(Time.get_ticks_usec() - _q1) / 1000.0])
+		if vr_on and Sakal.gorunur(look):
+			var sag := Sakal.ag(fd, Sakal.sec(look))
+			if sag != null:
+				var smi := MeshInstance3D.new()
+				smi.name = "VSakal"
+				smi.mesh = sag
+				smi.transform = head_fix
+				var sm := ShaderMaterial.new()
+				sm.shader = load("res://shaders/vroid_toon.gdshader")
+				sm.set_shader_parameter("tex", Sakal.doku())
+				sm.set_shader_parameter("mode", 1)
+				sm.set_shader_parameter("tint", Sakal.renk(look))
+				sm.set_shader_parameter("rim_amount", 0.3)
+				smi.set_surface_override_material(0, sm)
+				smi.visibility_range_end = 45.0
+				sakal_mi = smi
+				materials.append(sm)
+				holder.add_child(smi)
+				if fc_sakal != null:
+					fc_sakal.sakal = smi
 	# saç: VRoid saç mesh'i + gerekirse prosedürel tutam eklentisi (diken, topuz, at kuyruğu...)
 	var hd: Array = HAIR_DONORS.get(look.get("hair_style", "diken"), HAIR_DONORS["diken"])
 	if String(look.get("hair_style", "")).begins_with("vh:"):
@@ -2475,6 +2499,8 @@ func refresh_years(years: float) -> void:
 		if hm is ShaderMaterial:
 			hm.set_shader_parameter("tint", look["hair"])
 			sac2_uygula(hm, look)
+	if is_instance_valid(sakal_mi):
+		(sakal_mi.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("tint", Sakal.renk(look))
 	var hc: Color = look["hair"]
 	if has_meta("proto_hair") and get_meta("proto_hair") is ShaderMaterial:   # yeni beden: saç ağarır
 		(get_meta("proto_hair") as ShaderMaterial).set_shader_parameter("tint", hc)
@@ -9426,6 +9452,8 @@ func set_mouth(open: float) -> void:
 		return
 	if face_mi != null and is_instance_valid(face_mi) and face_mi.mesh != null and face_mi.mesh.has_meta("sekil"):
 		face_mi.set_instance_shader_parameter("ifade", Vector4(clampf(open, 0.0, 1.0) * 0.8, 0, 0, 0))
+		if is_instance_valid(sakal_mi):
+			sakal_mi.set_instance_shader_parameter("ifade", Vector4(clampf(open, 0.0, 1.0) * 0.8, 0, 0, 0))
 		if _mouth != null:
 			_mouth.visible = false
 		return
@@ -11931,6 +11959,8 @@ func _apply_hair_mask() -> void:
 	for e in _hair_mats:
 		var m: ShaderMaterial = e[0]
 		m.set_shader_parameter("hm_on", true)
+		if String(look.get("hair_style", "")).contains("Back/905") or String(look["hair_style"]).contains("Back/914"):   # yüksek at kuyruğu
+			m.set_shader_parameter("hm_uzak", 0.035)
 		m.set_shader_parameter("hm_xf", Projection(e[1] as Transform3D))
 		for i in 2:
 			if i < _hm_slabs.size():
@@ -15969,8 +15999,18 @@ func _thr_apply(on: bool) -> void:
 
 func _skel_sleep() -> void:
 	_skel_fr += 1
-	if _skel_fr % 8 != 0 or skel == null:
+	if skel == null:
 		return
+	if _skel_fr % 8 != 0:
+		# uzak kişi zaten 8 karede bir işlenir; denetim de 8'de bir olunca kamera yaklaşınca 64 kare gövdesiz / saçsız kalıyordu (2027-01-01)
+		if not _culled and _lod != 3:
+			return
+		var kc := get_viewport().get_camera_3d()
+		var kr := SKEL_RANGE * maxf(1.0, global_transform.basis.get_scale().y)
+		if kc == null or not is_visible_in_tree() or kc.global_position.distance_squared_to(global_position) > kr * kr:
+			if _culled and kc != null:
+				_far_cull(kc)
+			return
 	_thr_update()
 	var cam = get_viewport().get_camera_3d()
 	var r = SKEL_RANGE * maxf(1.0, global_transform.basis.get_scale().y)

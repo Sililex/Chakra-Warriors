@@ -48,7 +48,7 @@ var kesik: Array = []              # [düğüm, hız, ömür]
 
 const BOLUM := ["Saç", "Hazır Takımlar", "Yüz", "Göz", "Kaş", "Burun", "Ağız", "Kulak", "Beden", "Renk"]
 ## Berberde değişebilen her şey (cinsiyet hariç): vazgeçince bunlar geri konur
-const DEGISEN := ["hair_style", "hair", "face_paint", "face_paint_col", "vr", "skin", "eye", "vr_set_FaceSet", "vr_set_EyeSet", "vr_set_EyeballSet"]
+const DEGISEN := ["hair_style", "hair", "beard", "face_paint", "face_paint_col", "vr", "skin", "eye", "vr_set_FaceSet", "vr_set_EyeSet", "vr_set_EyeballSet"]
 
 
 static func T(s: String) -> String:

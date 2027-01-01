@@ -2189,6 +2189,14 @@ static func maske_goster(p: Dictionary, slot: String, id: String) -> void:
 		(p["hide_look"] as Dictionary).erase(slot)
 
 
+## Çantadaki alın koruyucu (kafa yuvasında başka başlık varken görünüş için)
+static func own_band(p: Dictionary) -> Dictionary:
+	for g in p.get("gear", []):
+		if String(item(String(g["id"])).get("look", {}).get("band_style", "none")) in ["head", "slashed"]:
+			return g
+	return {}
+
+
 static func look_hidden(p: Dictionary, slot: String) -> bool:
 	return slot in HIDE_SLOTS and bool((p.get("hide_look", {}) as Dictionary).get(slot, false))
 
@@ -2439,6 +2447,13 @@ static func apply_look(p: Dictionary) -> void:
 				L["weapon_skin_l"] = skin_id(g["id"])
 	if set_hd != "":
 		set_head(L, set_hd)   # setin kendi başlığı / yalınayak
+	# başka başlık takılıyken alın bandı da görünsün (oyuncu isteği 2027-01-01): yalnız görünüş, stat yine takılı başlıktan
+	if bool(p.get("band_ek", false)) and (L.get("band") == null or String(L.get("band_style", "none")) == "none"):
+		var be := own_band(p)
+		if not be.is_empty():
+			L["band"] = Color.html(be["c1"])
+			L["band_style"] = String(item(String(be["id"]))["look"]["band_style"])
+			L["band_wear"] = String(p.get("band_wear", "alin"))
 	# kaçak ninja: alın bandının sembolü çizik
 	if p.get("flags", {}).get("rogue", false) and L.get("band") != null and String(L.get("band_style", "none")) != "none":
 		L["band_style"] = "slashed"

@@ -16,8 +16,19 @@ static func data() -> Dictionary:
 	if _data.is_empty():
 		var f := FileAccess.open("res://data/vroid_hair.json", FileAccess.READ)
 		if f:
-			_data = JSON.parse_string(f.get_as_text())
+			var d: Dictionary = JSON.parse_string(f.get_as_text())
+			d.merge(yeni().get("parca", {}))
+			_data = d
 	return _data
+
+
+## kendi saçlarımız (plan/blender/sac/sac.py): {"parca": {ad: [tutam]}, "takim": {ad: [parça]}}; tutamda g = en profili, h = sırt yüksekliği
+static var _yeni := {}
+static func yeni() -> Dictionary:
+	if _yeni.is_empty():
+		var j = JSON.parse_string(FileAccess.get_file_as_string("res://data/sac_yeni.json"))
+		_yeni = j if j is Dictionary else {"parca": {}, "takim": {}}
+	return _yeni
 
 
 static func parts(cat: String) -> Array:
@@ -33,14 +44,14 @@ static func _cr(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) ->
 	return 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t * t * t)
 
 
-static func _spline(pts: Array) -> PackedVector3Array:
+static func _spline(pts: Array, sub := SUB) -> PackedVector3Array:
 	var P := pts.duplicate()
 	P.push_front(P[0] * 2.0 - P[1])
 	P.append(P[P.size() - 1] * 2.0 - P[P.size() - 2])
 	var out := PackedVector3Array()
 	for i in range(1, P.size() - 2):
-		for s in SUB:
-			out.append(_cr(P[i - 1], P[i], P[i + 1], P[i + 2], float(s) / SUB))
+		for s in sub:
+			out.append(_cr(P[i - 1], P[i], P[i + 1], P[i + 2], float(s) / sub))
 	out.append(P[P.size() - 2])
 	return out
 
@@ -79,7 +90,9 @@ static func build_arrays(keys: Array, width_k := 1.0, length_k := 1.0) -> Array:
 					R.append(Vector3(ra[q][0], ra[q][1], ra[q][2]))
 				else:
 					R.append((p - Vector3(0.0, -0.1, 0.0)).normalized())   # yön kaydı yok: kafa merkezinden dışa
-			var c := _spline(C); var r := _spline(R)
+			var g: Array = s.get("g", [])          # kendi saçımız: en profili var, içi de görünür
+			var sirt := float(s.get("h", 0.3))
+			var c := _spline(C, 3 if not g.is_empty() else SUB); var r := _spline(R, 3 if not g.is_empty() else SUB)
 			var n := c.size()
 			var w := float(s["w"]) * WK * width_k
 			var base := V.size()
@@ -87,6 +100,8 @@ static func build_arrays(keys: Array, width_k := 1.0, length_k := 1.0) -> Array:
 			var orta := c[n / 2]
 			var yon := clampi(int((atan2(orta.x, orta.z) + PI) / TAU * 32.0), 0, 31)
 			var kim := float(yon * 8 + (absi(hash(Vector3i((root * 1000.0).round()))) % 8))
+			if int(s.get("m", 0)) == 1:
+				kim = 300.0   # saça takılı metal halka: saç rengini almaz (vroid_toon)
 			for k in n:
 				var tg := (c[mini(k + 1, n - 1)] - c[maxi(k - 1, 0)]).normalized()
 				var rad := r[k] - tg * r[k].dot(tg)
@@ -94,13 +109,19 @@ static func build_arrays(keys: Array, width_k := 1.0, length_k := 1.0) -> Array:
 				var side := tg.cross(rad).normalized()
 				var u := float(k) / float(n - 1)
 				var ww := w * 0.5 * (1.0 - u * u)
+				if not g.is_empty():
+					var gx := u * (g.size() - 1)
+					var gi := mini(int(gx), g.size() - 2)
+					ww = w * 0.5 * lerpf(float(g[gi]), float(g[gi + 1]), gx - gi)
 				var pc := c[k] * SCALE + ORIGIN
-				var ps := [pc - side * ww, pc + rad * ww * 0.3, pc + side * ww]
+				var ps := [pc - side * ww, pc + rad * ww * sirt, pc + side * ww]
 				for e in 3:
-					V.append(ps[e]); N.append(rad); UV.append(Vector2(kim + UV_U[e], u))
+					V.append(ps[e]); N.append(rad if g.is_empty() else (rad + side * (e - 1) * sirt * 1.3).normalized()); UV.append(Vector2(kim + UV_U[e], u))
 			for k in n - 1:
 				var a := base + 3 * k
 				for e in 2:
 					var b := a + 3
 					I.append_array([a + e, b + e, b + e + 1, a + e, b + e + 1, a + e + 1])
+					if not g.is_empty():
+						I.append_array([a + e, b + e + 1, b + e, a + e, a + e + 1, b + e + 1])
 	return [V, N, UV, I]

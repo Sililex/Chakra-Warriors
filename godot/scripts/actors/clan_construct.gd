@@ -34,6 +34,24 @@ var olay := Callable()   # (ne: "vurus" / "git", nokta ya da null)
 static var _mesh_cache := {}
 
 
+## Önce sahibinin kilitlediği hedef, sonra en yakın gerçek düşman; talim mankenine yalnız sahibi onu kilitlediyse vurur
+func _hedef_sec() -> Node3D:
+	var cb = owner_f.get("combat") if is_instance_valid(owner_f) else null
+	var kl = cb.get("lock_target") if cb is Object and is_instance_valid(cb) else null
+	if kl is Node3D and is_instance_valid(kl) and not kl.is_dead() and Combat.hostile(self, kl) and kl.global_position.distance_to(global_position) < 32.0:
+		return kl
+	var en: Node3D = null
+	var ed := 32.0 * 32.0
+	for f in get_tree().get_nodes_in_group("fighters"):
+		if not is_instance_valid(f) or f == self or str(f.get("team")) in ["dummy", "koylu"]:
+			continue
+		var d2: float = f.global_position.distance_squared_to(global_position)
+		if d2 < ed and Combat.hostile(self, f) and not f.is_dead():
+			ed = d2
+			en = f
+	return en
+
+
 static func spawn(c: Node3D, k: String, n: int, d: Dictionary, kendi := false) -> Array:   # kendi: görünüşü çağıran jutsu kurar
 	var out = []
 	var tier = int(d.get("tier", 2))
@@ -455,8 +473,8 @@ func _physics_process(dt: float) -> void:
 			if is_instance_valid(th):
 				th.visible = true
 		_drive_puppeteer(true)
-	if tgt == null or not is_instance_valid(tgt) or tgt.is_dead():
-		tgt = Combat.nearest_enemy(self, 32.0)
+	if tgt == null or not is_instance_valid(tgt) or tgt.is_dead() or String(str(tgt.get("team"))) == "dummy":
+		tgt = _hedef_sec()
 	var wish = Vector3.ZERO
 	var reach = radius + (2.2 if kind == "golem" else 1.0)
 	if lunge_t > 0.0:

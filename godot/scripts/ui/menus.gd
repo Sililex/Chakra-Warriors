@@ -1675,6 +1675,8 @@ static func _creator_vroid(state: Dictionary, card: Callable, carousel: Callable
 			rb.custom_minimum_size = Vector2(0, 40)
 			cv.add_child(rb)
 		"Saç":
+			if String(state.get("gender", "m")) == "m":
+				_sakal_satir(cv, state, func(): changed.call("Ağız"))
 			var hp: Dictionary = VF.hair_parts_of(String(state.get("hair_style", "")))
 			for h in VF.HAIR_PICKS:
 				var opts: Array = [""] + VF.cat_parts_hair(String(h[1]))
@@ -1748,6 +1750,7 @@ static func _sac2_yaratici(state: Dictionary, carousel: Callable, swatches: Call
 
 
 static func _creator_random(state: Dictionary) -> void:
+	state.erase("beard")
 	for s2 in CharacterModel.SAC2_KEYS:
 		state.erase(s2)
 	CharacterModel.sac2_rastgele(state, 0.25)
@@ -3419,7 +3422,14 @@ static func _tab_wardrobe(main: Node, body: Control) -> void:
 				pr["hide_look"] = {}
 			pr["hide_look"][_eq_slot] = i == 1
 			refresh.call()))
-	if _eq_slot == "kafa" and String(LazyFx.g("Gear").item(String(cur.get("id", ""))).get("look", {}).get("band_style", "none")) in ["head", "slashed"]:
+	var band_takili: bool = String(LazyFx.g("Gear").item(String(cur.get("id", ""))).get("look", {}).get("band_style", "none")) in ["head", "slashed"]
+	if _eq_slot == "kafa" and not band_takili and not LazyFx.g("Gear").own_band(pr).is_empty():
+		# şapka / peçe / atkı takılıyken alın bandı da görünür (statlar takılı başlıktan)
+		dv.add_child(_arrow_row("Alın Bandı", ["Gizle", "Başlıkla Birlikte Göster"], 1 if pr.get("band_ek", false) else 0, func(i):
+			pr["band_ek"] = i == 1
+			LazyFx.g("Gear").apply_look(pr)
+			refresh.call()))
+	if _eq_slot == "kafa" and (band_takili or (pr.get("band_ek", false) and not LazyFx.g("Gear").own_band(pr).is_empty())):
 		# tek alın koruyucu, takılış tarzı oyuncunun seçimi (anime: Kakashi göze eğik, Zabuza yana, Sakura saç bandı, Hinata boyun...)
 		var wears: Array = CharacterModel.BAND_WEARS
 		var wl = []
@@ -3907,6 +3917,18 @@ static func berber_bolum(v: VBoxContainer, look: Dictionary, sec: String, refres
 		look.erase("clan")
 
 
+## Sakal / bıyık ◀ ▶; çocuk ve ergende seçim saklanır, kişi büyüyünce çıkar
+static func _sakal_satir(v: VBoxContainer, look: Dictionary, refresh: Callable) -> void:
+	var LG = LazyFx.g("Lang")
+	var S = CharacterModel.Sakal
+	var ks: Array = S.TUR.keys()
+	v.add_child(_arrow_row("Sakal ve Bıyık", ks.map(func(k): return LG.t(S.TUR[k])), maxi(0, ks.find(S.sec(look))), func(i):
+		look["beard"] = ks[i]
+		refresh.call()))
+	if S.sec(look) != "yok" and String(look.get("age", "child")) in ["child", "teen"]:
+		v.add_child(LazyFx.g("UI").label(LG.t("Karakterin 16 yaşına gelince çıkar."), 13, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+
+
 static func _hair_panel(v: VBoxContainer, look: Dictionary, refresh: Callable) -> void:
 	if CharacterModel.VROID_ON and not look.get("no_vr", false):
 		# 2026-12-14 kullanıcı: saç ayarı yeni (VRoid) sisteme göre; eski saç listesi VRoid'de rastgele bir saça eşleniyordu
@@ -3967,6 +3989,8 @@ static func _hair_panel(v: VBoxContainer, look: Dictionary, refresh: Callable) -
 		v.add_child(_arrow_row("Saç Stili", keys.map(func(h): return CharacterModel.HAIR_STYLES[h]), maxi(0, keys.find(look.get("hair_style", ""))), func(i):
 			look["hair_style"] = keys[i]
 			refresh.call()))
+	if String(look.get("gender", "m")) == "m":
+		_sakal_satir(v, look, refresh)
 	# yüz boyası (Striker Face Paint): berberde de değiştirilebilir
 	var fpk: Array = CharacterModel.FACE_PAINTS.keys()
 	v.add_child(_arrow_row("Yüz Boyası", fpk.map(func(k): return CharacterModel.FACE_PAINTS[k]), maxi(0, fpk.find(String(look.get("face_paint", "yok")))), func(i):

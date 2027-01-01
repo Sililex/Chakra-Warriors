@@ -1567,6 +1567,10 @@ func _hostile_n(a: Node, b: Node) -> bool:
 	var fa_b := friendly_bout(a)
 	if fa_b or friendly_bout(b):
 		var karsi: Node = b if fa_b else a
+		# oyuncunun kendi kuklası / klonu / çağrısı onun tekniğidir, idmanda da rakibe saldırır (2027-01-01 oyuncu: kukla mankenlere gidiyordu)
+		var sahip = karsi.get("owner_f")
+		if sahip is Node and is_instance_valid(sahip) and sahip == Game.player:
+			return true
 		return karsi == Game.player or karsi.has_meta("duello_yan")   # duello_yan: takım çalışmasında hocaya karşı yanında dövüşen arkadaş
 	var ta = a.get("team"); var tb = b.get("team")
 	if ta == null or tb == null:

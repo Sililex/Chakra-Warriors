@@ -2936,6 +2936,7 @@ class FaceCtl extends Node:
 	const GOZ_Y := 0.0024
 	var cm
 	var mat: ShaderMaterial
+	var sakal: MeshInstance3D      # sakal / bıyık: yüzle aynı ifade
 	var body: GeometryInstance3D   # ifade kişiye özel (ortak önbellek malzemesi yerine örnek değişkeni)
 	var eye: ShaderMaterial
 	var v := {"blink": 0.0, "anger": 0.0, "worry": 0.0, "mouth": 0.0}
@@ -3146,9 +3147,13 @@ class FaceCtl extends Node:
 		if (a - _son1).length() > 0.006:
 			_son1 = a
 			fm.set_instance_shader_parameter("ifade", a)
+			if is_instance_valid(sakal):
+				sakal.set_instance_shader_parameter("ifade", a)
 		if absf(b.x - _son2.x) > 0.006 or absf(b.y - _son2.y) + absf(b.z - _son2.z) > 0.00004 or b.w != _son2.w:
 			_son2 = b
 			fm.set_instance_shader_parameter("ifade2", b)
+			if is_instance_valid(sakal):
+				sakal.set_instance_shader_parameter("ifade2", b)
 
 
 ## Sallanan kumaş parçası (etek, kuşak ucu): deri bağına girmez, kalçaya takılı sallanma zincirine bağlanır

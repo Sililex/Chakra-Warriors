@@ -3078,6 +3078,7 @@ func _act_arrive() -> void:
 			var e = Enemy.new()
 			e.setup(a)
 			e.set_meta("spar", true)
+			e.set_meta("spare", true)   # tek ağır darbe de öldürmez, pes eder (2027-01-01: idmanda ölen dostun gözleri alınabiliyordu)
 			e.set_meta("faction", "duel")   # dostça idman: köy yardıma koşmaz, kimse taraf tutmaz (Combat.friendly_bout)
 			get_tree().current_scene.add_child(e)
 			e.global_position = n.global_position

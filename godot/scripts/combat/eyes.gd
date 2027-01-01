@@ -1212,7 +1212,7 @@ func _process(dt: float) -> void:
 	# göz çalma: yakında gözleri alınmamış düşmüş dōjutsu sahibi
 	steal_target = null
 	for f in get_tree().get_nodes_in_group("dojutsu_bearers"):
-		if f != p and f.has_meta("eyes") and not f.has_meta("eyes_taken") and f.is_dead() and f.global_position.distance_to(p.global_position) < 4.5 and not live_eyes(f).is_empty():
+		if f != p and f.has_meta("eyes") and not f.has_meta("eyes_taken") and not Combat.friendly_bout(f) and f.is_dead() and f.global_position.distance_to(p.global_position) < 4.5 and not live_eyes(f).is_empty():
 			# 2026-12-10 kullanıcı: "tek zara düşür": cesette ayrıca "gözler zarar görmüş" zarı yok (%80 cesette seçenek hiç çıkmıyordu);
 			# tek zar ameliyatın kendisi (tıbbi ustalığa bağlı, _steal)
 			steal_target = f
@@ -1223,7 +1223,7 @@ func _process(dt: float) -> void:
 	cell_target = null
 	if steal_target == null:
 		for f in get_tree().get_nodes_in_group("senju_bearers"):
-			if f != p and not f.has_meta("cells_taken") and f.has_method("is_dead") and f.is_dead() and f.global_position.distance_to(p.global_position) < 4.5:
+			if f != p and not f.has_meta("cells_taken") and not Combat.friendly_bout(f) and f.has_method("is_dead") and f.is_dead() and f.global_position.distance_to(p.global_position) < 4.5:
 				if not _salvage_ok(f, "cell_roll", CELL_SALVAGE, "Senju hücreleri kullanılamaz durumda", Color(0.75, 0.85, 0.6)):
 					continue
 				cell_target = f
