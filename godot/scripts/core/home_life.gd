@@ -149,7 +149,10 @@ static func _kin_home(id: String) -> bool:
 		return false
 	if String(f.get("village", Progress.home())) != Progress.home():
 		return false   # başka köyde yaşıyor
-	return night() or LazyFx.g("Friends").job_of(f) == "evde"
+	var job: String = LazyFx.g("Friends").job_of(f)
+	if job == "görev":
+		return false   # görevdeki gece de evde değildir (2027-01-01 oyuncu: listede "görevde" yazan anne mutfakta yemek yapıyordu)
+	return night() or job == "evde"
 
 
 static func host_home() -> bool:

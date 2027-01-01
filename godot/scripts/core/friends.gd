@@ -2374,7 +2374,11 @@ func _world_tick(dt: float) -> void:
 			for jb in JOBS:
 				r -= int(jb[1])
 				if r < 0:
-					f["job"] = LazyFx.g("Epithet").job_for(f, String(jb[0]))   # lakabı olan (eski sen) gününü lakabının işiyle geçirir
+					# göreve ancak çıkabilecek biri çıkar; gözünün önündeki kişi o an "görevde" olmaz
+					var yeni_is := String(jb[0])
+					if yeni_is == "görev" and (not f.get("ninja", true) or f.get("child", false) or Aging.person_years(f) < 12.0 or yaninda(String(id))):
+						yeni_is = "evde"
+					f["job"] = LazyFx.g("Epithet").job_for(f, yeni_is)   # lakabı olan (eski sen) gününü lakabının işiyle geçirir
 					break
 			f["job_until"] = now + randf_range(360.0, 840.0)
 	# işinin başında: yakınındaysan orada durur (sen gidersin; o sana gelmez)
