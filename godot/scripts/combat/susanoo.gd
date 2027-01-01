@@ -7,7 +7,7 @@ extends Node3D
 ## Özelleştirme (profile["susanoo"]): renk, zırh stili, yüz, silah, kanat, tercih edilen kademe.
 
 const TIER_NAMES := ["", "Kaburga", "İskelet", "İnsansı", "Zırhlı Savaşçı", "Mükemmel Susanoo"]
-const TIER_HEIGHT := [0.0, 2.05, 8.0, 14.0, 28.0, 46.0]   # 1: oyuncuyu saran kaburga .. 5: kuyruklu canavar boyunda Mükemmel Susanoo
+const TIER_HEIGHT := [0.0, 2.05, 9.0, 24.0, 46.0, 66.0]   # 2027-01-01: kuyrukluların (48-80 m) yanında çocuk gibi kalıyordu; 1: oyuncuyu saran kaburga .. 5: kuyruklu canavar boyunda Mükemmel Susanoo
 ## Kullanıcının Susanoo içindeki yeri (Susanoo boyuna oran): 3-4 göğüs, 5 alındaki mücevher (animedeki gibi)
 const USER_SEAT := [0.0, 0.0, 0.0, 0.2, 0.64, 0.86]   # 3: kalça yere gömülü olduğundan göğüs alçakta
 const ARMORS := ["Samuray", "Keşiş Cübbesi", "İblis Dikenleri", "Yamabushi", "Ō-yoroi", "Rōnin", "Togari", "Hagoromo", "Shimenawa", "Ryūrin", "Gashadokuro", "Raijin", "Kataginu"]

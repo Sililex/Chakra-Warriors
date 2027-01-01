@@ -209,7 +209,10 @@ static func _tab_kur(v: VBoxContainer) -> void:
 		var cv = UI.vbox(6)
 		c.add_child(cv)
 		cv.add_child(UI.label(String(gd["name"]), 24, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
-		cv.add_child(UI.label(L().t(String(gd["desc"])), 14, UI.MUTED))
+		var ac = UI.label(L().t(String(gd["desc"])), 14, UI.MUTED)   # uzun açıklama alta geçer (sağ sütun ekrandan taşıyordu)
+		ac.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ac.custom_minimum_size = Vector2(530, 0)
+		cv.add_child(ac)
 		if int(gd["min"]) > 0:
 			cv.add_child(UI.label(L().t("Adaylar: Güç %d+") % int(gd["min"]), 13, Color(0.95, 0.85, 0.65)))
 		if k2 == "kakumei":

@@ -922,76 +922,98 @@ static func _sutun_ag() -> ArrayMesh:
 		return m)
 
 
+## Sekizō (kanon, Guy): beş adım, her adım tek hava topu. HER BASIŞ BİR YUMRUK: basışlar arasında yürünür, zıplanır, kaçılır, yer değiştirilir;
+## 5 sn içinde basılmazsa sayım başa döner. Beşinci en ağırı. Her yumruk candan yer. Havada ya da yere doğru atılan yumruk atanı geri iter
+## (Guy'ın havayı tekmeleyerek yükselmesi). Yapay zekâ beş adımı hedefini her seferinde yeniden nişanlayarak, arada yürüyerek atar.
+const SEKIZO_ARA := 5.0
+static func sekizo_adim(c: Node) -> int:
+	return int(c.get_meta("sekizo_n", 0)) if Game.now() - float(c.get_meta("sekizo_t", -99.0)) < SEKIZO_ARA else 0
+
+
 static func sekizo(pj, c: Node3D, t: Node3D) -> void:
-	_ode(pj, c, 0.2)
-	pj.busy(c, 2.0)
-	var d: Vector3 = pj.fwd(c, t)
-	_don(c, d)
-	var right := d.cross(UP).normalized()
-	var K_ := [J.K(0.0, 0.30, 0, 10, J.G_R, J.G_L, LG.FIGHT), J.K(0.12, 0.46, -30, 12, J.C_R, J.G_L, LG.SHIFT)]
+	_ode(pj, c, 0.04)
+	if c is Player:
+		_sekizo_vur(pj, c, t, sekizo_adim(c))
+		return
 	for k in 5:
-		var tk := 0.2 + k * 0.3
-		var sg := k % 2 == 0
-		K_.append(J.K(tk + 0.02, 0.44, 30 if sg else -30, 20, J.V_R if sg else J.G_R, J.C_L if sg else J.V_L, LG.PIVOT if sg else LG.PIVOT_L))
-		if k < 4:
-			K_.append(J.K(tk + 0.20, 0.36, 28 if sg else -28, 6, J.G_R if sg else J.C_R, J.C_L if sg else J.G_L, LG.STEPIN))
-	K_.append(J.K(1.75, 0.46, 30, 22, J.V_R, J.C_L, LG.PIVOT))
-	K_.append(J.K(2.15, 0.1, 0, 0, J.G_R, J.G_L, LG.FIGHT))
-	J.poz(pj, c, 2.15, 0.12, K_)
-	for q in 3:                                              # göğüs önündeki buhar geriye itilir
-		_buhar(pj, c.global_position + UP * (1.0 + 0.16 * q) + d * 0.35 + right * (q - 1) * 0.15, (-d * 1.6 + right * (q - 1) * 0.9 + UP * 0.35), 0.22, 0.5, _pal(maxi(3, PathJutsu.gate_level(c))), 0.8)
-	var SL := []
-	for k in 5:
-		pj.after(0.2 + k * 0.3, func():
-			if not pj.live(c):
-				return
-			var o: Vector3 = c.global_position + UP * 1.3 + d * 0.8
-			var yaw: float = [-11.0, 11.0, -5.0, 6.0, 0.0][k]
-			var pitch: float = [5.0, -4.0, -7.0, 6.0, 0.0][k]
-			var dd := d.rotated(UP, deg_to_rad(yaw)).rotated(right, deg_to_rad(pitch)).normalized()
-			var L := 34.0 + k * 2.0
-			var n := I.mi(_sutun_ag(), I.cached("kapi_sutun_m", func(): return Y._mal(SUTUN_SH, "kapi_sutun", HAVA)))
-			pj.scene_add(n, o)
-			n.global_basis = Basis.looking_at(dd, UP)
-			n.set_instance_shader_parameter("boy", L)
-			n.set_instance_shader_parameter("th", 3.7 * k)
-			n.set_instance_shader_parameter("dudak", 2.3 if k == 4 else 1.0)     # beşinci darbenin geniş kenarı
-			n.scale = Vector3(1.35, 1.35, 1.0) if k == 4 else Vector3.ONE
-			var b := {"y": 0.0, "hz": 1.0 / 0.95, "yan": Vector3.ZERO}
-			var kn := [n]
-			var tw := n.create_tween()
-			tw.tween_method(func(u: float): n.set_instance_shader_parameter("on", 1.0 - pow(1.0 - u, 2.0)), 0.0, 1.0, 0.16)
-			tw.tween_interval(0.08 if k < 4 else 0.20)
-			var p0 := o
-			pj.every(2.2, 1.0 / 60.0, func(i, _k):
-				var x = VFX.canli(kn)
-				if x == null:
-					return
-				var el: float = i / 60.0 - (0.24 if k < 4 else 0.40)
-				if el < 0.0:
-					return
-				b["y"] = minf(1.0, float(b["y"]) + float(b["hz"]) / 60.0)
-				x.set_instance_shader_parameter("yir", b["y"])
-				x.global_position = p0 + (b["yan"] as Vector3) * float(b["y"])
-				if float(b["y"]) >= 1.0:
-					x.queue_free())
-			if k == 4:                                         # öncekileri süpürür
-				for q in SL:
-					q[0]["hz"] = 5.0
-					q[0]["yan"] = (q[1] as Vector3) * 5.0
-			SL.append([b, (dd - d).normalized() if (dd - d).length() > 0.01 else UP])
-			J.carp(pj, o + dd * 0.3, dd, 1.0 if k < 4 else 1.7, false)
-			var fd := Vector3(dd.x, 0, dd.z).normalized()
-			for j in 5:
-				var q: Vector3 = pj.gp(c.global_position + fd * (4.0 + j * 4.5))
-				var ys := fd.cross(UP) * (1.0 if (j + k) % 2 == 0 else -1.0)
-				_dilim(pj, q + ys * 1.3, 1, 0.2, randf_range(0.5, 0.9) * (1.4 if k == 4 else 1.0), 1.4, ys, 0.3)
-				Y._toz(pj, q + ys * 0.8 + UP * 0.2, 1.0 + 0.15 * j, 0.8, ys * 1.5 + fd * 1.5 + UP * 0.2, Y.YER, 0.5)
-			Y._ezik(pj, pj.gp(c.global_position + fd * 9.0), 0.8, 4.5, fd * 7.0)
-			pj.shake(0.6 + k * 0.12)
-			Sfx.play("boom", o, 1.2 - k * 0.08, 0.6)
-			Sfx.play("wind", o, 0.7, 0.5)
-			Combat.hit_zone(c, c.global_position + UP * 0.4, dd, L, 10.0, 5.0, pj.inf(c, "sekizo", 0.75, {"knock": 16.0, "launch": 3.0, "kind": "heavy", "hitstop": 0.05})))
+		pj.after(k * 0.5, func():
+			if pj.live(c) and not c.has_status("stun") and String(c.get("state")) not in ["hitstun", "knockdown"]:
+				_sekizo_vur(pj, c, t if pj.live(t) else null, k))
+
+
+static func _sekizo_vur(pj, c: Node3D, t: Node3D, k: int) -> void:
+	c.set_meta("sekizo_n", (k + 1) % 5)
+	c.set_meta("sekizo_t", Game.now())
+	if k > 0:   # ilk adımın bedeli kapının kendisi
+		c.hp = maxf(1.0, c.hp - c.max_hp * 0.015)
+	pj.busy(c, 0.16)
+	var dd: Vector3 = pj.aim_at(c, t, c.global_position + UP * 1.3)
+	_don(c, dd)
+	var d := Vector3(dd.x, 0, dd.z)
+	d = d.normalized() if d.length() > 0.05 else c.face_dir()
+	var o: Vector3 = c.global_position + UP * 1.3 + dd * 0.8
+	var sg := k % 2 == 0
+	J.poz(pj, c, 0.42, 0.03, [J.K(0.0, 0.40, -28 if sg else 28, 10, J.C_R if sg else J.G_R, J.G_L if sg else J.C_L, LG.STEPIN),
+		J.K(0.04, 0.46, 32 if sg else -32, 20, J.V_R if sg else J.G_R, J.C_L if sg else J.V_L, LG.PIVOT if sg else LG.PIVOT_L),
+		J.K(0.22, 0.44, 30 if sg else -30, 18, J.V_R if sg else J.G_R, J.C_L if sg else J.V_L, LG.PIVOT if sg else LG.PIVOT_L),
+		J.K(0.42, 0.1, 0, 0, J.G_R, J.G_L, LG.FIGHT)])
+	_buhar(pj, c.global_position + UP * 1.15 + d * 0.35, -d * 1.6 + UP * 0.35, 0.22, 0.5, _pal(maxi(3, PathJutsu.gate_level(c))), 0.8)
+	var L := 34.0 + k * 2.0
+	var n := I.mi(_sutun_ag(), I.cached("kapi_sutun_m", func(): return Y._mal(SUTUN_SH, "kapi_sutun", HAVA)))
+	pj.scene_add(n, o)
+	n.global_basis = Basis.looking_at(dd, UP)
+	n.set_instance_shader_parameter("boy", L)
+	n.set_instance_shader_parameter("th", 3.7 * k)
+	n.set_instance_shader_parameter("dudak", 2.3 if k == 4 else 1.0)     # beşinci darbenin geniş kenarı
+	n.scale = Vector3(1.35, 1.35, 1.0) if k == 4 else Vector3.ONE
+	var b := {"y": 0.0, "hz": 1.0 / 0.95, "yan": Vector3.ZERO}
+	var kn := [n]
+	var tw := n.create_tween()
+	tw.tween_method(func(u: float): n.set_instance_shader_parameter("on", 1.0 - pow(1.0 - u, 2.0)), 0.0, 1.0, 0.16)
+	tw.tween_interval(0.08 if k < 4 else 0.20)
+	var p0 := o
+	pj.every(2.2, 1.0 / 60.0, func(i, _k):
+		var x = VFX.canli(kn)
+		if x == null:
+			return
+		var el: float = i / 60.0 - (0.24 if k < 4 else 0.40)
+		if el < 0.0:
+			return
+		b["y"] = minf(1.0, float(b["y"]) + float(b["hz"]) / 60.0)
+		x.set_instance_shader_parameter("yir", b["y"])
+		x.global_position = p0 + (b["yan"] as Vector3) * float(b["y"])
+		if float(b["y"]) >= 1.0:
+			x.queue_free())
+	J.carp(pj, o + dd * 0.3, dd, 1.0 if k < 4 else 1.7, false)
+	var fd := Vector3(dd.x, 0, dd.z).normalized()
+	for j in 5:
+		var q: Vector3 = pj.gp(c.global_position + fd * (4.0 + j * 4.5))
+		var ys := fd.cross(UP) * (1.0 if (j + k) % 2 == 0 else -1.0)
+		_dilim(pj, q + ys * 1.3, 1, 0.2, randf_range(0.5, 0.9) * (1.4 if k == 4 else 1.0), 1.4, ys, 0.3)
+		Y._toz(pj, q + ys * 0.8 + UP * 0.2, 1.0 + 0.15 * j, 0.8, ys * 1.5 + fd * 1.5 + UP * 0.2, Y.YER, 0.5)
+	Y._ezik(pj, pj.gp(c.global_position + fd * 9.0), 0.8, 4.5, fd * 7.0)
+	pj.shake(0.6 + k * 0.12)
+	Sfx.play("boom", o, 1.2 - k * 0.08, 0.6)
+	Sfx.play("wind", o, 0.7, 0.5)
+	var guc := 1.3 if k == 4 else 1.0
+	var inf: Dictionary = pj.inf(c, "sekizo", 0.75 * guc, {"knock": 16.0 * guc, "launch": 3.0, "kind": "heavy", "hitstop": 0.05})
+	if absf(dd.y) < 0.3:
+		Combat.hit_zone(c, c.global_position + UP * 0.4, dd, L, 10.0, 5.0, inf)
+	else:   # yukarı / aşağı atılan top: kendi hattı boyunca
+		WorldDamage.impact(o + dd * minf(L, 9.0), 3.0, inf)
+		for f in pj.get_tree().get_nodes_in_group("fighters"):
+			if f == c or not Combat.hostile(c, f) or f.is_dead():
+				continue
+			var v: Vector3 = f.global_position + UP * float(f.height) * 0.5 - o
+			var u := v.dot(dd)
+			if u > 0.0 and u < L and (v - dd * u).length() < 1.0 + u * 0.16 + float(f.height) * 0.35:
+				var q := inf.duplicate()
+				q["attacker"] = c
+				q["dir"] = dd
+				f.take_hit(q)
+	# tepki: havadayken ya da yere doğru vurunca hava topu atanı öbür yana fırlatır
+	if c is Player and (not c.grounded or dd.y < -0.45):
+		c.velocity = -dd * (11.0 + k * 1.5) + UP * 5.0
 
 
 # ------------------------------------------------------------------ 057 Yagai

@@ -57,7 +57,7 @@ func _process(dt: float) -> void:
 		if bool(Game.profile.get("orphan_start", false)):
 			WorldAkatsuki._ensure_heir()   # Ame yetimi: arkadaşları (yetim takımı) ilk andan yanında
 		return
-	if Game.paused:
+	if Game.paused or Game.player == null:   # ana menüde dünya durur (kaydedilmeyen haberler düşüyordu)
 		return
 	var __h0 := Time.get_ticks_usec()  # HPROF
 	Aging.tick(dt)
@@ -306,7 +306,7 @@ static func look_of(p: Dictionary) -> Dictionary:
 ## S rütbe, iki element, kan soyu jutsuları dahil) — önceki bildiklerini unutmaz
 static func _learn(p: Dictionary) -> void:
 	var lv = int(p["level"])
-	var cap = Enemy._lv_cap(lv) + (1 if lv >= 110 else 0)
+	var cap = Enemy._lv_cap(lv)
 	var js: Array = (p.get("jutsu", []) as Array).duplicate()
 	if String(p["clan"]) != "":
 		var has_eye = int((p.get("eye", [0, 0]) as Array)[0]) > 0
@@ -449,6 +449,39 @@ static func vname(vid: String) -> String:
 	return String(Game.village(vid).get("name", vid))
 
 
+## OLAYA UYGUN MU (2027-01-01 oyuncu: "oyun kişilerin durumuna bakmadan rastgele olay veriyor"): dünya olayları (görev, çatışma,
+## casusluk, savaş, kaçış, evlilik...) kişiyi buradan süzer. Hapisteki, kayıp, görevdeki, hastanedeki, rehin tutulan ve şu an
+## oyuncunun yanında olan kişiye uzaktan bir şey olmaz.
+static func uygun(p: Dictionary) -> bool:
+	return alive(p) and not p.get("missing", false) and not p.has("jailed") and not p.has("run") and not WorldDay.hurt(p) \
+		and not LazyFx.g("Kidnap").elinde("w", String(p["id"])) and not _yaninda().has(String(p["id"]))
+
+
+static var _yan := {}
+static var _yan_ms := -99999
+## Oyuncunun yanındaki gerçek kişiler (80 m, takımı, görevdeki takımı); saniyede bir yenilenir
+static func _yaninda() -> Dictionary:
+	if Time.get_ticks_msec() - _yan_ms < 1000:
+		return _yan
+	_yan_ms = Time.get_ticks_msec()
+	_yan = {}
+	var fs: Dictionary = LazyFx.g("Friends").all()
+	for id in fs:
+		var w := String(fs[id].get("wid", ""))
+		if w != "" and (fs[id].get("party", false) or LazyFx.g("Friends").on_duty(String(id))):
+			_yan[w] = true
+	if Game.player != null:
+		for g in ["talkers", "fighters"]:
+			for n in Game.get_tree().get_nodes_in_group(g):
+				if n is Node3D and is_instance_valid(n) and n.is_inside_tree() and n.global_position.distance_to(Game.player.global_position) < 80.0:
+					var w2 := String(n.get_meta("world_person", ""))
+					if w2 == "" and n.has_meta("friend_id"):
+						w2 = String(fs.get(String(n.get_meta("friend_id")), {}).get("wid", ""))
+					if w2 != "":
+						_yan[w2] = true
+	return _yan
+
+
 # ------------------------------------------------------------------ dünya döngüsü
 func world_tick() -> void:
 	var ids = all().keys().filter(func(k): return alive(all()[k]))
@@ -471,50 +504,49 @@ func world_tick() -> void:
 
 
 static func _life(p: Dictionary) -> void:
-	if p.get("missing", false) or p.has("run"):
-		return   # kayıp: kaderi WorldNews'te (kurtarılır ya da ölür); görevde: kaderi dönüşte (WorldDay)
-	var r = randf()
+	if not uygun(p):
+		return   # hapis, hastane, rehine, oyuncunun yanı da sayılır; kayıp: kaderi WorldNews'te (kurtarılır ya da ölür); görevde: kaderi dönüşte (WorldDay)
 	var rank = int(p["rank"])
 	if is_rogue(p):
-		_rogue_life(p, r)
+		_rogue_life(p)
 		return
 	# antrenman: herkes zamanla güçlenir (Güç tavanı rütbesinin biraz üstü; elit jōnin Kage seviyesine yaklaşabilir)
 	var cap = int(RANK_LV[rank][1]) + 25
 	if int(p["level"]) < cap:
 		p["level"] = mini(cap, int(p["level"]) + randi_range(1, 4))
-	if r < 0.22 and rank < 3 and int(p["level"]) >= int(RANK_LV[rank + 1][0]):
-		p["rank"] = rank + 1
-		log_event(p, "%s oldu" % RANK_NAMES[rank + 1])
-		p["look"] = _make_look_keep(p)
+	var o: Dictionary = LazyFx.g("YasamOlay").sec(LazyFx.g("YasamOlay").dunya(), p)
+	if not o.is_empty():
+		o["yap"].call(p)
+
+
+static func _ol_terfi(p: Dictionary) -> void:
+	var rank := int(p["rank"])
+	p["rank"] = rank + 1
+	log_event(p, "%s oldu" % RANK_NAMES[rank + 1])
+	p["look"] = _make_look_keep(p)
+	_learn(p)
+	WorldDay.on_promote(p)
+
+
+static func _ol_ogren(p: Dictionary) -> void:
+	_learn(p)
+	# oyuncuyla aynı yol: güçlendikçe yeni doğa (Güç 90 / 130 / 170 / 200), iki doğada ustalaşan onları birleştirir
+	var el_n = (p["els"] as Array).size()
+	var el_max = 1 + int(int(p["level"]) >= 90) + int(int(p["level"]) >= 130) + int(int(p["level"]) >= 170) + int(int(p["level"]) >= 200)
+	if el_n < el_max and randf() < 0.3:
+		_second_element(p)
 		_learn(p)
-		WorldDay.on_promote(p)
-	elif r < 0.30:
-		_learn(p)
-		# oyuncuyla aynı yol: güçlendikçe yeni doğa (Güç 90 / 130 / 170 / 200), iki doğada ustalaşan onları birleştirir
-		var el_n = (p["els"] as Array).size()
-		var el_max = 1 + int(int(p["level"]) >= 90) + int(int(p["level"]) >= 130) + int(int(p["level"]) >= 170) + int(int(p["level"]) >= 200)
-		if el_n < el_max and randf() < 0.3:
-			_second_element(p)
-			_learn(p)
-			log_event(p, "%s doğasını uyandırdı (%s)" % [["", "İkinci", "Üçüncü", "Dördüncü", "Beşinci"][mini(el_n, 4)], ", ".join(p["els"])])
-		elif int(p["level"]) >= 120 and randf() < 0.12:
-			for kn in LazyFx.g("KgPaths").RECIPES:
-				var rc: Array = LazyFx.g("KgPaths").RECIPES[kn]
-				if rc[0] in p["els"] and rc[1] in p["els"] and not kn in p.get("nat", []):
-					if not p.has("nat"):
-						p["nat"] = []
-					(p["nat"] as Array).append(kn)
-					_learn(p)
-					log_event(p, "İki doğasını birleştirdi (%s)" % String(LazyFx.g("KgPaths").NAMES.get(kn, kn)))
-					break
-	elif r < 0.30 + _defect_p(p):   # görev ölümleri artık yaşanan görevden gelir (WorldDay.resolve)
-		defect(p, _defect_reason(p))
-	elif r < 0.37 and _try_path(p):
-		pass
-	elif r < 0.42 and _grow_eye(p):
-		pass
-	elif r < 0.62:
-		LazyFx.g("WorldKin").life(p)   # evlilik, çocuk
+		log_event(p, "%s doğasını uyandırdı (%s)" % [["", "İkinci", "Üçüncü", "Dördüncü", "Beşinci"][mini(el_n, 4)], ", ".join(p["els"])])
+	elif int(p["level"]) >= 120 and randf() < 0.12:
+		for kn in LazyFx.g("KgPaths").RECIPES:
+			var rc: Array = LazyFx.g("KgPaths").RECIPES[kn]
+			if rc[0] in p["els"] and rc[1] in p["els"] and not kn in p.get("nat", []):
+				if not p.has("nat"):
+					p["nat"] = []
+				(p["nat"] as Array).append(kn)
+				_learn(p)
+				log_event(p, "İki doğasını birleştirdi (%s)" % String(LazyFx.g("KgPaths").NAMES.get(kn, kn)))
+				break
 
 
 static func _make_look_keep(p: Dictionary) -> Dictionary:
@@ -631,37 +663,31 @@ static func revive(p: Dictionary, rogue := false) -> void:
 
 
 ## Kaçak hayatı: güçlenir, suç işler; suçları Bingo kaydına da yazılır
-static func _rogue_life(p: Dictionary, r: float) -> void:
+static func _rogue_life(p: Dictionary) -> void:
 	p["level"] = mini(int(p["level"]) + randi_range(1, 5), 260)
-	if r < 0.4:
-		var near = String(Game.world_info["villages"].pick_random()["id"])
-		var ci = randi() % 5
-		var crime = ["%s yakınında bir kervanı soydu" % vname(near), "%s sınır karakoluna saldırdı" % vname(near), "%s'den bir ninjayı öldürdü" % vname(near),
-			"%s'de bir yasak parşömenin izini sürdü" % vname(near), "%s'de bir evi ateşe verdi" % vname(near)][ci]
-		log_event(p, crime)
-		LazyFx.g("WorldNews").on_crime(p, ci, near, crime)
-		var cr: Array = p.get("crimes", [])
-		cr.append(crime)
-		p["crimes"] = rank_crimes(cr)
-		var e = bingo_of(p)
-		if not e.is_empty():
-			_sync_bingo(p, e)
-	elif r < 0.47 and (_try_path(p) or _kinjutsu(p)):
-		var e3 = bingo_of(p)
-		if not e3.is_empty():
-			_sync_bingo(p, e3)
-	elif r < 0.5 and _grow_eye(p):
-		var e4 = bingo_of(p)
-		if not e4.is_empty():
-			_sync_bingo(p, e4)
-	elif r < 0.58 and r >= 0.55 and randf() < clampf(1.2 - float(p["level"]) / 150.0, 0.15, 0.9):
-		# uzakta da av ninjaları peşinde: zayıf kaçak daha kolay yakalanır (oyuncunun gördüğü dövüşteki kural)
-		LazyFx.g("Capture").npc_jail(p, LazyFx.g("Capture")._npc_where(p, false), "Av ninjalarınca yakalandı")
-	elif r < 0.55:
-		_learn(p)
-		var e2 = bingo_of(p)
-		if not e2.is_empty():
-			_sync_bingo(p, e2)
+	var o: Dictionary = LazyFx.g("YasamOlay").sec(LazyFx.g("YasamOlay").kacak(), p)
+	if not o.is_empty():
+		o["yap"].call(p)
+
+
+static func _ol_suc(p: Dictionary) -> void:
+	var near = String(Game.world_info["villages"].pick_random()["id"])
+	var ci = randi() % 5
+	var crime = ["%s yakınında bir kervanı soydu" % vname(near), "%s sınır karakoluna saldırdı" % vname(near), "%s'den bir ninjayı öldürdü" % vname(near),
+		"%s'de bir yasak parşömenin izini sürdü" % vname(near), "%s'de bir evi ateşe verdi" % vname(near)][ci]
+	log_event(p, crime)
+	LazyFx.g("WorldNews").on_crime(p, ci, near, crime)
+	var cr: Array = p.get("crimes", [])
+	cr.append(crime)
+	p["crimes"] = rank_crimes(cr)
+	_ol_defter(p)
+
+
+## Bingo Kitabı'ndaki sayfası güncellenir
+static func _ol_defter(p: Dictionary) -> void:
+	var e = bingo_of(p)
+	if not e.is_empty():
+		_sync_bingo(p, e)
 
 
 ## Bu etiketlerden (learn) şartsız (need boş) ve rütbesi izin verilen jutsular, karışık
@@ -694,7 +720,7 @@ static func _try_path(p: Dictionary) -> bool:
 	if opts.is_empty() or randf() > 0.35:
 		return false
 	var k = String(opts.pick_random())
-	var cap = Enemy._lv_cap(int(p["level"])) + 1
+	var cap = Enemy._lv_cap(int(p["level"]))
 	var got = _pool(["path:" + k], cap).slice(0, 3)
 	if got.is_empty():
 		return false
@@ -715,7 +741,7 @@ static func _try_path(p: Dictionary) -> bool:
 static func _kinjutsu(p: Dictionary) -> bool:
 	if not is_rogue(p) or int(p["level"]) < 70 or randf() > 0.4:
 		return false
-	var got = _pool(["kinjutsu"], Enemy._lv_cap(int(p["level"])) + 1).filter(func(j): return not j in p["jutsu"])
+	var got = _pool(["kinjutsu"], Enemy._lv_cap(int(p["level"]))).filter(func(j): return not j in p["jutsu"])
 	if got.is_empty():
 		return false
 	var id = String(got[0])
@@ -914,7 +940,7 @@ static func on_bingo_killed(e: Dictionary) -> void:
 	if pid == "" or not all().has(pid):
 		return
 	all()[pid]["slain_by_player"] = true
-	_die(all()[pid], "Bingo avcısı tarafından öldürüldü")
+	_die(all()[pid], "Bingo avcısı tarafından öldürüldü", true)   # kesin: Akatsuki'nin lideri de ölür (koruma yalnız arka plan olayları için)
 
 
 # ------------------------------------------------------------------ sahaya çıkış (köy takımı, düello, karşılaşma)
@@ -990,10 +1016,10 @@ static func after_spawn(e: Node, p: Dictionary) -> void:
 
 
 ## Köy takımı için gerçek insanlar: jōnin hoca + 3 genin / chūnin üçlüsü (yoksa boş: eski üretim)
-static func team_people(vid: String, chunin: bool, used: Dictionary) -> Array:
+static func team_people(vid: String, chunin: bool, used: Dictionary, olay := false) -> Array:
 	if not data().get("init", false):
 		return []
-	var pool = all().values().filter(func(p): return String(p["village"]) == vid and alive(p) and not is_rogue(p) and not p.get("missing", false) and not used.has(String(p["id"])))
+	var pool = all().values().filter(func(p): return String(p["village"]) == vid and alive(p) and not is_rogue(p) and not p.get("missing", false) and not p.has("jailed") and not LazyFx.g("Kidnap").elinde("w", String(p["id"])) and (not olay or uygun(p)) and not used.has(String(p["id"])))
 	var out = []
 	var need = [1, 1, 1] if chunin else [2, 0, 0, 0]
 	for rk in need:
@@ -1031,7 +1057,7 @@ static func fill_enemy(a: Dictionary) -> void:
 	var cands = []
 	for id in all():
 		var p: Dictionary = all()[id]
-		if not alive(p) or p.get("missing", false) or is_rogue(p) != rogue or absf(int(p["level"]) - lv) > tol:
+		if not alive(p) or p.get("missing", false) or LazyFx.g("Kidnap").elinde("w", String(id)) or is_rogue(p) != rogue or absf(int(p["level"]) - lv) > tol:
 			continue
 		if not rogue and String(p["village"]) != vid:
 			continue

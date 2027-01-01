@@ -276,6 +276,66 @@ static func on_hit(a, info: Dictionary, dmg: float) -> void:
 	hurt(a, part, kind, info)
 
 
+const TAZE := 90.0   # sn: kopan yer açık yara; sonra sargılanır
+## Açık yara / kopan parça görünüşü: Ayarlar > Kan açıkken ve yalnız yetişkinde (16 yaş altında eski sargılı görünüş)
+static func _gore(a) -> bool:
+	if not bool(Game.settings.get("blood", true)) or not bool(Game.settings.get("gore", true)):
+		return false
+	var yas: int = int(Game.profile.get("age", 18)) if a is Player else 18
+	if not a is Player:
+		if a.get("arch") is Dictionary:
+			yas = int((a.arch as Dictionary).get("age", 18))
+		if a.has_meta("world_person"):
+			yas = int((WorldPeople.get_p(String(a.get_meta("world_person"))) as Dictionary).get("age", yas))
+	return yas >= 16
+
+
+static func _taze(a, k: String) -> bool:
+	return Aging.clock() < float((data(a).get(k, {}) as Dictionary).get("c", 0.0)) and _gore(a)
+
+
+static func _kopar(a, part: String, dir: Vector3) -> void:
+	var m = a.model
+	var arm := part.begins_with("arm")
+	var r := (0.043 * float(m.overlay.b_arm) if arm else 0.062 * float(m.overlay.b_leg))
+	var K = FX.kan()
+	var c: Camera3D = a.get_viewport().get_camera_3d()
+	if c == null or c.global_position.distance_to(a.global_position) > 45.0:
+		return   # görülmeyecek kadar uzak
+	K.kopar(m, LOWER[part], TIP[part], r, dir if dir.length() > 0.1 else a.global_basis.x)
+	var ko := [a]
+	K.fiskir(a, func() -> Array:
+		if not is_instance_valid(ko[0]):
+			return []
+		var u := _bone_world(ko[0], UPPER[part])
+		var l := _bone_world(ko[0], LOWER[part])
+		return [l, l - u])
+
+
+## Ölümcül kesik: bıçakla öldüren ağır darbe bazen uzvu da götürür (yalnız dünyadaki yetişkin düşman; dostça dövüş, canavar ve kopya hariç)
+static func olum(a, info: Dictionary) -> void:
+	var atk = info.get("attacker")
+	if not a is Enemy or a is Boss or not is_instance_valid(atk) or not atk is Node3D or not info.get("melee", false) or a.has_meta("limb_evt") or not _gore(a):
+		return
+	for q in ["spar", "duel_rival", "dummy", "friendly_bout", "jin_full", "clone", "teammate"]:
+		if a.has_meta(q) or atk.has_meta(q):
+			return
+	if String(a.get_meta("faction", "")) == "beast" or a.is_in_group("tailed_beasts") or float(a.get("size") if a.get("size") != null else 1.0) >= 2.0:
+		return
+	var st_ := String(LazyFx.g("Gear").weapon_of(atk).get("style", "fist"))
+	if atk is Player and not bool(Game.profile.get("weapon_drawn", false)) or not st_ in CUT or randf() > (0.22 if String(info.get("kind", "")) == "heavy" else 0.08):
+		return
+	var k: String = ["arm_l", "arm_r", "leg_l", "leg_r"].pick_random()
+	if st(a, k) != "" or a.get("model") == null:
+		return
+	a.set_meta("limb_evt", true)
+	if not a.has_meta("limbs"):
+		a.set_meta("limbs", {})
+	_kopar(a, k, info.get("dir", Vector3.ZERO))
+	data(a)[k] = {"s": "lost", "t": 0.0, "c": Aging.clock() + 600.0}
+	apply(a)
+
+
 static func _pick_part(a, kind: String) -> String:
 	var pool = []
 	var armed = String(LazyFx.g("Gear").weapon_of(a).get("style", "fist")) != "fist"
@@ -307,7 +367,11 @@ static func hurt(a, part: String, kind: String, info = {}) -> void:
 	var dir: Vector3 = info.get("dir", Vector3.ZERO)
 	if kind == "lost" and a.get("model") != null:
 		var tip = _bone_world(a, LOWER[part])
-		FX.blood(tip if tip != Vector3.ZERO else pos + Vector3.UP * 1.1, dir, 0.45)
+		if _gore(a) and tip != Vector3.ZERO:
+			_kopar(a, part, dir)
+			d[part]["c"] = Aging.clock() + TAZE
+		else:
+			FX.blood(tip if tip != Vector3.ZERO else pos + Vector3.UP * 1.1, dir, 0.45)
 	if a.get("model") != null and a.model.has_method("react"):
 		a.model.react(dir, 1.0, true, 0.0, 1.0)
 	Sfx.play("hurt", pos, randf_range(0.8, 0.9))
@@ -394,7 +458,7 @@ static func apply(a) -> void:
 	var d: Dictionary = data(a)
 	var sig = ""
 	for k in PARTS:
-		sig += st(a, k) + ","
+		sig += st(a, k) + ("t" if _taze(a, k) else "") + ","
 	if String(m.get_meta("limb_sig", "")) == sig:
 		return
 	m.set_meta("limb_sig", sig)
@@ -433,6 +497,13 @@ static func apply(a) -> void:
 			"lost":
 				m.overlay.hide[LOWER[k]] = true
 				hidden.append(LOWER[k])
+				if _taze(a, k):   # açık yara: et ve kemik
+					var kes: MeshInstance3D = KanFx.kesit(r0 * 1.02)
+					var mk: MeshInstance3D = m._mesh_on(UPPER[k], kes.mesh, Transform3D(bas.scaled(Vector3.ONE * r0 * 1.02), j - ax * 0.004))
+					mk.material_override = kes.material_override
+					kes.free()
+					nodes.append(mk.get_parent().get_parent())
+					continue
 				# kütük: dirsek / diz ucunda sargı (kat kat bant) + kapanan yuvarlak uç
 				for i in 3:
 					mb.add("cyl", j + ax * (-0.035 + i * 0.022), Vector3(r0 * 2.25 - i * 0.004, 0.026, r0 * 2.25 - i * 0.004), wrap.darkened(0.04 * i), rt, 12)

@@ -414,6 +414,12 @@ func face_dir() -> Vector3:
 	return Vector3(-sin(facing), 0, -cos(facing))
 
 
+var _dev_ez_ms := 0
+func _dev_zipla() -> float:
+	var b: float = Combat.dev_boy(self)
+	return clampf(sqrt(b / 8.0), 1.0, 3.0) if b > 0.0 else 1.0
+
+
 func _jump() -> void:
 	if input_locked > 0.0:
 		return
@@ -430,7 +436,7 @@ func _jump() -> void:
 		model.play("jump", 0.05, 1.4, true)
 		return
 	if grounded or swimming:
-		velocity.y = JUMP * Cheats.jump_mul() * (LazyFx.g("Limbs").jump_mul(self) if Game.profile.has("limbs") else 1.0)
+		velocity.y = JUMP * _dev_zipla() * Cheats.jump_mul() * (LazyFx.g("Limbs").jump_mul(self) if Game.profile.has("limbs") else 1.0)
 		grounded = false
 		swimming = false
 		jumps = 1
@@ -441,7 +447,7 @@ func _jump() -> void:
 	elif jumps < 2 + int(LazyFx.g("Stats").skill(Game.profile, "jumps")):
 		if _try_evade():
 			return
-		velocity.y = JUMP * 0.92 * Cheats.jump_mul()
+		velocity.y = JUMP * 0.92 * _dev_zipla() * Cheats.jump_mul()
 		jumps = 2
 		var d = wish_dir()
 		if d.length() > 0.1:
@@ -662,6 +668,7 @@ func _show_leap_ui(on: bool) -> void:
 		l.size = Vector2(180, 18)
 		leap_ui.add_child(l)
 		leap_arc = MeshInstance3D.new()
+		leap_arc.set_meta("ui_mark", true)
 		leap_arc.mesh = ImmediateMesh.new()
 		var m = StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -921,6 +928,9 @@ func _ground_air_move(dt: float) -> void:
 			target = wish * WALK * minf(1.0, status_speed())
 		if lay_low:
 			target = wish * LazyFx.g("Awareness").low_speed() * minf(1.0, status_speed())   # gizlilik ustalığıyla hızlanır   # Caps Lock: hız statı / buff yürüyüşü hızlandırmaz (yüksek hızda yürüyüş koşuya dönüyordu); yavaşlatma etkiler
+		var dev: float = Combat.dev_boy(self)
+		if dev > 0.0:
+			target *= Combat.dev_adim(dev)   # dev gövde dev adım atar
 		if swimming:
 			target *= 0.35
 		if limp:
@@ -946,6 +956,11 @@ func _ground_air_move(dt: float) -> void:
 	move_and_slide()
 	if cam_giant and wish.length() > 0.1 and combat != null and combat.modes != null and combat.modes.cloak != null and combat.modes.cloak.level == 6:
 		combat.modes.cloak.ez(pre_pos, _bas_v, dt)
+	elif cam_giant and _bas_v.length() > 1.0 and Time.get_ticks_msec() > _dev_ez_ms:   # Susanoo da yolundaki ağacı, evi ezer
+		_dev_ez_ms = Time.get_ticks_msec() + 180
+		var sb: float = Combat.dev_boy(self)
+		if sb > 0.0:
+			TailedBeasts.ez(self, global_position + _bas_v.normalized() * (sb * 0.15 + _bas_v.length() * 0.3), sb)
 	if was_grounded and is_on_wall() and wish.length() > 0.1 and not swimming and not cam_giant:
 		_bas_y += Fighter.basamak_cik(self, _bas_v, dt)
 	# bir dövüşçünün (düşman/klon/çağrı) kapsülünün üstüne basıp havada asılı kalmasın: kenara kayıp düş
@@ -975,7 +990,7 @@ func _ground_air_move(dt: float) -> void:
 		return
 	# arazi + su yüzeyi
 	var p = global_position
-	var terr = Game.terrain_height(p.x, p.z)
+	var terr = Game.yer_alti(p)
 	var wl = Game.water_level(p.x, p.z, terr)   # deniz 0, gölet/kanal/vadi kendi yüzeyi
 	on_water = wl > terr + 0.1
 	var ground = terr
@@ -1164,7 +1179,7 @@ func _fly_move(dt: float) -> void:
 	if not velocity.is_finite():   # geçersiz hız fiziği kilitliyordu
 		_konum_denet()
 	move_and_slide()
-	var g = Game.ground_height(global_position.x, global_position.z)
+	var g = Game.yer_alti_su(global_position)
 	if fly_cfg.get("hug", false):   # kar kayağı: zemine yapışır
 		global_position.y = g + 0.25
 	var taban = float(fly_cfg.get("min_h", 0.25))   # binekli uçuş (C2 ejderi): binek gövdesi yere girmesin
@@ -1245,7 +1260,7 @@ func _steep_block(pre: Vector3) -> Vector3:
 	var horiz = Vector2(p.x - pre.x, p.z - pre.z).length()
 	if horiz < 0.0005:
 		return Vector3.ZERO
-	var terr = Game.terrain_height(p.x, p.z)
+	var terr = Game.yer_alti(p)
 	if terr < 0.0:
 		return Vector3.ZERO
 	var base_y = minf(pre.y, p.y)
@@ -1305,7 +1320,7 @@ func _terrain_wall_move(dt: float) -> void:
 	var s = -3.0
 	while s <= 3.0:
 		var q = Vector3(p.x, 0, p.z) - n * s
-		if Game.terrain_height(q.x, q.z) >= p.y:
+		if Game.yer_alti(Vector3(q.x, p.y, q.z)) >= p.y:
 			s_hit = s
 			found = true
 			break
@@ -1332,7 +1347,7 @@ func _terrain_wall_move(dt: float) -> void:
 	var hn = Vector3(tn.x, 0, tn.z)
 	if hn.length() > 0.2:
 		wall_n = wall_n.lerp(hn.normalized(), minf(1.0, dt * 6.0)).normalized()
-	var below = Game.terrain_height(p.x + n.x * 1.2, p.z + n.z * 1.2)
+	var below = Game.yer_alti(Vector3(p.x + n.x * 1.2, p.y, p.z + n.z * 1.2))
 	if up_amt < -0.2 and p.y <= below + 0.1:
 		p.y = below
 		global_position = p
@@ -1492,7 +1507,7 @@ func _wall_move(dt: float) -> void:
 	hn.y = 0
 	if hn.length() > 0.5:
 		wall_n = hn.normalized()  # köşeleri dön
-	if global_position.y <= Game.terrain_height(global_position.x, global_position.z) + 0.05 and up_amt < -0.2:
+	if global_position.y <= Game.yer_alti(global_position) + 0.05 and up_amt < -0.2:
 		_leave_wall()
 		grounded = true
 		return
@@ -1828,7 +1843,7 @@ func _animate(sp: float, sprint: bool) -> void:
 		model.play(run_anim, 0.15, clampf(sp / 2.4, 0.7, 1.3) if run_anim == "walk" else clampf(sp / (16.0 if sprint else 10.0), 0.7, 1.6))
 		# dört ayak canavar duruşunda Shift = dörtnala (dik ninja koşusu değil)
 		model.yer_hiz = sp
-		ov.set_pose("ninja_run", 1.0 if sprint and not (model.fight_on and (model.fstyle.contains("o1") or model.fstyle.contains("o2")) and not model.drawn) else 0.0)
+		ov.set_pose("ninja_run", 1.0 if sprint and not (model.fight_on and model.fstyle.contains("o2") and not (model.drawn and not model._stowed and not model.weapons.is_empty())) else 0.0)
 		model.set_meta("quad_sprint", sprint)
 	else:
 		model.play("idle", 0.2)

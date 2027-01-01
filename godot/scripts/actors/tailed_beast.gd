@@ -66,6 +66,7 @@ func _build_body() -> void:
 	# dev gövde: kapsül yerine model + tırmanılabilir parça çarpıştırıcıları
 	rig = LazyFx.g("BeastModels").build(id, height)
 	add_child(rig)
+	rig.govde_hazirla()
 
 
 func _ready() -> void:
@@ -100,7 +101,7 @@ func take_hit(inf: Dictionary) -> void:
 	hp = maxf(max_hp * SUBDUE, hp - dmg)
 	if not aggro:
 		_start_fight()
-	Combat.damage_number(global_position + Vector3.UP * height * 0.6, dmg, Color(1, 0.7, 0.3))
+	Combat.damage_number(inf["pt"] if inf.get("pt") is Vector3 else global_position + Vector3.UP * height * 0.6, dmg, Color(1, 0.7, 0.3))   # değdiği yerde
 	Hud.boss_bar(self)
 	var sub_at: float = SUBDUE if jin_host != null else load("res://scripts/combat/fx/shodai_kubikazari_fx.gd").subdue_at(SUBDUE)   # İlk Hokage kolyesi
 	if hp <= max_hp * sub_at + 0.01 and not subdued:
@@ -115,8 +116,43 @@ func is_dead() -> bool:
 
 
 ## İsabet testi: gövde kapsülü + tırmanma kutuları + zayıf noktalar (başa/sırta çıkıp vurmak da sayılır)
+## Kilit nişanı: baş
+func kilit_noktasi() -> Vector3:
+	return rig.head.global_position if rig != null and is_instance_valid(rig.head) else global_position + Vector3.UP * height * 0.6
+
+
+## Dev savuruşun dilimine giren en yakın gövde noktası (yoksa Vector3.INF)
+func dilim_test(o: Vector3, dir: Vector3, reach: float, cmin: float, yuk: float) -> Vector3:
+	var g: PackedVector3Array = rig.govde()
+	var pay: float = rig.govde_pay()
+	var en := Vector3.INF
+	var ed := 1e18
+	var hedef := o + dir * reach * 0.7 + Vector3.UP * yuk * 0.5
+	for q in g:
+		var dx := q.x - o.x
+		var dz := q.z - o.z
+		var d2 := dx * dx + dz * dz
+		if d2 > (reach + pay) * (reach + pay) or q.y > o.y + yuk + pay or q.y < o.y - maxf(3.0, reach * 0.4) - pay:
+			continue
+		if d2 > pow(reach * 0.15 + pay, 2.0) and dir != Vector3.ZERO and (dx * dir.x + dz * dir.z) < cmin * sqrt(d2):
+			continue
+		var u := q.distance_squared_to(hedef)
+		if u < ed:
+			ed = u
+			en = q
+	return en
+
+
 func hit_test(point: Vector3, extra: float) -> bool:
 	var base = global_position
+	if point.distance_squared_to(base) > pow(height * 6.0 + extra, 2.0):
+		return false
+	var g: PackedVector3Array = rig.govde()
+	if not g.is_empty():
+		var l2 := pow(extra + rig.govde_pay(), 2.0)
+		for q in g:
+			if q.distance_squared_to(point) <= l2:
+				return true
 	var r = height * 0.2
 	var y = clampf(point.y, base.y + r, base.y + height * 0.6)
 	if point.distance_to(Vector3(base.x, y, base.z)) <= r + extra:
@@ -495,7 +531,7 @@ func _walk_to(p: Vector3, dt: float, mul: float) -> void:
 	if d.length() < 3.0:
 		rig.move_speed = move_toward(rig.move_speed, 0.0, dt * 2.0)
 		return
-	var spd = clampf(height * 0.09, 4.0, 14.0) * mul
+	var spd = clampf(height * 0.2, 6.0, 18.0)   # dev adım * mul
 	global_position += d.normalized() * spd * dt
 	global_position.y = Game.ayak_yeri(global_position)
 	_ez_t -= dt

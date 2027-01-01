@@ -366,6 +366,9 @@ func _place(kind: String, here: String, maxd := -1.0):
 					continue
 				var w = Game.from_map(q)
 				var sc = 0.0
+				if kind == "water":   # gerçek su kıyısı (eskiden nemli toprağa bakılıyordu: iskele kuru yere kuruluyordu)
+					var ky := _shore(here)
+					return ky if not ky.is_empty() else null
 				match kind:
 					"water":
 						var wt = Game.wet_at(w.x, w.z)
@@ -834,22 +837,25 @@ func _shore(here: String) -> Array:
 		var r0 = float(v["r"])
 		var rr = r0 * 1.03
 		# nehirler ince: halkaları ~35 m yay adımıyla tara, yakından uzağa
-		while rr < r0 * 2.1 and found.size() < 8:
-			var n = int(TAU * rr / 35.0)
+		while rr < maxf(r0 * 2.1, r0 + 1400.0) and found.size() < 8:
+			if rr > r0 * 2.1 and not found.is_empty():
+				break   # yakında varsa uzağa gidilmez
+			var n = int(TAU * rr / 22.0)
 			var a0 = randf() * TAU
 			for k in n:
 				var a = a0 + TAU * k / float(n)
 				var dv = Vector3(cos(a), 0, sin(a))
 				var p = c + dv * rr
-				if Game.terrain_height(p.x, p.z) > -0.9:
+				var su := _su(p.x, p.z)
+				if Game.terrain_height(p.x, p.z) > su - 0.5:
 					continue
 				# sudan köye doğru yürü: ilk kuru nokta kıyıdır
-				for b in range(1, 24):
-					var q = p - dv * b * 1.5
+				for b in range(1, 48):
+					var q = p - dv * b * 0.75
 					var h = Game.terrain_height(q.x, q.z)
-					if h < 0.3:
+					if h < su + 0.2 or _su(q.x, q.z) > h:
 						continue
-					if h < 1.6 and Game.road_at(q.x, q.z) <= 0.0 and not Game.in_village_wall(q.x, q.z) and Game.terrain_height(q.x + dv.x * 8.0, q.z + dv.z * 8.0) < -0.5:
+					if h < su + 1.6 and Game.road_at(q.x, q.z) <= 0.0 and not Game.in_village_wall(q.x, q.z) and iskele_yonu(q)[1] >= 3:
 						var mp = Game.to_map(q)
 						if found.all(func(f): return Vector2(f[0], f[1]).distance_to(mp) > 120.0):
 							found.append([mp.x, mp.y])
@@ -860,6 +866,29 @@ func _shore(here: String) -> Array:
 		_shores[here] = found
 	var lst: Array = _shores[here]
 	return lst.pick_random() if not lst.is_empty() else []
+
+
+## Su yüzeyi: deniz 0, göl / dere haritadan (yüklü olmasa da)
+func _su(x: float, z: float) -> float:
+	return maxf(load("res://scripts/world/parsel.gd").su_y(x, z), 0.0)
+
+
+## İskelenin bakacağı yön: [yön, önündeki 3 / 5 / 7 / 9 m'de kaç nokta gerçekten su]
+func iskele_yonu(c: Vector3) -> Array:
+	var iyi := Vector3.FORWARD
+	var en := -1.0
+	for k in 16:
+		var d := Vector3(cos(TAU * k / 16.0), 0, sin(TAU * k / 16.0))
+		var say := 0.0
+		for m in [3.0, 5.0, 7.0, 9.0]:
+			var q: Vector3 = c + d * m
+			var der := _su(q.x, q.z) - Game.terrain_height(q.x, q.z)
+			if der > 0.15:
+				say += 1.0 + minf(der, 2.0) * 0.05
+		if say > en:
+			en = say
+			iyi = d
+	return [iyi, int(en)]
 
 
 ## Köyün yakınında gerçek dere üstünde görev köprüsünün yeri (tests/uret_kopru_yer.gd bir kez ölçüp yazar; arazi değişince yeniden).
@@ -875,6 +904,16 @@ func kopru_yeri(vid: String) -> Array:
 ## İş adımının kendi yeri yoksa (aile / klan hikâyeleri) kurar: köprü onarımı gerçek derede köprü, balık iskelesi, yapı arsası.
 ## Yersiz adımda [F] noktası hiç çıkmıyor, görev kilitleniyordu; o adımda kalmış eski kayıt da yüklenince düzelir (2026-12-31)
 func _is_yeri_tamamla(m: Dictionary) -> void:
+	for s in m["steps"]:   # eski kayıt: kuru yere kurulmuş iskele gerçek kıyıya taşınır (çevresindeki adımlarla)
+		if String(s.get("site", "")) != "fish_dock" or not s.get("at") is Array or iskele_yonu(_w(s["at"]))[1] >= 2:
+			continue
+		var ky := _shore(String(m.get("village", Progress.home())))
+		if ky.is_empty():
+			break
+		var e0 := Vector2(s["at"][0], s["at"][1])
+		for t in m["steps"]:
+			if t.get("at") is Array and Vector2(t["at"][0], t["at"][1]).distance_to(e0) < 40.0:
+				t["at"] = [float(t["at"][0]) + float(ky[0]) - e0.x, float(t["at"][1]) + float(ky[1]) - e0.y]
 	for i in m["steps"].size():
 		var s: Dictionary = m["steps"][i]
 		var w := String(s.get("work", ""))
@@ -3755,7 +3794,7 @@ func _apply_track() -> void:
 
 
 func _process_steps(dt: float) -> void:
-	if Game.profile.is_empty():
+	if Game.profile.is_empty() or Game.player == null:   # ana menüde avlar / haberler ilerlemez
 		has_marker = false
 		return
 	_bingo_tick(dt)
@@ -4754,7 +4793,7 @@ func _bingo_tick(dt: float) -> void:
 				var dl = Vector2(pp.x, pp.z).distance_to(Vector2(bl.global_position.x, bl.global_position.z))
 				if dl < 450.0 or (bl.target == Game.player and String(bl.state) != "idle" and dl < 900.0):
 					d = 0.0
-		if sp == null and d < 220.0:
+		if sp == null and d < 220.0 and not LazyFx.g("Kidnap").elinde("w", String(e.get("person_id", ""))):   # rehinen saklandığı yerde yeniden doğmaz
 			_bb_spawn(e, hp)
 		elif sp != null and d > 450.0:
 			for n in sp:
@@ -5001,7 +5040,7 @@ func _bingo_died_elsewhere(e: Dictionary, boss: Node) -> void:
 	Hud.msg("«%s» %s başkasının elinde öldü; ödül sana yazılmadı." % [e["alias"], e["name"]], Color(0.85, 0.8, 0.7), 5.0)
 	var pid := String(e.get("person_id", ""))
 	if pid != "" and WorldPeople.all().has(pid) and WorldPeople.alive(WorldPeople.all()[pid]):
-		WorldPeople._die(WorldPeople.all()[pid], "Başka bir ninjanın elinde öldü")   # slain_by_player yok: ailesi oyuncudan öç peşine düşmez
+		WorldPeople._die(WorldPeople.all()[pid], "Başka bir ninjanın elinde öldü", true)   # slain_by_player yok: ailesi oyuncudan öç peşine düşmez
 	LazyFx.g("KinDrama").on_bingo_killed(e, false)   # yakınının katili öldü (senin elinle değil)
 	if e.has("mist_sword"):   # kılıç Kirigakure'ye döner, yeni sahibiyle (avcı ninjaların yakaladığı kaçak gibi)
 		var ss: Dictionary = LazyFx.g("Swordsmen").state()

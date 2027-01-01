@@ -107,6 +107,11 @@ func impact(pos: Vector3, radius: float, info: Dictionary, normal := Vector3.ZER
 	_hit_trees(pos, radius, fire, wind, force, dmg)
 	TB.vur(self, pos, radius, fire, wind, force, dmg)   # haritanın ağaçları: devrilir ve yanar (kullanıcı 2026-12-23)
 	_atk = info.get("attacker")
+	if info.get("kucuk", false) and not fire:   # C rütbe ve altı teknik: geniş esmesi binaya güç sayılmaz, yalnız kendi hasarı; yıkarsa da tam önündekini
+		force = minf(force, dmg * (1.0 if heavy else 0.4))   # 2027-01-01 oyuncu: Güç 30 genin'in Toppa'sı çevredeki bütün evleri yıkıyordu
+		radius = minf(radius, 2.5)
+		if force < 46.0:
+			force = clampf(force, 20.0, 45.0)   # sarsar: toz, kiremit
 	_hit_houses(pos, radius, fire, force, dmg)
 	_atk = null
 	if fire and normal != Vector3.ZERO and absf(normal.y) < 0.6:

@@ -350,6 +350,88 @@ func _weak(parent: Node3D, pos: Vector3) -> void:
 	weak_points.append(n)
 
 
+## VURUŞ ALANI = GÖRÜNEN GÖVDE (2027-01-01 oyuncu: "teknik modele değiyor ama saymıyor"): modelin köşelerinden seyreltilmiş noktalar
+## kemiğine bağlı saklanır, sorulunca o anki duruşa taşınır (baş, kuyruk, kol hepsi). Seyreltme tür başına bir kez yapılır.
+static var _govde_kayit := {}
+var _gv := PackedVector3Array()
+var _gv_kare := -1
+func govde_hazirla() -> void:
+	if bl_sk == null or _govde_kayit.has(id):
+		return
+	var hucre := 0.0
+	var ham := []
+	var alt := 1e9
+	var ust := -1e9
+	for mi in bl_sk.get_parent().find_children("*", "MeshInstance3D", true, false):
+		if mi.skin == null or mi.mesh == null:
+			continue
+		var kem := PackedInt32Array()
+		for i in mi.skin.get_bind_count():
+			var b: int = mi.skin.get_bind_bone(i)
+			kem.append(b if b >= 0 else bl_sk.find_bone(mi.skin.get_bind_name(i)))
+		for s in mi.mesh.get_surface_count():
+			var a: Array = mi.mesh.surface_get_arrays(s)
+			if a[Mesh.ARRAY_BONES] == null:
+				continue
+			var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var B = a[Mesh.ARRAY_BONES]
+			var W = a[Mesh.ARRAY_WEIGHTS]
+			var k: int = B.size() / maxi(1, V.size())
+			for v in range(0, V.size(), maxi(1, V.size() / 9000)):
+				var en := 0
+				for j in k:
+					if W[v * k + j] > W[v * k + en]:
+						en = j
+				var bi: int = B[v * k + en]
+				if bi >= kem.size() or kem[bi] < 0:
+					continue
+				var q: Vector3 = mi.skin.get_bind_pose(bi) * V[v]
+				var d: Vector3 = bl_sk.get_bone_global_rest(kem[bi]) * q
+				alt = minf(alt, d.y)
+				ust = maxf(ust, d.y)
+				ham.append([kem[bi], q, d])
+	hucre = maxf(0.01, (ust - alt) * 0.032)
+	var gor := {}
+	var ks := PackedInt32Array()
+	var ps := PackedVector3Array()
+	for e in ham:
+		var h := Vector3i((e[2] as Vector3) / hucre)
+		if not gor.has(h):
+			gor[h] = true
+			ks.append(e[0])
+			ps.append(e[1])
+	_govde_kayit[id] = [ks, ps, hucre]
+
+
+## O anki gövde noktaları (dünya); boşsa bu canavarın modeli eski, kutular kullanılır
+func govde() -> PackedVector3Array:
+	if bl_sk == null or not is_inside_tree():
+		return PackedVector3Array()
+	var f := Engine.get_physics_frames()
+	if f == _gv_kare:
+		return _gv
+	_gv_kare = f
+	govde_hazirla()
+	var e: Array = _govde_kayit[id]
+	var kemik := {}
+	var ks: PackedInt32Array = e[0]
+	var ps: PackedVector3Array = e[1]
+	var g := bl_sk.global_transform
+	_gv = PackedVector3Array()
+	_gv.resize(ps.size())
+	for i in ps.size():
+		var b := ks[i]
+		if not kemik.has(b):
+			kemik[b] = g * bl_sk.get_bone_global_pose(b)
+		_gv[i] = (kemik[b] as Transform3D) * ps[i]
+	return _gv
+
+
+## Noktalar arası açıklığın dünya karşılığı
+func govde_pay() -> float:
+	return float(_govde_kayit[id][2]) * bl_sk.global_transform.basis.get_scale().y * 0.75 if _govde_kayit.has(id) else 1.0
+
+
 ## Mühür noktalarını göster/gizle (canavar sersemleyince belirginleşir)
 func show_weak(on: bool) -> void:
 	for w in weak_points:

@@ -25,7 +25,8 @@ const AKATSUKI := [
 ]
 
 ## Kaçak rütbeleri: şöhret (infamy) eşiği, ad, alınabilecek en yüksek iş rütbesi
-const ROGUE_RANKS := [[0, "Nukenin", "C"], [300, "Yōhei", "B"], [900, "Tehaisha", "A"], [2000, "Yami no Tehaisha", "S"], [4000, "Densetsu no Nukenin", "S"]]   # 抜け忍, 傭兵 (paralı asker), 手配者 (aranan), 闇の手配者, 伝説の抜け忍
+## [şöhret, ad, harf, en az Güç]: 2027-01-01 oyuncu Güç 30'da birkaç işle A oluyordu; S en az Güç 150 (rütbe kuralıyla aynı)
+const ROGUE_RANKS := [[0, "Nukenin", "C", 0], [500, "Yōhei", "B", 35], [2000, "Tehaisha", "A", 80], [5000, "Yami no Tehaisha", "S", 150], [10000, "Densetsu no Nukenin", "S", 200]]   # 抜け忍, 傭兵 (paralı asker), 手配者 (aranan), 闇の手配者, 伝説の抜け忍
 ## Kaçak bu büyük gizli köylerde düşmandır (muhafızlar saldırır); küçük kasabalarda saklanabilir
 const ROGUE_BANNED := ["konoha", "suna", "kiri", "kumo", "iwa", "ame"]
 
@@ -548,9 +549,16 @@ func add_infamy(n: int) -> void:
 func rogue_rank() -> int:
 	var r = 0
 	for i in ROGUE_RANKS.size():
-		if infamy() >= int(ROGUE_RANKS[i][0]):
+		# Kage deviren / köy yıkan herkesin gözünde S'dir: onda Güç şartı aranmaz
+		if infamy() >= int(ROGUE_RANKS[i][0]) and (int(p().get("level", 1)) >= int(ROGUE_RANKS[i][3]) or i <= 3 and flags().get("kage_deviren", false)):
 			r = i
 	return r
+
+
+## Sonraki kaçak rütbesinin şartı (simsar ve örgüt daveti söyler)
+func rogue_next_text() -> String:
+	var r := rogue_rank()
+	return ("  •  Sonraki rütbe: %d şöhret, Güç %d" % [int(ROGUE_RANKS[r + 1][0]), int(ROGUE_RANKS[r + 1][3])]) if r + 1 < ROGUE_RANKS.size() else ""
 
 
 ## Oyuncunun görünen rütbesi: kaçakta köy rütbesi yok (Discord 2026-12-18: karakter penceresinde jōnin yazıyordu)
@@ -755,7 +763,7 @@ func rogue_shop(kind: String) -> void:
 
 func broker_dialog() -> void:
 	var r = rogue_rank()
-	var nxt = ("  •  Sonraki rütbe: %d şöhret" % int(ROGUE_RANKS[r + 1][0])) if r + 1 < ROGUE_RANKS.size() else ""
+	var nxt = rogue_next_text()
 	var opts = []
 	if Missions.active().is_empty():
 		opts.append({"label": "İş panosuna bak", "tip": "Yeraltının işleri duvardaki panoda asılı: soygun, kaçak mal, tutsak kurtarma, suikast...", "cb": func():
@@ -842,7 +850,7 @@ func _kinjutsu_dialog() -> void:
 			continue
 		if jid in BROKER_NO:
 			continue   # kanonda parşömenden öğrenilemez (Rinnegan, Orochimaru'nun mührü/ritüeli, Naruto'nun Rasenshuriken'i)
-		var lv = int(j.get("level", 10))
+		var lv: int = LazyFx.g("Mastery").guc(j)
 		if lv > int(pr["level"]) + r * 2:
 			continue
 		var price = 600 + lv * 60
@@ -864,9 +872,9 @@ func _kinjutsu_quest(jid: String) -> Dictionary:
 	var j: Dictionary = Data.jutsu.get(jid, {})
 	var h: Array = flags().get("hideout", [0, 0])
 	var at = Missions._near_spot(h, 1400.0, 2600.0)
-	var lv = maxi(int(p()["level"]), int(j.get("level", 10)) + 4)
+	var lv = maxi(int(p()["level"]), LazyFx.g("Mastery").guc(j) + 4)
 	var nm = String(j.get("name", jid))
-	return {"title": "Yasak Parşömen: %s" % nm, "rank": "S" if int(j.get("level", 10)) >= 25 else "A", "village": "kacak", "giver": "Yeraltı Simsarı",
+	return {"title": "Yasak Parşömen: %s" % nm, "rank": "S" if LazyFx.g("Mastery").guc(j) >= 150 else "A", "village": "kacak", "giver": "Yeraltı Simsarı",
 		"hook": "Orgs.kinjutsu_found", "jid": jid,
 		"brief": "%s tekniğinin mühürlü parşömeni eski bir harabede saklı. Onu yıllardır bekleyen kaçaklar var." % nm,
 		"steps": [{"kind": "kill", "at": at, "enemy": "rogue", "n": 4, "camp": true, "night": true,
@@ -1166,7 +1174,7 @@ func _village_arch(vid: String, i: int, outfit := "chunin") -> Dictionary:
 ## Kaçağı yalnız gerçek dostları korur (Arkadaş ve üstü, yakınlık 30+). Eskiden bir kez konuşulan (tanıdık) her köy ninjası
 ## "dost" sayılıp alarmda saldırmıyor, [F] ile tanışma konuşması açılıyordu (2026-11-27, kullanıcı: "adamlar yanımdan geçip gidiyor")
 static func _spared(v: Node) -> bool:
-	if v.has_meta("no_hunt"):
+	if v.has_meta("no_hunt") or v.has_meta("captive"):   # bağlı rehine de saldıramaz
 		return true   # sahnesi olan nöbetçi / mahkûm (Hōzuki avlusu): kaçağı görünce av ninjasına dönüşmez, kendi akışı var
 	var id = String(v.get_meta("friend_id", ""))
 	if id == "":
@@ -1202,6 +1210,8 @@ func rogue_confront(v: Node) -> bool:
 
 ## Bu kişi kaçağa saldıran bir köy ninjası mı (dostların ve Kefaret'te kendi köyün hariç)
 func _hunter(v: Node) -> bool:
+	if Buffs.has("henge"):
+		return false   # kılık değiştirmişsin: seni tanıyan yok
 	if not (is_rogue() or blood_on()) or Game.player == null or not is_instance_valid(v) or not (v is Villager or v is ClanResident):
 		return false
 	if _spared(v) or not LazyFx.g("Friends").is_ninja(v):
@@ -1374,6 +1384,8 @@ func _raid_clans(vid: String, n: int) -> void:
 
 
 func _on_stage(id: String) -> bool:
+	if LazyFx.g("Kidnap").elinde("w", id):
+		return true   # senin rehinen
 	var w = WorldPeople._active.get(id)
 	var n = w.get_ref() if w is WeakRef else w
 	return n != null and is_instance_valid(n) and not n.is_queued_for_deletion() and not n.get("dead")

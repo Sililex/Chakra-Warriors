@@ -216,7 +216,18 @@ func toggle_lock() -> void:
 	if lock_target:
 		lock_target = null
 		return
-	lock_target = Combat.nearest_enemy(p, 35.0, p.cam_forward(), 0.3, false)
+	var dev: float = Combat.dev_boy(p)
+	lock_target = Combat.nearest_enemy(p, maxf(35.0, dev * 4.0), p.cam_forward(), 0.3, false)
+	if lock_target == null or dev > 0.0:   # kuyruklu canavar: gövdesi dev, uzaktan da kilitlenir
+		var en := 1e9
+		for b in get_tree().get_nodes_in_group("tailed_beasts"):
+			if not is_instance_valid(b) or b == p or not b.has_method("kilit_noktasi") or b.is_dead() or not Combat.hostile(p, b):
+				continue
+			var v: Vector3 = b.kilit_noktasi() - p.global_position
+			var d := v.length()
+			if d < en and d < 60.0 + float(b.height) * 4.0 and Vector3(v.x, 0, v.z).normalized().dot(p.cam_forward()) > 0.3:
+				en = d
+				lock_target = b
 	if lock_target == null:
 		lock_target = Combat.nearest_enemy(p, 20.0, Vector3.ZERO, -1.0, false)
 
@@ -1896,7 +1907,7 @@ func begin_cast(jid: String) -> void:
 		return
 	var tai = LazyFx.g("Stats").is_taijutsu(j)   # taijutsu chakra değil stamina harcar
 	if tai and not Game.has_meta("sandbox"):
-		cost = LazyFx.g("Stats").tai_stamina_cost(j)   # stamina bedeli seviyeyle şişmez (büyüyen şey stamina barı: dayanıklılık/taijutsu ustalığı)
+		cost = LazyFx.g("Stats").tai_stamina_cost(j) * (0.3 if jid == "sekizo" else 1.0)   # Sekizō: bedel yumruk başına. stamina bedeli seviyeyle şişmez (büyüyen şey stamina barı: dayanıklılık/taijutsu ustalığı)
 	if tai and p.stamina < cost:
 		Hud.msg("Nefesin tükendi! Biraz soluklan (stamina)", Color(1, 0.75, 0.35))
 		return
@@ -1935,6 +1946,8 @@ func begin_cast(jid: String) -> void:
 		Combat.chakra_ode(p, cost)
 	LazyFx.g("ClanMech").pay(jid, j)
 	cooldowns[jid] = Combat.jutsu_cd(j, p) * Combat.shuri_cd(jid, LazyFx.g("Mastery").get_v(Game.profile, "shurikenjutsu"))
+	if jid == "sekizo":   # her basış bir yumruk: beş adım bitene dek beklemez, bitince kısa soluk
+		cooldowns[jid] = 0.05 if LazyFx.g("KapiV2").sekizo_adim(p) < 4 else float(cooldowns[jid]) * 0.4
 	if jid in Combat.SHURI_J:   # alet atışı tekniği: attıkça shurikenjutsu gelişir (bekleme kısalır)
 		LazyFx.g("Mastery").gain(Game.profile, "shurikenjutsu", 0.12 * (1.0 + int(j.get("tier", 2)) * 0.3))
 	cd_max[jid] = cooldowns[jid]
@@ -2040,6 +2053,8 @@ func _cast_move(dt: float) -> bool:
 	if t >= cast_time and _yog <= 1.0:
 		return false   # mühür bitti: salınım anı durur; yoğururken (tuş basılı) aynı kurallarla yürünür / koşulur
 	var nin: float = LazyFx.g("Mastery").get_v(Game.profile, "ninjutsu")
+	if cast_jutsu == "sekizo":   # yumruklar arasında da hareket sürer (koşarken, havada)
+		nin = CAST_MOVE_AIR
 	if nin < CAST_MOVE_WALK:
 		return false
 	if not p.grounded:

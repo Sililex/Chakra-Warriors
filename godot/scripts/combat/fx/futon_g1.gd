@@ -26,4 +26,4 @@ static func fuuton_daitoppa(J, c: Node3D, t: Node3D) -> void:
 		Dangle.gust(mo + d * 0.4 + d.normalized() * 9.0, d.normalized() * 28.0, 11.0, 0.7))
 	for k in 5:
 		var pos = c.global_position + Vector3.UP * 1.2 + d * (2.0 + k * 2.4)
-		Combat.hit_sphere(c, pos, 1.5 + k * 0.5, {"dmg": 12.0 * m, "element": "fuuton", "knock": 22.0, "launch": 3.0, "kind": "heavy", "dir": d, "hitstop": 0.05})
+		Combat.hit_sphere(c, pos, 1.5 + k * 0.5, {"dmg": 12.0 * m, "kucuk": true, "element": "fuuton", "knock": 22.0, "launch": 3.0, "kind": "heavy", "dir": d, "hitstop": 0.05})

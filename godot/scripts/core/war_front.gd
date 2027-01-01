@@ -8,6 +8,7 @@ extends RefCounted
 ##  · Tarafsızsan iki taraf sana dokunmaz ("war_neutral"; sen vurursan vurduğun taraf döner).
 const SiteFit := preload("res://scripts/world/site_fit.gd")
 const FRONT_R := 520.0      # bu yakınlıkta kamplar + çatışma kurulur
+const SAVAS_R := 300.0      # ninjalar bu yakınlıkta çıkar (uzakta doğanlar yüklenmemiş arazide kalıyor, kamplar boş görünüyordu)
 const DROP_R := 760.0       # bu uzaklıkta kaldırılır
 const OUT := 230.0          # cephe köyünün merkezinden dışarı (m)
 const CAMP_GAP := 46.0      # iki kamp arası yarı mesafe
@@ -77,7 +78,11 @@ static func tick(dt: float) -> void:
 	if not cur.is_empty():
 		_live_tick()
 		return
-	if Missions.quiet() or (Interiors.inst != null and Interiors.inst.inside != ""):
+	if Interiors.inst != null and Interiors.inst.inside != "":
+		return
+	var sakin: bool = Missions.quiet()
+	# elinde görev varken de cepheye kendi ayağınla gidersen savaş orada (sınav / tören / sahne sürerken kurulmaz)
+	if sakin and (Missions.active().is_empty() or int(ChuninExam.stage) != 0 or Exams.cur != "" or Game.has_meta("arena") or Game.has_meta("kamui_space") or Game.has_meta("etkinlik_suruyor") or LazyFx.g("Friends").toren()):
 		return
 	var pp: Vector3 = Game.player.global_position
 	for k in WorldRelations.D()["war"].keys():
@@ -85,7 +90,7 @@ static func tick(dt: float) -> void:
 		if not (ab[0] in WorldRelations.GREAT and ab[1] in WorldRelations.GREAT):
 			continue
 		var c := center_of(String(k))
-		if c != Vector3.INF and (Vector2(c.x - pp.x, c.z - pp.z).length() < FRONT_R or _in_front_land(String(k), pp)):
+		if c != Vector3.INF and (Vector2(c.x - pp.x, c.z - pp.z).length() < (SAVAS_R if sakin else FRONT_R) or (not sakin and _in_front_land(String(k), pp))):
 			_open(String(k), c)
 			return
 
@@ -121,8 +126,6 @@ static func _open(k: String, c: Vector3) -> void:
 		Hud.msg(LazyFx.g("Lang").t("%s topraklarında %s ile %s savaşıyor. Tarafsızsın: araya girmezsen sana dokunmazlar.") % [WorldPeople.vname(fr), WorldPeople.vname(a), WorldPeople.vname(b)], Color(1.0, 0.75, 0.55), 7.0)
 	if Missions.active().is_empty() and Vector2(c.x - Game.player.global_position.x, c.z - Game.player.global_position.z).length() > 120.0:
 		Game.profile["waypoint"] = [c.x, c.y, c.z, LazyFx.g("Lang").t("Cephe kampları")]   # köyden bakınca kamplar görünmüyor: yönü haritada
-	_wave(a, 3)
-	_wave(b, 3)
 
 
 ## Kamp: 3 çadır, sancak direği + köyün renginde bez ve kanjisi, yerde ateş çukuru (Builder koordinatı: x, y, n; n = −z)
@@ -157,12 +160,18 @@ static func _wave(side: String, n: int) -> void:
 			used.append(String(nd.arch.get("world_person", "")))
 	var pool: Array = WorldRelations._people(side, 1).filter(func(p): return not String(p["id"]) in used and not p.get("missing", false))
 	pool.shuffle()
+	var gonder := mini(n, SIDE_MAX - sent)
+	var liste: Array = pool.slice(0, maxi(gonder, 0)).map(func(p): return WorldPeople.arch_of(p))
+	while liste.size() < gonder:   # köyün adı bilinen ninjaları başka yerde: sıradan chūninler
+		var ad: Dictionary = Orgs._village_arch(side, liste.size() + sent, "chunin")
+		LazyFx.g("Stats").npc_ninja(ad, randi_range(30, 55))
+		ad["name"] = LazyFx.g("Lang").t("%s ninjası") % WorldPeople.vname(side)
+		liste.append(ad)
 	var s := 1.0 if side == cur["a"] else -1.0
 	var base: Vector3 = cur["c"] + (cur["axis"] as Vector3) * CAMP_GAP * s * 0.8
 	var team := _team_of(side)
 	var neutral := team == "enemy" and not Progress.home() in [cur["a"], cur["b"]] or Orgs.is_rogue()
-	for p in pool.slice(0, mini(n, SIDE_MAX - sent)):
-		var a: Dictionary = WorldPeople.arch_of(p)
+	for a in liste:
 		a["respawn"] = false
 		var e := Enemy.new()
 		e.setup(a)
@@ -219,11 +228,15 @@ static func _live_tick() -> void:
 					nd.state = "chase"
 		cur["nodes"][side] = alive
 	cur["wave"] = float(cur["wave"]) - 0.5
-	if float(cur["wave"]) <= 0.0:
+	if float(cur["wave"]) <= 0.0 and Vector2(c.x - pp.x, c.z - pp.z).length() < SAVAS_R:
 		cur["wave"] = randf_range(WAVE.x, WAVE.y)
 		for side in [cur["a"], cur["b"]]:
-			if (cur["nodes"][side] as Array).size() < 2:
+			if int(cur["sent"][side]) == 0:
+				_wave(side, 3)
+			elif (cur["nodes"][side] as Array).size() < 2:
 				_wave(side, 2)
+			elif int(cur["sent"][side]) > 3:
+				cur["sent"][side] = int(cur["sent"][side]) - 1   # geriden taze güç geliyor: cephe boşalmaz
 
 
 static func close() -> void:

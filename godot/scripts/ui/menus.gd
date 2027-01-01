@@ -30,6 +30,7 @@ static func _full(dim := 0.55) -> Control:
 	sm.set_shader_parameter("dim", maxf(dim, 0.6))
 	bg.material = sm
 	Hud.dialog_layer.add_child(bg)
+	_menu_olcek(bg)
 	var gr = LazyFx.g("UI").girdap(980.0, Color(1.0, 0.72, 0.42, 0.045))   # sağ altta soluk girdap
 	gr.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	gr.position = Vector2(-700, -720)
@@ -303,7 +304,7 @@ static func _tab_summons(main: Node, body: Control) -> void:
 		var t = LazyFx.g("UI").label("%s%s" % [LazyFx.g("Lang").t(String(d["name"])), ("   — " + LazyFx.g("Lang").t("AKTİF")) if id == act else ""], 20, d["color"], HORIZONTAL_ALIGNMENT_LEFT, true)
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.add_child(t)
-		top.add_child(LazyFx.g("UI").label(LazyFx.g("Lang").t("Ustalık %d") % int(LazyFx.g("Contracts").mastery(id)), 15, LazyFx.g("UI").MUTED))
+		top.add_child(LazyFx.g("UI").label(LazyFx.g("Lang").t("Ustalık %d") % int(LazyFx.g("Contracts").ust()), 15, LazyFx.g("UI").MUTED))
 		if id != act:
 			top.add_child(LazyFx.g("UI").button("Aktif yap", func():
 				pr["summon"] = id
@@ -2126,7 +2127,7 @@ const SET_DESC := {
 	"Dil / Language": "Arayüz dili. Hemen uygulanır.",
 	"Otomatik kayıt": "Oyun akarken belirli aralıkla kaydeder. Dövüş sırasında kaydetmez, dövüş bitince kaydeder.",
 	"Kamera sarsıntısı": "Darbelerde ve patlamalarda kameranın sarsılması. Baş dönmesi yapıyorsa azalt.",
-	"Kan efekti": "Vuruşlarda kan sıçraması.",
+	"Kan ve kopma": "Kan ve kopma: kopan uzuv yere düşer, yarası açık görünür. Yalnız kan: uzuv kaybı sargıyla gösterilir. Kapalı: ikisi de yok. Yalnız görünüştür, dövüş kuralları değişmez.",
 	"Discord'da göster": "Discord profilinde oyunu, karakterinin adını, rütbesini ve bulunduğun yeri gösterir.",
 	"Ekran modu": "Çerçevesiz tam ekran: masaüstüne hızlı geçiş. Tam ekran: oyun ekranı tek başına kullanır. Pencere: seçilen boyutta pencere.",
 	"Çözünürlük": "Pencerede pencere boyutu. Tam ekranda oyunun çizildiği çözünürlük: düşük seçmek kare hızını artırır, arayüz keskin kalır.",
@@ -2695,7 +2696,11 @@ static func settings(back: Callable) -> void:
 				else:
 					Hud.msg(LazyFx.g("Lang").t("Bu yere yazılamıyor, kayıt yeri değişmedi."), Color(1.0, 0.45, 0.35)), true, Vector2i(sdi, sdo.size()))
 			note.call(g, "Kayıt yeri: diskin doluysa ya da kayıtların silinmesin istiyorsan başka bir sürücü seç. Mevcut kayıtların oraya kopyalanır.")
-			toggle.call(g, "Kan efekti", "blood", true)
+			var kn_i := 2 if not bool(s.get("blood", true)) else (0 if bool(s.get("gore", true)) else 1)
+			dirty.call(pick.call(g, "Kan ve kopma", ["Kan ve kopma", "Yalnız kan", "Kapalı"][kn_i], func(d):
+				var ni := clampi(kn_i + d, 0, 2)
+				s["blood"] = ni < 2
+				s["gore"] = ni == 0, false, Vector2i(kn_i, 3)), ["blood", "gore"])
 			choose.call(g, "Mini harita", "mm_zoom", [0, 1, 2], ["Geniş", "Yakın", "Çok yakın"], 0)
 			if Game.player != null:   # yaşlanma hızı karaktere ait: kayıtla saklanır, istediğin an değişir (2026-12-31)
 				var yi := maxi(0, Aging.YIL_DK.find(int(Game.profile.get("yil_dk", 80))))
@@ -2899,12 +2904,27 @@ static func _restore_scroll(vals: Array) -> void:
 			scs[i].scroll_vertical = int(vals[i])
 
 
+## Tam ekran pencereler en az 1500 x 840'lık yere göre dizilidir: büyük arayüz ölçeğinde sağ sütunlar ekrandan taşıyordu (2027-01-01). Menü açıkken
+## ölçek sığacağı kadar büyür, kapanınca oyuncunun seçtiği ölçek geri gelir
+static var _olcek_bg = null
+static func _menu_olcek(bg: Control) -> void:
+	var r: Window = bg.get_tree().root
+	_olcek_bg = bg
+	var tam: Vector2 = r.get_visible_rect().size * r.content_scale_factor
+	r.content_scale_factor = minf(float(Game.settings.get("ui_scale", 1.0)), maxf(1.0, minf(tam.x / 1500.0, tam.y / 840.0)))
+	bg.tree_exited.connect(func():
+		if _olcek_bg == bg:
+			_olcek_bg = null
+			r.content_scale_factor = float(Game.settings.get("ui_scale", 1.0)))
+
+
 static func ninja_menu(main: Node, tab := "inv", picked := "") -> void:
 	if tab == "map":
 		region_map(main)
 		return
 	# aynı sekme yeniden kurulurken (eşya seçince) kaydırma yerinde kalsın; eskiden en üste dönüyordu
-	var bg = _full(0.5)   # (önceki sekmenin kaydırması clear() içinde kaydedilir)
+	var bg = _full(0.5)
+	# (önceki sekmenin kaydırması clear() içinde kaydedilir)
 	var keep = _scroll_mem.get(tab, [])
 	_last_tab = tab
 	_menu_open = true
@@ -4279,9 +4299,9 @@ static func _tab_jutsu(main: Node, body: Control, picked: String) -> void:
 		elif lp.begins_with("weapon:"):
 			txt = LazyFx.g("Lang").t("%s ele geçirilince öğrenilir") % String(LazyFx.g("Gear").item(lp.substr(7)).get("name", lp.substr(7)))
 		elif lp.begins_with("beast:"):
-			txt = LazyFx.g("Lang").t("%s jinchūriki'si olunca canavar öğretir (Güç %d)") % [String(LazyFx.g("BeastModels").INFO.get(lp.substr(6), {}).get("name", lp.substr(6))).split(" —")[0], int(j.get("level", 1))]
+			txt = LazyFx.g("Lang").t("%s jinchūriki'si olunca canavar öğretir (Güç %d)") % [String(LazyFx.g("BeastModels").INFO.get(lp.substr(6), {}).get("name", lp.substr(6))).split(" —")[0], LazyFx.g("Mastery").guc(j)]
 		elif lp.begins_with("contract:"):
-			txt = LazyFx.g("Lang").t("%s imzalanınca bilge öğretir (Güç %d)") % [String(LazyFx.g("Contracts").DEFS.get(lp.substr(9), {}).get("name", "Çağırma sözleşmesi")), int(j.get("level", 1))]
+			txt = LazyFx.g("Lang").t("%s imzalanınca bilge öğretir (Güç %d)") % [String(LazyFx.g("Contracts").DEFS.get(lp.substr(9), {}).get("name", "Çağırma sözleşmesi")), LazyFx.g("Mastery").guc(j)]
 		elif lp.begins_with("special") or lp == "signature":
 			txt = LazyFx.g("Lang").t("Özel görev ile açılır")
 		if picked in Data.clans.get(String(Game.profile.get("clan", "")), {}).get("family_arts", []):

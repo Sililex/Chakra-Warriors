@@ -241,6 +241,10 @@ static func _rival_tick(dt: float) -> void:
 			return
 	if randf() > 0.03:
 		return
+	# seni çoktan geçmiş biri peşine düşmez: aranız kapanınca çıkar (2027-01-01: yeni oyuncunun rakibi ezici güçteydi)
+	if int(r.get("lv", r.get("level", 6))) > int(float(pr().get("level", 1)) * 1.35) + 10:
+		r["t"] = 900.0
+		return
 	r["active"] = true
 	var e = Enemy.new()
 	var wq: Dictionary = WorldPeople.get_p(String(r.get("pid", ""))) if r.has("pid") else {}

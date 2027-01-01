@@ -351,7 +351,7 @@ static func _kit(focus: String, clan: String, el: String, el2: String, weapon: S
 		var j = Data.jutsu[id]
 		if not j is Dictionary:
 			continue
-		if not String(j.get("category", "")) in cats or int(j.get("level", 99)) > lv + 4:
+		if not String(j.get("category", "")) in cats or LazyFx.g("Mastery").guc(j) > lv + 8:
 			continue
 		var jc = j.get("clan", "")
 		var jclan = String(jc[0]) if jc is Array and not jc.is_empty() else String(jc) if jc is String else ""

@@ -376,7 +376,7 @@ static func sirala(ids: Array, P: Dictionary, q: String, dogal: Array) -> Array:
 		match s:
 			0: v = -float(P[id])
 			2: v = -rk
-			3: v = float(j.get("level", 1))
+			3: v = float(LazyFx.g("Mastery").guc(j))
 			4: v = -float(M()._jutsu_dmg(j))
 			5: v = float(LazyFx.g("Stats").tai_stamina_cost(j) if LazyFx.g("Stats").is_taijutsu(j) else PlayerCombat.jutsu_cost(j))
 			6: v = float(Combat.jutsu_cd(j))

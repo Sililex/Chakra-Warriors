@@ -153,7 +153,7 @@ static func _resolve(inc: Dictionary) -> void:
 	_close(inc)
 	var vid = String(inc["vid"])
 	var p = WorldPeople.get_p(String(inc["who"]))
-	var team = WorldPeople.team_people(vid, true, {})
+	var team = WorldPeople.team_people(vid, true, {}, true)
 	var vn = WorldPeople.vname(vid)
 	match String(inc["kind"]):
 		"missing":

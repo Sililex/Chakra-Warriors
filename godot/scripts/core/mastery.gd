@@ -239,8 +239,27 @@ static func dal_sarti(j: Dictionary) -> String:
 
 
 ## Şart sayısı: teknik verisindeki Güç, dal ustalığına aynı eğriyle çevrilir (Güç 10 -> 4, 18 -> 9, 34 -> 22)
+## Tekniğin istediği Güç (kullanıcı kararı 2026-12-20, 2027-01-01'de işlendi: "jutsulara ulaşmak aşırı kolay"): B 30-60, A 70-130,
+## S en az 150. Aralık içindeki yeri tekniğin ağırlığı (chakra bedeli + verideki basamağı) belirler. Klan, kan sınırı, göz, dükkân,
+## düşman: hepsi aynı. Verideki "level" yalnız ATIŞ zorluğudur (eskiden öğrenilmiş teknik atılabilir kalır).
+static func guc(j: Dictionary) -> int:
+	var lv := float(j.get("level", 1))
+	var r := String(j.get("canon_rank", ""))
+	if r == "":
+		r = ["E", "D", "C", "B", "A", "S"][clampi(int(j.get("tier", 2)), 0, 5)]
+	var c := float(j.get("cost", 20))
+	match r:
+		"B":
+			return 20 if lv <= 8.0 else int(round(30.0 + 12.0 * clampf((c - 10.0) / 30.0, 0.0, 1.0) + 18.0 * clampf((lv - 10.0) / 22.0, 0.0, 1.0)))
+		"A":
+			return int(round(70.0 + 30.0 * clampf((c - 20.0) / 40.0, 0.0, 1.0) + 30.0 * clampf((lv - 18.0) / 32.0, 0.0, 1.0)))
+		"S":
+			return int(round(150.0 + 35.0 * clampf((c - 30.0) / 80.0, 0.0, 1.0) + 35.0 * clampf((lv - 28.0) / 52.0, 0.0, 1.0)))
+	return int(lv)
+
+
 static func sart_sayi(j: Dictionary) -> int:
-	var lv := int(j.get("level", 1))
+	var lv := guc(j)
 	return lv if dal_sarti(j) == "" else ceili(100.0 * pow(lv / 100.0, 1.0 / 0.7))
 
 

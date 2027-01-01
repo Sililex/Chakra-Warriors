@@ -78,6 +78,7 @@ static func vuruldu(kim: Node3D, info: Dictionary, dmg: float) -> void:
 	var mh := maxf(1.0, float(kim.max_hp))
 	if oyuncu:
 		Game.set_meta("son_yara", tur(info))   # yalnız tür: saldıran bu arada silinebilir
+	_kanat(kim, info, dmg / mh)
 	if not ayar("yirtilma") or dmg < mh * 0.05 or randf() > clampf(dmg / mh * 3.0, 0.12, 0.8):
 		return
 	var m = kim.get("model")
@@ -104,6 +105,74 @@ static func vuruldu(kim: Node3D, info: Dictionary, dmg: float) -> void:
 	uygula(m)
 
 
+# ------------------------------------------------------------------ üstteki kan
+## Darbe yiyenin yarası kıyafetine / tenine kan işler; yakından kesenin de üstüne sıçrar. Kurur (koyulaşır); suda ve yağmurda yıkanır,
+## evde uyuyunca çıkar. Oyuncu ve herkes aynı. Ayarlar > Kan kapalıysa yok.
+const KAN_SINIR := 8
+const GOVDE := ["gogus_r", "gogus_l", "karin_r", "karin_l", "sirt", "omuz_r", "omuz_l", "ustkol_r", "ustkol_l", "onkol_r", "onkol_l", "uyluk_r", "uyluk_l"]
+static func _kanat(kim: Node3D, info: Dictionary, pay: float) -> void:
+	if not ayar("blood") or pay < 0.03 or info.get("no_blood", false) or kim.is_in_group("no_blood") or String(info.get("element", "")) in ["katon", "raiton"]:
+		return
+	var k := tur(info)
+	if randf() < (0.35 if k == 4 else 0.75):
+		kan_ekle(kim, GOVDE, 0, clampf(0.45 + pay * 2.0, 0.5, 0.95))
+	var atk = info.get("attacker")
+	if k == 1 and info.get("melee", false) and is_instance_valid(atk) and atk is Node3D and atk.global_position.distance_to(kim.global_position) < 3.0 and randf() < 0.4:
+		kan_ekle(atk, ["onkol_r", "onkol_l", "ustkol_r", "gogus_r", "gogus_l", "karin_r", "yanak_r", "yanak_l"], 1, 0.9)
+
+
+static func kanlar(m, oyuncu: bool) -> Array:
+	return Game.profile.get("kan_leke", []) if oyuncu else m.look.get("kan_leke", [])
+
+
+static func kan_ekle(kim: Node3D, bolge: Array, tip: int, g: float) -> void:
+	var m = kim.get("model")
+	if m == null or not is_instance_valid(m) or not m is CharacterModel:
+		return
+	var oyuncu: bool = kim == Game.player
+	if not oyuncu:
+		var c := kim.get_viewport().get_camera_3d()
+		if c == null or c.global_position.distance_to(kim.global_position) > 30.0:
+			return
+	if Time.get_ticks_msec() - int(m.get_meta("kan_ms", -999)) < 250:
+		return
+	m.set_meta("kan_ms", Time.get_ticks_msec())
+	var l: Array = kanlar(m, oyuncu)
+	var z: String = bolge.pick_random()
+	for e in l:
+		if String(e["z"]) == z and int(e["k"]) == tip:   # aynı yere yine gelirse büyür ve tazelenir
+			e["g"] = minf(0.97, float(e["g"]) + 0.2)
+			e["r"] = minf(1.6, float(e.get("r", 1.0)) + 0.2)
+			e["t"] = Aging.clock()
+			uygula(m)
+			return
+	if l.size() >= KAN_SINIR:
+		l.pop_front()
+	l.append({"z": z, "k": tip, "a": snappedf(randf_range(-0.6, 0.6), 0.01), "b": snappedf(randf(), 0.01), "g": g, "r": randf_range(0.8, 1.15), "t": Aging.clock()})
+	if oyuncu: Game.profile["kan_leke"] = l
+	else: m.look["kan_leke"] = l
+	FX.kan()   # yıkanma / kuruma sayacı orada
+	uygula(m)
+
+
+## Oyuncunun üstündeki kan: suda hızlı, yağmurda yavaş çıkar; durdukça kurur (KanFx saniyede bir çağırır)
+static func kan_tik(pl: Node3D, sn: int) -> void:
+	var l: Array = Game.profile.get("kan_leke", [])
+	if l.is_empty() or pl == null or not is_instance_valid(pl.get("model")):
+		return
+	var cik := 0.0
+	if pl.get("swimming") == true:
+		cik = 0.16
+	elif Interiors.inst.inside == "" and Game.world.env.weather == "yağmur" and Game.world.env.overcast > 0.4:
+		cik = 0.012
+	for i in range(l.size() - 1, -1, -1):
+		l[i]["g"] = float(l[i]["g"]) - cik
+		if float(l[i]["g"]) < 0.08:
+			l.remove_at(i)
+	if cik > 0.0 or sn % 20 == 0:
+		uygula(pl.model)
+
+
 static func _takim_adi(m) -> String:
 	return str(m.look.get("set_id", ""))
 
@@ -117,9 +186,10 @@ static func oyuncunun(m) -> bool:
 
 
 static func onar() -> void:
-	if (Game.profile.get("yirtik", {}) as Dictionary).is_empty():
+	if (Game.profile.get("yirtik", {}) as Dictionary).is_empty() and (Game.profile.get("kan_leke", []) as Array).is_empty():
 		return
 	Game.profile.erase("yirtik")
+	Game.profile.erase("kan_leke")
 	if Game.player and is_instance_valid(Game.player):
 		uygula(Game.player.model)
 
@@ -160,6 +230,8 @@ static func _yer(m, z: String, y: Dictionary) -> Array:
 			p0 = m._bp(S + "UpperArm"); p1 = p0 + Vector3(sg * 0.05, 0.02, 0); n1 = Vector3(0, 0.8, 0.6)
 		"sirt":
 			p0 = m._bp("UpperChest") + Vector3(-0.07, 0.02, 0); p1 = p0 + Vector3(0.14, -0.12, 0); n1 = Vector3(0, 0, -1)
+		"gogus":
+			p0 = m._bp("UpperChest") + Vector3(sg * 0.035, 0.03, 0); p1 = p0 + Vector3(sg * 0.05, -0.05, 0); n1 = Vector3(sg * 0.15, 0, 1)
 		"karin":
 			p0 = m._bp("Spine") + Vector3(sg * 0.09, 0.02, 0); p1 = p0 + Vector3(0, 0.08, 0); n1 = Vector3(sg * 0.6, 0, 0.8)
 		"uyluk":
@@ -180,7 +252,7 @@ static func _yaz(mt: ShaderMaterial, on: String, L: Array) -> void:
 	var a := []
 	var b := []
 	var c := []
-	for i in (6 if on == "yr" else 12):
+	for i in int({"yr": 6, "yt": 12, "kn": 8}[on]):
 		var q: Array = L[i] if i < L.size() else [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 		a.append(q[0]); b.append(q[1]); c.append(q[2])
 	mt.set_shader_parameter(on + "_a", a)
@@ -202,7 +274,8 @@ static func uygula(m) -> void:
 	var yt: Array = yirtiklar(m, oy)
 	if not ayar("yara_izi"): iz = []
 	if not ayar("yirtilma"): yt = []
-	if iz.is_empty() and yt.is_empty() and not m.has_meta("yarali"):
+	var kn: Array = kanlar(m, oy) if ayar("blood") else []
+	if iz.is_empty() and yt.is_empty() and kn.is_empty() and not m.has_meta("yarali"):
 		return   # olağan yol: hiçbir malzemeye dokunulmaz
 	m.set_meta("yarali", true)
 	var yuz := []
@@ -220,17 +293,34 @@ static func uygula(m) -> void:
 		if q.is_empty(): continue
 		var k: int = int(y["k"])
 		bez.append(_v(q, k, 0.036 if k == 2 else 0.058, 0.0095 + (1.0 if String(y["z"]) in TEN_ACIK else 0.0)))
-	if m.face_skin_mat: _yaz(m.face_skin_mat, "yr", yuz)
+	var kan := []
+	var kan_y := []
+	for y in kn:
+		var z := String(y["z"])
+		var q := _yer(m, z, y)
+		if q.is_empty(): continue
+		var yz: bool = z in YUZ
+		var sg := -1.0 if z.ends_with("_r") else 1.0
+		var as_ := Vector3(sg, 0, 0) if z.begins_with("onkol") or z.begins_with("ustkol") else Vector3.DOWN   # dinlenme duruşunda kollar yana açık: aşağısı el yönü
+		as_ = (as_ - (q[2] as Vector3) * as_.dot(q[2])).normalized()
+		var kuru := clampf((Aging.clock() - float(y.get("t", 0.0))) / 240.0, 0.0, 0.95)
+		var R: float = (float(q[3]) * 1.5 if yz else (0.050 if z.begins_with("gogus") or z.begins_with("karin") or z == "sirt" else 0.036)) * float(y.get("r", 1.0)) * (1.6 if int(y["k"]) == 1 and not yz else 1.0)
+		(kan_y if yz else kan).append([Vector4(q[0].x, q[0].y, q[0].z, R), Vector4(as_.x, as_.y, as_.z, int(y["k"]) + kuru), Vector4(q[2].x, q[2].y, q[2].z, float(y["g"]))])
+	if m.face_skin_mat:
+		_yaz(m.face_skin_mat, "yr", yuz)
+		_yaz(m.face_skin_mat, "kn", kan_y)
 	for mt in m.materials:
 		if mt is ShaderMaterial and mt != m.face_skin_mat and mt.has_meta("kiyafet") and mt.shader.resource_path.get_file() in ["toon.gdshader", "toon_palette.gdshader"]:
 			_yaz(mt, "yr", ten)
+			_yaz(mt, "kn", kan)
 			var w = mt.get_meta("kiyafet")
 			var mi = w.get_ref() if w is WeakRef else null
 			if mi != null and is_instance_valid(mi) and mi.material_override is ShaderMaterial:
-				var km := CharacterModel.kiyafet_ozel(mi, not ten.is_empty() or not bez.is_empty())
+				var km := CharacterModel.kiyafet_ozel(mi, not ten.is_empty() or not bez.is_empty() or not kan.is_empty())
 				if km != null:
 					_yaz(km, "yr", ten)
 					_yaz(km, "yt", bez)
+					_yaz(km, "kn", kan)
 
 
 ## Ayar değişti: sahnedeki herkes yeniden çizilir

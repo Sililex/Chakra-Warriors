@@ -69,7 +69,7 @@ static func away(p: Dictionary) -> bool:
 
 
 static func _free(p: Dictionary) -> bool:
-	return WorldPeople.alive(p) and not WorldPeople.is_rogue(p) and not p.get("missing", false) and String(p.get("kage", "")) == ""
+	return WorldPeople.alive(p) and not WorldPeople.is_rogue(p) and not p.get("missing", false) and not p.has("jailed") and String(p.get("kage", "")) == "" and not LazyFx.g("Kidnap").elinde("w", String(p["id"]))
 
 
 static func staged(id: String) -> Node:
@@ -176,8 +176,12 @@ static func _cast_pick(vid: String, act: String, near, ph: String, key: String) 
 				if _free(q) and not away(q) and not hurt(q) and staged(String(q["id"])) == null and not _held_by_other(String(q["id"]), key) and String(q["village"]) == vid and act_of(q, ph) in ["antrenman", "gezi", "ev", "yemek", "pazar"]:
 					return q
 	var c = []
+	var hapis := {}   # hapisteki tanıdığın dünyadaki kaydı (2027-01-01: hapisteki Uchiha akademide idman yapıyordu)
+	for f in LazyFx.g("Friends").all().values():
+		if String(f.get("status", "")) == "hapiste" and String(f.get("wid", "")) != "":
+			hapis[String(f["wid"])] = true
 	for p in WorldPeople.all().values():
-		if String(p["village"]) != vid or not _free(p) or staged(String(p["id"])) != null or _held_by_other(String(p["id"]), key):
+		if String(p["village"]) != vid or hapis.has(String(p["id"])) or not _free(p) or staged(String(p["id"])) != null or _held_by_other(String(p["id"]), key):
 			continue
 		if act_of(p, ph) == act:
 			c.append(p)
@@ -787,8 +791,22 @@ static func sync_deaths() -> void:
 		return
 	var fs = LazyFx.g("Friends").all()
 	_link_teams(fs)
+	var bolu := {}   # Bingo'da ölen kaçak tanıdıklar
+	for b in Missions._bingo()["list"]:
+		if String(b.get("status", "")) == "dead" and String(b.get("friend_id", "")) != "":
+			bolu[String(b["friend_id"])] = true
 	for id in fs.keys():
 		var f: Dictionary = fs[id]
+		# öldürdüğün kaçak tanıdık hâlâ "kaçak" görünüp seni avcılara satıyordu (2027-01-01)
+		if String(f.get("status", "")) == "kaçak":
+			var kp: Dictionary = WorldPeople.get_p(String(f.get("wid", "")))
+			if bolu.has(String(id)) or (not kp.is_empty() and not WorldPeople.alive(kp)):
+				f["rogue"] = true
+				f["status"] = "öldü"
+				f["party"] = false
+				f["waiting"] = false
+				f["buried"] = true
+				f["died_t"] = Time.get_unix_time_from_system()
 		if String(f.get("status", "")) == "öldü":
 			if not f.get("wdead", false):
 				f["wdead"] = true
@@ -879,7 +897,7 @@ static func _end_person(p: Dictionary, f: Dictionary, why: String) -> void:
 	if f.get("slain_by_player", false):
 		p["slain_by_player"] = true   # ailesi bunu unutmaz
 	var bg: Dictionary = WorldPeople.bingo_of(p)
-	WorldPeople._die(p, why)
+	WorldPeople._die(p, why, f.get("slain_by_player", false) or f.get("rogue", false))
 	if not bg.is_empty():
 		bg["status"] = "dead"
 		bg["tracked"] = false
@@ -1080,7 +1098,7 @@ static func _what(vid: String, ri: int) -> String:
 
 ## Köy bir takım çıkarır: lider + yakın bağı + boşta olanlar (genin yalnız gitmez). Dönen: takım kaydı ya da boş
 static func dispatch(vid: String, force := false) -> Dictionary:
-	var pool = WorldPeople.all().values().filter(func(p): return String(p["village"]) == vid and _free(p) and not away(p) and not hurt(p) and (force or staged(String(p["id"])) == null))
+	var pool = WorldPeople.all().values().filter(func(p): return String(p["village"]) == vid and _free(p) and WorldPeople.uygun(p) and (force or staged(String(p["id"])) == null))
 	var leads = pool.filter(func(p): return int(p["rank"]) >= 1)
 	if leads.is_empty():
 		return {}

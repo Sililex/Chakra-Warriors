@@ -203,6 +203,8 @@ static func yuru(fs: String, hiz: float) -> Array:
 	var a := fs.trim_prefix("bek_").trim_prefix("mod_")   # "o2s_kurama" ya da "o2_kurama"
 	if not (a.begins_with("o1") or a.begins_with("o2")):
 		return []
+	if a.begins_with("o1") and hiz > 4.5:
+		return []   # 1. hâl insan biçimli: oyunun kendi koşusu / ninja koşusu (2027-01-01 oyuncu: "dönüşünce koşular bozuk": dik gövde 19 m/sn'de yerinde zıplıyordu)
 	if _hiz.is_empty():
 		_hiz = JSON.parse_string(FileAccess.get_file_as_string("res://data/anim/pelerin_hiz.json"))
 	var ad := "%s%s_%s" % [a.left(2), "k" if hiz > 4.5 else "y", a.substr(a.find("_") + 1)]

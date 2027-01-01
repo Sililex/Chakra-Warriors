@@ -278,7 +278,7 @@ static func _take_ems(p: Dictionary) -> bool:
 
 ## Rinnegan: Ebedi Mangekyō + bir Senju'nun hücreleri (kanon: Madara)
 static func _take_cells(p: Dictionary) -> bool:
-	var vs = WorldPeople.all().values().filter(func(q): return q != p and not WorldAkatsuki.lider_mi(q) and WorldPeople.alive(q) and String(q.get("clan", "")) == "senju")
+	var vs = WorldPeople.all().values().filter(func(q): return q != p and not WorldAkatsuki.lider_mi(q) and WorldPeople.uygun(q) and String(q.get("clan", "")) == "senju")
 	if vs.is_empty():
 		if String(Game.profile.get("clan", "")) == "senju":
 			p["amb"]["want"] = "player_cells"
@@ -302,7 +302,7 @@ static func _steal_eye(p: Dictionary) -> bool:
 	# oyuncuyla aynı kanon nakil şartı (EyeSurgery.canon_block): Rinnegan / Tenseigan / Jōgan her bedene tutmaz
 	var pc = String(p.get("clan", ""))
 	var pdna = pc == "senju" or bool(p.get("senju_cells", false))
-	var vs = WorldPeople.all().values().filter(func(q): return q != p and not WorldAkatsuki.lider_mi(q) and WorldPeople.alive(q) and String(q.get("kage", "")) == "" and not q.has("amb") and ((int(q["eye"][0]) == 1 and int(q["eye"][1]) >= 3) or int(q["eye"][0]) in [2, 3, 6, 7, 8]) and EyeSurgery.canon_block(int(q["eye"][0]), pc, pdna) == "" and float(q["level"]) < float(p["level"]) * 1.1)
+	var vs = WorldPeople.all().values().filter(func(q): return q != p and not WorldAkatsuki.lider_mi(q) and WorldPeople.uygun(q) and String(q.get("kage", "")) == "" and not q.has("amb") and ((int(q["eye"][0]) == 1 and int(q["eye"][1]) >= 3) or int(q["eye"][0]) in [2, 3, 6, 7, 8]) and EyeSurgery.canon_block(int(q["eye"][0]), pc, pdna) == "" and float(q["level"]) < float(p["level"]) * 1.1)
 	if vs.is_empty():
 		return false
 	var v: Dictionary = vs.pick_random()

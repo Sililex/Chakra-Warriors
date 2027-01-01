@@ -33,6 +33,7 @@ var _font: Font
 
 static func ac(id: String) -> Control:
 	var l := CanvasLayer.new()
+	l.set_meta("oyun_ui", true)
 	l.layer = 13
 	var s: Control = load("res://scripts/ui/muhur_calisma.gd").new()
 	s.jid = id

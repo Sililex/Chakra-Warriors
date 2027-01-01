@@ -37,11 +37,11 @@ func _aim(caster: Node3D, target: Node3D) -> Vector3:
 	if caster is Player:
 		var lt = caster.combat.lock_target if caster.combat else null
 		if lt != null and is_instance_valid(lt) and target == lt:
-			return (lt.global_position + Vector3.UP * lt.height * 0.5 - s).normalized()
+			return (Combat.nisan(lt) - s).normalized()
 		# nişangâh düşmanın üstündeyse (HUD'da kırmızı) göğsüne kilitlenir; değilse tam nişangâhın gösterdiği noktaya
 		var soft = soft_target(caster)
 		if soft:
-			return (soft.global_position + Vector3.UP * soft.height * 0.55 - s).normalized()
+			return (Combat.nisan(soft, 0.55) - s).normalized()
 		return (caster.aim_point() - s).normalized()
 	if target and is_instance_valid(target):
 		return (target.global_position + Vector3.UP * target.height * 0.5 - s).normalized()

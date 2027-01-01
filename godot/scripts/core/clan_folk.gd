@@ -497,7 +497,7 @@ static func kill(vid: String, clan: String, n: int, why: String, ninjas_first :=
 static func pick_fighter(vid: String, clan: String, used: Dictionary) -> Dictionary:
 	if dispersed(vid, clan):
 		return {}
-	var c := ninjas(vid, clan).filter(func(p): return not used.has(String(p["id"])) and years(p) >= 15.0)
+	var c := ninjas(vid, clan).filter(func(p): return not used.has(String(p["id"])) and not LazyFx.g("Kidnap").elinde("c", String(p["id"])) and years(p) >= 15.0)
 	if c.is_empty():
 		return {}
 	# kuşatmada klan başı önde savaşır (teslim şartı başın düşmesi)
@@ -590,13 +590,13 @@ static func on_stage(id: String, n: Node) -> void:
 
 ## Mahallede görünecek bir üye: sahnede olmayan, yaşayan (bebek değil); çeşitlilik için karışık sıra
 static func stage_pick(vid: String, clan: String, prefer_head := false) -> Dictionary:
-	var c := members(vid, clan).filter(func(p): return not staged(String(p["id"])) and years(p) >= 4.0 and float(p.get("away", 0.0)) <= Aging.clock())   # işe giden köyde görünmez
+	var c := members(vid, clan).filter(func(p): return not staged(String(p["id"])) and not LazyFx.g("Kidnap").elinde("c", String(p["id"])) and years(p) >= 4.0 and float(p.get("away", 0.0)) <= Aging.clock())   # işe giden köyde görünmez
 	# tanıştığın üye tanıdık olarak zaten bir yerde görünüyorsa mahallede ikincisi çıkmaz
 	var Fr = LazyFx.g("Friends")
 	var gorunen := {}
 	for fid in Fr.all():
 		var fk = Fr.all()[fid].get("folk")
-		if fk is Array and String(fk[1]) == clan and (Fr.all()[fid].get("party", false) or Fr._on_stage(String(fid))):
+		if fk is Array and String(fk[1]) == clan and (Fr.all()[fid].get("party", false) or String(Fr.all()[fid].get("status", "")) in ["hapiste", "öldü", "kaçak"] or Fr._on_stage(String(fid))):
 			gorunen[String(fk[2])] = true
 	if not gorunen.is_empty():
 		c = c.filter(func(p): return not gorunen.has(String(p["id"])))

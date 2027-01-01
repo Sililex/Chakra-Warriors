@@ -10392,7 +10392,7 @@
   "level": 18,
   "rank": 3,
   "learn": "quest:signature",
-  "desc": "Sekizinci kapı; beş ardışık süpersonik yumruk.",
+  "desc": "Sekizinci kapı; her basış bir hava topu, beş adım. Arada koş, zıpla, kaç. Havada atarsan seni geri iter.",
   "seals": [],
   "canon_rank": "A",
   "tier": 4,
@@ -40379,7 +40379,7 @@
   "name": "Kōsetsu: Setsujin",
   "name_en": "Kōsetsu: Snow Blades",
   "cost": 26,
-  "cd": 6.0,
+  "cd": 9.0,
   "element": "suiton",
   "elements": [
    "suiton"
@@ -40413,7 +40413,7 @@
   "name": "Kōsetsu: Itetsuchi",
   "name_en": "Kōsetsu: Frozen Ground",
   "cost": 30,
-  "cd": 6.0,
+  "cd": 16.2,
   "element": "suiton",
   "elements": [
    "suiton"
@@ -40447,7 +40447,7 @@
   "name": "Kōsetsu: Shimogoromo",
   "name_en": "Kōsetsu: Frost Mantle",
   "cost": 32,
-  "cd": 6.0,
+  "cd": 18.0,
   "element": "suiton",
   "elements": [
    "suiton"
@@ -40482,7 +40482,7 @@
   "name": "Kōsetsu: Shimobashira",
   "name_en": "Kōsetsu: Frost Pillars",
   "cost": 42,
-  "cd": 6.0,
+  "cd": 18.2,
   "element": "suiton",
   "elements": [
    "suiton"
@@ -40517,7 +40517,7 @@
   "name": "Kōsetsu: Rikka",
   "name_en": "Kōsetsu: Six-Petal Frost",
   "cost": 55,
-  "cd": 6.0,
+  "cd": 25.2,
   "element": "suiton",
   "elements": [
    "suiton"
@@ -40553,7 +40553,7 @@
   "name": "Kōsetsu: Fubuki",
   "name_en": "Kōsetsu: Snowstorm",
   "cost": 78,
-  "cd": 6.0,
+  "cd": 39.6,
   "element": "suiton",
   "elements": [
    "suiton"
@@ -40665,7 +40665,7 @@
   "name": "Hibiki: Kyōkyaku",
   "name_en": "Hibiki: Resonant Kick",
   "cost": 22,
-  "cd": 6.0,
+  "cd": 7.2,
   "element": "",
   "elements": [],
   "natures": [],
@@ -40695,7 +40695,7 @@
   "name": "Hibiki: Onsa-dori",
   "name_en": "Hibiki: Tuning Fork Hold",
   "cost": 26,
-  "cd": 6.0,
+  "cd": 12.6,
   "element": "",
   "elements": [],
   "natures": [],
@@ -40725,7 +40725,7 @@
   "name": "Hibiki: Kyōha",
   "name_en": "Hibiki: Wave Volley",
   "cost": 28,
-  "cd": 6.0,
+  "cd": 9.0,
   "element": "",
   "elements": [],
   "natures": [],
@@ -40755,7 +40755,7 @@
   "name": "Hibiki: Onatsu",
   "name_en": "Hibiki: Sound Pressure",
   "cost": 34,
-  "cd": 6.0,
+  "cd": 11.7,
   "element": "",
   "elements": [],
   "natures": [],
@@ -40786,7 +40786,7 @@
   "name": "Hibiki: Genpeki",
   "name_en": "Hibiki: String Wall",
   "cost": 38,
-  "cd": 6.0,
+  "cd": 20.0,
   "element": "",
   "elements": [],
   "natures": [],
@@ -40817,7 +40817,7 @@
   "name": "Hibiki: Jikyō",
   "name_en": "Hibiki: Ground Resonance",
   "cost": 46,
-  "cd": 6.0,
+  "cd": 25.2,
   "element": "",
   "elements": [],
   "natures": [],
@@ -40849,7 +40849,7 @@
   "name": "Hibiki: Kyōon Kaihō",
   "name_en": "Hibiki: Resonance Unbound",
   "cost": 80,
-  "cd": 6.0,
+  "cd": 28.6,
   "element": "",
   "elements": [],
   "natures": [],
@@ -40964,7 +40964,7 @@
   "name": "Amadoku: Doku Bunshin",
   "name_en": "Amadoku: Poison Clone",
   "cost": 24,
-  "cd": 6.0,
+  "cd": 14.4,
   "element": "",
   "elements": [],
   "natures": [],
@@ -40994,7 +40994,7 @@
   "name": "Amadoku: Dokugiri",
   "name_en": "Amadoku: Toxic Mist",
   "cost": 32,
-  "cd": 6.0,
+  "cd": 16.2,
   "element": "",
   "elements": [],
   "natures": [],
@@ -41024,7 +41024,7 @@
   "name": "Amadoku: Dokuwana",
   "name_en": "Amadoku: Venom Trap",
   "cost": 26,
-  "cd": 6.0,
+  "cd": 10.8,
   "element": "",
   "elements": [],
   "natures": [],
@@ -41055,7 +41055,7 @@
   "name": "Amadoku: Shibire",
   "name_en": "Amadoku: Numbing Venom",
   "cost": 36,
-  "cd": 6.0,
+  "cd": 14.0,
   "element": "",
   "elements": [],
   "natures": [],
@@ -41086,7 +41086,7 @@
   "name": "Amadoku: Dokuame",
   "name_en": "Amadoku: Venom Rain",
   "cost": 50,
-  "cd": 6.0,
+  "cd": 25.2,
   "element": "",
   "elements": [],
   "natures": [],
@@ -41117,7 +41117,7 @@
   "name": "Amadoku: Dokubaku",
   "name_en": "Amadoku: Venom Burst",
   "cost": 45,
-  "cd": 6.0,
+  "cd": 18.2,
   "element": "",
   "elements": [],
   "natures": [],
@@ -41149,7 +41149,7 @@
   "name": "Amadoku: Kuchiyose: Hitomoshi Imori",
   "name_en": "Amadoku: Summoning: Lantern Newt",
   "cost": 82,
-  "cd": 6.0,
+  "cd": 66.0,
   "element": "",
   "elements": [],
   "natures": [],
@@ -41309,7 +41309,7 @@
   "name": "Yūzen: Nettō",
   "name_en": "Yūzen: Boiling Surge",
   "cost": 28,
-  "cd": 6.0,
+  "cd": 12.0,
   "element": "suiton",
   "elements": [
    "suiton"
@@ -41343,7 +41343,7 @@
   "name": "Yūzen: Funki",
   "name_en": "Yūzen: Steam Vent",
   "cost": 30,
-  "cd": 6.0,
+  "cd": 11.7,
   "element": "suiton",
   "elements": [
    "suiton"
@@ -41377,7 +41377,7 @@
   "name": "Yūzen: Yugaki",
   "name_en": "Yūzen: Steam Barrier",
   "cost": 30,
-  "cd": 6.0,
+  "cd": 18.0,
   "element": "suiton",
   "elements": [
    "suiton"
@@ -41412,7 +41412,7 @@
   "name": "Yūzen: Yudeppō",
   "name_en": "Yūzen: Pressurized Jet",
   "cost": 36,
-  "cd": 6.0,
+  "cd": 19.6,
   "element": "suiton",
   "elements": [
    "suiton"
@@ -41447,7 +41447,7 @@
   "name": "Yūzen: Iyashi no Yu",
   "name_en": "Yūzen: Healing Spring",
   "cost": 45,
-  "cd": 6.0,
+  "cd": 25.2,
   "element": "suiton",
   "elements": [
    "suiton"
@@ -41483,7 +41483,7 @@
   "name": "Yūzen: Yu no Hana",
   "name_en": "Yūzen: Hot Spring Bloom",
   "cost": 78,
-  "cd": 6.0,
+  "cd": 39.6,
   "element": "suiton",
   "elements": [
    "suiton"
@@ -41631,7 +41631,7 @@
   "name": "Kazetsuna: Kazeutsushi",
   "name_en": "Kazetsuna: Wind Decoy",
   "cost": 24,
-  "cd": 6.0,
+  "cd": 14.4,
   "element": "fuuton",
   "elements": [
    "fuuton"
@@ -41665,7 +41665,7 @@
   "name": "Kazetsuna: Bakusen",
   "name_en": "Kazetsuna: Explosive Wire",
   "cost": 32,
-  "cd": 6.0,
+  "cd": 10.8,
   "element": "",
   "elements": [],
   "natures": [],
@@ -41695,7 +41695,7 @@
   "name": "Kazetsuna: Tanikaze",
   "name_en": "Kazetsuna: Valley Wind Slash",
   "cost": 34,
-  "cd": 6.0,
+  "cd": 11.7,
   "element": "fuuton",
   "elements": [
    "fuuton"
@@ -41730,7 +41730,7 @@
   "name": "Kazetsuna: Hayategiri",
   "name_en": "Kazetsuna: Razor Gust",
   "cost": 38,
-  "cd": 6.0,
+  "cd": 14.0,
   "element": "fuuton",
   "elements": [
    "fuuton"
@@ -41765,7 +41765,7 @@
   "name": "Kazetsuna: Kazaori",
   "name_en": "Kazetsuna: Wind Cage",
   "cost": 42,
-  "cd": 6.0,
+  "cd": 19.6,
   "element": "fuuton",
   "elements": [
    "fuuton"
@@ -41801,7 +41801,7 @@
   "name": "Kazetsuna: Taniami",
   "name_en": "Kazetsuna: Valley Net",
   "cost": 76,
-  "cd": 6.0,
+  "cd": 30.8,
   "element": "",
   "elements": [],
   "natures": [],

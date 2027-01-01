@@ -216,6 +216,8 @@ static func world_level(pos: Vector3) -> int:
 	var r = randf()
 	if r < 0.7:
 		return maxi(2, base + randi_range(-4, 4))
+	if base < 15:   # köylerin çevresi devriyeli: canavar gibi ninjalar buralarda dolaşmaz
+		return base + randi_range(4, 12)
 	if r < 0.92:
 		return base + randi_range(8, 18)
 	if r < 0.96:
@@ -253,13 +255,14 @@ const SIGNATURE := ["raiton_armor", "kuroi_kaminari", "joki_boi", "raiton_chidor
 
 
 static func _lv_cap(lv: int) -> int:
+	# oyuncuyla aynı eşikler (Mastery.guc): B Güç 20-30, A 70, S 150 (Güç 60 ninja S rütbe atmaz)
 	if lv < 6:
 		return 1
-	if lv < 12:
-		return 2
 	if lv < 25:
+		return 2
+	if lv < 70:
 		return 3
-	if lv < 45:
+	if lv < 150:
 		return 4
 	return 5
 
@@ -443,6 +446,7 @@ func _ready() -> void:
 	nameplate.no_depth_test = false
 	add_child(nameplate)
 	hp_bar = MeshInstance3D.new()
+	hp_bar.set_meta("ui_mark", true)   # F11 bunu da gizler
 	var q = QuadMesh.new()
 	q.size = Vector2(0.9, 0.075)
 	hp_bar.mesh = q
@@ -694,7 +698,7 @@ func _physics_process(dt: float) -> void:
 				nameplate.visible = false
 		return
 	if not has_meta("shoten_copy"):   # Shōten kopyası: aktarılan pay yenilenmez, bitince teknik çözülür
-		_sakin = 0.0 if target != null and is_instance_valid(target) else _sakin + dt
+		_sakin = 0.0 if target != null and is_instance_valid(target) and not target.is_dead() else _sakin + dt
 		chakra = minf(max_chakra, chakra + LazyFx.g("Stats").chakra_dolum(_npc_chakra_mastery_cached(), String(arch.get("clan", "")), bool(get_meta("senju_cells", false)), _sakin) * _jin_dol * dt)   # oyuncuyla aynı dolum
 	if has_meta("eye_drain"):   # oyuncuyla aynı kanon (Kakashi): Uchiha olmayan bedende nakil Sharingan kapanmaz, chakrayı emer (göz başına 0.75/sn)
 		chakra = maxf(0.0, chakra - float(get_meta("eye_drain")) * dt)

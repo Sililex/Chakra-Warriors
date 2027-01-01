@@ -108,10 +108,7 @@ def saha(g):
     g.kutu((41.6, -13.2, 4.45), (2.4, 1.6, .2), PARCA, AHS, AHSAP); [e_.ahsap(g, (41.6, -12.3, .5 + i * .55), (1.5, .12, .1), AHSK) for i in range(8)]
     for x in (27.6, 34.4): e_.ahsap(g, (x, -15, .4), (.4, .9, .8), AHSK)
     e_.ahsap(g, (31, -15, .88), (8.4, .36, .22), AHS)
-    # --- asili torbalar (dovus alaninin solu) + silah sehpasi
-    for x in (-22, -14.6): dir_(g, (x, -17, -.4), (x, -17, 3.7), .15)
-    dir_(g, (-22.6, -17, 3.55), (-14, -17, 3.55), .13)
-    for i, x in enumerate((-20.4, -18.3, -16.2)): g.boru([(x, -17, 3.5), (x, -17, 2.6)], .025, IPR, 5, BEZ); g.boru([(x, -17, 2.6), (x, -17, 2.45), (x, -17, 1.75), (x, -17, 1.05), (x, -17, .92)], .33, (h('#b99a62'), h('#9c4636'), h('#b99a62'))[i], 12, BEZ, PARCA, .31, True)
+    # --- silah sehpasi (asili kutukler modelde YOK: oyunun sallanan kutukleri konoha_bl_link.gd ile burada durur)
     for x in (-10.2, -7.4): e_.ahsap(g, (x, -17.4, .7), (.12, .5, 1.4), AHSK)
     e_.ahsap(g, (-8.8, -17.4, 1.25), (3., .12, .1), AHSK); [e_.mizrak(g, -9.9 + i * .44, -17.55, 1.9) for i in range(3)]; [e_.kilic(g, (-8.4 + i * .36, -17.6, .1), (0, .12, 1)) for i in range(3)]
     # --- cardak: takimin toplandigi yer (kirmizi cati, sedir, masa)

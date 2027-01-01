@@ -98,13 +98,14 @@ static func ms_styles(pr: Dictionary) -> Array:
 ## Bu jutsu bir Mangekyō tarzına ait mi; aitse sahip olunan tarzlarda mı? (göz yuvası teknikleri jutsu listesinde ayrıca yer almaz)
 static func ms_allowed(pr: Dictionary, jid: String) -> bool:
 	var owners: Array = []   # birden çok tarzın ortak tekniği (ör. Susanoo): herhangi birine sahip olmak yeter
+	for side in ["sag", "sol"]:   # KENDİ göz yuvanda (V + sağ/sol göz): jutsu listesinde ikinci kopyası olmasın. Başka tarzın göz tekniği
+		if ms_eye_jutsu_of(pr, side, 4) == jid:   # senin tarzının jutsusu olabilir: Sasuke'nin Amaterasu'su, Obito'nun Kamui'si (2027-01-01)
+			return false
 	for st in MS_STYLES:
-		if jid in MS_STYLES[st]["eyes"]:
-			return false   # göz yuvasında (V + sağ/sol göz): jutsu listesinde ikinci kopyası olmasın
 		if jid in MS_STYLES[st]["jutsu"]:
 			owners.append(st)
 	if owners.is_empty():
-		return true
+		return not ms_tracked(jid)
 	var mine = ms_styles(pr)
 	for st in owners:
 		if st in mine:

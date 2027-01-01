@@ -175,6 +175,8 @@ func take_hit(info: Dictionary) -> void:
 	hp -= dmg
 	if self != Game.player:   # oyuncununki player_combat'ta
 		LazyFx.g("Yara").vuruldu(self, info, dmg)
+	if hp <= 0.0:
+		LazyFx.g("Limbs").olum(self, info)
 	Combat.note_jutsu_dmg(atk, info, minf(dmg, maxf(0.0, hp + dmg)))   # hasara göre bekleme (oyuncu ve AI)
 	# Shintenshin: ele geçirilmiş bedene gelen acı, bedenin dışındaki Yamanaka ruhuna da yansır (anime)
 	if has_meta("possessed_by"):
@@ -320,6 +322,8 @@ func _hit_feedback(info: Dictionary, dmg: float) -> void:
 	if dmg >= 1.0 and not info.get("no_blood", false) and String(info.get("element", "")) not in ["katon", "raiton"] and not is_in_group("no_blood"):
 		var cut = String(info.get("weapon_style", "")) in ["blade", "sword", "heavy", "sickle", "claw", "dual", "chain"] or info.get("blade", false)
 		FX.blood(global_position + Vector3.UP * height * 0.62, dir, clampf(dmg / maxf(1.0, max_hp) * 5.0, 0.3, 1.0) * (1.4 if cut else 0.8))
+		if hp < max_hp * 0.35 and bool(Game.settings.get("blood", true)):   # ağır yaralı ardında damla bırakır
+			FX.kan().iz_birak(self, 6.0)
 
 
 func on_damaged(_info: Dictionary) -> void:
@@ -380,7 +384,7 @@ func _ground_here() -> float:
 	if p.x != _gh_x or p.z != _gh_z:
 		_gh_x = p.x
 		_gh_z = p.z
-		_gh_v = Game.ground_height(p.x, p.z)
+		_gh_v = Game.yer_alti_su(p)
 	return _gh_v
 
 
@@ -466,6 +470,10 @@ static func basamak_cik(b: CharacterBody3D, hv: Vector3, dt: float) -> float:
 
 var _ustunde := false   # alçak bir yapının (kaldırım, sahanlık) üstünde: araziye çekilmez
 func step_move(wish: Vector3, dt: float, turn := true) -> void:
+	if has_meta("ea_susanoo") and wish != Vector3.ZERO:   # Susanoo açık düşman: oyuncuyla aynı dev adım
+		var dev: float = Combat.dev_boy(self)
+		if dev > 0.0:
+			wish *= Combat.dev_adim(dev)
 	_cpush_i += 1
 	if state == "dead":
 		_cpush_v = Vector3.ZERO
@@ -545,7 +553,7 @@ func step_move(wish: Vector3, dt: float, turn := true) -> void:
 	if q.x == _gh_x and q.z == _gh_z:
 		g = _gh_v
 	else:
-		g = Game.ground_height(q.x, q.z)
+		g = Game.yer_alti_su(q)
 		_gh_x = q.x
 		_gh_z = q.z
 		_gh_v = g
@@ -554,7 +562,7 @@ func step_move(wish: Vector3, dt: float, turn := true) -> void:
 	if horiz > 0.0005 and g - minf(pre.y, q.y) > maxf(0.45, horiz * 1.4):
 		q = Vector3(pre.x, q.y, pre.z)
 		velocity.x = 0.0; velocity.z = 0.0
-		g = Game.ground_height(q.x, q.z)
+		g = Game.yer_alti_su(q)
 		_gh_x = q.x
 		_gh_z = q.z
 		_gh_v = g

@@ -3139,20 +3139,12 @@ static var test_auto := false   # testte olta kendiliğinden çekilir
 
 func _site_jobs(kind: String, root: Node3D, d: Dictionary, c: Vector3, gy: Callable) -> void:
 	if kind == "fish_dock":
-		# iskele suya doğru uzanır (en alçak yön = su)
-		var best_a := 0.0
-		var low := 1e9
-		for k in 16:
-			var a = TAU * k / 16.0
-			var h = Game.terrain_height(c.x + cos(a) * 9.0, c.z + sin(a) * 9.0)
-			if h < low:
-				low = h
-				best_a = a
-		var dir = Vector3(cos(best_a), 0, sin(best_a))
+		# iskele gerçek suya doğru uzanır
+		var dir: Vector3 = Missions.iskele_yonu(c)[0]
 		var piv = Node3D.new()
 		root.add_child(piv)
 		piv.rotation.y = atan2(-dir.x, -dir.z)   # yerel -Z = su
-		var wl = maxf(Game.water_level(c.x + dir.x * 7.0, c.z + dir.z * 7.0), 0.0)
+		var wl = maxf(Game.water_level(c.x + dir.x * 7.0, c.z + dir.z * 7.0), Missions._su(c.x + dir.x * 7.0, c.z + dir.z * 7.0))
 		var dy = maxf(wl + 0.5 - c.y, 0.14)
 		gv("gv_iskele", piv, Vector3(0, dy + 0.04, 0))
 		var bk = Vector3(-0.6, dy + 0.04, -5.6)   # sepet (modelde)

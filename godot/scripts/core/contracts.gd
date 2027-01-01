@@ -442,7 +442,7 @@ static func _teach_sage_arts(id: String) -> void:
 	var n = 0
 	for jid in Data.jutsu:
 		var j: Dictionary = Data.jutsu[jid]
-		if String(j.get("learn", "")) == "sage:any" and not jid in pr["learned"] and int(pr["level"]) >= int(j.get("level", 1)):
+		if String(j.get("learn", "")) == "sage:any" and not jid in pr["learned"] and int(pr["level"]) >= LazyFx.g("Mastery").guc(j):
 			if _sage_art_for(jid) in ["", id] and not String(j.get("need", "")).begins_with("rikudo"):
 				Progress.learn(jid, false)
 				n += 1
@@ -459,7 +459,7 @@ static func teach_contract_arts(id: String) -> int:
 		var j = Data.jutsu[jid]
 		if not j is Dictionary or String(j.get("need", "")) != "contract:" + id or jid in pr["learned"]:
 			continue
-		if int(pr["level"]) < int(j.get("level", 1)) or Progress.element_block(jid) != "":
+		if int(pr["level"]) < LazyFx.g("Mastery").guc(j) or Progress.element_block(jid) != "":
 			continue
 		Progress.learn(jid, false)
 		Hud.msg("%s öğretti: %s" % [String(DEFS[id].get("elder", "Sözleşme Ustası")), String(j.get("name", jid))], DEFS[id]["color"])

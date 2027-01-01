@@ -65,6 +65,11 @@ func flush(parent: Node3D) -> void:
 				d.global_position = p[1]
 				if p.size() < 3 or p[2]:   # 3. değer false: yanına Tsuri Maruta konmaz (ev bahçesi dar)
 					maruta_near(parent, p[1])
+			"maruta":   # yeri belli asılı kütük
+				var tm = LazyFx.g("TsuriMaruta").new()
+				tm.position = p[1]
+				parent.add_child(tm)
+				marutas.append(tm)
 			"camp":
 				for i in p[3]:
 					var e = Enemy.new()

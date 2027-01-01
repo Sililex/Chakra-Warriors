@@ -1584,6 +1584,40 @@ static func make_unique(base_id: String, kind: String, seed_v: int) -> String:
 
 
 ## Dükkân stoku: her 10 dakikada (gerçek zaman) köye göre değişen rastgele seçim + 2 benzersiz eşya
+const TERZI := ["konoha", "suna", "kiri", "kumo", "iwa", "kacak", "ame", "kusa", "taki", "oto", "yu", "shimo", "tani"]
+## Dükkânların malı paylaştırılır: aynı anda iki köyde (ve kaçak terzisinde) aynı parça olmaz, oyuncu gezince başka şey bulur (2027-01-01).
+## Setler ile tek parçalar (başlık, maske, sırt...) ayrı karılır: her rafta ikisi de bulunur
+static func _terzi_payi(havuz: Array, vid: String, period: int) -> Array:
+	var gor := {}
+	var gr := [[], []]
+	for i in havuz:
+		if not gor.has(i):
+			gor[i] = true
+			gr[0 if String(item(i).get("slot", "")) == "set" else 1].append(i)
+	var tek := clampi(int(gr[1].size() / float(TERZI.size())), 0, 12)
+	var out := []
+	for g in 2:
+		out.append_array(_pay(gr[g], vid, period, 30 - tek if g == 0 else tek, "terzi%d" % g))
+	return out
+
+
+## Bütün köyler aynı karılmış listeden sırayla kendi dilimini alır (liste yetmezse başa döner: en az tekrar)
+static func _pay(l: Array, vid: String, period: int, n: int, tuz: String) -> Array:
+	var ben := TERZI.find("kacak" if vid.begins_with("kacak") else vid)
+	if ben < 0:
+		ben = posmod(hash(vid), TERZI.size())
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s|%d|%s" % [tuz, period, String(Game.profile.get("name", ""))])
+	for i in range(l.size() - 1, 0, -1):
+		var j := rng.randi() % (i + 1)
+		var t = l[i]; l[i] = l[j]; l[j] = t
+	n = mini(n, l.size())
+	var out := []
+	for k in n:
+		out.append(l[(ben * n + k) % l.size()])
+	return out
+
+
 const TEMEL_SILAH := ["kunai", "tanto", "wakizashi", "katana"]
 static func shop_stock(kind: String, vid: String) -> Array:
 	var pool: Array = SHOP_WEAPONS if kind == "w" else SHOP_CLOTHES.filter(func(i): return not String(item(i).get("slot", "")) in OLD_CLOTH_SLOTS) + SHOP_SETS + START_SETS + STRIKER.SHOP.filter(func(i): return sex_ok(i, String(Game.profile.get("look", {}).get("gender", "m"))))
@@ -1595,14 +1629,17 @@ static func shop_stock(kind: String, vid: String) -> Array:
 		var me: Dictionary = Game.profile
 		var gn = str((me.get("look", {}) as Dictionary).get("gender", me.get("gender", "m")))
 		picks = (picks + VILLAGE_SETS + KAGE_SETS + ANBU_SETS + KAGE_HATS).filter(func(i): return rank_gear_ok(i) and sex_ok(i, gn))   # klan ve köy şartı oyuncu için yok
+		picks = _terzi_payi(picks, vid, period)
+	else:
+		picks = _pay(picks.filter(func(i): return not i in TEMEL_SILAH), vid, period, 10, "silah")
 	for i in range(picks.size() - 1, 0, -1):
 		var j = rng.randi() % (i + 1)
 		var t = picks[i]; picks[i] = picks[j]; picks[j] = t
-	var out = picks.slice(0, mini(picks.size(), 10 if kind == "w" else 16))
+	var out = picks.duplicate()
 	if kind == "w":   # temel silahlar her dükkânda hep rafta, en başta (2026-12-30 oyuncu: kılıç ararken hep nunçaku çıkıyordu)
 		out = TEMEL_SILAH + out.filter(func(i): return not i in TEMEL_SILAH) + LazyFx.g("Modlar").silah_raf()
 	if kind == "c":   # ANBU setleri yalnız ANBU'ya, Kage seti/şapkası yalnız o köyün Kage'sine (rütbesiz satılıyordu)
-		for sid in KAGE_SETS + ANBU_SETS + KAGE_HATS:   # kendi köyününkiler her zaman rafta
+		for sid in (KAGE_SETS + ANBU_SETS + KAGE_HATS if vid == Progress.home() else []):   # kendi köyününkiler kendi köyünün terzisinde hep rafta
 			if rank_gear_ok(sid) and not sid in out and String(ANBU_VID.get(sid, KAGE_VID.get(sid, Progress.home()))) == Progress.home():
 				out.append(sid)
 		out.append_array(LazyFx.g("KiyafetMod").raf(str(((Game.profile as Dictionary).get("look", {}) as Dictionary).get("gender", Game.profile.get("gender", "m")))))   # oyuncunun kendi kıyafetleri hep rafta

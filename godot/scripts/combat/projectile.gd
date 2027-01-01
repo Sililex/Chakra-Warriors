@@ -118,6 +118,7 @@ func _physics_process(dt: float) -> void:
 				var inf = info.duplicate()
 				inf["attacker"] = shooter
 				inf["dir"] = Vector3(vel.x, 0, vel.z).normalized()
+				inf["pt"] = pt
 				inf["proj"] = true   # uçan isabet (atış antrenmanı hedefi tekniğin mermisini de sayar)
 				f.take_hit(inf)
 				hit_list.append(f)

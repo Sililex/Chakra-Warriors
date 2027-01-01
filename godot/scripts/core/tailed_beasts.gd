@@ -461,7 +461,7 @@ func teach_beast_arts() -> void:
 		if not j is Dictionary or jid in pr.get("learned", []):
 			continue
 		var lp = String(j.get("learn", ""))
-		if not lp.begins_with("beast:") or not lp.substr(6) in held() or int(pr["level"]) < int(j.get("level", 1)):
+		if not lp.begins_with("beast:") or not lp.substr(6) in held() or int(pr["level"]) < LazyFx.g("Mastery").guc(j):
 			continue
 		if String(j.get("need", "")) == "kurama_bound" and not bound(lp.substr(6)):   # Kyūbi Chakra Modu: iç dövüşü kazanınca
 			continue
@@ -852,7 +852,7 @@ func fire_ball(owner_f: Node3D, from: Vector3, dir: Vector3, size: float, col: C
 	if nuk:
 		dmg *= 1.6
 		pr.info["dmg"] = dmg
-	var boom = maxf(8.0, size * (9.5 if nuk else 5.5))   # 2026-12-18 kullanıcı: "koskoca Bijūdama küçücük alanı etkiliyor" (eskiden 6 kat; 8.5 fazla geldi)
+	var boom = maxf(8.0, size * (16.0 if nuk else 6.5))   # 2027-01-01 oyuncu: alan büyüsün (canavar %30 küçüldü, top da küçülmüştü)   # 2026-12-18 kullanıcı: "koskoca Bijūdama küçücük alanı etkiliyor" (eskiden 6 kat; 8.5 fazla geldi)
 	pr.on_hit = func(pos: Vector3, _t: Node3D) -> void:
 		if own:
 			var gp := Vector3(pos.x, Game.ground_height(pos.x, pos.z), pos.z)

@@ -156,8 +156,8 @@ static func on_struck(v: Node) -> Node:
 ## Köylü / klan üyesi -> gerçek düşman savaşçı (aynı yerde, aynı görünüşle).
 ## alarm: kaçak köydeyken alarm çaldı, köyün ninjası kendiliğinden saldırıya katılıyor (suç kaydı / dostluk cezası yok)
 func attack(v: Node, alarm := false) -> Enemy:   # dövüşe dönen kişinin kendisi (Kidnap işaretler)
-	if not is_instance_valid(v):
-		return null
+	if not is_instance_valid(v) or (v.has_meta("captive") and v == LazyFx.g("Kidnap").node):
+		return null   # elindeki bağlı rehine dövüşçüye dönmez (dönünce yerine yenisi doğuyor, sonsuz çoğalıyordu: 2027-01-01)
 	# köyün jinchūriki'si (kaçak alarmı, saldırı): sıradan köy ninjası olarak değil, canavarıyla gerçek jinchūriki olarak dövüşür
 	# (2026-12-09 kullanıcı: "kaçakken jinchūriki'lere saldıramıyorsun"; alarm onu canavarsız düşmana çeviriyordu)
 	if v.has_meta("jinchuriki_of"):
@@ -242,6 +242,13 @@ func attack(v: Node, alarm := false) -> Enemy:   # dövüşe dönen kişinin ken
 	var fv = _village_at(at)
 	if fv != "" and String(e.get_meta("faction", "")) in ["", "rogue", "genin_rival", "bandit"]:
 		e.set_meta("faction", fv)
+	if fv == "" and not civ and not e.has_meta("beast"):   # köy dışında saldıran köy ninjası: kendi köyünün adamıdır, kaçak değil
+		var kv := String(v.get("vid")) if v is ClanResident else String((v.get("look") as Dictionary).get("village", ""))
+		var kwp: Dictionary = WorldPeople.get_p(String(v.get_meta("world_person", "")))
+		if kv != "" and not Game.village(kv).is_empty() and (kwp.is_empty() or not WorldPeople.is_rogue(kwp)):
+			e.set_meta("koy_ninja", kv)
+			if String(e.get_meta("faction", "")) in ["", "rogue", "genin_rival", "bandit"]:
+				e.set_meta("faction", kv)
 	if fid != "":
 		e.set_meta("slain_fid", fid)   # düşmana dönen dost: öldürünce kim olduğu bilinsin (Mangekyō, ilişki kaydı)
 	victims.append({"node": e, "vid": _village_at(at), "fid": fid, "civ": civ, "dead": false, "ad": String(v.display), "agir": _onem(e), "t0": Game.now()})

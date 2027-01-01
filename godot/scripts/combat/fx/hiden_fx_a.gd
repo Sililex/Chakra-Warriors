@@ -1135,8 +1135,7 @@ static func _emit(pj: PathJutsu, o: Dictionary, pos: Vector3) -> GPUParticles3D:
 
 
 static func _blood(pj: PathJutsu, pos: Vector3, n: int, v: float) -> void:
-	_emit(pj, {"kind": 2.0, "n": n, "life": 0.6, "vmin": v * 0.4, "vmax": v, "g": Vector3(0, -14.0, 0), "smin": 0.05, "smax": 0.12, "r": 0.15,
-		"curve": "flat", "cols": [Color(0.8, 0.06, 0.06, 1.0), Color(0.6, 0.02, 0.03, 1.0), Color(0.45, 0.0, 0.02, 0.0)]}, pos)
+	FX.blood(pos, Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)), clampf(n * v / 90.0, 0.3, 1.0))
 
 
 static func _fluff(pj: PathJutsu, pos: Vector3, n: int, col := Color(0.97, 0.97, 0.93)) -> void:

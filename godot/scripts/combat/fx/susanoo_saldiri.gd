@@ -461,7 +461,7 @@ static func _adimlar(sn: Node, wp: String) -> Array:
 
 
 static func _bilgi(sn: Node, carp: float, ek := {}) -> Dictionary:
-	var d := {"dmg": 16.0 * sn.tier * carp * LazyFx.g("Stats").melee_mult(Game.profile), "knock": 12.0 + sn.tier * 4.0, "launch": 4.0, "kind": "heavy"}
+	var d := {"dmg": [0.0, 16.0, 16.0, 20.0, 26.0, 32.0][sn.tier] * sn.tier * carp * LazyFx.g("Stats").melee_mult(Game.profile), "knock": 12.0 + sn.tier * 4.0, "launch": 4.0, "kind": "heavy"}
 	d.merge(ek, true)
 	return d
 

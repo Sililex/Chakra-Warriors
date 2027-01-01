@@ -1349,6 +1349,7 @@ static func warmup() -> void:
 	agm.mesh = q
 	agm.material_override = load("res://scripts/world/tree_break.gd").malzeme(null, 10.0)
 	put.call(agm)
+	KanFx.hazirla()
 	FX._puddle(0)   # kan birikintisi dokuları (ilk kanda piksel piksel üretiliyordu: ~180 ms)
 	for i in 8:
 		mover.position.y = i * 0.3

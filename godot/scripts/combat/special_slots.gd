@@ -238,6 +238,15 @@ static func cast(p: Player, jid: String) -> bool:
 			return true
 		p.chakra -= 40.0
 		p.combat.cooldowns[jid] = 18.0
+		# bu teknik normal atış yolundan geçmez: kazancı burada (2027-01-01 oyuncu: "kullanıyorum, genjutsum artmıyor"); A rütbe = 4. kademe
+		var M = LazyFx.g("Mastery")
+		M.gain(Game.profile, "genjutsu", 0.3 * (1.0 + 4 * 0.35))
+		M.gain(Game.profile, "ninjutsu", 0.06)
+		M.gain(Game.profile, "chakra", 40.0 / 60.0)
+		if not Game.profile.has("jcast"):
+			Game.profile["jcast"] = {}
+		Game.profile["jcast"][jid] = int(Game.profile["jcast"].get(jid, 0)) + 1
+		Progress.on_technique_used(jid)
 		Jutsu.kurama_painting(p, kt)
 		return true
 	if v.begins_with("susanoo:"):
@@ -260,7 +269,7 @@ static func cast(p: Player, jid: String) -> bool:
 		p.chakra -= float(td[1])
 		sn.tech_cd[i] = float(td[2])
 		var lt = p.combat.lock_target
-		var aim = lt.global_position if lt and is_instance_valid(lt) and not lt.is_dead() else p.aim_point()
+		var aim = (Combat.nisan(lt) if lt.has_method("kilit_noktasi") else lt.global_position) if lt and is_instance_valid(lt) and not lt.is_dead() else p.aim_point()
 		sn.tech(p, i, aim)
 		Combat.popup_text(p.global_position + Vector3.UP * Susanoo.TIER_HEIGHT[sn.tier] * 0.9, td[0], sn.color())
 		return true

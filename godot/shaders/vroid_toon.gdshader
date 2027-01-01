@@ -228,6 +228,7 @@ void fragment() {
 		}
 	}
 	if (yr_n > 0) c = yara_ten(c, lp);
+	if (kn_n > 0) c = kan_leke(c, lp);
 	ALBEDO = mix(c, vec3(1.0), hit_flash);
 	ROUGHNESS = 1.0;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);

@@ -106,30 +106,31 @@ static func tick(e: Enemy, dt: float) -> void:
 					_gaze(e, t, 1.2, Color(0.9, 0.05, 0.05), "Genjutsu!")   # kör Mangekyō: yalnız sıradan Sharingan genjutsusu
 					e.set_meta("ea_cd", randf_range(10.0, 14.0))
 				return
-			ms_open(e)
-			if kind == 4:
-				_ms_strain(e, 0.03)
 			# göz teknikleri Mangekyō tarzına göre (oyuncuyla aynı Eyes.MS_STYLES; 2026-11-27, kullanıcı: "NPC hem Amaterasu hem Kamui
 			# kullanıyor"): Kamui tarzı (Obito / Kakashi) Amaterasu / Tsukuyomi kullanmaz; Amaterasu Itachi + Sasuke, Tsukuyomi Itachi
 			var sty = ms_style(e)
 			if e.get_meta("kamui_user", false):
 				if _kamui_react(e, t, d):
-					pass   # Kamui: gelen saldırıyı yuttu / Hōshutsu ile geri çıkardı (oyuncuyla aynı kural ve sayılar)
+					_ms_use(e, kind)   # Kamui: gelen saldırıyı yuttu / Hōshutsu ile geri çıkardı (oyuncuyla aynı kural ve sayılar)
 				elif d < (20.0 if sty == "kakashi" else 7.0) and randf() < 0.4:   # Kakashi'nin Kamui'si uzak menzil
+					_ms_use(e, kind)
 					_kamui_pull(e, t)
 					e.set_meta("ea_cd", randf_range(14.0, 18.0))
 				return
 			if not sty in ["itachi", "sasuke"]:
 				if d < 12.0 and randf() < 0.4:   # Madara / Shisui: Sharingan genjutsusu (Shisui'de Kotoamatsukami gücünde)
+					_ms_use(e, kind)
 					_gaze(e, t, 2.2 if sty == "shisui" else 1.6, Color(0.7, 0.0, 0.05), "Kotoamatsukami!" if sty == "shisui" else "Genjutsu!")
 					e.set_meta("ea_cd", randf_range(12.0, 16.0))
 				return
 			if sty == "itachi" and d < 9.0 and randf() < 0.45:
+				_ms_use(e, kind)
 				_gaze(e, t, 2.6, Color(0.6, 0.0, 0.05), "Tsukuyomi!")
 				if t == Game.player and Game.world:
 					Game.world.env.flash_tint(Color(0.55, 0.0, 0.05, 0.5), 1.2)
 				e.set_meta("ea_cd", randf_range(14.0, 18.0))
 			elif d < 30.0:
+				_ms_use(e, kind)
 				_amaterasu(e, t)
 				e.set_meta("ea_cd", randf_range(12.0, 16.0))
 
@@ -225,6 +226,14 @@ static func ms_open(e: Enemy) -> void:
 	Combat.popup_text(e.global_position + Vector3.UP * 2.7, "Mangekyō!", Color(0.85, 0.05, 0.08))
 
 
+## Bir Mangekyō tekniği GERÇEKTEN kullanıldı: göz açılır, Ebedi değilse yorulur. (Eskiden menzil / zar tutmasa da her karede
+## işliyordu: uzaktaki rakibe bakan düşman 1 sn'de kör oluyordu, 2027-01-01)
+static func _ms_use(e: Enemy, kind: int) -> void:
+	ms_open(e)
+	if kind == 4:
+		_ms_strain(e, 0.03)
+
+
 ## Düşman Mangekyō körlüğü (oyuncuyla aynı kural): dolunca Mangekyō teknikleri ve Susanoo kapanır
 static func _ms_strain(e: Enemy, amount: float) -> void:
 	var b = float(e.get_meta("ms_blind", 0.0))
@@ -234,11 +243,7 @@ static func _ms_strain(e: Enemy, amount: float) -> void:
 		Combat.popup_text(e.global_position + Vector3.UP * 2.6, "Gözleri karardı!", Color(0.7, 0.2, 0.25))
 		e.set_meta("ms_open", false)
 		Eyes.npc_eyes_show(e, false)
-		var sn = e.get_meta("ea_susanoo") if e.has_meta("ea_susanoo") else null
-		if sn and is_instance_valid(sn):
-			sn.queue_free()
-		e.remove_meta("ea_susanoo")
-		e.buffs.erase("susanoo")   # kalkan Susanoo ile söner
+		_susanoo_off(e)   # kalkan Susanoo ile söner
 
 
 ## NPC'nin Mangekyō tarzı (oyuncunun Eyes.MS_STYLES tarzlarından biri): göz kaydında varsa o, yoksa kişiye sabit (ad + uid)
@@ -335,6 +340,21 @@ static func _susanoo(e: Enemy) -> void:
 	_susanoo_after(e, sn, col)
 
 
+const SUS_SAKIN := 5.0   # hedefsiz bu kadar sn geçince Susanoo kapanır
+
+
+## Susanoo'yu kapatmanın tek yolu (chakra bitti / dövüş bitti / göz karardı): beden, kalkan ve savunma alışkanlığı geri alınır
+static func _susanoo_off(e: Enemy) -> void:
+	if not e.has_meta("ea_susanoo"):
+		return
+	var sn = e.get_meta("ea_susanoo")
+	if is_instance_valid(sn):
+		sn.queue_free()
+	e.remove_meta("ea_susanoo")
+	e.buffs.erase("susanoo")
+	e.arch["guard"] = e.get_meta("ea_guard0", 0.15)
+
+
 ## Açık Susanoo düşmanın da chakrasını yer (oyuncuyla aynı oran, Eyes): chakra bitince dağılır. Eskiden bedelsizdi,
 ## bir kez açan Uchiha sonsuza dek Susanoo'da kalıyordu
 static func _susanoo_drain(e: Enemy, dt: float) -> void:
@@ -343,13 +363,13 @@ static func _susanoo_drain(e: Enemy, dt: float) -> void:
 	var sn = e.get_meta("ea_susanoo")
 	if not is_instance_valid(sn):
 		return
+	if e._sakin >= SUS_SAKIN:   # dövüş bitti: kendisi kapatır (yeniden açma beklemesi yok; yeni dövüşte yine açabilir)
+		_susanoo_off(e)
+		return
 	e.chakra = maxf(0.0, e.chakra - e.max_chakra * (0.012 + 0.004 * sn.tier) * dt)
 	if e.chakra > 0.0:
 		return
-	sn.queue_free()
-	e.remove_meta("ea_susanoo")
-	e.buffs.erase("susanoo")
-	e.arch["guard"] = e.get_meta("ea_guard0", 0.15)
+	_susanoo_off(e)
 	e.set_meta("ea_sus_next", Game.now() + 30.0)
 	Combat.popup_text(e.global_position + Vector3.UP * (e.height + 0.6), "Susanoo dağıldı", Color(0.8, 0.8, 1.0))
 

@@ -18,7 +18,7 @@ var biome_img: Image
 
 var settings := {
 	"sens": 1.0, "ui_scale": 1.0, "fov": 70.0, "music": 0.5, "sfx": 0.8, "view": 1.0, "fullscreen": false, "display": "", "win_mode": "", "resolution": "",
-	"shadows": true, "outline": false, "dreamy": false, "dark_night": false, "brightness": 1.0, "night_light": 1.0, "atmosphere_quality": 1, "blood": true, "invert_y": false, "show_fps": false, "quality": 2,
+	"shadows": true, "outline": false, "dreamy": false, "dark_night": false, "brightness": 1.0, "night_light": 1.0, "atmosphere_quality": 1, "blood": true, "gore": true, "invert_y": false, "show_fps": false, "quality": 2,
 	"vsync": true, "max_fps": 60, "frame_v": 1,   # dikey eşitleme, FPS sınırı (0: sınırsız; 2026-12-02 varsayılan 60: kart boşuna 144 çizip ısınıyordu)
 	"master": 1.0,   # ana ses düzeyi (müzik ve efektlerin üstünde)
 	"ui_vol": 1.0, "bg_mute": false,   # arayüz tık sesleri; pencere arka plandayken sessiz
@@ -1287,6 +1287,20 @@ func terrain_height(x: float, z: float) -> float:
 				return terrain_height_gd(x, z)
 		return hn
 	return terrain_height_gd(x, z)
+
+
+## Kişinin kendi yüksekliğine göre zemin: köprünün altındaysa köprünün üstü değil, altındaki yer
+func yer_alti(p: Vector3) -> float:
+	if kumo_bl != null and not terrain_fn.is_valid() and kumo_bl.inside(p.x, p.z):
+		return kumo_bl.height_world(p.x, p.z, p.y)
+	return terrain_height(p.x, p.z)
+
+
+func yer_alti_su(p: Vector3) -> float:
+	if kumo_bl != null and not terrain_fn.is_valid() and kumo_bl.inside(p.x, p.z):
+		var h: float = kumo_bl.height_world(p.x, p.z, p.y)
+		return maxf(h, water_level(p.x, p.z, h))
+	return ground_height(p.x, p.z)
 
 
 func terrain_height_gd(x: float, z: float) -> float:

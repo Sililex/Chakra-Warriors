@@ -581,6 +581,7 @@ func kage_killed(vid: String, by_player: bool) -> void:
 	TailedBeasts._news("HABER", "%s öldü! %s yasta." % [old, vn])
 	if by_player:
 		# Kage öldüren herkesin gözünde S sınıfıdır (2026-12-31 oyuncu: Hokage'yi öldürünce kaçak rütbesi yalnız C'den B'ye çıkıyordu)
+		Orgs.flags()["kage_deviren"] = true
 		Orgs.add_infamy(maxi(800, int(Orgs.ROGUE_RANKS[3][0]) - Orgs.infamy()))
 		change_relation(vid, -60)
 		var hm := Progress.home()

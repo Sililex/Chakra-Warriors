@@ -1145,6 +1145,14 @@ static func tick(dt: float) -> void:
 				d["me"] = {"ring": free}
 			else:
 				fl["akatsuki_member"] = false
+	# üyeliği eski kayıttan / sonradan düzeltilen oyuncuya pelerin hiç verilmiyordu (2027-01-01 oyuncu: "üyeyim, kıyafeti nereden alırım?").
+	# Yüzük başına bir kez: dolabında yoksa verilir
+	if player_in() and not (d["me"] as Dictionary).get("pelerin", false):
+		d["me"]["pelerin"] = true
+		if not "set_akatsuki" in LazyFx.g("Gear").owned_ids(Game.profile):
+			LazyFx.g("Gear").grant(Game.profile, "set_akatsuki")
+			Hud.msg("Akatsuki Shōzoku sana verildi. Ekipman menüsünden giyebilirsin.", Color(0.9, 0.4, 0.4), 8.0)
+			Game.save_soon()
 	if player_in():   # üyeler üye oyuncuya saldırmaz
 		for f in Game.player.get_tree().get_nodes_in_group("fighters"):
 			# liderliğe meydan okunan rakip hariç (2026-11-30: düello açılınca lider her karede tarafsıza dönüp geziniyordu)
@@ -1210,7 +1218,7 @@ static func can_invite() -> bool:
 	return Orgs.is_rogue() and Orgs.rogue_rank() >= INVITE_RANK and ((D()["slots"] as Array).find("", 1) >= 0 or not _weakest().is_empty())
 
 
-const INVITE_RANK := 2   # «Tehaisha» (900 şöhret); 2000 şöhrette kimse görmüyordu (2026-12-19 Discord: "davet gelmiyor")
+const INVITE_RANK := 2   # «Tehaisha» (Orgs.ROGUE_RANKS); S rütbe beklenirken kimse görmüyordu (2026-12-19 Discord: "davet gelmiyor")
 
 
 static func _weakest() -> Dictionary:
@@ -1228,7 +1236,7 @@ static func why_not() -> String:
 	if player_beast():
 		return Lang.t("kuyruklu canavar taşıyanı ya da bağlayanı almazlar, avlarlar")
 	if Orgs.rogue_rank() < INVITE_RANK:
-		return Lang.t("%d şöhrette seni fark ederler (şimdi %d)") % [int(Orgs.ROGUE_RANKS[INVITE_RANK][0]), Orgs.infamy()]
+		return Lang.t("%d şöhret ve Güç %d ile seni fark ederler (şimdi %d, Güç %d)") % [int(Orgs.ROGUE_RANKS[INVITE_RANK][0]), int(Orgs.ROGUE_RANKS[INVITE_RANK][3]), Orgs.infamy(), int(Game.profile.get("level", 1))]
 	return ""
 
 

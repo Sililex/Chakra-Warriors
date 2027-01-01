@@ -481,50 +481,18 @@ func light(pos: Vector3, col: Color, energy := 4.0, rng := 10.0, dur := 0.3) -> 
 
 
 # ------------------------------------------------------------------ hazır efektler
-## Kan: vuruş yönünde sıçrayan koyu kırmızı damlalar (yerçekimli) + kısa sis; yere düşen leke bir süre kalır.
-## amount 0..1 (darbenin şiddeti). Ayarlar > Kan kapalıysa hiçbir şey yapmaz.
+## Kan (combat/fx/kan_fx.gd, Blender sıvısı). amount 0..1 = darbenin şiddeti. Ayarlar > Kan kapalıysa hiçbir şey yapmaz
+var _kan: Node = null
+func kan() -> Node:
+	if not is_instance_valid(_kan):
+		_kan = KanFx.new()
+		get_tree().current_scene.add_child(_kan)
+	return _kan
+
+
 func blood(pos: Vector3, dir: Vector3, amount := 0.5) -> void:
-	if not bool(Game.settings.get("blood", true)):
-		return
-	amount = snappedf(clampf(amount, 0.15, 1.0), 0.25)   # dört kademe: parçacık havuzu / ortak malzeme tutsun
-	var d = dir.normalized() if dir.length() > 0.05 else Vector3.UP
-	d = (d + Vector3.UP * 0.35).normalized()
-	# sıçrama: koyu kan damlaları, yerçekimiyle yay çizip düşer
-	burst(pos, {"amount": int(14 + 26 * amount), "life": 0.7, "size": 0.15, "vmin": 2.0, "vmax": 5.0 + 3.0 * amount, "dir": d, "spread": 30.0,
-		"gravity": Vector3(0, -16.0, 0), "damp": 0.3, "add": false, "cel": false, "tex": tex_soft, "smin": 0.5, "smax": 1.3,
-		"colors": [Color(0.5, 0.0, 0.02, 1.0), Color(0.36, 0.0, 0.015, 1.0), Color(0.22, 0.0, 0.01, 0.0)], "explosive": 1.0})
-	burst(pos, {"amount": int(4 + 5 * amount), "life": 0.35, "size": 0.38 * (0.6 + amount), "vmin": 0.6, "vmax": 1.6, "dir": d, "spread": 40.0,
-		"damp": 3.0, "add": false, "cel": false, "tex": tex_soft,
-		"colors": [Color(0.42, 0.0, 0.02, 0.7), Color(0.28, 0.0, 0.01, 0.0)]})
-	var space = get_viewport().get_world_3d().direct_space_state
-	var ground = func(gp: Vector2, top: float) -> float:
-		var gy = Game.ground_height(gp.x, gp.y)
-		var hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(gp.x, top, gp.y), Vector3(gp.x, gy - 1.0, gp.y), 1))
-		return maxf(gy, float(hit["position"].y)) if not hit.is_empty() else gy
-	# damlalar yere iner: sıçrama yönünde birkaç küçük leke (düşüş süresi kadar gecikmeli) + ana gölcük
-	var hd = Vector2(d.x, d.z).normalized() if Vector2(d.x, d.z).length() > 0.05 else Vector2.ZERO
-	var drops = int(2 + 5 * amount)
-	# kalabalıkta leke tavanı: saniyede ~25 (40 sn yakın dövüşte 3153 leke düğümü kuruluyordu)
-	var now := Time.get_ticks_msec()
-	if now - _bd_t0 > 1000:
-		_bd_t0 = now
-		_bd_n = 0
-	if _bd_n > 25:
-		drops = 0
-	_bd_n += drops + 1
-	for i in drops:
-		var dist = randf_range(0.3, 1.6) * (0.6 + amount)
-		var gp = Vector2(pos.x, pos.z) + hd * dist + Vector2(randf_range(-0.35, 0.35), randf_range(-0.35, 0.35))
-		var gy = ground.call(gp, pos.y + 0.5)
-		var delay = clampf(sqrt(maxf(0.0, pos.y - gy) / 8.0), 0.12, 0.5) + dist * 0.05
-		get_tree().create_timer(delay).timeout.connect(_blood_decal.bind(Vector3(gp.x, gy + 0.025, gp.y), randf_range(0.12, 0.28) * (0.7 + amount)))
-	var gp0 = Vector2(pos.x, pos.z) + hd * 0.5
-	get_tree().create_timer(0.35).timeout.connect(_blood_decal.bind(Vector3(gp0.x, ground.call(gp0, pos.y + 0.5) + 0.02, gp0.y), 0.45 + amount * 0.6))
-	# yaradan süzülen birkaç damla: düz aşağı, yavaş
-	if amount > 0.35:
-		burst(pos + Vector3(0, -0.1, 0), {"amount": 3, "life": 0.9, "size": 0.07, "vmin": 0.0, "vmax": 0.4, "dir": Vector3.DOWN, "spread": 10.0,
-			"gravity": Vector3(0, -9.0, 0), "damp": 0.0, "add": false, "cel": false, "tex": tex_soft, "explosive": 0.3,
-			"colors": [Color(0.45, 0.0, 0.02, 1.0), Color(0.3, 0.0, 0.01, 1.0)]})
+	if bool(Game.settings.get("blood", true)):
+		kan().sicra(pos, dir, clampf(amount, 0.15, 1.0))
 
 
 ## Kan gölcüğü dokusu: birkaç metaball'dan düzensiz, keskin kenarlı sıvı birikintisi; kenarı biraz koyu,
@@ -564,67 +532,10 @@ func _puddle(i: int) -> Texture2D:
 	return _puddle_tex[i % _puddle_tex.size()]
 
 
-## Kan lekeleri: ceset kalkmadan silinmez (ceset en fazla 90 sn kalır → leke 100 sn), en eski leke üst sınırda söner
-var _blood_list: Array = []
-var _bd_t0 := 0
-var _bd_n := 0
-func _blood_decal(p: Vector3, r: float, life := 100.0) -> Node3D:
-	# üst sınırda en eski leke silinmez, yeni leke olarak yeniden kullanılır (düğüm kurma / silme yok: 2026-12-03 savaş profili)
-	var mi: Decal = null
-	if _blood_list.size() > 160:
-		var old = _blood_list.pop_front()
-		if is_instance_valid(old) and old.is_inside_tree() and not old.is_queued_for_deletion():
-			mi = old
-			var otw = (mi.get_meta("tw") if mi.has_meta("tw") else null)
-			if otw is Tween and otw.is_valid():
-				otw.kill()
-		elif is_instance_valid(old):
-			old.queue_free()
-	if mi == null:
-		# Decal: eğimli kumu/taşı sarar (düz quad zemine gömülüp yarım kalıyordu)
-		mi = Decal.new()
-		mi.cull_mask = 1 | 2   # 2: köy zemini/çimen örtüleri ve yapılar (Builder meshleri katman 2: kan orada görünmüyordu)
-		mi.upper_fade = 0.3
-		mi.lower_fade = 0.3
-		mi.normal_fade = 0.65   # yalnız yere yakın yüzeyler: içinde duran kişinin bacakları düz kırmızıya boyanıyordu
-		get_tree().current_scene.add_child(mi)
-	mi.texture_albedo = _puddle(randi())
-	mi.modulate = Color(0.4, 0.01, 0.025, 0.97)
-	mi.size = Vector3(r * randf_range(1.1, 1.5) * 2.0, 1.2, r * 2.0)
-	mi.global_position = p
-	mi.rotation.y = randf() * TAU
-	_blood_list.append(mi)
-	# sıvı yayılır: küçük başlayıp yavaşça genişler
-	mi.scale = Vector3.ONE * 0.35
-	var tw = mi.create_tween()
-	mi.set_meta("tw", tw)
-	tw.tween_property(mi, "scale", Vector3.ONE, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	if life > 0.0:
-		tw.tween_interval(life)
-		tw.tween_property(mi, "modulate:a", 0.0, 3.0)
-		tw.tween_callback(func():
-			_blood_list.erase(mi)
-			mi.queue_free())
-	return mi
-
-
-## Cesedin altında yavaşça yayılan büyük kan gölü; ceset kalkınca söner (sahibi: corpse)
+## Cesedin altında yavaşça yayılan kan gölü; ceset kalkınca söner
 func blood_pool(corpse: Node3D, r := 1.3) -> void:
-	if not bool(Game.settings.get("blood", true)) or not is_instance_valid(corpse):
-		return
-	var p = corpse.global_position
-	var mi = _blood_decal(Vector3(p.x, Game.ground_height(p.x, p.z) + 0.1, p.z), r, 0.0)
-	mi.scale = Vector3.ONE * 0.15
-	var tw = mi.create_tween()
-	tw.tween_property(mi, "scale", Vector3.ONE, 6.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	corpse.tree_exiting.connect(func():
-		if is_instance_valid(mi):
-			var t2 = mi.create_tween()
-			t2.tween_interval(8.0)
-			t2.tween_property(mi, "modulate:a", 0.0, 3.0)
-			t2.tween_callback(func():
-				_blood_list.erase(mi)
-				mi.queue_free()))
+	if bool(Game.settings.get("blood", true)) and is_instance_valid(corpse):
+		kan().gol(corpse, r)
 
 
 func dust(pos: Vector3, s := 1.0) -> void:

@@ -20,6 +20,7 @@ global uniform vec4 push3;
 global uniform sampler2D g_iz : filter_nearest, repeat_disable;   // jutsunun yer izleri (yer_izi.gd): satır 0 = x, z, yarıçap, tür; satır 1 = yön xz, yükseklik, güç
 global uniform float g_iz_n;
 uniform float radius = 58.0;
+uniform vec4 kisa_alan = vec4(0.0);   // Konoha talim sahası (orta xz, yarı boylar): bakımlı, kısa çimen
 
 varying float tip;
 varying vec3 base_col;
@@ -137,6 +138,11 @@ void vertex() {
 		base_col = vec3(0.0);
 		wnrm = vec3(0.0, 1.0, 0.0);
 	} else {
+	if (kisa_alan.z > 0.0) {
+		vec2 kq = abs(root.xz - kisa_alan.xy) - kisa_alan.zw;
+		float kk2 = 1.0 - smoothstep(-5.0, 5.0, max(kq.x, kq.y) + (vnoise(root.xz * 0.2) - 0.5) * 6.0);
+		tall = mix(tall, clamp(tall * 0.42, 0.26, 0.5), kk2);
+	}
 	fade = 1.0 - smoothstep(radius * 0.7, radius, d);
 	float s = ok * fade * (0.8 + rnd * 0.45);
 	tip = clamp(VERTEX.y - root.y, 0.0, 1.0);

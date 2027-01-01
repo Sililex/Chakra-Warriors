@@ -1652,6 +1652,40 @@ static func _quest(pid: String, kind: String, teach: String) -> Dictionary:
 
 
 # ------------------------------------------------------------------ dünyaya yerleştirme (World.build -> Sites)
+## Mekânın kaplayacağı 36 m'lik alanın yükseklik farkı (su / köy / yol varsa INF)
+static func _egim(p: Vector2, lim: float) -> float:
+	var lo := INF
+	var hi := -INF
+	for o in [Vector2.ZERO, Vector2(18, 18), Vector2(-18, -18), Vector2(18, -18), Vector2(-18, 18), Vector2(18, 0), Vector2(-18, 0), Vector2(0, 18), Vector2(0, -18),
+			Vector2(9, 9), Vector2(-9, 9), Vector2(9, -9), Vector2(-9, -9)]:
+		var h: float = Game.terrain_height(p.x + o.x, -(p.y + o.y))
+		lo = minf(lo, h)
+		hi = maxf(hi, h)
+		if hi - lo > lim or h < 1.0 or Missions._su(p.x + o.x, -(p.y + o.y)) > h - 0.3:
+			return INF
+	return INF if Game.road_dist(p.x, -p.y) < 24.0 else hi - lo
+
+
+## Yamaçta havada kalan mekânlar (2027-01-01 oyuncu) için en yakın düz yer; zaten düzse yerinde kalır. Sıra sabit: hep aynı yer.
+static func _duz_yer(p: Vector2) -> Vector2:
+	var iyi := p
+	var en := _egim(p, 60.0)
+	if en < 1.6:
+		return p
+	var r := 20.0
+	while r <= 700.0:
+		for i in clampi(int(TAU * r / 30.0), 8, 64):
+			var q := p + Vector2.from_angle(TAU * i / clampi(int(TAU * r / 30.0), 8, 64)) * r
+			var e := _egim(q, minf(en, 60.0))
+			if e < en and Game.saha_yeri(q) == q:
+				en = e
+				iyi = q
+				if en < 1.6:
+					return iyi
+		r += 20.0
+	return iyi
+
+
 static func build_all(parent: Node3D) -> void:
 	node()
 	for pid in PATHS:
@@ -1668,6 +1702,7 @@ static func build_all(parent: Node3D) -> void:
 			if Game.terrain_height(p.x, -p.y) > 2.0:
 				break
 			p = p.lerp(Vector2(float(c["x"]), float(c["y"])), 0.3)
+		p = _duz_yer(p)
 		var base = Game.terrain_height(p.x, -p.y)
 		var b = Builder.new(parent, p.x, p.y, base, "Yol_%s" % pid)
 		b.view_dist = 1800.0

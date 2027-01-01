@@ -1,6 +1,7 @@
 extends Node
 ## Çekim tuşu (2026-12-31 kullanıcı: "tüm UI'ı kapatacak bir çekim tuşu, basalım kapansın basalım açılsın; esc ve tab hariç"):
-## açıkken bütün arayüz ve dünyadaki işaretler (isimlik, balon, görev ışığı) gizli; Esc / Tab / konuşma ekranı açılınca o ekran görünür.
+## açıkken can, chakra, harita, yazılar, isimlikler ve can barları gizli. KALANLAR (2027-01-01 oyuncu + kullanıcı): konuşma penceresi,
+## söz balonları, hedefin ışık sütunu; Esc / Tab ekranları da açılır.
 var acik := false
 var _uc := []   # dünyadaki işaretler: [düğüm, eski katman]
 var _kat := []  # öteki arayüz katmanları
@@ -28,12 +29,11 @@ func degistir() -> void:
 				k.visible = true
 		_uc.clear()
 		_kat.clear()
-		Hud.visible = true
+		Hud.game_hud.visibility_layer = 1
 
 
 func _process(_dt: float) -> void:
-	var ekran: bool = Game.paused or Game.ui_open or Hud.dialog_open()
-	Hud.visible = ekran
+	Hud.game_hud.visibility_layer = 0   # yalnız oyun göstergeleri; konuşma ve menüler ayrı katmanda
 	for k in _kat:
 		if is_instance_valid(k):
 			k.visible = false
@@ -53,6 +53,8 @@ func _topla(n: Node) -> void:
 
 
 func _bak(n: Node) -> void:
+	if n.has_meta("soz"):
+		return   # söz balonu kalır
 	if (n is Label3D and n.billboard != BaseMaterial3D.BILLBOARD_DISABLED) or (n is GeometryInstance3D and n.has_meta("ui_mark")):
 		if n.layers != 0:
 			_uc.append([n, n.layers])

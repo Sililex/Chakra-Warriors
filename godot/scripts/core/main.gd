@@ -371,7 +371,7 @@ func start_life(h: Dictionary) -> void:
 	var ten := [Color(0.96, 0.8, 0.66), Color(0.92, 0.74, 0.58), Color(0.8, 0.6, 0.45), Color(0.6, 0.43, 0.32)]
 	creator_state = {"slot": Game.Kayitlar.bos(), "name": h["name"], "gender": h["gender"], "clan": h["clan"], "soy": h["soy"], "element": h["element"], "village": h["village"],
 		"hair_style": "diken", "hair": renk.pick_random(), "top": Color.from_hsv(randf(), 0.45, 0.35), "top2": Color(0.15, 0.15, 0.17), "pants": Color(0.15, 0.15, 0.17),
-		"top_style": "ceket", "pants_style": "ninja", "skin": ten.pick_random(), "eye": Color.from_hsv(randf(), 0.5, 0.55), "hayat": h}
+		"top_style": "ceket", "pants_style": "ninja", "skin": ten.pick_random(), "eye": Color.from_hsv(randf(), 0.5, 0.55), "hayat": h, "ironman": bool(h.get("ironman", false))}
 	await _start_new_game(true)
 
 
@@ -625,6 +625,7 @@ var _cekim: Node = null
 
 func _make_perf_panel() -> void:
 	var cl = CanvasLayer.new()
+	cl.set_meta("oyun_ui", true)
 	cl.layer = 120
 	add_child(cl)
 	perf_panel = preload("res://scripts/ui/perf_panel.gd").new()

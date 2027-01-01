@@ -12471,6 +12471,7 @@ const BACK_TIP_UP := ["chakra_oltasi", "kuwa", "hono_ken", "kajiki_mori", "dako"
 
 var weapons: Array = []     # [{id, side, kind, node, hand, sheath}]
 var drawn := true           # silah elde mi (oyuncu: kınında başlar, saldırınca çekilir)
+var _birlesik := false      # Samehada bedenle birleşik (görünmez)
 var _stowed := false        # mühür/jutsu sırasında eller boşalır, silah geçici olarak kına girer
 var _sheath_t := -1.0
 var _swapped := false
@@ -12978,7 +12979,7 @@ func _place_weapons() -> void:
 		# kılıçlar elde: yassı yatmasın — kendi ekseninde 90° (ağız aşağı), uç biraz aşağı
 		if SAYA.has(w["id"]):
 			n.transform.basis = Basis(Vector3.BACK, PI * 0.5) * Basis(Vector3.RIGHT, deg_to_rad(KATANA_TIP_DOWN)) if n.get_parent() == w["hand"] else Basis.IDENTITY
-		n.visible = in_hand or w["sheath"] != null
+		n.visible = (in_hand or w["sheath"] != null) and not (_birlesik and w["id"] == "samehada")
 		if w["id"] == "fuma_shuriken" and n is MeshInstance3D:
 			n.mesh = weapon_mesh("fuma_shuriken" if in_hand else "fuma_kapali")   # kında bıçaklar yelpaze gibi kapalı
 		var beam = n.get_node_or_null("RaijinBeam")
@@ -12997,7 +12998,7 @@ func _place_weapons() -> void:
 					ch.visible = not in_hand
 	for sn in _strap_nodes:
 		if is_instance_valid(sn):
-			sn.visible = not in_hand
+			sn.visible = not in_hand and not _birlesik
 
 
 ## Silahı çek / kınına sok (animate: kol kına uzanır, silah yer değiştirir, kol geri döner)
@@ -13081,6 +13082,14 @@ func _weapon_process(dt: float) -> void:
 			rig.reach_w = 0.0
 	# mühür ve jutsu pozunda eller boşalır
 	var busy = overlay.weights.get("seal", 0.0) > 0.3 or overlay.weights.get("cast", 0.0) > 0.3
+	# Samehada Yūgō: kılıç bedenle birleşti, mod bitene dek ne elde ne sırtta (kanon, Kisame); köpekbalığı-insan pençeyle dövüşür
+	var kisi := get_parent()
+	var bir := kisi != null and kisi.has_meta("gyojin") and weapons.any(func(w): return w["id"] == "samehada")
+	if bir != _birlesik:
+		_birlesik = bir
+		_stowed = busy or bir
+		_place_weapons()
+	busy = busy or bir
 	if busy != _stowed:
 		_stowed = busy
 		if _sheath_t < 0.0 or _swapped:

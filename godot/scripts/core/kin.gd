@@ -321,6 +321,34 @@ static func goz_ilerle(f: Dictionary, neden: String, kim := "") -> bool:
 	return true
 
 
+## Annen ile baban birbiriyle evlidir: iki kayda da eşi yazılır. Eski kayıtta eşleri yazmadığı için bekâr sanılıp başkasıyla
+## evlendirilmişlerdi (2027-01-01 oyuncu bildirimi): o evlilik silinir, öbür kişi yeniden bekâr olur. Nesil geçişinde de çalışır
+static func es_kur() -> void:
+	var ids: Dictionary = pr().get("kin_ids", {})
+	var fs: Dictionary = Friends.all()
+	var a := String(ids.get("anne", ""))
+	var b := String(ids.get("baba", ""))
+	if not fs.has(a) or not fs.has(b) or String(pr().get("es_kur", "")) == a + "|" + b:
+		return
+	pr()["es_kur"] = a + "|" + b
+	for c in [[a, b, "Kocası"], [b, a, "Karısı"]]:
+		var f: Dictionary = fs[c[0]]
+		var es: Dictionary = fs[c[1]]
+		var yeni := []
+		for m in f.get("family", []):
+			if not String(m["rel"]) in ["Karısı", "Kocası"]:
+				yeni.append(m)
+				continue
+			var ofid := String(m.get("fid", ""))
+			if ofid != c[1] and fs.has(ofid):
+				fs[ofid]["family"] = (fs[ofid].get("family", []) as Array).filter(func(q): return String(q.get("fid", "")) != c[0])
+			var w: Dictionary = WorldPeople.get_p(String(m.get("wid", "")))
+			if String(w.get("spouse", "")) == "fam:" + String(c[0]):
+				w["spouse"] = ""
+		yeni.append({"rel": c[2], "name": String(es["name"]), "alive": String(es.get("status", "")) != "öldü", "clan": String(es.get("clan", "")), "fid": c[1]})
+		f["family"] = yeni
+
+
 static var _goz_t := 0.0
 static func _goz_nabiz(dt: float) -> void:
 	_goz_t -= dt
@@ -330,6 +358,7 @@ static func _goz_nabiz(dt: float) -> void:
 	var fs: Dictionary = Friends.all()
 	var ilk: bool = not pr().get("yas_kur", false)
 	pr()["yas_kur"] = true
+	es_kur()
 	for id in fs:
 		var f: Dictionary = fs[id]
 		goz_kur(f)

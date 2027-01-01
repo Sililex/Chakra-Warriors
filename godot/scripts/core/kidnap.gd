@@ -32,6 +32,71 @@ static func holds_host(bid: String, host_name: String) -> bool:
 	return false
 
 
+## REHİNE TEK BEDEN (2027-01-01: "kaçırdığım kişi çoğalıyor"): elindeki kişi kimse (dünya kaydı, tanıdık, klan nüfusu) o sürece
+## köyde / Bingo'da / klan mahallesinde seçilmez. Anahtarlar: "w:dünya", "f:tanıdık", "c:klan üyesi"; birinden ötekiler bulunur.
+static var _kim := {}
+static var _kim_f := -1
+static func kimler() -> Dictionary:
+	if Game.profile.is_empty() or not Game.profile.has("kidnap"):
+		return {}
+	var f := Engine.get_process_frames()
+	if f == _kim_f:
+		return _kim
+	_kim_f = f
+	_kim = {}
+	var F = LazyFx.g("Friends")
+	for r in [D()["carry"]] + (D()["held"] as Array):
+		if not r is Dictionary or r.is_empty():
+			continue
+		var w := String(r.get("wp", ""))
+		var cf: Array = r.get("cf", [])
+		var fid := String(r.get("fid", ""))
+		if fid == "" and w != "":
+			fid = String(WorldDay.friend_of(w))
+		if fid == "" and cf.size() >= 3:
+			fid = String(F.folk_friend(cf))
+		if fid != "" and F.all().has(fid):
+			var fr: Dictionary = F.all()[fid]
+			if w == "":
+				w = String(fr.get("wid", ""))
+			if cf.size() < 3:
+				cf = fr.get("folk", fr.get("cf", []))
+		if w != "":
+			_kim["w:" + w] = true
+		if fid != "":
+			_kim["f:" + fid] = true
+		if cf.size() >= 3:
+			_kim["c:" + String(cf[2])] = true
+	return _kim
+
+
+static func elinde(tur: String, id: String) -> bool:
+	return id != "" and kimler().has(tur + ":" + id)
+
+
+## Kişinin kaçırıldığı anda sahnede kalan öteki bedenleri (ziyaretçi, talimdeki hali) çekilir; sonra da ara ara bakılır
+static func _tek_beden() -> void:
+	if kimler().is_empty():
+		return
+	for g in ["talkers", "fighters"]:
+		for n in Game.get_tree().get_nodes_in_group(g):
+			if not is_instance_valid(n) or n == node or n is Player or n.is_queued_for_deletion():
+				continue
+			var cf = n.get_meta("clan_folk", [])
+			if elinde("w", String(n.get_meta("world_person", ""))) or elinde("f", String(n.get_meta("friend_id", n.get_meta("slain_fid", "")))) \
+					or (cf is Array and cf.size() >= 3 and elinde("c", String(cf[2]))):
+				n.queue_free()
+
+
+static func _kimlik_yaz(rec: Dictionary, n: Node) -> void:
+	if String(rec.get("wp", "")) == "":
+		rec["wp"] = String(n.get_meta("world_person", ""))
+	if String(rec.get("fid", "")) == "":
+		rec["fid"] = String(n.get_meta("friend_id", n.get_meta("slain_fid", "")))
+	if (rec.get("cf", []) as Array).is_empty() and n.has_meta("clan_folk"):
+		rec["cf"] = (n.get_meta("clan_folk") as Array).duplicate()
+
+
 ## Konuşma seçeneği (Crime.attack_option ekler)
 static func option(v: Node) -> Array:
 	if Game.profile.is_empty() or v == null or not is_instance_valid(v) or not v is Node3D:
@@ -61,6 +126,7 @@ static func start(v: Node) -> void:
 	var ninja: bool = LazyFx.g("Friends").is_ninja(v) or v is ClanResident
 	var rec := {"name": String(v.get("display")), "look": (v.get("look") as Dictionary).duplicate() if v.get("look") is Dictionary else {}, "vid": _vid_of(v),
 		"ninja": ninja, "wp": String(v.get_meta("world_person", "")), "rank": 2 if ninja else 0, "beast": String(v.get_meta("jinchuriki_of", ""))}
+	_kimlik_yaz(rec, v)
 	if ninja:
 		# ninja direnir: dövüş (köyün saldırı suçuyla aynı akış); canı tükenince bayılır, ölmez (Enemy.die → on_down)
 		var c = LazyFx.g("Crime").inst()
@@ -85,6 +151,7 @@ static func start(v: Node) -> void:
 static func on_down(e: Node) -> void:
 	var rec: Dictionary = e.get_meta("kidnap")
 	rec["look"] = (e.arch.get("look", rec["look"]) as Dictionary).duplicate() if e.get("arch") is Dictionary else rec["look"]
+	_kimlik_yaz(rec, e)
 	rec["level"] = int(e.get("level")) if e.get("level") != null else 30
 	var gz: Array = Eyes.live_eyes(e) if e.has_meta("eyes") else []
 	if not gz.is_empty():
@@ -145,7 +212,9 @@ static func _take(rec: Dictionary, at: Vector3) -> void:
 		rec["chase"] = randf_range(35.0, 70.0) if bool(rec["ninja"]) else randf_range(60.0, 110.0)
 	Sfx.play("seal", at, 1.2, 0.6)
 	Hud.banner(L().t("REHİNE"), L().t("%s bağlandı. Sığınağına ya da evine götür.") % String(rec["name"]), Color(0.9, 0.45, 0.3))
+	_kim_f = -1
 	_spawn(at)
+	_tek_beden()
 	_mark_home()
 
 
@@ -385,6 +454,7 @@ static func _ransoms(dt: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 5.0
+	_tek_beden()
 	var now := Time.get_unix_time_from_system()
 	for r in (D()["held"] as Array).duplicate():
 		if r.has("raid") and now >= float(r["raid"]) and team.is_empty():

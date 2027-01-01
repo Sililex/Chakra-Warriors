@@ -269,7 +269,7 @@ static func clan_jutsu(c: String, lv: int, n := 4, line := "") -> Array:
 	if c == "senju" and randf() > 0.06:
 		nat = []   # kanon: Mokuton Senju'da bile çok nadir (oyuncuyla aynı: toprak+su birlikte gerekir) — çoğu Senju ninjası Mokutonsuz
 	var eye := String(info.get("dojutsu", ""))
-	var cap := Enemy._lv_cap(lv) + 1
+	var cap := Enemy._lv_cap(lv)
 	var pool := []
 	for id in Data.jutsu:
 		var j = Data.jutsu[id]

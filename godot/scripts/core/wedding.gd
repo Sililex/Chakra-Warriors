@@ -35,6 +35,11 @@ var drum_on := false
 var _beat := 0.0
 var _saved_look = null
 var escort := false
+var sahne_ids: Array = []   # törendeki tanıdıklar (bedenleri burada; köyde ikinci bedenleri kurulmaz)
+
+
+func sahnede(id: String) -> bool:
+	return id == sid or id in sahne_ids
 
 
 # ------------------------------------------------------------------ durum
@@ -397,10 +402,23 @@ func _spawn_people() -> void:
 		LazyFx.g("KageAttire").hat(officiant.model, vid)
 	# eş: gelin / damat kıyafeti
 	var lk = LazyFx.g("Friends").look_of(f)
-	var fem = String(lk.get("gender", "m")) == "f"
+	_tore_kiyafeti(lk)
+	bride = _person(String(f["name"]), lk, P(0, 15.0), P(0, 0))
+	bride.set_physics_process(false)
+	_oyna(bride, "idle", 0.0)
+	_konuklar(_aile_listesi(f))
+	_gorevliler()
+	# rakip klan: itirazcı arka sırada bekler
+	var mine = String(pr().get("clan", ""))
+	if clan != "" and mine != "" and (RIVAL_CLANS.has([mine, clan]) or RIVAL_CLANS.has([clan, mine])):
+		var ol = ClanWorld.clan_look(clan, "jonin", vid, false, "adult")
+		objector = _person(ClanWorld.person_name(clan, false), ol, P(5.6, 7.5), P(0, 0))
+
+
+func _tore_kiyafeti(lk: Dictionary) -> void:
 	lk["vest"] = null
 	lk["band"] = null
-	if fem:
+	if String(lk.get("gender", "m")) == "f":
 		# beyaz gelinlik (oyundaki gelinlik takımı, beyaza boyanmış) + uzun beyaz eldiven
 		LazyFx.g("Gear").preview_set_look(lk, "ss_gelinlik")
 		var wh = Color(0.98, 0.97, 0.96)
@@ -415,10 +433,10 @@ func _spawn_people() -> void:
 		lk["pants"] = Color(0.42, 0.42, 0.45)
 		lk.erase("acc")
 	lk["age"] = "adult"
-	bride = _person(String(f["name"]), lk, P(0, 15.0), P(0, 0))
-	bride.set_physics_process(false)
-	_oyna(bride, "idle", 0.0)
-	# konuklar: eşinin ailesi (ön sıra), dostların, köy ninjaları
+
+
+func _aile_listesi(f: Dictionary) -> Array:
+	var clan = String(f.get("clan", ""))
 	var list: Array = []
 	for m in f.get("family", []):
 		if m.get("alive", true) and String(m["rel"]) in ["Babası", "Annesi", "Kardeşi", "Ablası", "Ağabeyi"]:
@@ -428,9 +446,18 @@ func _spawn_people() -> void:
 			ml["vest"] = null
 			ml["band"] = null
 			list.append([String(m["name"]), ml])
+	return list
+
+
+## Konuklar: aile (ön sıra), dostların, köy ninjaları
+func _konuklar(list: Array, haric: Array = []) -> void:
+	var vname = String(Game.village(vid).get("name", "Köy"))
 	for oid in LazyFx.g("Friends").all():
+		if oid in haric:
+			continue
 		var o: Dictionary = LazyFx.g("Friends").all()[oid]
-		if oid != sid and String(o.get("status", "")) == "" and int(o.get("bond", 0)) >= 0 and LazyFx.g("Friends").available(o) and list.size() < 9:
+		if oid != sid and String(o.get("status", "")) == "" and int(o.get("bond", 0)) >= 0 and LazyFx.g("Friends").available(o) and not o.get("party", false) and (sid != "" or String(o.get("village", vid)) == vid) and list.size() < 9:
+			sahne_ids.append(String(oid))
 			list.append([String(o["name"]), LazyFx.g("Friends").look_of(o)])
 	while list.size() < 16:
 		var gl = LazyFx.g("Outfits").uniform(["chunin", "chunin", "jonin", "genin"].pick_random(), vid)
@@ -446,7 +473,10 @@ func _spawn_people() -> void:
 		g.set_physics_process(false)
 		guests.append(g)
 		_pose(g, "rest", {"anim": "sit", "bench": 0.4})
-	# tapınak görevlisi (miko), şemsiye tutan, davulcu
+
+
+## Tapınak görevlisi (miko), şemsiye tutan, davulcu
+func _gorevliler() -> void:
 	var ml2 = LazyFx.g("Outfits").roll("genin", vid)
 	ml2["gender"] = "f"
 	ml2["age"] = "adult"
@@ -469,11 +499,6 @@ func _spawn_people() -> void:
 		n.set_physics_process(false)
 		_oyna(n, "idle", 0.0)
 	_pose(holder, "wagasa", {"anim": "idle"})
-	# rakip klan: itirazcı arka sırada bekler
-	var mine = String(pr().get("clan", ""))
-	if clan != "" and mine != "" and (RIVAL_CLANS.has([mine, clan]) or RIVAL_CLANS.has([clan, mine])):
-		var ol = ClanWorld.clan_look(clan, "jonin", vid, false, "adult")
-		objector = _person(ClanWorld.person_name(clan, false), ol, P(5.6, 7.5), P(0, 0))
 
 
 # ------------------------------------------------------------------ akış

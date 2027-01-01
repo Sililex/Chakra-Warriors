@@ -149,7 +149,7 @@ func _ready() -> void:
 	# kafesin ardında canavar (karanlıkta, sadece gözler ve hatlar)
 	rig = BeastModels.build(beast_id, 42.0 if beast_id != "raiju" else 14.0)
 	add_child(rig)
-	rig.position = Vector3(0, -10, -78)
+	rig.position = Vector3(0, 0, -78)   # ayağı hücrenin zemininde
 	rig.rotation.y = PI   # kafese (oyuncuya) dönük; gövdenin çoğu karanlıkta, baş ve gözler parmaklıkların ardında
 	rig.remove_colliders()
 	_fit_rig()
@@ -182,15 +182,12 @@ func _fit_rig() -> void:
 	var ab := _rig_aabb()
 	if ab.size == Vector3.ZERO:
 		return
-	var k := minf(1.0, minf(136.0 / maxf(ab.size.x, 0.01), 56.0 / maxf(ab.size.y, 0.01)))
+	var k := minf(1.0, minf(136.0 / maxf(ab.size.x, 0.01), 57.0 / maxf(ab.end.y, 0.01)))   # tavana değiyorsa küçülür; aşağı itilmez (2027-01-01: Kurama zemine gömülüyordu)
 	if k < 1.0:
 		rig.scale *= k
 		ab = _rig_aabb()
 	var front := ab.end.z   # kafese (+Z) en yakın nokta
 	rig.position.z += (-51.0) - front
-	var top := ab.end.y
-	if top > 57.0:
-		rig.position.y -= top - 57.0
 	rig.position.x -= ab.get_center().x
 
 

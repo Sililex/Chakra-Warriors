@@ -474,6 +474,31 @@ const BLOCK_PASS := [0.25, 0.3, 0.4, 0.55, 0.75, 0.9]
 ## Dev gövdenin (kuyruklu canavar, dev çağrı) bedeniyle vurduğu darbe insan boyundaki birinin kollarıyla / silahıyla tutulmaz:
 ## blok ezilir. Teknikler (tier) kendi blok kuralında kalır. Oyuncu ve yapay zekâ aynı.
 const GIANT_H := 6.0
+## Nişan noktası: kuyruklu canavarda baş, başkasında gövde ortası
+func nisan(t: Node3D, pay := 0.5) -> Vector3:
+	return t.kilit_noktasi() if t.has_method("kilit_noktasi") else t.global_position + Vector3.UP * float(t.get("height")) * pay
+
+
+## Dev biçimin adımı ve sıçrayışı boyuyla büyür (Susanoo, tam dönüşüm, dev çağrı; oyuncu ve yapay zekâ aynı)
+func dev_adim(h: float) -> float:
+	return clampf(sqrt(h / 12.0), 1.0, 2.6)
+
+
+func dev_boy(n) -> float:
+	var h := 0.0
+	if n is Player:
+		var m = n.combat.modes if n.combat else null
+		if m == null or not n.cam_giant:
+			return 0.0
+		if m.cloak != null and int(m.cloak.level) == 6 and is_instance_valid(m.cloak.rig):
+			h = float(m.cloak.rig.height_m)
+		elif m.eyes != null and m.eyes.susanoo and is_instance_valid(m.eyes.susanoo_node):
+			h = Susanoo.TIER_HEIGHT[m.eyes.susanoo_node.tier]
+	elif n.has_meta("ea_susanoo") and is_instance_valid(n.get_meta("ea_susanoo")):
+		h = Susanoo.TIER_HEIGHT[n.get_meta("ea_susanoo").tier]
+	return h if h > 9.0 else 0.0
+
+
 func body_height(n) -> float:
 	if n == null or not is_instance_valid(n):
 		return 0.0
@@ -1758,6 +1783,22 @@ func hit_zone(attacker: Node3D, origin: Vector3, dir: Vector3, reach: float, hal
 		var fr: float = f.radius if "radius" in f else 0.5
 		if f.has_method("hit_test"):
 			fr = maxf(fr, float(f.height) * 0.3)
+		var degdi := Vector3.INF
+		if f.has_method("dilim_test") and not f.rig.govde().is_empty():   # kuyruklu canavar: görünen gövdesi dilime giriyor mu
+			if v.length() > reach + float(f.height) * 6.0 or not hostile(attacker, f) or f.is_dead():
+				continue
+			degdi = f.dilim_test(origin, dir, reach, cmin, height)
+			if degdi == Vector3.INF:
+				continue
+			var inf2 = info.duplicate()
+			inf2["attacker"] = attacker
+			inf2["pt"] = degdi
+			if not inf2.has("dir"):
+				inf2["dir"] = dir
+			f.take_hit(inf2)
+			FX.impact(degdi, Color(1.0, 0.85, 0.6), clampf(reach * 0.09, 1.0, 5.0))   # nereye vurduğun görünsün
+			hits.append(f)
+			continue
 		if v.y < -maxf(3.0, reach * 0.4) - fr or v.y > height:   # dev gövde yokuş aşağıdaki hedefe de yetişir
 			continue
 		var vh = Vector3(v.x, 0, v.z)

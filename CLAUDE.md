@@ -36,6 +36,8 @@ TAG=X PROFV=1 bash _tmp/run_ht.sh       # 16 / 70 / 300 m/sn; 10 dakikayı aşar
 `python build.py main` → commit → `git push origin HEAD:main` → `python tools/github_release.py "notlar"`
 (paketi kendisi hazırlar: `tools/make_pack.py`; launcher yalnız değişen blokları indirir. `make_zip.py` yalnız elden zip vermek için).
 `launcher/sabit/` elle değiştirilmez: her yeni launcher dosyası Defender'da yeniden tanınmak zorunda kalır. Sürüm notu İNGİLİZCE, oyuncu gözüyle (iç değişken adı yok).
+Her sürüm notunun BAŞINDA launcher uyarısı + antivirüs yazısı durur (kullanıcı kararı 2027-01-01): metin `tools/surum_basi.md`, yayın aracı
+kendisi ekler; nota ayrıca yazılmaz, kaldırılmaz. Yayından sonra sayfada göründüğüne bakılır.
 "güncelle" denmeden yayınlama, commit atma.
 
 ## Çalışma kuralları

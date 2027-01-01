@@ -87,3 +87,36 @@ vec3 yirtik_bez(vec3 c, vec3 p, vec3 ten) {
 	}
 	return c;
 }
+// Kan lekesi: a = yer + yarıçap, b = süzülme yönü + tür (0 yara lekesi, 1 sıçrama; kesirli kısım kuruluk), c = normal + yoğunluk
+uniform int kn_n = 0;
+uniform vec4 kn_a[8];
+uniform vec4 kn_b[8];
+uniform vec4 kn_c[8];
+vec3 kan_leke(vec3 c, vec3 p) {
+	for (int i = 0; i < kn_n; i++) {
+		float R = kn_a[i].w;
+		vec3 q = yr_uv(p, kn_a[i], kn_b[i], kn_c[i]);
+		if (q.z < 0.0 || abs(q.x) > 3.2 || abs(q.y) > R * 1.6) continue;
+		vec2 m = vec2(q.x * R, q.y);
+		float sd = kn_a[i].x * 71.0 + kn_a[i].y * 37.0, al = 0.0;
+		if (kn_b[i].w < 1.0) {
+			float r = length(m) / R + (yr_vn(m * 55.0 + sd) - 0.5) * 0.75 + (yr_vn(m * 240.0 + sd) - 0.5) * 0.2;
+			al = 1.0 - smoothstep(0.60, 0.82, r);
+			al = max(al, (1.0 - smoothstep(0.80, 1.12, r)) * 0.45);   // kumaşa emilen soluk kenar
+			float sn = m.y / 0.012, k = floor(sn), h = yr_h(vec2(k, floor(sd)));
+			float boy = R * (0.5 + 2.4 * h) * step(0.42, yr_h(vec2(floor(sd), k + 3.0))) * step(abs(m.y), R * 0.75);
+			float dy = abs(fract(sn) - 0.5 + 0.16 * sin(m.x * 160.0 + h * 9.0)) * 0.012;
+			al = max(al, step(0.0, m.x) * (1.0 - smoothstep(boy * 0.94, boy + 0.0005, m.x)) * (1.0 - smoothstep(0.0016, 0.0027, dy)));   // aşağı süzülen çizgiler
+		} else {
+			vec2 g = m / 0.0125, hc = floor(g);
+			float h = yr_h(hc + floor(sd)), h2 = yr_h(hc.yx + 5.0 + floor(sd));
+			vec2 o = (fract(g) - 0.5 - (vec2(h, h2) - 0.5) * 0.45) * 0.0125;
+			o.x *= 0.62;   // uçuş yönünde uzamış damla
+			float rd = 0.0005 + 0.0042 * h * h * h2;
+			al = (1.0 - smoothstep(rd * 0.8, rd * 1.15, length(o))) * step(length(m) / R, 0.35 + 0.75 * h2);
+		}
+		vec3 kr = mix(vec3(0.150, 0.004, 0.007), vec3(0.055, 0.010, 0.008), fract(kn_b[i].w));   // taze → kurumuş
+		c = mix(c, kr * (0.8 + 0.35 * yr_vn(m * 330.0)), al * kn_c[i].w);
+	}
+	return c;
+}

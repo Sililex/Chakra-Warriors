@@ -15,6 +15,7 @@ H = {'Authorization': 'token ' + tok, 'Accept': 'application/vnd.github+json'}
 repo = 'Sokucushindo/Chakra-Warriors'
 tag = 'v' + open('VERSION').read().strip()
 notes = sys.argv[1] if len(sys.argv) > 1 else ''
+basi = open(os.path.join('tools', 'surum_basi.md'), encoding='utf-8').read().strip()   # launcher + antivirüs uyarısı: her notun BAŞINDA
 ln = os.path.join('launcher', 'bin', 'ChakraWarriorsLauncher.exe')
 subprocess.run([sys.executable, os.path.join('tools', 'build_launcher.py')], check=True)
 cik = os.path.join('_tmp', 'yayin')
@@ -25,8 +26,7 @@ for f in os.listdir(cik):   # önceki yayından / yarım kalan denemeden kalan p
 oku = open(os.path.join('tools', 'oku_beni.txt'), encoding='utf-8').read().replace('{v}', tag[1:])
 files = make_pack.yap(make_pack.oyun_dosyalari('Oyun') + [(ln, 'ChakraWarriorsLauncher.exe')], cik, tag) + [make_pack.kopru(cik, tag, ln, oku)]
 body = {'tag_name': tag, 'target_commitish': 'main', 'name': 'Chakra Warriors ' + tag, 'draft': True,   # dosyaların hepsi yüklenince yayınlanır
-        'body': notes + '\n\n**The game only works through the launcher.** Download: ChakraWarriorsLauncher.exe. Put it in its own folder and run it: it installs the game and keeps it updated. '
-                'The .cwp and .cwm files are the game data the launcher reads.'}
+        'body': basi + '\n\n' + notes}
 
 
 def api(url, data, method):

@@ -237,12 +237,8 @@ static func _samehada_fuse(e: Enemy) -> void:
 	e.set_meta("ms_fused", true)
 	_say(e, "Samehada ile Birleşme!", Color(0.45, 0.6, 1.0))
 	Hud.banner(e.display_name, "Samehada ile birleşti!", Color(0.45, 0.6, 1.0))
-	FX.aura(e, Color(0.3, 0.45, 0.9), 1.4, Vector3(0, 0.9, 0), 0.0)
-	e.arch["speed"] = float(e.arch.get("speed", 8.5)) * 1.25
 	e.arch["guard"] = 0.65
-	if e.model:
-		var tw = e.model.create_tween()
-		tw.tween_property(e.model, "scale", e.model.scale * 1.15, 0.6).set_trans(Tween.TRANS_BACK)
+	LazyFx.g("ModlarV3").gyojin(PathJutsu.get_pinst(), e)   # oyuncununkiyle aynı dönüşüm: yüzgeçler, kuyruk, kılıç bedende
 
 
 ## Kiba — yıldırım atılışı: hedefe şimşek gibi atılır, ikiz kılıçla keser, sersemletir

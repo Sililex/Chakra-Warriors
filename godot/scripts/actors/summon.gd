@@ -173,6 +173,7 @@ func is_dead() -> bool:
 func say(text: String, dur := 3.0) -> void:
 	if bubble == null:
 		bubble = Label3D.new()
+		bubble.set_meta("soz", true)   # F11 açıkken de görünür
 		bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		bubble.font_size = 56
 		bubble.fixed_size = true
@@ -499,7 +500,7 @@ func _ai(dt: float) -> void:
 		_special()
 		return
 	var wish = Vector3.ZERO
-	var spd: float = def.get("speed", 9.0)
+	var spd: float = float(def.get("speed", 9.0)) * Combat.dev_adim(height)
 	var keep = 5.0 + height * 0.5
 	# küçük çağrılar da dövüşür: hedefleri varken yalnız sahibinin yanında dolaşıyorlardı (hasarsız şifacı yanında kalır)
 	var fights: bool = tgt != null and is_instance_valid(tgt) and role != "healer" and float(def.get("dmg", 0.0)) > 0.0
@@ -1473,7 +1474,7 @@ func _seat_local() -> Vector3:
 func _ride(dt: float) -> void:
 	var pl: Player = owner_f
 	var wish = pl.wish_dir()
-	var spd: float = def.get("speed", 10.0) * 1.3
+	var spd: float = float(def.get("speed", 10.0)) * 1.3 * Combat.dev_adim(height)
 	if wish.length() > 0.1:
 		facing = lerp_angle(facing, atan2(-wish.x, -wish.z), minf(1.0, dt * 4.0))
 	velocity.x = wish.x * spd

@@ -1363,6 +1363,13 @@ void fragment() {
 		else if (layer == 0 && palette_mode && (slot_ov > 0.5 ? int(slot_ov + 0.5) : cloth_slot(rest)) == 0) c.rgb = yara_ten(c.rgb, rest);
 #endif
 	}
+	if (kn_n > 0) {   // üstündeki kan
+#ifdef TOON_PALETTE
+		if (skin0.w > 0.5 || (layer == 0 && palette_mode)) c.rgb = kan_leke(c.rgb, rest);
+#else
+		if (skin0.w > 0.5) c.rgb = kan_leke(c.rgb, rest);
+#endif
+	}
 	ALBEDO = mix(c.rgb, vec3(1.0), hit_flash);
 	ROUGHNESS = 0.8;
 	EMISSION = emission_color.rgb * emission_color.a + vec3(hit_flash) * 0.6;

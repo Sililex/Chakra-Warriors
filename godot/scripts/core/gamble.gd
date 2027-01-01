@@ -1007,6 +1007,7 @@ static func outside(p: Vector3) -> void:
 func _build_ui() -> void:
 	var UI = LazyFx.g("UI")
 	ui = CanvasLayer.new()
+	ui.set_meta("oyun_ui", true)
 	ui.layer = 20
 	add_child(ui)
 	var box := PanelContainer.new()

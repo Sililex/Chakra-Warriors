@@ -101,7 +101,8 @@ func rad(n: Dictionary, a: float) -> float:
 
 
 ## yerel (köy kökenine göre) yürünen yükseklik; yapı yoksa NAN
-func height_local(lx: float, lz: float) -> float:
+## y: soranın yerel yüksekliği; köprünün belirgin altındaysa güverte zemin sayılmaz (2027-01-01: köprünün altına giren yukarı fırlıyordu)
+func height_local(lx: float, lz: float, y := INF) -> float:
 	var k := Vector2i(floori(lx / CELL), floori(lz / CELL))
 	var cand: Array = grid.get(k, [])
 	if cand.is_empty():
@@ -121,7 +122,9 @@ func height_local(lx: float, lz: float) -> float:
 			var ab := Vector2(b.x - a.x, b.z - a.z)
 			var t := clampf((Vector2(lx - a.x, lz - a.z)).dot(ab) / maxf(ab.length_squared(), 0.01), 0.0, 1.0)
 			if Vector2(lx, lz).distance_to(Vector2(a.x, a.z) + ab * t) < 2.4:
-				best = lerpf(a.y, b.y, t)
+				var guv := lerpf(a.y, b.y, t)
+				if y > guv - 1.6:
+					best = guv
 		else:
 			var ab2 := Vector2(ridge_b.x - ridge_a.x, ridge_b.z - ridge_a.z)
 			var t2 := (Vector2(lx - ridge_a.x, lz - ridge_a.z)).dot(ab2) / ab2.length_squared()
@@ -140,8 +143,8 @@ func inside(x: float, z: float, _pad := 0.0) -> bool:
 	return absf(x - O.x) < 1000.0 and absf(z - O.z) < 1000.0
 
 
-func height_world(x: float, z: float) -> float:
-	var h := height_local(x - O.x, z - O.z)
+func height_world(x: float, z: float, y := INF) -> float:
+	var h := height_local(x - O.x, z - O.z, y - O.y)
 	if is_nan(h):
 		return Game.terrain_height_gd(x, z)
 	return O.y + h
@@ -650,6 +653,7 @@ func _off(p: Vector3) -> bool:
 
 func _fix_new() -> void:
 	var n := 0
+	_talim_kuklasi()
 	for it in Interact.items:
 		if it is Dictionary and (it.get("interior", false) or it.get("kapi_ust", false)):
 			continue   # 2026-12-27 Discord: bina içi (köyün 1500 m üstünde) "havada kalmış" sanılıp çıkış / zirve kapısı tepeye iniyordu: içeride kalınıyordu
@@ -737,6 +741,41 @@ func _avlu(sites: Array) -> void:
 			agac.current_scene.add_child(y)
 			y.global_position = yerler[sira]
 		sira += 1
+
+
+## Talim alanının kuklaları: köy taşınırken başka tepelere dağılıyordu, alanda hiç kukla kalmıyordu (2027-01-01 oyuncu)
+var _kukla_oldu := false
+func _talim_kuklasi() -> void:
+	if _kukla_oldu or Game.player == null:
+		return
+	var t: Vector3 = Exams.find_point(["training"], "kumo")
+	if not _near(t) or _off(t):   # nokta henüz tepeye taşınmadı
+		return
+	_kukla_oldu = true
+	var ana := (Engine.get_main_loop() as SceneTree).current_scene
+	var n := 0
+	for r in [4.5, 7.0, 10.0]:
+		for i in 12:
+			var p: Vector3 = t + Vector3(cos(i * TAU / 12.0), 0, sin(i * TAU / 12.0)) * r
+			var h := height_local(p.x - O.x, p.z - O.z)
+			if n >= 3 or is_nan(h) or absf(O.y + h - t.y) > 1.0:
+				continue
+			var dolu := false
+			for nm in _bld:
+				for e in _bld[nm]:
+					if Vector2(e[0].x - p.x, e[0].z - p.z).length() < 7.0:
+						dolu = true
+			for d in ana.get_tree().get_nodes_in_group("fighters"):
+				if d is TrainingDummy and d.global_position.distance_to(Vector3(p.x, O.y + h, p.z)) < 3.0:
+					dolu = true
+			if dolu:
+				continue
+			var y := TrainingDummy.new()
+			ana.add_child(y)
+			y.global_position = Vector3(p.x, O.y + h + 0.05, p.z)
+			n += 1
+	if n > 0:
+		Spawner.maruta_near(ana, t)   # asılı kütük
 
 
 func _relink() -> void:

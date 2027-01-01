@@ -30,13 +30,14 @@ static func pr() -> Dictionary:
 static func spareable(e: Enemy, info: Dictionary) -> bool:
 	if not info.get("attacker") is Player or e.team != "enemy" or e.has_meta("yielded"):
 		return false
-	if e.has_meta("village_guard") or e.has_meta("kage_of") or e.has_meta("host_beast") or not String(e.get_meta("faction", "")) in ["", "rogue", "akatsuki", "bandit"]:   # köy tarafındaki herkes (Discord 2026-12-21: baskında her öldürmede pencere açılıyordu)
+	var koylu := e.has_meta("koy_ninja")   # köy dışında karşılaştığın köy ninjası: o da pes edebilir
+	if e.has_meta("village_guard") or e.has_meta("kage_of") or e.has_meta("host_beast") or not koylu and not String(e.get_meta("faction", "")) in ["", "rogue", "akatsuki", "bandit"]:   # köy tarafındaki herkes (Discord 2026-12-21: baskında her öldürmede pencere açılıyordu)
 		return false   # köyünü savunan ninja pes etmez (2026-11-28: çöküp "pes" eden klan ninjası ölmüyor, köy saldırısı bitmiyordu)
 	# dövüşü kazanmakta olan pes etmez: rakibinin canı (oran olarak) kendisininkinden azsa bitirmeye oynar
 	var atk: Player = info.get("attacker")
 	if atk.hp / maxf(atk.max_hp, 1.0) <= e.hp / maxf(e.max_hp, 1.0):
 		return false
-	if String(e.arch.get("kind", "")) not in ["rogue", "jinchuriki"] or e.arch.has("boss"):
+	if not koylu and String(e.arch.get("kind", "")) not in ["rogue", "jinchuriki"] or e.arch.has("boss"):
 		return false
 	if e.has_meta("rorg") or e.has_meta("spar") or e.has_meta("friend_id") or e.has_meta("teammate") or (e.get_node_or_null("ClanTrait") != null and e.get_node("ClanTrait").duel):   # dostça düello: kendi teslim akışı var
 		return false
@@ -65,7 +66,7 @@ static func yield_to(e: Enemy) -> void:
 			# pes edenin infazı kesin vuruştur (Kawarimi / göz okuması / yan adım almaz; 2026-12-13: "Öldür" deyince kaçak 1 canda kalıyor, Mangekyō açılmıyordu)
 			e.take_hit({"dmg": 99999.0, "attacker": Game.player, "kind": "heavy", "dir": Game.player.face_dir(), "melee": true, "sure": true})}]
 	# kaçaksan köy muhafızına teslim edemezsin (seni de yakalarlar); Bingo ödülü ise kanondaki gibi ödül toplama noktasında bozdurulur (Kakuzu)
-	if not (Orgs.is_rogue() and not e.has_meta("bingo_id")):
+	if not ((Orgs.is_rogue() or e.has_meta("koy_ninja")) and not e.has_meta("bingo_id")):
 		opts.append({"label": ("Ödül noktasına teslim et (Bingo ödülü)" if Orgs.is_rogue() else "Teslim et (ödül)") if e.has_meta("bingo_id") else "Muhafızlara teslim et", "cb": func():
 			if not is_instance_valid(e):
 				return
@@ -85,7 +86,7 @@ static func yield_to(e: Enemy) -> void:
 			if is_instance_valid(e):
 				e.set_meta("yield_done", true)
 			cb.call()
-	Hud.dialog(nm, "Beni öldürecek misin? ...Ya da beni o ödül kâğıdı için teslim mi edeceksin?", opts)
+	Hud.dialog(nm, "Ben yalnız görevimi yapıyordum. Öldüreceksen çabuk ol." if e.has_meta("koy_ninja") else "Beni öldürecek misin? ...Ya da beni o ödül kâğıdı için teslim mi edeceksin?", opts)
 	_watch_yield(e)
 
 
@@ -120,9 +121,23 @@ static func generic_name(nm: String) -> bool:
 	return false
 
 
+## Bağışlanan köy ninjasının köyünü bırakıp kaçak olma ihtimali: çoğu köyüne döner (2027-01-01 oyuncu: her bağışlanan kaçak oluyordu)
+const KACAR := 0.1
+static func kacar_sans() -> float:
+	return KACAR + LazyFx.g("Stats").skill(Game.profile, "persuade") * 0.15   # Sosyal: İkna
+
+
 ## Bağışlandı: sana borçlu bir kaçak dost olur (güven 25'ten başlar)
 static func spare(e: Enemy) -> void:
 	var fs = Friends.all()
+	var eski := String(e.get_meta("slain_fid", ""))
+	if fs.has(eski):   # zaten tanıdığın biri: ikinci kaydı açılmaz
+		fs[eski]["bond"] = maxi(int(fs[eski].get("bond", 0)), 25)
+		Friends.log_event(fs[eski], "Onu öldürebilecekken bağışladın")
+		Hud.banner("BAĞIŞLANDI", "%s sana hayatını borçlu. Köyüne döndü (İlişkiler)." % String(fs[eski]["name"]), Color(0.75, 0.9, 0.7))
+		FX.smoke_puff(e.global_position + Vector3.UP, 0.9, 12)
+		e.queue_free()
+		return
 	var id = "f%d" % (int(pr().get("friend_seq", 0)) + 1)
 	pr()["friend_seq"] = int(pr().get("friend_seq", 0)) + 1
 	var nm = String(e.display_name)
@@ -149,8 +164,15 @@ static func spare(e: Enemy) -> void:
 		"loyalty": randi_range(20, 90)}
 	# köyüne bağlı ninja (seni avlayan av-ninjası, köy muhafızı...) bağışlanınca kaçak olmaz: köyünde yaşayan, sana borçlu bir dost olur
 	var fac = String(e.get_meta("faction", "rogue"))
-	if e.has_meta("hunter_nin") or fac in ["hunter", "konoha", "suna", "kiri", "kumo", "iwa", "ame"]:
-		var vil = fac if fac in ["konoha", "suna", "kiri", "kumo", "iwa", "ame"] else String(lk.get("village", "konoha"))
+	var koy := String(e.get_meta("koy_ninja", ""))
+	var kacti := koy != "" and randf() < kacar_sans()
+	if kacti:
+		lk["band_style"] = "slashed"
+		lk["village"] = koy
+		fs[id]["look"] = Friends._ser(lk)
+		fs[id]["village"] = koy
+	elif koy != "" or e.has_meta("hunter_nin") or fac in ["hunter", "konoha", "suna", "kiri", "kumo", "iwa", "ame"]:
+		var vil = koy if koy != "" else fac if fac in ["konoha", "suna", "kiri", "kumo", "iwa", "ame"] else String(lk.get("village", "konoha"))
 		if String(lk.get("band_style", "")) == "slashed":
 			lk["band_style"] = "head"
 			fs[id]["look"] = Friends._ser(lk)
@@ -169,7 +191,9 @@ static func spare(e: Enemy) -> void:
 		Missions._bb_spawned.erase(int(e.get_meta("bingo_id")))
 	Friends.log_event(fs[id], "Onu öldürebilecekken bağışladın")
 	Combat.popup_text(e.global_position + Vector3.UP * 2.4, "Bunu unutmayacağım.", Color(0.8, 1.0, 0.8))
-	if fs[id].get("rogue", false):
+	if kacti:
+		Hud.banner("KÖYÜNÜ TERK ETTİ", "%s köyüne dönmedi, bandını çizdi. Kampı haritada işaretli (İlişkiler)." % nm, Color(0.95, 0.7, 0.5))
+	elif fs[id].get("rogue", false):
 		Hud.banner("BORÇLU KAÇAK", "%s sana hayatını borçlu. Kampı haritada işaretli (İlişkiler)." % nm, Color(0.75, 0.9, 0.7))
 	else:
 		Hud.banner("BAĞIŞLANDI", "%s sana hayatını borçlu. Köyüne döndü (İlişkiler)." % nm, Color(0.75, 0.9, 0.7))
@@ -450,7 +474,7 @@ static func tick() -> void:
 		fl["rogue_life_t"] = now
 		for id in Friends.all():
 			var rf0: Dictionary = Friends.all()[id]
-			if rf0.get("rogue", false) and String(rf0.get("status", "")) == "kaçak" and int(rf0["bond"]) < 25 and int(rf0.get("loyalty", 50)) < 50 and randf() < 0.12:
+			if rf0.get("rogue", false) and String(rf0.get("status", "")) == "kaçak" and int(rf0["bond"]) < 25 and int(rf0.get("loyalty", 50)) < 50 and not rf0.get("satti", false) and randf() < 0.12:
 				betray(id)
 				break
 	# Kage ültimatomu: üç kez görüldün
@@ -486,6 +510,7 @@ static func betray(id: String) -> void:
 	Friends.keep_peak(f)
 	f["bond"] = -60
 	f["party"] = false
+	f["satti"] = true   # bir kez satar: yerini zaten verdi (2027-01-01: aynı adam tekrar tekrar ihbar edip aranma düzeyini 40'a çıkarıyordu)
 	Friends.log_event(f, "Seni ödül için av ninjalarına sattı")
 	Crime.commit(20, "Kaçak yardakçılığı (ihbar edildin)", Game.player.global_position)
 	Hud.banner("İHANET", "%s yerini av ninjalarına satmış! Geliyorlar." % f["name"], Color(1, 0.4, 0.35))

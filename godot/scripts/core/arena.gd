@@ -108,6 +108,7 @@ func _place(f: Node3D, at: Vector3) -> void:
 
 func _build_ui() -> void:
 	layer = CanvasLayer.new()
+	layer.set_meta("oyun_ui", true)
 	layer.layer = 11
 	add_child(layer)
 	var uroot = Control.new()

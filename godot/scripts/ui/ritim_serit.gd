@@ -14,6 +14,7 @@ var _font: Font
 
 static func ac() -> Control:
 	var l := CanvasLayer.new()
+	l.set_meta("oyun_ui", true)
 	l.layer = 12
 	var s: Control = load("res://scripts/ui/ritim_serit.gd").new()
 	l.add_child(s)

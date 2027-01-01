@@ -6,6 +6,7 @@ extends RefCounted
 ## (_tmp/memt/lazify.py yeni efekt sınıflarını buraya ekler ve doğrudan başvuruları çevirir).
 
 const PATHS := {
+	"YasamOlay": "res://scripts/core/yasam_olay.gd",
 	"SageOgret": "res://scripts/core/sage_ogret.gd",
 	"JutsuAra": "res://scripts/ui/jutsu_ara.gd",
 	"OrgSefer": "res://scripts/core/org_sefer.gd",
@@ -231,6 +232,7 @@ const PATHS := {
 	"TokumuPanel": "res://scripts/ui/tokumu_panel.gd",
 	"MealInvite": "res://scripts/core/meal_invite.gd",
 	"KinDrama": "res://scripts/core/kin_drama.gd",
+	"DostDugun": "res://scripts/core/dost_dugun.gd",
 	"KinScene": "res://scripts/core/kin_scene.gd",
 	"KinTalk": "res://scripts/core/kin_talk.gd",
 	"KinginFX": "res://scripts/combat/fx/kingin_fx.gd",

@@ -333,7 +333,7 @@ static func is_taijutsu(j: Dictionary) -> bool:
 
 
 ## Jutsu bedeli sabittir (Güç ile büyümez): chakra rezervini geliştiren aynı tekniği daha çok atar, yetmeyen hiç atamaz.
-const JUTSU_COST_K := 2.0
+const JUTSU_COST_K := 1.6   # 2.0 idi: "çok chakra yiyor" (2027-01-01 oyuncular); düşman da aynı bedeli öder
 
 
 static func max_chakra(p: Dictionary) -> float:

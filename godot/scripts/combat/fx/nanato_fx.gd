@@ -118,29 +118,7 @@ static func thrust(from: Vector3, to: Vector3, w: float, life := 0.18) -> void:
 
 ## Kan damlaları (saplamada)
 static func blood(at: Vector3, dir: Vector3, n: int) -> void:
-	var root = _root()
-	if root == null:
-		return
-	if not _c.has("mesh:drop"):
-		var s = SphereMesh.new()
-		s.radius = 0.022
-		s.height = 0.044
-		s.radial_segments = 6
-		s.rings = 3
-		_c["mesh:drop"] = s
-	for i in n:
-		var mi = MeshInstance3D.new()
-		mi.mesh = _c["mesh:drop"]
-		mi.material_override = _mat("drop", DROP_SH)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(mi)
-		mi.global_position = at
-		var v = (dir + Vector3(randf_range(-0.6, 0.6), randf_range(0.1, 0.9), randf_range(-0.6, 0.6))).normalized() * randf_range(2.0, 4.5)
-		var end = at + v * 0.35 + Vector3.DOWN * 0.6
-		var tw = mi.create_tween().set_parallel(true)
-		tw.tween_property(mi, "global_position", at + v * 0.18 + Vector3.UP * 0.1, 0.12)
-		tw.chain().tween_property(mi, "global_position", end, 0.3).set_ease(Tween.EASE_IN)
-		_fade(mi, 0.25, 0.2)
+	FX.blood(at, dir, clampf(n / 14.0, 0.3, 1.0))
 
 
 ## Kombo adımının vuruş anı (oyuncu ve düşman aynı)

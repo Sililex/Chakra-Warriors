@@ -376,6 +376,8 @@ static func _apply(data: Dictionary) -> void:
 					var yp := _yard(s2[i])
 					s2[i] = yp if yp != Vector3.INF else _bosalt(_move(s2[i]), 2.5)
 		Spawner.pending.append(s2)
+	for mx in [14.2, 18.3, 22.4]:   # talim sahasının asılı kütükleri: gerçekten sallanır (modeldekiler kımıldamıyordu)
+		Spawner.pending.append(["maruta", Vector3(KB.O.x + KB.TALIM.x + mx, KB.O.y + KB.TALIM_Y + 0.05, KB.O.z + KB.TALIM.y - 17.0)])
 	var sites: Array = []
 	for st in data.get("sites", []):
 		if String((st as Dictionary).get("type", "")) in YERLI:

@@ -290,7 +290,8 @@ static func destroy(vid: String, by := "", yikim := false) -> void:
 			Hud.news("%s YOK OLDU" % vn.to_upper(), "Kage'si öldü, halkı düştü. Geriye yalnız yıkıntılar kaldı.", Color(0.9, 0.2, 0.2))
 		LazyFx.g("Journal").add("%s'i yok ettim. Köyden geriye yıkıntı kaldı." % vn, "milestone")
 		TailedBeasts._news("HABER", "%s yok oldu! Köy tek bir ninjanın elinden düştü." % vn)
-		Orgs.add_infamy(3000)
+		Orgs.flags()["kage_deviren"] = true
+		Orgs.add_infamy(maxi(3000, int(Orgs.ROGUE_RANKS[3][0]) - Orgs.infamy()))
 	if by == "" and Game.world != null and Game.world.get("env") != null and Game.world.env.has_method("screen_flash"):
 		Game.world.env.screen_flash(0.5)
 	if by == "":
@@ -598,8 +599,7 @@ static func flag_pos(vid: String) -> Vector3:
 			var away: Vector3 = op - center(vid)
 			away.y = 0.0
 			var q: Vector3 = op - (away.normalized() * 9.0 if away.length() > 12.0 else Vector3(0, 0, 9.0))   # kapının köy meydanına bakan önü
-			q.y = Game.ground_height(q.x, q.z)
-			return q
+			return Missions.open_ground(q, 14.0)   # merdiven / saçak altı olmasın (2027-01-01: Iwa'da merdivenin altında kalıyordu)
 	return Missions.open_ground(center(vid), 8.0)
 
 

@@ -424,7 +424,7 @@ func reason_text(why: String) -> String:
 
 
 ## Eğitmen seçenekleri: kinds = ["konoha", "jonin", "taijutsu", ...] -> Hud.dialog seçenekleri
-func trainer_options(kinds: Array, max_n := 8, own := "") -> Array:
+func trainer_options(kinds: Array, max_n := 8, own := "", bas := 0) -> Array:
 	var pr = p()
 	var list = []
 	for jid in Data.jutsu.keys():
@@ -446,13 +446,28 @@ func trainer_options(kinds: Array, max_n := 8, own := "") -> Array:
 			return oa
 		return int(Data.jutsu[a].get("level", 1)) < int(Data.jutsu[b].get("level", 1)))
 	var opts = []
-	for jid in list.slice(0, max_n):
+	for jid in list.slice(bas, bas + max_n):
 		var j: Dictionary = Data.jutsu[jid]
 		var price = [150, 300, 600, 1200, 2200, 4000][clampi(int(j.get("tier", 2)), 0, 5)]
 		if jid == "shousen":
 			price = 200   # ilk tıbbi teknik: hastanenin kendi fiyatı (kademe fiyatı seviye 4'te 2200 Ryō ediyordu)
 		opts.append({"label": "%s [%s] — %d Ryō" % [j["name"], j.get("canon_rank", "?"), price], "tip": j.get("desc", ""),
 			"cb": func(): _buy_learn(jid, price)})
+	# liste 8 teknikte kesiliyor, kilitli teknikler hiç görünmüyordu (2027-01-01 oyuncu: Raiton Chakra Modu'nu kimden alacağını bulamadı)
+	if list.size() > bas + max_n:
+		opts.append({"label": "Diğer teknikleri göster (%d)" % (list.size() - bas - max_n), "cb": func():
+			Hud.dialog("Eğitmen", "Hangi tekniği öğrenmek istersin? Ryō karşılığında öğretirim.", trainer_options(kinds, max_n, own, bas + max_n))})
+	if own != "" and bas == 0:
+		var kilit := []
+		for jid in Data.jutsu:
+			if Data.jutsu[jid] is Dictionary and String(Data.jutsu[jid].get("learn", "")) == ownk and not jid in pr["learned"]:
+				var why := can_learn(jid)
+				if why != "":
+					kilit.append([Mastery.guc(Data.jutsu[jid]), "%s [%s]: %s" % [Data.jutsu[jid]["name"], Data.jutsu[jid].get("canon_rank", "?"), reason_text(why)]])
+		if not kilit.is_empty():
+			kilit.sort_custom(func(a, b): return a[0] < b[0])
+			opts.append({"label": "Henüz öğrenemeyeceğim teknikler neler? (%d)" % kilit.size(), "cb": func():
+				Hud.dialog("Eğitmen", "\n".join(kilit.map(func(k): return k[1])), [])})
 	return opts
 
 
@@ -511,7 +526,7 @@ func scroll_shop_items(max_n := 10, extra_lv := 0) -> Array:
 			continue
 		var jid = String(it.get("jutsu", ""))
 		var j: Dictionary = Data.jutsu.get(jid, {})
-		if not scroll_sellable(jid) or jid in pr["learned"] or (int(j.get("level", 1)) > int(pr["level"]) + 4 + extra_lv and not Mastery.sart_var(pr, j)):
+		if not scroll_sellable(jid) or jid in pr["learned"] or (Mastery.guc(j) > int(pr["level"]) + 4 + extra_lv and not Mastery.sart_var(pr, j)):
 			continue
 		# eğitmen tekniği: eğitmenin uyguladığı rütbe ve kanon şartı parşömende de geçerli
 		if String(j.get("learn", "")).begins_with("trainer:") and (LazyFx.g("Gear").eff_rank(pr) < int(j.get("rank", 0)) or LegendPaths.canon_req(jid) != ""):
@@ -881,11 +896,27 @@ func on_technique_used(id: String) -> void:
 		Hud.objective_progress("Henge kullanıldı! Hocana dön.")
 
 
+## Seni yere seren kendi hocan ya da ailen mi: bayıltır, öldürmez (2027-01-01 oyuncu: Ironman'de hocasına yenilince kayıt siliniyordu)
+func _hocan_yendi() -> bool:
+	var e = Combat.nearest_enemy(Game.player, 35.0) if Game.player else null
+	if e == null:
+		return false
+	var fid := String(e.get_meta("friend_id", e.get_meta("slain_fid", "")))
+	if fid == "":
+		return false
+	var f: Dictionary = LazyFx.g("Friends").all().get(fid, {})
+	return fid == "sq_sensei" or String(f.get("role", "")) == "teacher" or String(f.get("kin", "")) in ["baba", "anne", "kardeş", "bakıcı"]
+
+
 func on_player_died() -> void:
 	if Game.player and is_instance_valid(Game.player):
 		Game.player._death_sent = true   # aynı düşüş için ikinci kez işlenmesin (Player._physics_process yedek tetiği)
 	if Cheats.on("god") and Game.player:   # hile: ölümsüzlük (can düşüren her yol buraya gelir)
 		Game.player.hp = Game.player.max_hp
+		return
+	if Game.player and Game.now() - float(Game.player.get_meta("bout_t", -99.0)) < 15.0:   # dostça dövüş / hoca idmanı: hangi yoldan gelirse gelsin öldürmez
+		Game.player.hp = 1.0
+		Game.player._death_sent = false
 		return
 	if ChuninExam.player_down():   # sınav maçı: ölüm yok, gözetmen maçı durdurur
 		return
@@ -906,6 +937,7 @@ func on_player_died() -> void:
 	var cap_vid: String = LazyFx.g("Capture").should_capture()
 	var kapali := not Orgs.is_rogue() and _koy_dusman(home())   # alarm aşağıda sönüyor: önce bakılır
 	LazyFx.g("PathJutsu").ura_shisho_trigger(Game.player)   # Danzō'nun ölüm mührü: çevredekileri de götürür
+	var hocan: bool = _hocan_yendi()   # aşağıda savaş bitince çevredekiler siliniyor: önce bakılır
 	LazyFx.g("Journal").on_player_defeated()   # seni yenen kişi rakibin olur; bir gün geri döner
 	# sınavda ölen elenir: sınav o an biter (Chūnin her aşaması, takım sınavı)
 	# Gözetmenler / hoca alandan çıkarır: Ironman'de de kalıcı ölüm ve yakalanma yok (2026-12-30 oyuncu: yazı "bir sonraki dönem katıl"
@@ -934,7 +966,7 @@ func on_player_died() -> void:
 	if Interiors.inst and Interiors.inst.inside != "":
 		Interiors.inst.abort()   # içeride (mağara/in) öldün: oda kapanır, kapıya atılmazsın; düşman inde seni bekler
 	# Ironman: ölüm kalıcı. Yolu devralacak çocuğun varsa oyun onunla sürer; yoksa kayıt silinir, oyun biter.
-	if bool(pr.get("ironman", false)) and not sinavda:
+	if bool(pr.get("ironman", false)) and not sinavda and not hocan:
 		var old_name = String(pr.get("name", ""))
 		if not Legacy.heir_pool().is_empty():
 			Legacy.choose_heir(LazyFx.g("Lang").t("%s savaşta düştü.") % old_name, func(heir_id: String):
@@ -1911,8 +1943,8 @@ func _hozuki_box() -> void:
 	if "gokuraku_no_hako" in pr["learned"]:
 		Hud.dialog(ttl, L.t("Kutu mühürlü kaidesinde duruyor. Zincirleri seni tanıyor; onu çağırdığında Satori'nin eli yine uzanacak."), [])
 		return
-	if int(pr["level"]) < int(jd.get("level", 90)):
-		Hud.dialog(ttl, L.t("Kutunun mühürleri seni itiyor. Onu açmaya yetecek güç sende yok. (Güç %d gerekli)") % int(jd.get("level", 90)), [])
+	if int(pr["level"]) < Mastery.guc(jd):
+		Hud.dialog(ttl, L.t("Kutunun mühürleri seni itiyor. Onu açmaya yetecek güç sende yok. (Güç %d gerekli)") % Mastery.guc(jd), [])
 		return
 	Hud.dialog(ttl, L.t("Yüce Mutluluk Kutusu. Altı Yolun Bilgesi'nin zamanından kalma; eski Kusagakure onunla güçlüydü, onunla yıkıldı. Açmak için bir jinchūriki'nin ya da devasa bir chakranın gücü gerekir. İçindeki şey (Satori) her şeyi yutar."), [
 		{"label": L.t("Kutunun mührünü kendi chakrana bağla"), "cb": func():
@@ -1932,8 +1964,8 @@ func _uzumaki_shrine() -> void:
 	if not ok_blood:
 		Hud.dialog("Uzumaki Maske Tapınağı", "Kapı Uzumaki mühürleriyle kapalı. Sarmal arma, kanı ya da bir Kage'nin yetkisi olmayanlara açılmıyor.", [])
 		return
-	if int(pr["level"]) < int(jd.get("level", 28)):
-		Hud.dialog("Uzumaki Maske Tapınağı", "Mühürler açıldı ama maskelerin önündeki chakra seni geri itiyor. (Güç %d gerekli)" % int(jd.get("level", 28)), [])
+	if int(pr["level"]) < Mastery.guc(jd):
+		Hud.dialog("Uzumaki Maske Tapınağı", "Mühürler açıldı ama maskelerin önündeki chakra seni geri itiyor. (Güç %d gerekli)" % Mastery.guc(jd), [])
 		return
 	Hud.dialog("Uzumaki Maske Tapınağı", "Loş odada duvar boyu iblis maskeleri asılı. En ortadaki — boynuzlu, ağzında bıçak tutan — Ölüm Tanrısı'nın maskesi. Onu takan, Shinigami ile ruhu üzerine anlaşma yapar.", [
 		{"label": "Shinigami maskesini tak", "cb": func():

@@ -189,8 +189,31 @@ static func ac(main: Node, h: Dictionary = {}) -> void:
 		var d: Dictionary = TRAITS[t]
 		satir.call("İyi yönün" if d["iyi"] else "Kötü yönün", "%s  (%s)" % [L.t(String(d["ad"])), L.t(String(d["etki"]))], Color(0.55, 0.9, 0.5) if d["iyi"] else Color(1.0, 0.55, 0.45))
 	v.add_child(UI.spacer(0, 14, false))
+	# Oyun modu (oyuncu isteği 2027-01-01): yeniden atılan zar seçimi bozmaz
+	var demir: bool = h.get("ironman", false)
+	var ms: HBoxContainer = UI.hbox(14)
+	var ma: Label = UI.label(L.t("Oyun Modu"), 16, UI.MUTED)
+	ma.custom_minimum_size = Vector2(190, 0)
+	ms.add_child(ma)
+	var cevir := func() -> void:
+		h["ironman"] = not demir
+		ac(main, h)
+	ms.add_child(UI.button("◀", cevir, 48))
+	var md: Label = UI.label("Ironman" if demir else L.t("Normal"), 18, UI.ACCENT if demir else UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
+	md.custom_minimum_size = Vector2(130, 0)
+	md.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ms.add_child(md)
+	ms.add_child(UI.button("▶", cevir, 48))
+	v.add_child(ms)
+	var mn: Label = UI.label(L.t("Ironman: ölüm kalıcıdır. Karakterin ölünce kayıt silinir; yalnız yolunu devralacak bir çocuğun varsa oyun onunla sürer.") if demir else L.t("Normal: yenilince hastanede uyanırsın."), 14, UI.ACCENT if demir else UI.MUTED)
+	mn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(mn)
+	v.add_child(UI.spacer(0, 8, false))
 	var alt: HBoxContainer = UI.hbox(12)
 	v.add_child(alt)
-	alt.add_child(UI.button(L.t("Yeniden Doğ"), func(): ac(main), 240))
+	alt.add_child(UI.button(L.t("Yeniden Doğ"), func():
+		var yeni := zar()
+		yeni["ironman"] = demir
+		ac(main, yeni), 240))
 	alt.add_child(UI.button(L.t("Bu Hayatı Yaşa"), func(): main.start_life(h), 240))
 	alt.add_child(UI.button(L.t("Geri"), func(): LazyFx.g("Menus").main_menu(main), 160))

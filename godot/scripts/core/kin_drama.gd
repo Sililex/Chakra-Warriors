@@ -472,6 +472,81 @@ static func slain(fid: String, body, foes: Array, at: Vector3, what: String) -> 
 	Game.save_soon()
 
 
+## Bu kişiyle karşılaşıp onu öldürebilecek kaçak: dünyada zaten yaşayan, kurbanın dengi biri (2027-01-01 oyuncu: "yeni mezun çocuğu
+## neden S-rank biri öldürüyor?"). Bingo Kitabı'nda uygunu yoksa o rütbede yeni bir kaçak yazılır.
+static func katil_havuzu(f: Dictionary) -> Array:
+	var izin: Array = [["C"], ["C", "B"], ["B", "A"], ["A", "S"]][clampi(int(f.get("rank", 0)), 0, 3)]
+	var l: Array = (Missions._bingo()["list"] as Array).filter(func(e): return String(e.get("status", "")) == "alive" and String(e.get("rank", "")) in izin \
+		and not e.get("tracked", false) and not e.get("org", false) and not e.get("self", false) and not e.has("beast") and not e.has("mist_sword") and not e.has("legend_weapon") \
+		and not e.has("kin_victim") and String(e.get("friend_id", "")) == "" and not Missions._bb_spawned.has(int(e["id"])))
+	return l
+
+
+static func katil(f: Dictionary) -> Dictionary:
+	var l := katil_havuzu(f)
+	if not l.is_empty():
+		return l.pick_random()
+	var izin: Array = [["C"], ["C", "B"], ["B", "A"], ["A", "S"]][clampi(int(f.get("rank", 0)), 0, 3)]
+	var y: Dictionary = Missions._bb_new(String(izin.pick_random()))
+	Missions._bingo()["list"].append(y)
+	return y
+
+
+## Dünyadaki hangi kaçağın bu kişiye saldırmak için SEBEBİ var: [kayıt, sebep] ya da []. Sebep yoksa olay yok (2027-01-01 kullanıcı:
+## "oyuncu yaşayan dünyanın parçası olur, dünya onun etrafında dönmez"): kaçağın bölgesine girmişsinizdir, eski köyünden biridir
+## ya da göz / kan soyunun peşindedir. Saldırmak için yeni kaçak yaratılmaz.
+static func sebepli(f: Dictionary, at: Vector3) -> Array:
+	var m: Vector2 = Game.to_map(at)
+	var wp: Dictionary = WorldPeople.get_p(String(f.get("wid", "")))
+	var degerli: bool = int((f.get("eye", [0, 0]) as Array)[0]) > 0 or not (wp.get("nat", []) as Array).is_empty()
+	var out := []
+	for e in katil_havuzu(f):
+		var h: Array = e.get("hide", e.get("area", []))
+		if h.size() < 2:
+			continue
+		var d := m.distance_to(Vector2(float(h[0]), float(h[1])))
+		if d < 900.0:
+			out.append([e, "Onun bölgesine girdiniz."])
+		elif d < 3000.0 and String(e.get("village", "-")) == String(f.get("village", "")):
+			out.append([e, "Kaçtığı köyün ninjalarına kin besliyor."])
+		elif d < 3000.0 and degerli:
+			out.append([e, "Kanındaki gücün peşinde."])
+	return out.pick_random() if not out.is_empty() else []
+
+
+static func koy_ici(p: Vector3) -> bool:
+	var m: Vector2 = Game.to_map(p)
+	return (Game.world_info.get("villages", []) as Array).any(func(v): return m.distance_to(Vector2(float(v["x"]), float(v["y"]))) < float(v.get("r", 300)))
+
+
+## Yanındaki yol arkadaşının canına kast: haberle ölmez, kaçak GERÇEKTEN gelir (2027-01-01 oyuncu: "oyuncu dibindeyse kaçağı doğur,
+## dövüşelim ya da kaçalım"). Yalnız köy dışında, görev / tören / iç mekân yokken. Önce arkadaşına saldırır; sonucu dövüş belirler:
+## kaçağı yenersin, kaçarsınız ya da arkadaşın orada düşer (kalıcı ölüm Friends'in kendi yolundan yazılır).
+static func saldiri(fid: String, body: Node3D) -> bool:
+	var pl = Game.player
+	if pl == null or not is_instance_valid(body) or Missions.quiet() or is_instance_valid(cur) or is_instance_valid(KinScene.cur) or Interiors.inst == null or Interiors.inst.inside != "" \
+			or pl.get("scene_hold") or pl.input_locked > 0.0 or pl.hp <= 0.0 or Game.now() < pl.fight_until or koy_ici(pl.global_position):
+		return false
+	var f: Dictionary = Friends.all()[fid]
+	var sb := sebepli(f, body.global_position)
+	if sb.is_empty():
+		return false
+	var e: Dictionary = sb[0]
+	var yon: Vector3 = -pl.face_dir().rotated(Vector3.UP, randf_range(-0.9, 0.9))
+	var at: Vector3 = body.global_position + yon * 32.0
+	at.y = Game.ground_height(at.x, at.z)
+	Missions._bb_spawn(e, at)
+	var ns = Missions._bb_spawned.get(int(e["id"]))
+	if ns == null or not is_instance_valid(ns[0]):
+		return false
+	var b: Enemy = ns[0]
+	b.target = body
+	Friends.log_event(f, "«%s» %s pusu kurdu; sen yanındaydın" % [e["alias"], e["name"]])
+	Hud.banner("PUSU", LazyFx.g("Lang").t("«%s» %s adlı kaçak %s için geldi. Dövüş ya da kaçın!") % [e["alias"], e["name"], String(f["name"])] + " " + LazyFx.g("Lang").t(String(sb[1])), Color(1, 0.5, 0.4))
+	Sfx.play("roar", at, 1.2, 0.4)
+	return true
+
+
 ## Tanıdık uzakta, görevde öldü: onu öldüren de dünyada biridir — adı Bingo Kitabı'na yazılır
 static func slain_far(fid: String, what: String) -> void:
 	if not Friends.all().has(fid):
@@ -480,10 +555,9 @@ static func slain_far(fid: String, what: String) -> void:
 	f["status"] = "öldü"
 	f["party"] = false
 	f.erase("injury")
-	var e2: Dictionary = Missions._bb_new(["C", "B", "A", "A"][clampi(int(f.get("rank", 0)), 0, 3)])
+	var e2: Dictionary = katil(f)
 	e2["kin_victim"] = fid
 	(e2["crimes"] as Array).insert(0, "Öldürdüğü kişi: %s" % String(f["name"]))
-	Missions._bingo()["list"].append(e2)
 	f["killer"] = int(e2["id"])
 	f["killer_name"] = "«%s» %s" % [e2["alias"], e2["name"]]
 	Friends.log_event(f, "%s — %s tarafından öldürüldü" % [what, f["killer_name"]])

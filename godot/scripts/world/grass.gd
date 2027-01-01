@@ -9,6 +9,7 @@ const RADIUS := 58.0
 var mat: ShaderMaterial
 var snap := SPACING * 4.0
 var _road_ver := -1
+var _kisa := false
 const PARCA := SPACING * 24.0
 const YUK_ARA := 4.8         # parça kutusu için yükseklik yoklama aralığı
 # parça: {mi, x0, z0, x1, z1 (yerel), n: [0, az, orta, çok]}; tutamlar yakından uzağa sıralı, ayar önekten çizer
@@ -184,6 +185,10 @@ func _process(_dt: float) -> void:
 		global_position = Vector3(yer.x, 0, yer.y)
 		_kutula()
 	mat.set_shader_parameter("player_pos", p)
+	var kb = Game.konoha_bl
+	if not _kisa and kb != null:   # talim sahasının çimeni kısa (oyuncu 2027-01-01: silah sehpasını yutuyordu)
+		_kisa = true
+		mat.set_shader_parameter("kisa_alan", Vector4(kb.O.x + kb.TALIM.x, kb.O.z + kb.TALIM.y, 64.0, 50.0))
 	_update_pushers(p)
 	var rm = Game.world.get("road_map") if Game.world else null
 	if rm and rm.version != _road_ver:

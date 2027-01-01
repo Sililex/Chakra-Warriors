@@ -767,7 +767,6 @@ func _update_objective_pointer(pl: Node3D) -> void:
 		if not Missions.has_marker or pl.get_parent() == null:
 			return
 		beam = MeshInstance3D.new()
-		beam.set_meta("ui_mark", true)
 		var cm = CylinderMesh.new()
 		cm.top_radius = 1.6
 		cm.bottom_radius = 1.6
@@ -1637,7 +1636,7 @@ func _process(dt: float) -> void:
 	var lt = comb.lock_target if comb else null
 	if lt and is_instance_valid(lt) and not lt.is_dead():
 		var cam = pl.cam
-		var wp: Vector3 = lt.global_position + Vector3.UP * lt.height * 0.6
+		var wp: Vector3 = Combat.nisan(lt, 0.6)
 		lock_ret.visible = not cam.is_position_behind(wp)
 		lock_ret.position = cam.unproject_position(wp)
 		lock_ret.queue_redraw()

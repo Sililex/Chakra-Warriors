@@ -493,8 +493,45 @@ static func _bounty_board(parent: Node3D, v: Dictionary) -> void:
 		var im: Vector2 = Game.to_map(it["pos"])
 		if not it.get("interior", false) and im.distance_to(at) < 80.0:
 			near.append([im, 4.0])
+	for kp in Game.tabliyeler(Game.from_map(at), 100.0):   # köprü tabliyesi: pano Kumo'da Raikage yolundaki köprünün ortasına kurulmuştu (2027-01-01)
+		var k0 := Vector2(kp[0].x, kp[0].z)
+		var k1 := Vector2(kp[1].x, kp[1].z)
+		var kn := maxi(1, ceili(k0.distance_to(k1) / 4.0))
+		for i in kn + 1:
+			var kq := k0.lerp(k1, float(i) / kn)
+			near.append([Game.to_map(Vector3(kq.x, 0, kq.y)), 6.0])
+	var kb = Game.kumo_bl
+	if String(v["id"]) == "kumo" and kb != null:   # Kumo'nun iğneler arası köprüleri ve dışa açılan yuvarlak binaları
+		for sg in kb.segs:
+			for i in 9:
+				var sp: Vector3 = kb.O + (sg[0] as Vector3).lerp(sg[1], i / 8.0)
+				if Game.to_map(sp).distance_to(at) < 120.0:
+					near.append([Game.to_map(sp), 7.0])
+		for bn in kb._bld:
+			for e in kb._bld[bn]:
+				var bo: Vector3 = (e[1] as Transform3D).origin
+				if Game.to_map(bo).distance_to(at) < 120.0:
+					near.append([Game.to_map(bo), 17.0 if bn in kb.LANDMARK else 10.0])
 	var fit := preload("res://scripts/world/site_fit.gd")
 	var spot: Vector3 = fit.place(Game.from_map(at), Rect2(-2.3, -0.9, 4.6, 4.0), 0.0, 60.0, {"village": true, "road": 0.3, "dh": 0.6, "step": 2.0, "avoid": near})
+	if String(v["id"]) == "kumo" and kb != null:
+		# Kumo'da köy iğnelerin tepesinde: genel arama ovadaki araziye baktığından yer bulamıyordu. Aynı tepede, binasız ve köprüsüz en yakın düz yer
+		var b0 := Game.from_map(at)
+		var y0: float = kb.height_world(b0.x, b0.z)
+		var en := INF
+		for r in range(0, 72, 3):
+			for i in 24:
+				var q := b0 + Vector3(cos(TAU * i / 24.0) * r, 0, sin(TAU * i / 24.0) * r)
+				var tamam := en == INF
+				for k in near:
+					if tamam and Game.to_map(q).distance_to(k[0]) < float(k[1]) + 2.5:
+						tamam = false
+				for o in [Vector3.ZERO, Vector3(4, 0, 0), Vector3(-4, 0, 0), Vector3(0, 0, 4), Vector3(0, 0, -4)]:
+					if tamam and absf(kb.height_world(q.x + o.x, q.z + o.z) - y0) > 0.4:
+						tamam = false
+				if tamam:
+					en = r
+					spot = Vector3(q.x, y0, q.z)
 	at = Game.to_map(spot)
 	var base = Game.terrain_height(at.x, -at.y)
 	var b = Builder.new(parent, at.x, at.y, base, "Bounty_%s" % v["id"])

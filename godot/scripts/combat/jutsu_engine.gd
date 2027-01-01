@@ -115,6 +115,8 @@ static func info(c: Node3D, d: Dictionary, mul := 1.0, extra := {}) -> Dictionar
 	var t = int(d.get("tier", 2))
 	var inf = {"dmg": base_dmg(c, d) * mul * CanonRules.dmg_mult(c, String(d.get("id", ""))), "element": el, "knock": 4.0 + t * 2.0, "launch": 0.0,
 		"kind": "heavy" if t >= 3 else "light", "hitstop": 0.03 + t * 0.012, "tier": t}
+	if t <= 2:
+		inf["kucuk"] = true   # C rütbe ve altı: bina yıkımı WorldDamage.impact
 	if el in ["katon", "yoton"]:
 		inf["burn"] = 1.5 + t * 0.4
 	if el == "shakuton":

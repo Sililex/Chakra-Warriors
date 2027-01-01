@@ -196,7 +196,7 @@ static func _teach_menu(id: String) -> void:
 		if jid in taught or not LazyFx.g("GeninSquad")._teachable(String(jid)):
 			continue
 		var j: Dictionary = Data.jutsu.get(jid, {})
-		if j.is_empty() or int(j.get("level", 1)) > int(lv) + 6:
+		if j.is_empty() or LazyFx.g("Mastery").guc(j) > int(lv) + 6:
 			continue   # öğrencinin seviyesinin çok üstü: henüz kaldıramaz
 		var jel = String(j.get("element", ""))
 		if jel != "" and jel != String(f.get("element", "")):

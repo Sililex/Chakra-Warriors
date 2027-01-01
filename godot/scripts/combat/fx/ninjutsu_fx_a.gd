@@ -1455,10 +1455,7 @@ static func _bone_cut(p: Vector3, d: Vector3) -> void:
 
 ## Kan damlaları + yerde kan lekesi
 static func _blood(at: Vector3, d: Vector3, n: int) -> void:
-	var v = func(_i) -> Vector3:
-		return d * randf_range(1.5, 4.0) + _rdir() * 2.0 + Vector3.UP * randf_range(0.5, 2.5)
-	_bits(at, n, _mote_mesh(), _mat("cel", {"tint": BLOOD, "shade": 0.6, "glow": 0.1}), v, {"g": 16.0, "life": 0.9, "size": 0.07, "r": 0.25})
-	_decal(_g(at), 0.7, Color(0.4, 0.02, 0.04, 0.75), 4.0, {"jag": 0.45})
+	FX.blood(at, d, clampf(n / 14.0, 0.3, 1.0))
 
 
 ## Referans: bedenin içinden yan yana geçen, parlayan mavi kristal kılıç parçaları (kılıcın geçiş izi) — yukarıdan aşağı

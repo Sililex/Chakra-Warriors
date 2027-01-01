@@ -258,7 +258,8 @@ func talk() -> void:
 		return
 	# 2026-12-09 kullanıcı: "kaçakken jinchūriki'lere saldıramıyorsun, F'ye basınca kaçıyorlar". Köyün jinchūriki'si ninjadır:
 	# kaçaktan kaçmaz, seni tanıyıp karşına dikilir; saldırı seçeneği açık (köy NPC'si gibi sohbet etmez)
-	if has_meta("jinchuriki_of") and Orgs.is_rogue() and not interior:
+	var kilik: bool = Buffs.has("henge")   # Henge: kimse seni tanımaz, sıradan biri gibi konuşur (2027-01-01 oyuncu: "jutsunun anlamı kalmıyor")
+	if has_meta("jinchuriki_of") and Orgs.is_rogue() and not interior and not kilik:
 		var L = LazyFx.g("Lang")
 		Hud.dialog(display, L.t("Bingo Kitabındaki o kaçak... Köyüme adım atmaya cüretin var mı? İçimdekini almaya geldiysen, önce beni geçmen gerek."), [
 			{"label": L.t("Saldır! (içindeki canavarı al — köyde suç)"), "cb": func(): TailedBeasts.attack_host(self)},
@@ -266,10 +267,10 @@ func talk() -> void:
 		return
 	if Orgs.rogue_confront(self):
 		return   # kaçaksın: köy ninjası konuşmaz, saldırır
-	if Orgs.is_rogue() and not Orgs.blood_on() and not interior and not Orgs._spared(self) and not LazyFx.g("Friends").is_ninja(self):
+	if Orgs.is_rogue() and not kilik and not Orgs.blood_on() and not interior and not Orgs._spared(self) and not LazyFx.g("Friends").is_ninja(self):
 		Combat.popup_text(global_position + Vector3.UP * 2.2, _greeting(), Color(1, 0.8, 0.6))
 		return   # kaçaksın: sivil seninle sohbet etmez, korkuyla cevap verip uzaklaşır
-	if Orgs.blood_on() and not interior:
+	if Orgs.blood_on() and not kilik and not interior:
 		# köyde kan döktün: kimse seninle konuşmaz — ailen ve dostların bile yüz çevirir
 		var mine = Orgs._spared(self)
 		Combat.popup_text(global_position + Vector3.UP * 2.2, (["Sen... ne yaptın?!", "Yaklaşma bana. Seni tanıyamıyorum.", "Bunu yapan sen misin?! Git buradan!"] if mine else ["Uzak dur benden!", "Lütfen... bana dokunma!", "Katil!"]).pick_random(), Color(1, 0.8, 0.6))
@@ -287,12 +288,12 @@ func talk() -> void:
 		line = LazyFx.g("Talk").stranger(self, String(line))
 		# rütbene göre söz: Kage'ye çoğu kez unvanıyla, jōnin'e saygıyla, genin'e merakla (ANBU tanınmaz)
 		var rk := int(Game.profile.get("rank", 0))
-		if randf() < {6: 0.8, 5: 0.6, 3: 0.55, 2: 0.45, 1: 0.45, 0: 0.4, 4: 0.3}.get(rk, 0.4):
+		if not kilik and randf() < {6: 0.8, 5: 0.6, 3: 0.55, 2: 0.45, 1: 0.45, 0: 0.4, 4: 0.3}.get(rk, 0.4):
 			var rl: String = LazyFx.g("Talk").rank_line(self, "talk")
 			if rl != "":
 				line = rl
 		var ep: String = LazyFx.g("Epithet").greet(0.14)   # dünyanın sana taktığı lakap (ANBU'yken tanınmaz)
-		if ep != "" and rk != 4:
+		if ep != "" and rk != 4 and not kilik:
 			line = ep
 	line = LazyFx.g("Talk").fit(self, LazyFx.g("Talk").localize(String(line)))
 	var fk = LazyFx.g("WorldFolk").of_node(self)
@@ -349,6 +350,7 @@ func say(text: String, dur := 2.6, important := true) -> void:
 		return   # yakında biri konuşuyor / kendi önemli sözü sürüyor: ortam sözü bekler
 	if bubble == null:
 		bubble = Label3D.new()
+		bubble.set_meta("soz", true)   # F11 açıkken de görünür
 		bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		bubble.pixel_size = BUB_PX
 		bubble.modulate = Color(1, 0.97, 0.88)
@@ -846,13 +848,14 @@ func _physics_process(dt: float) -> void:
 			return
 		remove_meta("kriz_yerde")
 	var kriz: bool = Combat.krizde(pl)
-	var blood = Orgs.blood_on() or kriz
+	var kilik: bool = Buffs.has("henge")   # kılık değiştirmiş oyuncudan kaçılmaz
+	var blood = (Orgs.blood_on() and not kilik) or kriz
 	# kaçak (kan dökülmemiş): sivil yalnız yanına gelince tedirgin geri çekilir (yürür); eskiden 22 m'den koşarak kaçıyordu, kaçak hiç
 	# vuramıyordu (2026-11-29). Kan alarmında panik: 48 m'den koşar.
 	if blood and not kriz and not interior and _feud_fight(dt, dist, pl):
 		return   # kan davası: Kage'sini öldürdüğün köyün sağlıklı yetişkinleri kaçmaz, saldırır
-	var feared: bool = not blood and not Orgs.is_rogue() and dist < 10.0 and LazyFx.g("Renown").feared_by(self)   # kötü şöhret / savaştaki köyün ünlü ninjası
-	if (blood or Orgs.is_rogue() or feared) and dist < (48.0 if blood else (10.0 if feared else 6.0)) and not has_meta("struck") and not interior and not has_meta("captive"):   # bağlı rehine kaçamaz, peşinde yürür
+	var feared: bool = not blood and not kilik and not Orgs.is_rogue() and dist < 10.0 and LazyFx.g("Renown").feared_by(self)   # kötü şöhret / savaştaki köyün ünlü ninjası
+	if (blood or (Orgs.is_rogue() and not kilik) or feared) and dist < (48.0 if blood else (10.0 if feared else 6.0)) and not has_meta("struck") and not interior and not has_meta("captive"):   # bağlı rehine kaçamaz, peşinde yürür
 		if _civ < 0:
 			_civ = 0 if LazyFx.g("Friends").is_ninja(self) or has_meta("jinchuriki_of") else 1   # jinchūriki ninjadır: kaçmaz
 		if _civ == 1 and (kriz or not Orgs._spared(self)):
@@ -1164,6 +1167,8 @@ func _greeting() -> String:
 	var rank = int(Game.profile.get("rank", 0))
 	var t = Game.world.env.time_of_day if Game.world else 0.5
 	var hello = Lang.t("Günaydın" if t < 0.42 else ("İyi akşamlar" if t > 0.72 else "Merhaba"))
+	if Buffs.has("henge"):
+		return hello + "."
 	if Orgs.blood_on():
 		return ["Kaçın!", "O... az önce birini öldürdü!", "Yardım edin!"][randi() % 3]
 	if Orgs.is_rogue() and _kendi_adami():   # sığınağındaki / örgütündeki insanlar senden korkmaz

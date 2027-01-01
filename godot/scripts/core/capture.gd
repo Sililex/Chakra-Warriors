@@ -956,6 +956,7 @@ static func _ui_make() -> void:
 	_ui_free()
 	var UI = LazyFx.g("UI")
 	ui = CanvasLayer.new()
+	ui.set_meta("oyun_ui", true)
 	ui.layer = 40
 	Game.player.get_tree().root.add_child(ui)
 	var box := VBoxContainer.new()
@@ -1191,6 +1192,7 @@ static func npc_jail(p: Dictionary, where: String, how: String) -> void:
 		b["tracked"] = false
 	p["missing"] = true
 	p["jailed"] = {"at": where, "t0": Time.get_unix_time_from_system(), "tries": 0}
+	WorldDay.clear_person(String(p["id"]))   # sokaktaki / talim alanındaki bedeni kalmasın
 	var place: String = L().t("Hōzuki-jō") if where == "hozuki" else WorldPeople.vname(where)
 	WorldPeople.log_event(p, "%s: %s hapishanesine kondu" % [how, place])
 	Hud.msg(L().t("Haber: ") + L().t("Kaçak %s yakalandı: %s hapishanesinde.") % [String(p["name"]), place], Color(0.75, 0.85, 1.0), 6.0)
