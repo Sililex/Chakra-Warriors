@@ -23,6 +23,7 @@ launcher/bin/
 godot/override.cfg
 godot/data/bake/
 godot/data/el/
+upstream_assets/
 
 native/.sconsign.dblite
 native/build_log.txt

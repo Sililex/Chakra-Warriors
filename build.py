@@ -192,6 +192,16 @@ if not os.path.exists(exe):
     print('\n'.join(errors[-30:]))
     sys.exit('EXPORT BASARISIZ')
 print(f'OK -> {exe}  (v{version}, {os.path.getsize(exe) // 1048576} MB)')
+# FORK: models / data missing from the public source (tools/asset_pack.py) ship beside the exe. Only once the game mounts them.
+_ap = os.path.join(ROOT, 'upstream_assets', 'upstream_assets.pck')
+if 'asset_pack.gd' in open(os.path.join(PROJ, 'project.godot'), encoding='utf8').read():
+    if not os.path.exists(_ap):
+        sys.exit('upstream_assets.pck is missing, run: python tools/asset_pack.py <upstream version tag>')
+    try:
+        os.link(_ap, os.path.join(out_dir, 'upstream_assets.pck'))   # hard link: no second 4.5 GB on disk
+    except OSError:
+        shutil.copy2(_ap, out_dir)
+    print('OK -> upstream_assets.pck')
 if mode == 'main':   # beceri deneme exe'si: aynı oyun, adı SKILLTEST içerince menüsüz deneme modu açılır
     import shutil
     sk = os.path.join(ROOT, 'SkillTest')
