@@ -3013,7 +3013,6 @@ static func injure(id: String, why: String) -> void:
 	f["inj_away"] = f["away"]
 	f["party"] = false
 	log_event(f, "%s (%s), hastaneye kaldırıldı" % [why, f["injury"]])
-	LazyFx.g("KinEyes").on_hurt(id)
 	Hud.banner("%s YARALANDI" % String(f["name"]).to_upper(), "%s — hastanede ~%d dk yatacak." % [String(f["injury"]).capitalize(), int(mins)], Color(1, 0.7, 0.45))
 
 
@@ -3329,7 +3328,6 @@ func _process(dt: float) -> void:
 	if _active() and not pr().is_empty():
 		LazyFx.g("Kin").ensure()
 		LazyFx.g("Kin").tick(dt)
-		LazyFx.g("KinEyes").tick(dt)
 		LazyFx.g("KinDrama").tick(dt)
 		if not Missions.quiet():
 			LazyFx.g("RogueKin").tick(dt)
@@ -3491,7 +3489,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	for m in members:
 		var n = m.get("node")
-		if n != null and is_instance_valid(n) and not n.is_dead() and LazyFx.g("Focus").on(n, "talk"):   # only when the prompt names this person
+		if n != null and is_instance_valid(n) and not n.is_dead() and n.global_position.distance_to(Game.player.global_position) < 3.0:
 			get_viewport().set_input_as_handled()
 			var fid = String(m["id"])
 			var opts = _friend_opts(fid, null)

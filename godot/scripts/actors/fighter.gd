@@ -5,7 +5,6 @@ extends CharacterBody3D
 
 var team = "enemy"
 var radius = 0.38
-const StepUp = preload("res://scripts/actors/step_up.gd")
 var height = 1.8
 var size = 1.0
 var max_hp = 100.0
@@ -481,8 +480,6 @@ func step_move(wish: Vector3, dt: float, turn := true) -> void:
 		move_and_slide()
 		q = global_position
 		slid = true
-	if slid and grounded and wish != Vector3.ZERO and fly_h <= 0.0 and is_on_wall() and StepUp.climb(self, hv, dt, 0.3) > 0.0:   # low ledges, same rule as the player
-		q = global_position
 	var q0: Vector3 = q
 	# iç içe geçme itmesi kaçağı: hızı sıfırken bile fizik ayırma itmesi karakteri her karede metrelerce kaydırabiliyordu
 	var lim = maxf(Vector2(velocity.x, velocity.z).length(), hv.length()) * dt * 1.6 + 0.06

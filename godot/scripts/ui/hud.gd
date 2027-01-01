@@ -1397,7 +1397,21 @@ func _process(dt: float) -> void:
 		msg_t -= dt
 		if msg_t <= 0.0:
 			msg_lbl.text = ""
-	var ptxt: String = LazyFx.g("Focus").tick(pl)   # the one thing F acts on now (core/interact_focus.gd)
+	# F ile AYNI sıra (main.gd): ceset / yakalanacak -> görevde konuşulacak kişi -> hizmet -> baktığın kişi
+	var catch = _near_catchable(pl)
+	var qn = Missions.talk_target_near(pl.global_position, 4.0) if not catch else null
+	var it = Interact.nearest(pl.global_position) if not catch and qn == null else {}
+	var tk = _near_talker(pl) if (it.is_empty() or it.get("back", false)) and not catch and qn == null else null
+	if tk != null and it.get("back", false):
+		it = {}   # sığınak kurma yazısı yanındaki kişiyi örtmesin (main.gd F sırası ile aynı)
+	if qn != null:
+		tk = qn
+	var ptxt = (String(catch.get("catch_label")) if catch.get("catch_label") != null else "Yakala!") if catch else (it.get("label", "") if not it.is_empty() else (LazyFx.g("Lang").t("Konuş: %s") % LazyFx.g("Lang").t(String(tk.display)) if tk else ""))
+	# önce tam metin çevrilir (sözlükte "[F] ..." ile kayıtlı), sonra [F] atılır — eskiden önce atılıyor, çeviri bulunmuyordu
+	var ptr = LazyFx.g("Lang").t(String(ptxt))
+	if ptr == String(ptxt):
+		ptr = LazyFx.g("Lang").t(String(ptxt).replace("[F] ", "").replace("[F]", "").strip_edges())
+	ptxt = ptr.replace("[F] ", "").replace("[F]", "").strip_edges()
 	prompt_box.visible = ptxt != ""
 	if prompt_box.visible:
 		prompt_key.get_child(0).text = Keys.name("interact")
@@ -1409,7 +1423,6 @@ func _process(dt: float) -> void:
 		prompt_box.offset_right = prompt_box.size.x * 0.5
 		prompt_box.offset_top = -148.0 - prompt_box.size.y
 		prompt_box.offset_bottom = -148.0
-	LazyFx.g("Focus").draw(self)
 	var rn = Game.region_name(pl.global_position) if Engine.get_process_frames() % 20 == 0 else region_name
 	if rn != region_name:
 		region_name = rn

@@ -404,7 +404,6 @@ static func slain(fid: String, body, foes: Array, at: Vector3, what: String) -> 
 	f["status"] = "öldü"
 	f["party"] = false
 	f.erase("injury")
-	LazyFx.g("KinEyes").on_death(fid, bp)
 	var cand: Array = foes.filter(func(e): return is_instance_valid(e) and e is Enemy and not e.is_dead())
 	if cand.is_empty():
 		for e in pl.get_tree().get_nodes_in_group("fighters"):
@@ -474,7 +473,6 @@ static func slain_far(fid: String, what: String) -> void:
 	f["status"] = "öldü"
 	f["party"] = false
 	f.erase("injury")
-	LazyFx.g("KinEyes").on_death(fid)
 	var e2: Dictionary = Missions._bb_new(["C", "B", "A", "A"][clampi(int(f.get("rank", 0)), 0, 3)])
 	e2["kin_victim"] = fid
 	(e2["crimes"] as Array).insert(0, "Öldürdüğü kişi: %s" % String(f["name"]))
@@ -500,7 +498,6 @@ static func died_far(fid: String, what: String) -> void:
 	f["status"] = "öldü"
 	f["party"] = false
 	f.erase("injury")
-	LazyFx.g("KinEyes").on_death(fid)
 	Friends.log_event(f, what)
 	if is_family(fid) or Friends.closeness(fid) >= 40:
 		Journal.add("%s öldü: %s." % [String(f["name"]), what], "milestone")

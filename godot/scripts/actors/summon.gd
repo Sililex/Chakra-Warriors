@@ -1171,7 +1171,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if mounted:
 			_dismount()
 			get_viewport().set_input_as_handled()
-		elif LazyFx.g("Focus").on(self, "mount"):   # only when the prompt offers this mount
+		elif pl.global_position.distance_to(global_position) < radius + 3.0 + height * 0.2:
 			var bc = pl.combat.modes.cloak if pl.combat and pl.combat.modes else null
 			if bc != null and String(bc.ride_id) != "":
 				return   # kuyruklu canavarın tepesindeyken hayvana binilmez (önce canavardan in)
