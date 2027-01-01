@@ -3013,6 +3013,7 @@ static func injure(id: String, why: String) -> void:
 	f["inj_away"] = f["away"]
 	f["party"] = false
 	log_event(f, "%s (%s), hastaneye kaldırıldı" % [why, f["injury"]])
+	LazyFx.g("KinEyes").on_hurt(id)
 	Hud.banner("%s YARALANDI" % String(f["name"]).to_upper(), "%s — hastanede ~%d dk yatacak." % [String(f["injury"]).capitalize(), int(mins)], Color(1, 0.7, 0.45))
 
 
@@ -3328,6 +3329,7 @@ func _process(dt: float) -> void:
 	if _active() and not pr().is_empty():
 		LazyFx.g("Kin").ensure()
 		LazyFx.g("Kin").tick(dt)
+		LazyFx.g("KinEyes").tick(dt)
 		LazyFx.g("KinDrama").tick(dt)
 		if not Missions.quiet():
 			LazyFx.g("RogueKin").tick(dt)

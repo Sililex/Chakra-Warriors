@@ -155,6 +155,7 @@ const PATHS := {
 	"Kin": "res://scripts/core/kin.gd",
 	"MealInvite": "res://scripts/core/meal_invite.gd",
 	"KinDrama": "res://scripts/core/kin_drama.gd",
+	"KinEyes": "res://scripts/core/kin_eyes.gd",
 	"KinScene": "res://scripts/core/kin_scene.gd",
 	"KinTalk": "res://scripts/core/kin_talk.gd",
 	"KinginFX": "res://scripts/combat/fx/kingin_fx.gd",
@@ -344,7 +345,7 @@ static var _main_id := OS.get_main_thread_id()
 const CORE := ["ClanPolitics", "ClanFolk", "KageSummit", "KageGuard", "KageInvest", "ClanScene", "Epithet", "Kidnap", "AkatsukiPanel",
 	"Capture", "AkaRecruit", "PlayerOrg", "Renown", "WorldKin", "WorldNews", "WorldAmbition", "WorldRelations", "VillageRise", "Furni",
 	"KageOffice", "SecretUnits", "KageAttire", "VillageFall", "Outfits", "Props", "Loft", "AkaExtract", "BeastTransfer", "OrgPanel",
-	"ClanCouncil", "ClanIssues", "ClanTopics", "WarFront", "CatNPC", "SchoolVisit", "RogueBonds", "Kin", "MealInvite", "RogueKin", "WorldFolk",
+	"ClanCouncil", "ClanIssues", "ClanTopics", "WarFront", "CatNPC", "SchoolVisit", "RogueBonds", "Kin", "KinEyes", "MealInvite", "RogueKin", "WorldFolk",
 	"GiantSteps", "Adoption"]   # Adoption: her kare çağrılır, ilk karede 140 ms derleniyordu (2026-12-17 ölçüm); dev çağrı / bijū ilk adımında 80-110 ms derleniyordu
 ## Yükleme ekranının sonunda, ana iş parçacığında sırayla. Eskiden dünya kurulurken 44'ü birden arka çekirdeklerde derleniyordu:
 ## ana akış aynı anda betik yükleyince motor "Invalid Task ID" verip gri ekranda sonsuza dek bekliyordu (0.634, 4 iş parçacıklı işlemciler).

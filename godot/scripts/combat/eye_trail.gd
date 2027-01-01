@@ -69,6 +69,23 @@ static func _dot() -> Texture2D:
 	return _dot_tex
 
 
+## Only in a fight (fork): the streak shows while the eye's owner is fighting and fades out shortly after
+const LINGER := 2.0     # seconds it stays on after the fight ends
+var _show := 0.0        # 0 = no streak, 1 = full
+var _linger := 0.0
+func _fighting() -> bool:
+	var m := get_parent()
+	if m == null:
+		return false
+	var f := m.get_parent()
+	if f is Player:
+		return f.model == m and not f.is_dead() and f.model.fight_on
+	if f is Fighter:   # allies never get fight_on (that one is the enemies' stance), so ask for the target itself
+		var t = f.get("target")
+		return not f.dead and t != null and is_instance_valid(t) and Combat.hostile(f, t)
+	return bool(m.get("fight_on"))
+
+
 var _far := false
 func _process(dt: float) -> void:
 	if anchor == null or not is_instance_valid(anchor) or not anchor.is_inside_tree():
@@ -84,6 +101,13 @@ func _process(dt: float) -> void:
 			im.clear_surfaces()
 		return
 	_far = false
+	_linger = LINGER if _fighting() else _linger - dt
+	_show = move_toward(_show, 1.0 if _linger > 0.0 else 0.0, dt * 3.0)
+	if _show <= 0.0:
+		if not pts.is_empty():
+			pts.clear()
+			im.clear_surfaces()
+		return
 	if glow.visible:
 		glow.visible = false   # gözün üstündeki parıltı deseni kapatıyordu: iz gözden biraz uzakta başlar
 	for e in pts:
@@ -117,7 +141,7 @@ func _rebuild() -> void:
 		# gözün hemen yanında iz görünmez (Sharingan deseni okunur), 4-12 cm geride belirir
 		var a0 = smoothstep(0.04, 0.12, p0.distance_to(anchor.global_position))
 		var a1 = smoothstep(0.04, 0.12, p1.distance_to(anchor.global_position))
-		var c0 = Color(col.r, col.g, col.b, k0 * 0.9 * a0); var c1 = Color(col.r, col.g, col.b, k1 * 0.9 * a1)
+		var c0 = Color(col.r, col.g, col.b, k0 * 0.9 * a0 * _show); var c1 = Color(col.r, col.g, col.b, k1 * 0.9 * a1 * _show)
 		for v in [[p0 + s0, c0], [p1 + s1, c1], [p1 - s1, c1], [p0 + s0, c0], [p1 - s1, c1], [p0 - s0, c0]]:
 			im.surface_set_color(v[1])
 			im.surface_add_vertex(v[0])
