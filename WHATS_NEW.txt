@@ -1,3 +1,41 @@
+CHAKRA WARRIORS 0.707.0 (1 January 2027)
+Changes since 0.706.0
+
+A WORLD THAT REACTS
+  - World events now have causes. Ambushes, betrayals, coups, kidnappings and revenge come from real people with a reason, and you can step in.
+  - When you are not there, the result comes from the real strength of both sides, including guards and wounds.
+  - Distant friends can call for help and really be rescued. Friends get engaged, marry, mourn and take revenge.
+  - Bonds grow more slowly and persuading people is harder.
+
+TAILED BEAST FIGHTS
+  - Lock onto single body parts such as the head, claws or tails.
+  - Attacks reach the body more reliably, so melee builds can keep fighting.
+  - Tailed beasts have more health.
+
+LOOK
+  - Many new hairstyles and beards.
+  - Blood, torn clothes and limb effects, with a Gore / Blood / Off setting.
+  - Show your headband together with hats, hoods and face wraps.
+  - Change your clan's crest and colour.
+  - Summons and tailed beasts plant their feet on slopes.
+
+EASIER TO USE
+  - Search box for clothes, equipment and shops.
+  - Teammates are shown on the minimap.
+  - F11 hides the whole interface for screenshots.
+  - Invite family and friends to your clan.
+  - The guide now covers jutsu Power and chakra cost, Henge, rivals and war fronts.
+
+FIXED
+  - Boots no longer poke through long skirts.
+  - Headband ends no longer stick out through hoods.
+  - Friendly duels no longer kill your rival.
+  - Uzumaki sealing jutsu also train Ninjutsu.
+  - Family members on a mission are no longer shown at home.
+  - Low-rank jutsu no longer flatten whole streets.
+  - Many other fixes from your reports.
+
+
 CHAKRA WARRIORS 0.706.0 (1 January 2027)
 Changes since 0.703.0
 
