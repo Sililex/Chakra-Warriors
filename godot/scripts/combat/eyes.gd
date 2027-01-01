@@ -97,14 +97,17 @@ static func ms_styles(pr: Dictionary) -> Array:
 
 ## Bu jutsu bir Mangekyō tarzına ait mi; aitse sahip olunan tarzlarda mı? (göz yuvası teknikleri jutsu listesinde ayrıca yer almaz)
 static func ms_allowed(pr: Dictionary, jid: String) -> bool:
+	if not ms_tracked(jid):
+		return true
+	# Fork: only the player's OWN eye slots hide the jutsu copy. Another style's slot used to block it too, so Sasuke style
+	# never learned Amaterasu (an Itachi eye technique) and Obito style never learned Kamui (a Kakashi one).
+	for side in ["sag", "sol"]:
+		if ms_eye_jutsu_of(pr, side, 4) == jid:
+			return false   # göz yuvasında (V + sağ/sol göz): jutsu listesinde ikinci kopyası olmasın
 	var owners: Array = []   # birden çok tarzın ortak tekniği (ör. Susanoo): herhangi birine sahip olmak yeter
 	for st in MS_STYLES:
-		if jid in MS_STYLES[st]["eyes"]:
-			return false   # göz yuvasında (V + sağ/sol göz): jutsu listesinde ikinci kopyası olmasın
 		if jid in MS_STYLES[st]["jutsu"]:
 			owners.append(st)
-	if owners.is_empty():
-		return true
 	var mine = ms_styles(pr)
 	for st in owners:
 		if st in mine:
