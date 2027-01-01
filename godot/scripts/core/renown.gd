@@ -26,6 +26,7 @@ static func fame() -> int:
 	if WorldAkatsuki.player_leads():
 		f += 25.0
 	f += maxf(0.0, float(Missions.rep(Progress.home()))) / 12.0
+	f += LazyFx.g("Mulk").un()   # dükkân sahibi: köylerde adı bilinir
 	return clampi(int(f), 0, 100)
 
 

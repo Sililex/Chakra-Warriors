@@ -160,137 +160,24 @@ static func rock_arch(b: Builder, cx: float, y: float, n: float, w: float, h: fl
 		b.boulder(Vector3(x, yy, n + jit * 0.5), Vector3(s, s * 0.9, s * 1.2), col.darkened(0.05 * (k % 3)), k + 2, k in [0, 14], k * 23.0)
 
 
-# ------------------------------------------------------------------ Ryūchi İni (Yılan Yolu)
-## Sarp kaya duvarına oyulmuş derin mağara: düzensiz taş kemer, 18 m içeri yürünen kararan tünel,
-## girişi çerçeveleyen iki dev sarmal yılan oyması, mor titreyen meşaleler, sürünen mor sis,
-## kemik yığınları, sarkan yılan derileri, eğri kurumuş ağaçlar ve tılsımlı shimenawa.
+# ------------------------------------------------------------------ Nukegara no Ana (Yılan Yolu)
+## Dağdaki giriş tek Blender modeli (plan/blender/yilan_ini/dis.py): taş set üstünde kurumuş kuyu, çıkrık, gerili deriler, arkada bazalt sırt.
 static func _snake(b: Builder, pid: String, p: Vector2, base: float) -> float:
-	var rock = Color(0.33, 0.3, 0.37)
-	var y0 = _g(p, base, 0, 0)
-	var mouth_n = 18.0
-	var my = _g(p, base, 0, mouth_n)
-	# kaya duvarı: yay biçimli sarp kayalar (tünelin üstü dahil, tünel hattında çarpışma yok)
-	for k in 13:
-		var a = deg_to_rad(198.0 + k * 12.0)
-		var r = 30.0 + (k % 3) * 4.0
-		var x = cos(a) * r
-		var n = -sin(a) * r + 12.0
-		b.crag(Vector3(x, _g(p, base, x, n) - 1.5, n), 14.0 + (k % 4) * 3.0, 24.0 + (k % 5) * 5.0, rock.lerp(Color(0.24, 0.21, 0.3), (k % 3) * 0.3), k + 3, absf(x) > 9.0)
-	for k in 5:
-		var cx = (k - 2) * 7.0
-		b.crag(Vector3(cx, my + 7.5, mouth_n + 12.0 + absf(k - 2) * 3.0), 13.0, 26.0 - absf(k - 2) * 4.0, rock.darkened(0.1), k + 20, true)   # ağzın üstündeki kayalar: girişin üstünde, katı (tırmanılır)
-	# tünel: zemin, yan duvarlar (kaya blokları, içeri doğru kararır), tavan ve karanlık katmanları
-	var tunnel_len = 18.0
-	b.box(Vector3(0, my + 0.02, mouth_n + tunnel_len * 0.5), Vector3(9.5, 0.12, tunnel_len), Color(0.16, 0.14, 0.17), 0.0, false)
-	for k in 9:
-		var tn = mouth_n + 1.0 + k * 2.1
-		var dk = float(k) / 8.0
-		for sx in [-1.0, 1.0]:
-			b.boulder(Vector3(5.2 * sx + sin(k * 1.7) * 0.4, my + 2.2, tn), Vector3(2.6, 4.6, 2.6), rock.darkened(0.25 + dk * 0.5), k + 5, true, k * 31.0)
-		b.box(Vector3(0, my + 7.6 - dk * 0.6, tn), Vector3(10.5, 2.4, 2.3), rock.darkened(0.35 + dk * 0.5), 0.0, false)
-	b.box(Vector3(0, my + 4.0, mouth_n + tunnel_len + 0.6), Vector3(11.0, 9.0, 0.6), Color(0.02, 0.015, 0.03), 0.0, true)
-	for k in 4:   # içeri yürüdükçe artan karanlık
-		var q = MeshInstance3D.new()
-		var qm = QuadMesh.new()
-		qm.size = Vector2(10.0, 8.5)
-		q.mesh = qm
-		var m = StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = Color(0.0, 0.0, 0.02, 0.32)
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		q.material_override = m
-		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		b.root.add_child(q)
-		q.global_position = b.w(Vector3(0, my + 4.1, mouth_n + 5.0 + k * 3.5))
-	light(b, b.w(Vector3(0, my + 3.0, mouth_n + 8.0)), Color(0.55, 0.25, 0.85), 1.2, 9.0)   # derinlerde mor parıltı
-	var eyes = b.w(Vector3(0, my + 2.6, mouth_n + tunnel_len - 0.2))
-	for sx in [-1.0, 1.0]:   # karanlıkta parlayan sarı yılan gözleri
-		b._mb(eyes).add("sphere", eyes + Vector3(0.7 * sx, 0, 0), Vector3(0.5, 0.22, 0.1), Color(1.0, 0.85, 0.1), Vector3(0, 0, 10 * sx), 8)
-	rock_arch(b, 0.0, my - 0.5, mouth_n, 11.0, 8.0, rock.lightened(0.04))
-	for k in 4:
-		hanging_skin(b, -3.6 + k * 2.4, my + 7.4 - absf(k - 1.5) * 0.6, mouth_n - 0.4, 2.6 + (k % 2) * 1.2)
-	# girişi çerçeveleyen dev taş yılanlar: kaidede çöreklenmiş sarmal gövde yükselir, boyun kemerin üstüne eğilir;
-	# açık ağız (üst/alt çene, dört diş, çatal dil), yarık göz bebekli sarı gözler, boyunca pul sırtı
-	for sx in [-1.0, 1.0]:
-		var cx = 11.5 * sx
-		var cn = mouth_n - 2.0
-		var gy = _g(p, base, cx, cn)
-		var bw = b.w(Vector3(cx, gy, cn))
-		var mb = b._mb(bw)
-		var scol = Color(0.44, 0.4, 0.5)
-		var belly = Color(0.62, 0.58, 0.5)
-		var pts: Array = []
-		var rads: Array = []
-		for k in 26:   # sarmal: 2.2 tur, yukarı daralır
-			var f = k / 25.0
-			var a = f * TAU * 2.2 + (0.0 if sx > 0 else PI)
-			var rr = lerpf(4.2, 1.6, f)
-			pts.append(bw + Vector3(cos(a) * rr, 0.9 + f * 8.0, sin(a) * rr))
-			rads.append(lerpf(1.25, 0.95, f))
-		var inward = Vector3(-sx, 0, 0)
-		var top: Vector3 = pts[-1]
-		for k in 5:   # boyun: yukarı ve kemere doğru kıvrılır
-			var f = (k + 1) / 5.0
-			pts.append(top + Vector3(0, sin(f * 1.4) * 3.2, 0) + inward * f * 3.6 + Vector3(0, 0, -f * 1.2))
-			rads.append(lerpf(0.95, 0.85, f))
-		Loft.tube(mb, pts, rads, scol, 14, 3, true, false, func(t2: float, a2: float, d2: Vector3) -> Color: return belly if d2.y < -0.35 else (scol.darkened(0.12) if int(t2 * 60.0) % 2 == 0 else scol))
-		var nk: Vector3 = pts[-1]
-		var hd = (pts[-1] - pts[-2]).normalized()
-		hd = (hd + Vector3(0, -0.55, -0.4)).normalized()   # baş aşağı-öne (girişe) bakar
-		var hs = hd.cross(Vector3.UP).normalized()
-		var hu = hs.cross(hd).normalized()
-		var hc = nk + hd * 1.0
-		Loft.blob(mb, hc, hd, 3.4, [0.9, 1.25, 1.1, 0.7], scol, 14)   # üst kafa
-		Loft.blob(mb, hc - hu * 0.75 + hd * 0.2, (hd - hu * 0.55).normalized(), 2.8, [0.7, 0.95, 0.8, 0.4], belly, 12)   # açık alt çene
-		for fx in [-1.0, 1.0]:
-			mb.add("cone", hc + hd * 1.9 + hs * 0.45 * fx - hu * 0.35, Vector3(0.28, 1.0, 0.28), Color(0.93, 0.9, 0.82), Vector3(180, 0, 0), 5)   # üst diş
-			mb.add("sphere", hc + hd * 0.9 + hs * 0.78 * fx + hu * 0.55, Vector3(0.55, 0.32, 0.42), Color(1.0, 0.82, 0.12), Vector3.ZERO, 8)   # göz
-			mb.add("box", hc + hd * 1.02 + hs * 0.95 * fx + hu * 0.55, Vector3(0.06, 0.3, 0.06), Color(0.05, 0.04, 0.03), Vector3.ZERO)   # yarık bebek
-		for fx in [-1.0, 1.0]:   # çatal dil
-			mb.add("box", hc + hd * 2.6 - hu * 0.6 + hs * 0.12 * fx, Vector3(0.1, 0.06, 1.0), Color(0.75, 0.2, 0.25), Vector3(0, fx * 12.0, 0))
-		b._collide(b.w(Vector3(cx, gy + 4.5, cn)), Vector3(8.0, 9.0, 8.0), 0.0)
-	# dehlizin sonunda yer altı laboratuvarına inen kapı
-	b.interact(Vector3(0, my + 0.4, mouth_n + tunnel_len - 1.5), 3.5, "enter", "[F] Aşağı in: Yılan Ustasının Laboratuvarı", {"room": "snake_lab", "path": pid, "out": b.w(Vector3(0, my + 0.4, mouth_n + tunnel_len - 3.0))})
-	# mor meşaleler: direk + demir sepet + alev + titreyen ışık
-	for q in [Vector2(-6.5, 12.5), Vector2(6.5, 12.5), Vector2(-7.5, 2.0), Vector2(7.5, 2.0), Vector2(-6.0, -9.0), Vector2(6.0, -9.0)]:
-		var gy = _g(p, base, q.x, q.y)
-		b.box(Vector3(q.x, gy + 1.4, q.y), Vector3(0.25, 2.8, 0.25), Color(0.18, 0.12, 0.1))
-		b.cyl(Vector3(q.x, gy + 2.95, q.y), 0.75, 0.45, Color(0.15, 0.14, 0.16), false, 10)
-		b.cone(Vector3(q.x, gy + 3.7, q.y), 0.65, 1.3, Color(0.78, 0.35, 1.0), 8)
-		b.cone(Vector3(q.x, gy + 3.55, q.y), 0.38, 0.8, Color(0.97, 0.85, 1.0), 6)
-		light(b, b.w(Vector3(q.x, gy + 3.9, q.y)), Color(0.72, 0.35, 1.0), 2.0, 11.0)
-	# basamak taşlarıyla yol (güneyden mağaraya)
-	for k in 16:
-		var n = -28.0 + k * 2.7
-		var x = sin(k * 0.55) * 2.2
-		var gy = _g(p, base, x, n)
-		b.boulder(Vector3(x, gy + 0.05, n), Vector3(1.8, 0.25, 1.4), Color(0.48, 0.46, 0.5), k, false, k * 41.0)
-	# yosunlu kayalar, kemik yığınları, kurumuş eğri ağaçlar
-	for k in 10:
-		var a = k * 0.63 + 0.4
-		var r = 13.0 + (k % 4) * 3.5
-		var x = cos(a + PI) * r
-		var n = sin(a + PI) * r * 0.8 + 2.0
-		if absf(x) < 4.0:
-			x += 6.0 * signf(x + 0.01)
-		mossy_rock(b, x, _g(p, base, x, n), n, 1.4 + (k % 3) * 0.9, k)
-	for q in [Vector3(-8.5, 0, 8.0), Vector3(9.0, 0, 5.5), Vector3(-4.0, 0, 15.5), Vector3(13.0, 0, -4.0)]:
-		bones(b, q.x, _g(p, base, q.x, q.z), q.z, 1.0 + (int(q.x) % 2) * 0.3)
-	for q in [Vector3(-9.0, 0, -12.0), Vector3(9.0, 0, -12.0), Vector3(-17.0, 0, 6.0), Vector3(16.0, 0, 9.0), Vector3(-14.0, 0, -18.0)]:
-		dead_tree(b, q.x, _g(p, base, q.x, q.z), q.z, 1.5 + absf(q.x) * 0.02, q.x * 13.0)
-	# kurumuş iki ağaç arasında shimenawa
-	var ly = _g(p, base, -9.0, -12.0)
-	var ry = _g(p, base, 9.0, -12.0)
-	shimenawa(b, Vector3(-8.6, ly + 5.2, -12.0), Vector3(8.6, ry + 5.2, -12.0), 1.6)
-	b.kanji(Vector3(0, y0 + 9.6, mouth_n - 3.5), "龍地", 2.2, Color(0.82, 0.62, 1.0), 180.0)
-	# yerde sürünen mor sis + mağaradan taşan sis
-	fog(b, b.w(Vector3(0, my + 0.6, mouth_n + 2.0)), 6.0, Color(0.55, 0.45, 0.7, 0.4), 14)
-	fog(b, b.w(Vector3(-8.0, y0 + 0.5, 0.0)), 9.0, Color(0.6, 0.52, 0.72, 0.3), 14)
-	fog(b, b.w(Vector3(8.0, y0 + 0.5, -4.0)), 9.0, Color(0.6, 0.52, 0.72, 0.3), 14)
-	# usta yer altı laboratuvarında (Interiors "snake_lab"); antrenmanlar (zehir sisi, zehir keseleri) dışarıdaki meydanda
-	LegendPaths.drill_spots[pid] = {"center": b.w(Vector3(0, y0, 0.0))}
-	return mouth_n - 7.0
+	var y := INF
+	for q in [Vector2(0, 1), Vector2(0, 12), Vector2(-7, 6), Vector2(7, 6)]:   # setin eteği hiçbir yanda havada kalmasın
+		y = minf(y, _g(p, base, q.x, q.y))
+	var m: Node3D = (load("res://assets/world_bl/yilan_ini/yi_dis.glb") as PackedScene).instantiate()
+	b.root.add_child(m)
+	m.global_position = b.w(Vector3(0, y, 0))
+	b._grass_clear(b.w(Vector3(0, y, 12.0)), Vector3(18.0, 0.1, 18.0), 0.0)   # set ve kuyunun içi
+	b._grass_clear(b.w(Vector3(0, y, -6.5)), Vector3(5.0, 0.1, 19.0), 0.0)   # plaka yol
+	light(b, b.w(Vector3(0, y + 2.2, 12.0)), Color(1.0, 0.68, 0.36), 2.2, 9.0)   # kuyunun dibinden vuran mum ışığı
+	b.interact(Vector3(0, y + 3.5, 6.4), 3.0, "enter", "[F] Kuyuya in: Nukegara no Ana", {"room": "snake_lab", "path": pid, "out": b.w(Vector3(0, _g(p, base, 0, -1.8) + 0.3, -1.8))})
+	for q in [Vector3(-14.0, 0, -8.0), Vector3(15.0, 0, -3.0), Vector3(-12.0, 0, -18.0)]:
+		dead_tree(b, q.x, _g(p, base, q.x, q.z), q.z, 1.7, q.x * 13.0)
+	fog(b, b.w(Vector3(0, y + 2.0, 12.0)), 4.5, Color(0.5, 0.62, 0.57, 0.3), 10)
+	LegendPaths.drill_spots[pid] = {"center": b.w(Vector3(0, _g(p, base, 0, -16.0), -16.0))}   # antrenman kuyunun önündeki düzlükte
+	return -1.5
 
 
 # ------------------------------------------------------------------ Tetsuyama Demirhanesi (Silah Ustası Yolu)
@@ -420,12 +307,7 @@ static func _forge(b: Builder, pid: String, p: Vector2, base: float) -> float:
 	b.lantern(4.0, 4.0)
 	fog(b, b.w(Vector3(5.0, fy + 1.0, 12.0)), 4.0, Color(0.7, 0.68, 0.66, 0.18), 6)   # ocak dumanı tavanda
 	# avlu: talimle aşınmış toprak (otsuz; çimen yol haritasından okur)
-	var RM = preload("res://scripts/world/road_map.gd")
-	for k in 6:
-		var zz = -15.0 + k * 4.0
-		var wa = b.w(Vector3(-15.0, 0, zz))
-		var wb = b.w(Vector3(15.0, 0, zz))
-		RM.add_lane(Vector2(wa.x, wa.z), Vector2(wb.x, wb.z), 2.4, true)
+	_avlu(b, -15.0, 15.0, -15.0, 5.0)
 	# antrenman: dört hedef tahtası (atış talimi) + avlu merkezi (silah toplama, silah yağmuru çemberi)
 	var posts: Array = []
 	for k in 4:
@@ -448,11 +330,7 @@ static func _toad(b: Builder, pid: String, p: Vector2, base: float) -> float:
 	var toad_c = Color(0.55, 0.6, 0.42)
 	var spots: Dictionary = {}
 	var gy = _g(p, base, 0, 0)
-	var RM = preload("res://scripts/world/road_map.gd")
-	for k in 11:   # avlu + gölet zemini (gölet altında çimen suyun içinden çıkıyordu)
-		var zz = -14.0 + k * 3.5
-		var wa = b.w(Vector3(-14.0, 0, zz)); var wb = b.w(Vector3(14.0, 0, zz))
-		RM.add_lane(Vector2(wa.x, wa.z), Vector2(wb.x, wb.z), 2.0, true)
+	_avlu(b, -14.0, 14.0, -14.0, 22.0)   # avlu + gölet zemini
 	# ---- gölet (arka): kaya halka + yürünebilir su + nilüfer yaprakları + şelale
 	var PN = 14.0
 	var py = _g(p, base, 0, PN)
@@ -554,11 +432,7 @@ static func _clay(b: Builder, pid: String, p: Vector2, base: float) -> float:
 	var wet = Color(0.74, 0.72, 0.66)
 	var soot = Color(0.16, 0.14, 0.13)
 	var spots: Dictionary = {}
-	var RM = preload("res://scripts/world/road_map.gd")
-	for k in 12:   # atölye ve atış alanı zemini: çıplak toprak
-		var zz = -16.0 + k * 3.0
-		var wa = b.w(Vector3(-15.0, 0, zz)); var wb = b.w(Vector3(15.0, 0, zz))
-		RM.add_lane(Vector2(wa.x, wa.z), Vector2(wb.x, wb.z), 1.8, true)
+	_avlu(b, -15.0, 15.0, -16.0, 17.0)   # atölye ve atış alanı zemini
 	# ---- kanyon duvarı (arka): katmanlı kaya blokları, ortada fırını örten saçak
 	for k in 13:   # arka sıra: yüksek, geniş, birbirine geçen bloklar; ön sıra: alçak döküntü
 		var x = -19.0 + k * 3.2 + sin(k * 2.3) * 0.8
@@ -698,12 +572,24 @@ static func _clay(b: Builder, pid: String, p: Vector2, base: float) -> float:
 
 
 static func _dirt(b: Builder, hx: float, n0: float, n1: float) -> void:
+	_avlu(b, -hx, hx, n0, n1)
+
+
+## Talim avlusu zemini: kenarı düzensiz, uçlara doğru daralan toprak (cetvelle çizilmiş dikdörtgen değil)
+static func _avlu(b: Builder, x0: float, x1: float, n0: float, n1: float) -> void:
 	var RM = preload("res://scripts/world/road_map.gd")
-	var n = n0
+	var cx := (x0 + x1) * 0.5
+	var hx := (x1 - x0) * 0.5
+	var nm := (n0 + n1) * 0.5
+	var hn := (n1 - n0) * 0.5 + 1.5
+	var n := n0
 	while n <= n1:
-		var wa = b.w(Vector3(-hx, 0, n)); var wb = b.w(Vector3(hx, 0, n))
-		RM.add_lane(Vector2(wa.x, wa.z), Vector2(wb.x, wb.z), 1.8, true)
-		n += 3.0
+		var t := (n - nm) / hn
+		var g := hx * pow(maxf(1.0 - pow(absf(t), 3.0), 0.05), 0.4)
+		var wa = b.w(Vector3(cx - g + sin(n * 1.7) * 1.1, 0, n))
+		var wb = b.w(Vector3(cx + g + cos(n * 1.3) * 1.1, 0, n))
+		RM.add_lane(Vector2(wa.x, wa.z), Vector2(wb.x, wb.z), 1.5, true)
+		n += 1.8
 
 
 ## Saman kukla (vuruş talimi): direk + gövde + baş; döner: dünya konumu
@@ -1276,11 +1162,7 @@ static func _paper(b: Builder, pid: String, p: Vector2, base: float) -> float:
 	var wood = Color(0.38, 0.27, 0.18)
 	var spots: Dictionary = {}
 	var gy = _g(p, base, 0, 8)
-	var RM = preload("res://scripts/world/road_map.gd")
-	for k in 9:
-		var zz = -16.0 + k * 4.0
-		var wa = b.w(Vector3(-17.0, 0, zz)); var wb = b.w(Vector3(17.0, 0, zz))
-		RM.add_lane(Vector2(wa.x, wa.z), Vector2(wb.x, wb.z), 2.4, true)
+	_avlu(b, -17.0, 17.0, -17.0, 17.0)
 	# ---- kule: 4 kat, her kat 0.9 m içeri çekilir (çıkıntı), her katın üstüne dış rampa
 	var TX = 0.0; var TN = 10.0
 	var w = 9.0
@@ -1382,11 +1264,7 @@ static func _clinic(b: Builder, pid: String, p: Vector2, base: float) -> float:
 	var spots: Dictionary = {}
 	var fy = maxf(_g(p, base, -8, 14), _g(p, base, 8, 14))
 	# avlu: toprak (otsuz)
-	var RM = preload("res://scripts/world/road_map.gd")
-	for k in 8:
-		var zz = -16.0 + k * 4.0
-		var wa = b.w(Vector3(-17.0, 0, zz)); var wb = b.w(Vector3(17.0, 0, zz))
-		RM.add_lane(Vector2(wa.x, wa.z), Vector2(wb.x, wb.z), 2.4, true)
+	_avlu(b, -17.0, 17.0, -17.0, 13.0)
 	# ---- tapınak (kuzey): taş kaide, ahşap zemin, açık ön cephe, yeşil çatı, "癒" levhası
 	b.box(Vector3(0, fy + 0.4, 14), Vector3(16, 0.8, 10), stone)
 	b.box(Vector3(0, fy + 0.84, 14), Vector3(15.4, 0.1, 9.4), Color(0.66, 0.5, 0.32))

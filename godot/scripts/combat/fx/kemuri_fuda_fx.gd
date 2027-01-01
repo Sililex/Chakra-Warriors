@@ -32,13 +32,23 @@ void vertex() {
 	VERTEX = v.xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float top = 0.22 + 0.13 * sin(UV.x * 7.0 + sd * 30.0 + TIME * 0.35) + 0.06 * sin(UV.x * 17.0 - sd * 20.0);
-	float side = smoothstep(0.0, 0.12, UV.x) * (1.0 - smoothstep(0.88, 1.0, UV.x));
-	if (UV.y < top || side < 0.05) discard;
-	float band = step(top + 0.16, UV.y);
+	float side = hd_sm(0.0, 0.12, UV.x) * (1.0 - hd_sm(0.88, 1.0, UV.x));
+	{ hd_k *= (hd_ken((UV.y) - (top))); hd_k *= (hd_ken((side) - (0.05))); }
+	float band = ke_ad(top + 0.16, UV.y);
 	ALBEDO = mix(vec3(0.62, 0.86, 0.62), vec3(0.42, 0.68, 0.46), band);
 	ALPHA = 0.3 * fade_k * side * (1.0 - smoothstep(0.82, 1.0, UV.y)) * smoothstep(0.5, 2.0, -VERTEX.z);
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -48,9 +58,14 @@ uniform float k = 0.0;
 void vertex() {
 	POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0);
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float w = SCREEN_UV.y + 0.05 * sin(SCREEN_UV.x * 9.0 + TIME * 0.4) + 0.025 * sin(SCREEN_UV.x * 21.0 - TIME * 0.3);
-	float b = step(0.48, w);
+	float b = ke_ad(0.48, w);
 	ALBEDO = mix(vec3(0.62, 0.86, 0.62), vec3(0.42, 0.68, 0.46), b);
 	ALPHA = k * (0.34 + 0.2 * b);
 }
@@ -93,9 +108,13 @@ static func launch(who: Node3D, _start: Vector3, _dir: Vector3, _target: Node3D)
 	mi.mesh = _tag_mesh()
 	Kit.scene().add_child(mi)
 	var fw = Yk.face(who)
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var who_kutu := [who]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var follow = func(_v: float):
-		if is_instance_valid(mi) and is_instance_valid(who):
-			mi.global_transform = Transform3D(Basis.looking_at(-fw, Vector3.UP), who.global_position + Vector3.UP * 1.25 + fw * 0.42)
+		var mi_can = VFX.canli(mi_kutu)
+		var who_can: Node3D = VFX.canli(who_kutu)
+		if is_instance_valid(mi_can) and is_instance_valid(who_can):
+			mi_can.global_transform = Transform3D(Basis.looking_at(-fw, Vector3.UP), who_can.global_position + Vector3.UP * 1.25 + fw * 0.42)
 	var tw = mi.create_tween()
 	tw.tween_method(follow, 0.0, 1.0, 0.42)
 	tw.tween_property(mi, "scale", Vector3(1.0, 0.02, 1.0), 0.14)

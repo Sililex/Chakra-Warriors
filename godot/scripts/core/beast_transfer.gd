@@ -21,7 +21,7 @@ static func knows_seal() -> bool:
 ## mühürü), Uzumaki mühürleri (Uzumaki Fūinjutsu, Uzumaki Fūin) + Kongō Fūsa (Kushina'nın Kurama'yı bağlayan zincirleri).
 ## Fūin Kai gibi çözme / küçük mühürler (Keiyaku, Shikoku, Gogyō, Fūja Hōin, Ura Shishō...) canavar mühürlemez. Tek liste: yakalama
 ## penceresi, kaba koyma, dosta / köylüye aktarma hep buna bakar.
-const BEAST_SEALS := ["shiki_fujin", "shisho_fuin", "hakke_no_fuin_shiki", "biju_fuin", "fuinjutsu_genryu_kyufujin", "uzumaki_fuinjutsu", "uzumaki_uzu_fuin", "kongo_fusa_rasen_no_jin"]
+const BEAST_SEALS := ["shiki_fujin", "shisho_fuin", "hakke_no_fuin_shiki", "biju_fuin", "fuinjutsu_genryu_kyufujin", "uzumaki_fuinjutsu", "uzumaki_uzu_fuin", "kongo_fusa_rasen_no_jin", "kongo_fusa_haritsuke", "uzushio_fuin_ouzu"]
 
 
 static func can_seal_beast() -> bool:
@@ -147,9 +147,9 @@ static func seal_into_folk(vid: String, c: String, p: Dictionary, bid: String) -
 static func _done(nm: String, bid: String) -> void:
 	var L = LazyFx.g("Lang")
 	Sfx.play("seal", Game.player.global_position if Game.player else null, 0.6)
-	Hud.banner(L.t("JİNCHŪRİKİ"), L.t("%s artık %s taşıyor.") % [nm, _bn(bid)], LazyFx.g("BeastModels").INFO[bid]["chakra"])
+	Hud.news(L.t("JİNCHŪRİKİ"), L.t("%s artık %s taşıyor.") % [nm, _bn(bid)], LazyFx.g("BeastModels").INFO[bid]["chakra"])
 	TB()._news(L.t("HABER"), L.t("%s, %s'nin yeni jinchūriki'si oldu.") % [nm, _bn(bid)], Color(1.0, 0.75, 0.4))
-	Game.save_game()
+	Game.save_soon()
 
 
 ## Yeni taşıyıcı kaydı güncel şemayla (inceleme #73): irade, başlangıç zamanı, kontrol ve ctl_v=2 baştan yazılır. Eskiden
@@ -274,7 +274,7 @@ static func on_extracted(h: Dictionary, bn: String, why := "", revenge := true) 
 	var hw: Dictionary = WorldPeople.get_p(String(h.get("wp", "")))
 	if not hw.is_empty() and WorldPeople.alive(hw):
 		hw.erase("beast")
-		WorldPeople._die(hw, why)
+		WorldPeople._die(hw, why, true)
 		var bg: Dictionary = WorldPeople.bingo_of(hw)
 		if not bg.is_empty():
 			bg["status"] = "dead"

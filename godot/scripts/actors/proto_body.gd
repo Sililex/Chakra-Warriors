@@ -1784,14 +1784,14 @@ void light() {
 	code = code.replace("CULLM", "cull_disabled" if two else "cull_back")
 	if OS.get_environment("PB_DBG") == "1":
 		code = code.replace("DIFFUSE_LIGHT += lc", "DIFFUSE_LIGHT += 0.0 * lc")
-	sh.code = code
+	sh.code = Game.sh(code)
 	var m := ShaderMaterial.new()
 	m.shader = sh
 	m.set_shader_parameter("HB", HB)
 	m.set_shader_parameter("FACE_T", -0.5 if face else 0.0)
 	m.set_shader_parameter("MALE", 1.0 if M else 0.0)
 	var ol := Shader.new()
-	ol.code = """
+	ol.code = Game.sh("""
 shader_type spatial;
 render_mode unshaded, cull_front;
 uniform float w = 0.0022;
@@ -1832,7 +1832,7 @@ void fragment() {
 	if (hide_box.x > -50.0 && lp.y < hide_box.x && lp.y > hide_box.y && !kp && !(armw > 0.5 && lp.y < hide_box.z)) discard;
 	ALBEDO = pow(vec3(0.16, 0.1, 0.1), vec3(2.2));
 }
-"""
+""")
 	var om := ShaderMaterial.new()
 	om.shader = ol
 	om.set_shader_parameter("w", 0.0 if OS.get_environment("PB_NOOL") == ("f" if face else "b") else outline)
@@ -2928,8 +2928,12 @@ static func _hang(cm, sk: Skeleton3D, bone: String, bind: Transform3D, pack: Dic
 	return mi
 
 
-## Çizilmiş yüzün ifadesi: o anki harekete göre (vuruş öfke, darbe acı, ölüm kapalı göz, koşu nefes) + kendiliğinden göz kırpma
+## Yüzün ifadesi: o anki harekete göre (vuruş öfke, darbe acı, ölüm kapalı göz, koşu nefes), kendiliğinden göz kırpma, gözlerin
+## gezinmesi ve bakış: dövüşürken hedefine, konuşurken karşısındakine, sokakta arada bir oyuncuya (yapay zekâ ve oyuncu aynı kural).
 class FaceCtl extends Node:
+	const YAKIN := 30.0      # m: ötesinde yüz seçilmez, işlenmez
+	const GOZ_X := 0.0042    # gözün en çok kayması (m)
+	const GOZ_Y := 0.0024
 	var cm
 	var mat: ShaderMaterial
 	var body: GeometryInstance3D   # ifade kişiye özel (ortak önbellek malzemesi yerine örnek değişkeni)
@@ -2939,13 +2943,116 @@ class FaceCtl extends Node:
 	var mood := ""      # dışarıdan: "laugh" gülme, "angry" sinir, "sad" üzüntü, "surprise" şaşırma (boş: harekete göre)
 	var mood_t := 0.0   # >0 ise o kadar saniye sonra kendiliğinden biter
 	var mv := Vector4.ZERO
-	var next_blink := 2.5
+	var next_blink := randf_range(0.5, 5.0)
 	var blink_t := -1.0
+	var huy := randf_range(-0.1, 0.3)     # durağan yüz: kimi hafif gülümser, kimi düz bakar
+	var hedef: Node3D = null              # bakılan kişi
+	var hedef_p := Vector3.ZERO
+	var _ara := randf() * 0.3
+	var _p_ara := 0.0
+	var _bak_t := randf_range(-6.0, 0.0)  # sokakta oyuncuya bakma: + bakıyor, - bekliyor
+	var _goz := Vector2.ZERO
+	var _gez := Vector2.ZERO
+	var _gez_t := 0.0
+	var _son1 := Vector4(9, 9, 9, 9)
+	var _son2 := Vector4(9, 9, 9, 9)
+
+	## Hedefe, konuşma kamerasına bakar: ana iş parçacığında, modeller boştayken işler. Ağaca girmeden ayarlanır: yoksa
+	## betikli düğüm sayılıp bütün modeli ana iş parçacığına çekiyordu (yaşayan yüzden beri hiçbir model dağılmıyordu)
+	func _init() -> void:
+		process_thread_group = Node.PROCESS_THREAD_GROUP_MAIN_THREAD
+
+	## kime bakılıyor (saniyede ~4 kez)
+	func _hedef_bul(o: Node) -> Node3D:
+		var pl = Game.player
+		var tc = TalkCam.inst
+		if tc != null and is_instance_valid(tc) and tc._active and is_instance_valid(tc.speaker) and pl != null:
+			if o == tc.speaker:
+				return pl
+			if o == pl:
+				return tc.speaker
+		for ad in ["target", "tgt"]:
+			var t = o.get(ad)
+			if is_instance_valid(t) and t is Node3D and t.is_inside_tree() and not (t.get("dead") == true):
+				return t if t.global_position.distance_to(o.global_position) < 45.0 else null
+		if o == pl:
+			var lt = pl.combat.lock_target if pl.get("combat") != null and is_instance_valid(pl.combat) else null
+			if is_instance_valid(lt) and lt is Node3D:
+				return lt
+			if not cm.fight_on:
+				return null
+			var en: Node3D = null
+			var ed := 22.0
+			for f in pl.get_tree().get_nodes_in_group("fighters"):
+				if f == pl or not (f is Node3D) or f.get("dead") == true or f.get("target") != pl:
+					continue
+				var d: float = f.global_position.distance_to(pl.global_position)
+				if d < ed:
+					ed = d
+					en = f
+			return en
+		if pl != null and is_instance_valid(pl) and not is_instance_valid(Ceremony.cur) and o is Node3D and _bak_t > 0.0:
+			var yon: Vector3 = pl.global_position - o.global_position
+			if yon.length() < 5.5 and yon.length() > 0.6:
+				return pl
+		return null
+
+	func _bak(dt: float, key: String) -> Vector2:
+		var o: Node = cm.get_parent()
+		_bak_t += dt if _bak_t < 0.0 else -dt
+		if absf(_bak_t) < dt * 1.5:
+			_bak_t = randf_range(1.6, 3.6) if _bak_t <= 0.0 else randf_range(-9.0, -3.0)
+		_ara -= dt
+		if _ara <= 0.0 and o != null:
+			_ara = 0.25
+			hedef = _hedef_bul(o)
+		if hedef != null and (not is_instance_valid(hedef) or not hedef.is_inside_tree()):
+			hedef = null
+		var ov = cm.overlay
+		var fm: MeshInstance3D = cm.face_mi
+		var w := 0.0
+		var goz := Vector2.ZERO
+		if hedef != null and cm.skel != null:
+			_p_ara -= dt
+			if _p_ara <= 0.0 or hedef_p == Vector3.ZERO:
+				_p_ara = 0.1
+				hedef_p = TalkCam._face_pos(hedef)
+			var ben: Vector3 = fm.global_transform * fm.get_aabb().get_center()
+			var yon: Vector3 = (cm.skel.global_transform.basis.orthonormalized().inverse() * (hedef_p - ben)).normalized()
+			if yon.z > -0.35:     # arkasındakine boyun kırmaz
+				w = 1.0
+				if ov != null:
+					ov.look_dir = ov.look_dir.slerp(yon, 1.0 - exp(-dt * 9.0)).normalized() if ov.look_w > 0.03 and ov.look_dir.dot(yon) > -0.95 else yon
+				# göz: başın o anki gerçek yönüne göre kalan açı
+				var yl: Vector3 = (fm.global_transform.basis.orthonormalized().inverse() * (hedef_p - ben)).normalized()
+				goz = Vector2(clampf(yl.x * 0.011, -GOZ_X, GOZ_X), clampf(yl.y * 0.009, -GOZ_Y, GOZ_Y))
+		if ov != null:
+			if key in ["death", "hit", "hit_head", "knock", "getup", "eat"] or ov.key_t >= 0.0 or cm.death_lock:
+				w = 0.0     # vuruş / darbe pozları olduğu gibi kalır
+			elif float(ov.weights.get("cast", 0.0)) > 0.3 or float(ov.weights.get("seal", 0.0)) > 0.3:
+				w = 0.0
+			elif float(ov.weights.get("ninja_run", 0.0)) > 0.4:
+				w *= 0.5
+			ov.look_w = move_toward(ov.look_w, w, dt * (3.0 if w > ov.look_w else 5.0))
+		# göz gezinmesi: insan gözü sabit durmaz, küçük sıçramalarla yer değiştirir
+		_gez_t -= dt
+		if _gez_t <= 0.0:
+			_gez_t = randf_range(0.25, 0.9) if hedef != null else randf_range(0.7, 2.8)
+			var g := 0.0005 if hedef != null else 0.0022
+			_gez = Vector2(randf_range(-g, g), randf_range(-g, g) * 0.5) if randf() < 0.75 else Vector2.ZERO
+		_goz = _goz.lerp(goz + _gez, 1.0 - exp(-dt * 28.0))
+		return _goz
 
 	func _process(dt: float) -> void:
 		if not is_instance_valid(cm) or body == null or not is_instance_valid(body):
 			return
 		if not body.is_visible_in_tree():
+			return
+		var fm: MeshInstance3D = cm.face_mi
+		var canli := fm != null and is_instance_valid(fm) and fm.mesh != null and fm.mesh.has_meta("sekil")
+		if canli and (cm._far_skip or cm._uz2 > YAKIN * YAKIN):
+			if cm.overlay != null:
+				cm.overlay.look_w = 0.0
 			return
 		var key := String(cm.current)
 		var tg := {"blink": 0.0, "anger": 0.0, "worry": 0.0, "mouth": 0.0}
@@ -2961,6 +3068,17 @@ class FaceCtl extends Node:
 			tg = {"blink": 0.0, "anger": 0.3, "worry": 0.0, "mouth": 0.3}
 		elif key == "sit" or key == "eat":
 			tg = {"blink": 0.25, "anger": 0.0, "worry": 0.0, "mouth": 0.0}
+		if canli:
+			var vurus: bool = cm.overlay != null and cm.overlay.key_t >= 0.0 and cm.fight_on
+			if vurus:
+				tg = {"blink": 0.1, "anger": 1.0, "worry": 0.0, "mouth": 0.4}
+			elif cm.fight_on and float(tg["worry"]) == 0.0:
+				tg["anger"] = maxf(float(tg["anger"]), 0.55)      # dövüşte kaşlar çatık
+			elif key == "run" or key == "jump" or key == "air":
+				tg["anger"] = 0.12
+				tg["mouth"] = 0.12
+			elif key == "sit":
+				tg["blink"] = 0.0
 		tg["mouth"] = maxf(float(tg["mouth"]), talk)
 		if mood_t > 0.0:
 			mood_t -= dt
@@ -2982,28 +3100,55 @@ class FaceCtl extends Node:
 				tg["blink"] = maxf(float(tg["blink"]), 0.3)
 			"surprise":
 				mt = Vector4(0, 0, 0, 1)
+				if canli:
+					tg["blink"] = -0.16
+					tg["mouth"] = maxf(float(tg["mouth"]), 0.4)
 		if key in ["jab", "cross", "hook", "slash_a", "slash_b", "slash_c", "fin_c", "throw"] and mood == "":
 			mt = Vector4(0, 1, 0, 0)   # vururken dişler sıkılı
 		mv = mv.lerp(mt, 1.0 - exp(-dt * 12.0))
-		body.set_instance_shader_parameter("mood", mv)
 		next_blink -= dt
 		if next_blink <= 0.0 and key != "death":
 			blink_t = 0.0
-			next_blink = randf_range(2.0, 5.5)
+			next_blink = randf_range(2.0, 5.5) if randf() > 0.18 else 0.22     # arada çift kırpma
 		if blink_t >= 0.0:
 			blink_t += dt
 			tg["blink"] = maxf(float(tg["blink"]), 1.0 - absf(blink_t - 0.07) / 0.07)
 			if blink_t > 0.14:
 				blink_t = -1.0
 		var a := 1.0 - exp(-dt * 16.0)
-		var ts: int = cm.talk_shape() if cm.has_method("talk_shape") else -1   # VRoid yüz: ağzı yüzün kendi şekli açar, çizilen ağız kapalı kalır
 		for kk in v:
 			v[kk] = lerpf(float(v[kk]), float(tg[kk]), 1.0 if kk == "blink" and blink_t >= 0.0 else a)
+		if canli:
+			_canli_yaz(fm, dt, key)
+			return
+		body.set_instance_shader_parameter("mood", mv)
+		var ts: int = cm.talk_shape() if cm.has_method("talk_shape") else -1   # VRoid yüz: ağzı yüzün kendi şekli açar, çizilen ağız kapalı kalır
+		for kk in v:
 			body.set_instance_shader_parameter(kk, 0.0 if kk == "mouth" and ts >= 0 else v[kk])
 		if ts >= 0:
-			cm.face_mi.set_blend_shape_value(ts, clampf(float(v["mouth"]), 0.0, 1.0) * 0.8)
+			fm.set_blend_shape_value(ts, clampf(float(v["mouth"]), 0.0, 1.0) * 0.8)
 		if eye != null:
 			eye.set_shader_parameter("blink", v["blink"])
+
+	## yüzün kendi ifade şekilleri (yuz_sekil.gdshaderinc); yalnız değişince yazılır
+	func _canli_yaz(fm: MeshInstance3D, dt: float, key: String) -> void:
+		var g := _bak(dt, key)
+		var ofke := maxf(float(v["anger"]), mv.y)
+		var uzun := maxf(float(v["worry"]), mv.z)
+		var gul := maxf(mv.x, clampf(huy + (0.15 if talk > 0.02 else 0.0), 0.0, 0.4) * (1.0 - clampf(ofke + uzun, 0.0, 1.0)))
+		var kapa := float(v["blink"])
+		if kapa > 0.0:     # ifade kapağı zaten biraz indirir: kırpınca alt kirpiği geçmesin
+			kapa *= 1.0 - 0.2 * ofke - 0.12 * gul - 0.18 * uzun
+		if fm.get_child_count() > 0:      # chakra örtüsü yüzü ayrı ağla kaplar: altında oynayan yüz örtüden taşmasın
+			ofke = 0.0; uzun = 0.0; gul = 0.0; kapa = 0.0
+		var a := Vector4(clampf(float(v["mouth"]), 0.0, 1.0) * 0.8 if fm.get_child_count() == 0 else 0.0, kapa, ofke, gul)
+		var b := Vector4(uzun, g.x, g.y, 1.0 if fm.has_meta("sag_kapali") else 0.0)
+		if (a - _son1).length() > 0.006:
+			_son1 = a
+			fm.set_instance_shader_parameter("ifade", a)
+		if absf(b.x - _son2.x) > 0.006 or absf(b.y - _son2.y) + absf(b.z - _son2.z) > 0.00004 or b.w != _son2.w:
+			_son2 = b
+			fm.set_instance_shader_parameter("ifade2", b)
 
 
 ## Sallanan kumaş parçası (etek, kuşak ucu): deri bağına girmez, kalçaya takılı sallanma zincirine bağlanır

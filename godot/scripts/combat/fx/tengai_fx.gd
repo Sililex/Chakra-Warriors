@@ -23,16 +23,15 @@ const FOOT2 := 32.0       # ikinci çarpışın vuruş yarıçapı
 const DUR1 := 3.3         # iniş süresi
 const DUR2 := 3.6
 const SHOCK_K := 2.4      # çarpış şok dalgası: ayak izinin 2.4 katına kadar (kaya altında olmayanlar da savrulup hasar alır)
+const UZAK := FOOT1 + 8.0  # iniş noktası atandan en az bu kadar uzak: atan gömülü kürenin dışında, dibindeki hedef yine tabanın altında
+const IZLE := 2.4          # iniş noktası hedefi bu ana kadar izler; kalan ~1 sn kaçma payı
 const SPAWN2 := 1.7       # ikincinin belirdiği an
 
 
 # ================================================================== gölgelendiriciler
 const NOISE3 := """
-float h13(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-vec3 h33(vec3 p) {
-	p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
-	return fract(sin(p) * 43758.5453);
-}
+float h13(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
+vec3 h33(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; uint krm_i = (krm_h ^ 2654435769u) * 2246822519u; krm_i ^= krm_i >> 15u; uint krm_j = (krm_i ^ 1640531527u) * 3266489917u; krm_j ^= krm_j >> 14u; return vec3(float(krm_h >> 8u) / 16777216.0, float(krm_i >> 8u) / 16777216.0, float(krm_j >> 8u) / 16777216.0); }
 float vn(vec3 x) {
 	vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(mix(h13(i), h13(i + vec3(1, 0, 0)), f.x), mix(h13(i + vec3(0, 1, 0)), h13(i + vec3(1, 1, 0)), f.x), f.y),
@@ -50,7 +49,7 @@ vec2 vor(vec3 p, out vec3 fp) {
 """
 
 const NOISE2 := """
-float h12(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float h12(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn2(vec2 x) {
 	vec2 i = floor(x); vec2 f = fract(x); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y);
@@ -92,7 +91,15 @@ void vertex() {
 	v_cr = COLOR.r;
 	v_rim = COLOR.g;
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec3 n = normalize(op);
 	float lf = -n.y;
 	float m = fbm(op * 2.3 + seed);
@@ -117,8 +124,8 @@ void fragment() {
 			float hh = h13(vec3(bi, fp.x * 7.3, fp.z * 3.1 + fp.y));
 			float hair = 1.0 - smoothstep(0.08, 0.32, abs(fract(ang * bins) - 0.5));
 			hair *= 1.0 - smoothstep(0.04 + hh * 0.06, 0.07 + hh * 0.08, e);
-			hair *= step(0.4, hh);
-			float inner = smoothstep(0.03, 0.07, e);
+			hair *= ke_ad(0.4, hh);
+			float inner = hd_sm(0.03, 0.07, e);
 			vec3 cc = mix(vec3(0.6, 0.63, 0.58), vec3(0.06, 0.07, 0.06), inner);
 			cc = mix(cc, vec3(0.5, 0.53, 0.5), hair * inner * 0.6);
 			col = mix(col, cc, cap);
@@ -128,16 +135,17 @@ void fragment() {
 		vec3 fp2;
 		vec2 v2 = vor(op * 1.7 + vec3(seed * 3.0) + vec3(vn(op * 5.0) * 0.45, vn(op * 7.0 + 3.0) * 0.45, 0.0), fp2);
 		float e2 = v2.y - v2.x;
-		float line = (1.0 - smoothstep(0.008, 0.022, e2)) * step(0.4, h13(floor(fp2 * 3.0) + vec3(seed)));
+		float line = (1.0 - hd_sm(0.008, 0.022, e2)) * step(0.4, h13(floor(fp2 * 3.0) + vec3(seed)));
 		float dd = (1.0 - dot(n, normalize(crack_from))) * 0.5;
 		float mask = 1.0 - smoothstep(crack * 1.12 - 0.08, crack * 1.12, dd + vn(op * 4.0) * 0.12);
 		col = mix(col, vec3(0.9, 0.91, 0.88), line * mask);
 	}
-	if (fade < 0.999 && vn(op * 5.0 + vec3(seed)) > fade) discard;
+	{ hd_k *= ((fade < 0.999) ? hd_ken((fade) - (vn(op * 5.0 + vec3(seed)))) : 1.0); }
 	if (!FRONT_FACING) { col = vec3(0.04, 0.04, 0.035); }
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+	if (hd_k < 0.5) { discard; }
 }
 %s
 """
@@ -151,15 +159,22 @@ instance uniform float seed = 0.0;
 varying vec3 op;
 %s
 void vertex() { op = VERTEX; }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec3 n = normalize(op);
 	float lf = -n.y;
 	float f = abs(dot(NORMAL, VIEW));
-	float band = (1.0 - smoothstep(0.1, 0.26, f)) * smoothstep(0.015, 0.06, f);
+	float band = (1.0 - smoothstep(0.1, 0.26, f)) * hd_sm(0.015, 0.06, f);
 	float hf = smoothstep(-0.35, 0.1, lf) * (1.0 - smoothstep(0.85, 0.98, lf));
 	float seg = vn(vec3(n.xz * 3.2 + vec2(seed), n.y * 7.0 + TIME * 2.6));
-	float dash = step(0.52, seg);
-	ALBEDO = mix(vec3(0.82, 0.88, 0.96), vec3(1.0), step(0.62, seg));
+	float dash = ke_ad(0.52, seg);
+	ALBEDO = mix(vec3(0.82, 0.88, 0.96), vec3(1.0), ke_ad(0.62, seg));
 	ALPHA = band * hf * dash * fade * 0.95;
 }
 """
@@ -182,10 +197,12 @@ void vertex() {
 	vec3 w = o + ax * u * len + side * VERTEX.x * wid * (1.0 - u * 0.85);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float u = 1.0 - UV.y;
 	float flick = 0.65 + 0.35 * sin(TIME * 23.0 + seed * 9.0);
-	float a = (1.0 - smoothstep(0.55, 1.0, u)) * smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.25, 0.5, abs(UV.x - 0.5)));
+	float a = (1.0 - smoothstep(0.55, 1.0, u)) * hd_sm(0.0, 0.08, u) * (1.0 - smoothstep(0.25, 0.5, abs(UV.x - 0.5)));
 	ALBEDO = vec3(0.92, 0.95, 1.0);
 	ALPHA = a * fade * flick * 0.75;
 }
@@ -199,6 +216,11 @@ instance uniform float open = 0.0;
 instance uniform float fade = 1.0;
 instance uniform float seed = 0.0;
 %s
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
 	float r = length(p);
@@ -206,7 +228,7 @@ void fragment() {
 	float ro = mix(0.34, 0.96, open) * (0.86 + fbm2(p * 2.0 + seed + 4.0) * 0.18);
 	float inside = smoothstep(ri, ri + 0.015, r) * (1.0 - smoothstep(ro - 0.02, ro, r));
 	float puff = fbm2(p * 7.0 + seed * 2.0);
-	vec3 c = mix(vec3(0.74, 0.79, 0.88), vec3(0.97, 0.98, 1.0), step(0.47, puff));
+	vec3 c = mix(vec3(0.74, 0.79, 0.88), vec3(0.97, 0.98, 1.0), ke_ad(0.47, puff));
 	c = mix(c, vec3(1.0), 1.0 - smoothstep(ri, ri + 0.06, r));
 	ALBEDO = c;
 	ALPHA = inside * fade * 0.94;
@@ -238,6 +260,11 @@ instance uniform float prog = 0.0;
 instance uniform float fade = 1.0;
 instance uniform float seed = 0.0;
 %s
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
 	float r = length(p);
@@ -248,7 +275,7 @@ void fragment() {
 	float r0 = mix(0.3, 1.0, prog);
 	float band = smoothstep(r0 - 0.22 - hh * 0.18, r0 - 0.04, r) * (1.0 - smoothstep(r0 - 0.03, r0, r));
 	ALBEDO = mix(vec3(0.8, 0.74, 0.64), vec3(0.95, 0.92, 0.86), line);
-	ALPHA = (band * line * step(0.3, hh) * 0.85 + band * 0.22) * fade;
+	ALPHA = (band * line * ke_ad(0.3, hh) * 0.85 + band * 0.22) * fade;
 }
 """
 
@@ -261,13 +288,20 @@ instance uniform float fade = 1.0;
 instance uniform float seed = 0.0;
 instance uniform float bowl = 0.36;
 %s
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
 	float r = length(p);
 	float a = atan(p.y, p.x) / 6.2831853 + 0.5;
 	float rb = bowl * prog * (1.0 + (vn2(p * 3.0 + seed) - 0.5) * 0.14);
 	vec3 c = vec3(0.33, 0.29, 0.25);
-	float al = step(rb * 1.15, r) * (1.0 - smoothstep(rb * 1.4, min(0.98, rb * 2.5), r)) * 0.42;
+	float al = ke_ad(rb * 1.15, r) * (1.0 - smoothstep(rb * 1.4, min(0.98, rb * 2.5), r)) * 0.42;
 	float K = 15.0;
 	float u = a * K;
 	float bi = floor(u);
@@ -276,8 +310,8 @@ void fragment() {
 	float w = mix(0.2, 0.05, clamp((r - rb) / max(0.01, 1.0 - rb), 0.0, 1.0));
 	float fl = 1.0 - smoothstep(w * 0.5, w, abs(fract(u + jit) - 0.5));
 	float flen = rb + (0.98 - rb) * (0.35 + hh * 0.65) * prog;
-	fl *= step(rb, r) * (1.0 - smoothstep(flen - 0.05, flen, r)) * step(0.22, hh);
-	float edge = (1.0 - smoothstep(w * 0.9, w * 1.5, abs(fract(u + jit) - 0.5))) * step(rb, r) * (1.0 - smoothstep(flen - 0.05, flen, r)) * step(0.22, hh) - fl;
+	fl *= ke_ad(rb, r) * (1.0 - smoothstep(flen - 0.05, flen, r)) * ke_ad(0.22, hh);
+	float edge = (1.0 - smoothstep(w * 0.9, w * 1.5, abs(fract(u + jit) - 0.5))) * ke_ad(rb, r) * (1.0 - smoothstep(flen - 0.05, flen, r)) * ke_ad(0.22, hh) - fl;
 	c = mix(c, vec3(0.7, 0.63, 0.52), clamp(edge, 0.0, 1.0));
 	al = max(al, clamp(edge, 0.0, 1.0) * 0.8);
 	c = mix(c, vec3(0.07, 0.055, 0.05), fl);
@@ -289,10 +323,10 @@ void fragment() {
 		vec2 q = p / max(rb, 0.001);
 		float lit = dot(q, normalize(vec2(0.6, 0.8)));
 		float depth = 1.0 - dot(q, q);
-		vec3 bc = mix(vec3(0.17, 0.14, 0.12), vec3(0.36, 0.3, 0.24), step(0.25, lit));
-		bc = mix(bc, vec3(0.09, 0.075, 0.065), step(0.8, depth));
-		float fr = 1.0 - smoothstep(0.02, 0.06, abs(fract(u * 0.5 + jit) - 0.5));
-		bc = mix(bc, vec3(0.05), fr * 0.6 * step(0.3, hh));
+		vec3 bc = mix(vec3(0.17, 0.14, 0.12), vec3(0.36, 0.3, 0.24), ke_ad(0.25, lit));
+		bc = mix(bc, vec3(0.09, 0.075, 0.065), ke_ad(0.8, depth));
+		float fr = 1.0 - hd_sm(0.02, 0.06, abs(fract(u * 0.5 + jit) - 0.5));
+		bc = mix(bc, vec3(0.05), fr * 0.6 * ke_ad(0.3, hh));
 		c = bc;
 		al = 1.0;
 	}
@@ -311,17 +345,20 @@ instance uniform float seed = 0.0;
 varying vec3 op;
 %s
 void vertex() { op = VERTEX; }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float nn = fbm(op * 2.2 + vec3(seed));
 	float th = mix(0.05, 0.95, erode);
-	if (nn < th) discard;
+	{ hd_k *= (hd_ken((nn) - (th))); }
 	// kameraya çok yakın toz seyrelir (ekranı kaplayan tek topak olmasın)
-	if (-VERTEX.z < 2.5) discard;
+	{ hd_k *= (hd_ken((-VERTEX.z) - (2.5))); }
 	vec3 c = col.rgb;
 	c = mix(c * 0.7, c, smoothstep(th, th + 0.05, nn));
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+	if (hd_k < 0.5) { discard; }
 }
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
@@ -345,20 +382,23 @@ instance uniform float seed = 0.0;
 varying vec3 op;
 %s
 void vertex() { op = VERTEX; }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float r = length(op.xz);
 	vec2 ap = op.xz / max(r, 0.001);
 	float edge = 0.8 + (fbm(vec3(ap * 2.2, seed)) - 0.45) * 0.45 + (vn(vec3(ap * 13.0, seed + 5.0)) - 0.5) * 0.1;
-	if (r > edge) discard;
+	{ hd_k *= (hd_ken((edge) - (r))); }
 	float hole = fbm(vec3(op.x * 3.0, op.y * 5.0, op.z * 3.0) + vec3(seed));
-	if (hole + (1.0 - r / max(edge, 0.01)) * 0.45 < erode * 1.15) discard;
-	if (-VERTEX.z < 2.5) discard;
+	{ hd_k *= (hd_ken((hole + (1.0 - r / max(edge, 0.01)) * 0.45) - (erode * 1.15))); }
+	{ hd_k *= (hd_ken((-VERTEX.z) - (2.5))); }
 	float band = step(0.5, vn(vec3(ap * 4.0, r * 6.0 + seed)));
 	vec3 c = col.rgb * mix(0.86, 1.04, band);
 	if (!FRONT_FACING) { c *= 0.7; }
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+	if (hd_k < 0.5) { discard; }
 }
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
@@ -379,6 +419,13 @@ instance uniform float prog = 0.0;
 instance uniform float fade = 1.0;
 instance uniform float seed = 0.0;
 %s
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float u = UV.y;
 	float x = (UV.x - 0.5) * 2.0;
@@ -389,7 +436,7 @@ void fragment() {
 	float lip = 1.0 - smoothstep(w * 0.5, w * 0.75, d);
 	vec3 c = mix(vec3(0.6, 0.53, 0.43), vec3(0.05, 0.04, 0.035), core);
 	ALBEDO = c;
-	ALPHA = lip * step(u, prog) * fade * (1.0 - smoothstep(0.92, 1.0, u));
+	ALPHA = lip * ke_ad(u, prog) * fade * (1.0 - hd_sm(0.92, 1.0, u));
 }
 """
 
@@ -411,7 +458,7 @@ static func _mat(key: String) -> ShaderMaterial:
 		"sheet": code = SHEET_SHADER % NOISE3
 		"fissure": code = FISSURE_SHADER % NOISE2
 	var sh = Shader.new()
-	sh.code = code
+	sh.code = Game.sh(code)
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_cache["m_" + key] = m
@@ -666,12 +713,8 @@ static func cast(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	pj.busy(c, 1.2)
 	var tt = pj.tg(c, t, 70.0)
 	var goal: Vector3 = pj.gp(tt.global_position if tt else c.global_position + pj.fwd(c, t) * 60.0)
-	# atan kayanın altında / içinde kalmasın: iniş noktası atandan en az ikinci kayanın yarıçapı + pay kadar uzakta
-	var off = goal - c.global_position
-	off.y = 0.0
-	if off.length() < R2 + 8.0:
-		var dir = off.normalized() if off.length() > 0.5 else c.face_dir()
-		goal = pj.gp(c.global_position + dir * (R2 + 8.0))
+	# atan kayanın altında kalmasın. Eskiden 64 m'ye itiliyordu: 38 m'den yakındaki kilitli hedefi hep ıskalıyordu (2026-12-27)
+	goal = _inis(pj, c, goal)
 	var host: Node = pj.get_tree().current_scene
 	DojutsuFXB._eye_glint(pj, c, Color(0.8, 0.72, 1.0), 3.0)   # Rinnegan parıltısı
 	# yörünge: göktaşı izleyen kameranın baktığı yönde, hedefin ardından alçalarak gelir (görüş içinde iner)
@@ -687,7 +730,7 @@ static func cast(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var top1 = E1 + Vector3.UP * R1
 	var E2 = top1 + Vector3.UP * (R2 * 0.92)
 	var S2 = goal + away * 150.0 + Vector3.UP * 640.0   # ikincisi de yukarıdan, birincinin tepesine
-	var st = {"m1": null, "m2": null, "shat": false}
+	var st = {"m1": null, "m2": null, "shat": false, "kay": Vector3.ZERO}   # kay: hedef yürüdükçe iniş noktasının kayması
 	# gök kararır (izleyen yakınsa)
 	if Game.world and cpos.distance_to(goal) < 800.0:
 		Game.world.env.flash_tint(Color(0.03, 0.04, 0.09, 0.3), SPAWN2 + DUR2 + 0.5)
@@ -698,18 +741,24 @@ static func cast(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	shtw.tween_method(_pf(sh, "dark"), 0.0, 1.0, DUR1 + 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	shtw.tween_method(_pf(sh, "dark"), 1.0, 0.0, 0.25)
 	shtw.tween_callback(sh.queue_free)
+	if tt:
+		var iz = sh.create_tween()
+		iz.tween_method(func(_k: float):
+			if is_instance_valid(pj) and pj.live(c) and pj.live(tt):
+				st["kay"] = (_inis(pj, c, pj.gp(tt.global_position)) - goal).limit_length(60.0)
+				sh.global_position = goal + st["kay"] + Vector3.UP * 0.06, 0.0, 1.0, IZLE)
 	# birinci göktaşı
 	pj.after(0.15, func():
 		var md = _meteor(host, R1, S1, E1, 11.0)
 		st["m1"] = md
 		_cloud_ring(host, S1 + Vector3.UP * R1 * 0.3, R1)
-		_drop(host, md, S1, E1, DUR1, func(): _land1(pj, c, host, st, goal)))
+		_drop(host, md, S1, E1, DUR1, st, func(): _land1(pj, c, host, st, goal + st["kay"])))
 	# ikinci (daha büyük) göktaşı aynı yörüngeden, birincinin tepesine
 	pj.after(SPAWN2, func():
 		var md2 = _meteor(host, R2, S2, E2, 27.0)
 		st["m2"] = md2
 		_cloud_ring(host, S2 + Vector3.UP * R2 * 0.3, R2)
-		_drop(host, md2, S2, E2, DUR2, func(): _collide(pj, c, host, st, goal, top1)))
+		_drop(host, md2, S2, E2, DUR2, st, func(): _collide(pj, c, host, st, goal + st["kay"], top1 + st["kay"])))
 	# kırılma dilimlerinin ağları iniş sırasında karede bir tane hazırlanır (çarpış anında takılma olmasın)
 	for i in SLICES:
 		host.get_tree().create_timer(0.6 + i * 0.12).timeout.connect(func(): _slice_mesh(i))
@@ -720,7 +769,15 @@ static func cast(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		st["shat"] = true
 		for k in ["m1", "m2"]:
 			if st[k] != null:
-				_shatter(host, st[k], goal))
+				_shatter(host, st[k], goal + st["kay"]))
+
+
+static func _inis(pj: PathJutsu, c: Node3D, hedef: Vector3) -> Vector3:
+	var off = hedef - c.global_position
+	off.y = 0.0
+	if off.length() >= UZAK:
+		return hedef
+	return pj.gp(c.global_position + (off.normalized() if off.length() > 0.5 else c.face_dir()) * UZAK)
 
 
 ## Göktaşı düğümü: kök (ölçek R, +Y arkaya), kaya, hava yayı kabukları, arkaya uzanan hız çizgileri, arka yüzde gevşek bloklar
@@ -782,11 +839,11 @@ static func _meteor(host: Node, R: float, S: Vector3, E: Vector3, seed: float) -
 
 
 ## İniş: yavaş başlayıp hızlanır (ease-in); ön yüz basıncı artar, arka yüzden parçalar kopar
-static func _drop(host: Node, md: Dictionary, S: Vector3, E: Vector3, dur: float, on_land: Callable) -> void:
+static func _drop(host: Node, md: Dictionary, S: Vector3, E: Vector3, dur: float, st: Dictionary, on_land: Callable) -> void:
 	var root: Node3D = md["root"]
 	root.global_position = S
 	var tw = root.create_tween()
-	tw.tween_property(root, "global_position", E, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_method(func(k: float): root.global_position = S.lerp(E + st["kay"], k), 0.0, 1.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_method(_pf(md["rock"], "press"), 0.0, 1.0, dur * 0.55)
 	tw.tween_callback(on_land)
 	var tree = host.get_tree()
@@ -796,10 +853,9 @@ static func _drop(host: Node, md: Dictionary, S: Vector3, E: Vector3, dur: float
 			if is_instance_valid(root) and not md["landed"]:
 				_shed(host, md, k))
 	# yere değmeden önce zemin basınç halkası
-	var goal_g = E - Vector3.UP * (md["R"] as float)
 	tree.create_timer(maxf(0.0, dur - 0.55)).timeout.connect(func():
 		if is_instance_valid(root):
-			_pressure(host, Game.jutsu_floor_at(goal_g + Vector3.UP * 2.0), md["R"]))
+			_pressure(host, Game.jutsu_floor_at(E + st["kay"] - Vector3.UP * (md["R"] as float) + Vector3.UP * 2.0), md["R"]))
 
 
 ## Arka yüzden kopan taşlar: göktaşı hızlanınca geride iz gibi kalır

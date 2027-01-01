@@ -16,6 +16,7 @@ const WEAPONS := {"kilic": "Kılıç", "yay": "Yay ve Ok", "kalkan": "Kalkan", "
 	"cift_kilic": "Sōtō (çift kılıç)", "gunbai": "Gunbai", "tirpan": "Ōgama (tırpan)", "cekic": "Ōzuchi (çekiç)", "kanabo": "Kanabō (sopa)",
 	"asa": "Shakujō (asa)", "fuma": "Fūma Shuriken", "kubikiri": "Kubikiribōchō", "pence": "Tekkō-kagi (çift pençe)", "kusanagi": "Kusanagi"}
 # Susanoo silahı -> oyundaki gerçek silah modeli [sağ el, sol el]
+const SusanooSaldiri = preload("res://scripts/combat/fx/susanoo_saldiri.gd")
 const W_MODEL := {"kilic": ["nodachi", ""], "mizrak": ["mizrak", ""], "cift_kilic": ["katana", "katana"], "gunbai": ["gunbai", ""], "tirpan": ["uc_tirpan", ""],
 	"cekic": ["savas_cekici", ""], "kanabo": ["yagura_sopa", ""], "asa": ["kongo_asa", ""], "fuma": ["fuma_shuriken", ""], "kubikiri": ["kubikiribocho", ""],
 	"pence": ["pence", "pence"], "kusanagi": ["kusanagi", ""]}
@@ -46,15 +47,34 @@ static func config(pr: Dictionary) -> Dictionary:
 
 
 ## Göz türlerine ve ustalığa göre ulaşılabilen en yüksek kademe
-## Kanon (Madara, Hashirama savaşında göz yuvaları boşken ve Edo Tensei'de): Ebedi Mangekyō'ya erişen biri Susanoo'yu artık
-## gözleri olmadan da kurar. Sıradan Mangekyō'da olmaz (Discord 2026-12-18)
+## Kanon (göz yuvaları boşken Susanoo kuran usta): Ebedi Mangekyō'ya erişen biri Susanoo'yu artık gözleri olmadan da kurar.
+## Sıradan Mangekyō'da olmaz (Discord 2026-12-18). 2026-12-26'da kaldırılıp aynı gün kullanıcı kararıyla geri alındı.
 static func bound(pr: Dictionary) -> bool:
 	return bool((pr.get("flags", {}) as Dictionary).get("ems_susanoo", false))
 
 
+## Kademenin gerçekte istediği ustalık (sn): Mükemmel Susanoo yalnız Ebedi Mangekyō ile gelir ve yarı sürede açılır; menü de bunu yazar
+static func step_need(tier: int) -> float:
+	return MASTERY_STEPS[tier] * (0.5 if tier == 5 else 1.0)
+
+
 static func max_tier(pr: Dictionary) -> int:
 	if bound(pr):
-		return 5 if float(config(pr).get("mastery", 0.0)) >= MASTERY_STEPS[5] * 0.5 else 4
+		return 5 if float(config(pr).get("mastery", 0.0)) >= step_need(5) else 4
+	return goz_kademe(pr)
+
+
+## Takılı gözlerden en az biri Mangekyō / Ebedi mi
+static func tek_ms(pr: Dictionary) -> bool:
+	for yuva in ["sag_goz", "sol_goz"]:
+		var g: Dictionary = LazyFx.g("Gear").equipped(pr, yuva)
+		if not g.is_empty() and int(LazyFx.g("Gear").item(g["id"]).get("eye", {}).get("kind", 0)) in [4, 5]:
+			return true
+	return false
+
+
+## Yalnız takılı gözlerin verdiği kademe (gözsüz Susanoo hakkı sayılmaz): iki göz de şart
+static func goz_kademe(pr: Dictionary) -> int:
 	var r = LazyFx.g("Gear").equipped(pr, "sag_goz"); var l = LazyFx.g("Gear").equipped(pr, "sol_goz")
 	if r.is_empty() or l.is_empty():
 		return 0
@@ -67,7 +87,7 @@ static func max_tier(pr: Dictionary) -> int:
 	if kr in [5, 6] and kl in [5, 6]:
 		# Ebedi Mangekyō: tam beden (Zırhlı Savaşçı) hemen açık, Mükemmel Susanoo yine ustalıkla gelir ama yarı sürede
 		# (oyuncu 2026-12-12: "İskelet kademesindeydim, nakil Ebedi Mangekyō ile anında Mükemmel oldu")
-		return 5 if m >= MASTERY_STEPS[5] * 0.5 else 4
+		return 5 if m >= step_need(5) else 4
 	var cap = 3
 	var t = 1
 	for i in range(2, 6):
@@ -154,6 +174,11 @@ func build(pr: Dictionary, preview_tier := -1, follow_model: CharacterModel = nu
 			look["weapon_l"] = wm[1]
 		if wm[0] == "gunbai":
 			look["weapon_skin_r"] = "uchiha_gunbai"   # Susanoo gunbai'si Uchiha yelpazesi
+		var sw := "sus_" + String(cfg.get("weapon", "kilic"))   # Susanoo'nun kendi silahı (Blender, plan/blender/susanoo/anime_silah.py)
+		if ResourceLoader.exists("res://assets/weapons_bl/%s.glb" % sw):
+			look["weapon_skin_r"] = sw
+			if wm[1] != "":
+				look["weapon_skin_l"] = sw
 	body = CharacterModel.new()
 	add_child(body)
 	body.setup(look)
@@ -176,6 +201,17 @@ func build(pr: Dictionary, preview_tier := -1, follow_model: CharacterModel = nu
 		var nm = String(mi.name).to_lower()
 		if nm.contains("eye") or nm.contains("brow") or nm.contains("hair"):
 			mi.visible = false
+	for w in body.weapons:   # Susanoo silahı: rol renkleri + Susanoo boyaması
+		var wn = w.get("node")
+		if wn == null or not is_instance_valid(wn):
+			continue
+		var wms: Array = (wn as Node).find_children("*", "MeshInstance3D", true, false)
+		if wn is MeshInstance3D:
+			wms.append(wn)
+		for wmi in wms:
+			if wmi.mesh != null and ResourceLoader.exists("res://assets/weapons_bl/sus_%s.glb" % String(cfg.get("weapon", "kilic"))):
+				wmi.mesh = _bl_color(wmi.mesh)
+				wmi.material_override = mat
 	# dev oranlar: omuzlar dışa açılır, kollar uzar, eller büyür (gerçek kemikler)
 	if tier >= 2 and body.overlay:
 		body.overlay.grow = {"LeftShoulder": 1.32, "RightShoulder": 1.32, "LeftHand": 1.3, "RightHand": 1.3, "Head": 0.95}
@@ -189,6 +225,11 @@ func build(pr: Dictionary, preview_tier := -1, follow_model: CharacterModel = nu
 		_parts(armor)
 		_parts_cache[key] = _rec
 	for r in _parts_cache[key]:
+		if r[0] == "#gizle":
+			for mi in body.find_children("*", "MeshInstance3D", true, false):
+				if mi.skin != null or String(mi.skeleton) != "":
+					mi.visible = false
+			continue
 		_place(r[0], r[1], r[2])
 	_aura()
 	scale = Vector3.ONE * (TIER_HEIGHT[tier] / 1.8)
@@ -307,6 +348,8 @@ static func _spine(mb: MB, x: float, z: float, y0: float, y1: float, n: int, r: 
 # ------------------------------------------------------------------ kademeler
 func _parts(armor: int) -> void:
 	var face = int(cfg.get("face", 0))
+	if _bl_parts(tier, armor, face):   # Blender'da animeye bakarak yapılmış kademe (plan/blender/susanoo/anime.py)
+		return
 	match tier:
 		1:
 			_tier_ribs()
@@ -315,6 +358,63 @@ func _parts(armor: int) -> void:
 		_:
 			_tier_body(armor, face)
 	_glow_eyes()
+
+
+## Blender parçaları: düğüm adı "<Kemik>__<parça>" ("Kok" = iskeletin kendisi), rol UV.x'te (skit.py: rol / 8).
+## Rol -> gölgelendirici türü (köşe rengi r) + ton (g). "_goz" parçaları yanan göz malzemesiyle.
+const _BL_KIND := [[1.0, 1.0], [0.8, 1.0], [0.4, 1.0], [0.4, 0.85], [0.15, 1.0], [0.4, 1.0], [0.6, 1.0], [0.4, 0.7]]
+func _bl_parts(t: int, armor: int, face: int) -> bool:
+	var path := "res://assets/susanoo/anime_t%d.glb" % t
+	if not ResourceLoader.exists(path):
+		return false
+	var yp := "res://assets/susanoo/anime_yuz_%02d.glb" % face
+	var zp := "res://assets/susanoo/anime_zirh_%02d.glb" % armor
+	if t >= 3 and not (ResourceLoader.exists(yp) and ResourceLoader.exists(zp)):   # Blender'da olmayan seçenek: eski parçalar (özelleştirme bozulmasın)
+		return false
+	if t >= 3:
+		_rec.append(["#gizle", null, 0])   # beden Blender'dan: oyuncu bedeninin derili ağları gizlenir
+	for p in [path, yp, zp, "res://assets/susanoo/anime_silah_%s.glb" % String(cfg.get("weapon", "kilic")), "res://assets/susanoo/anime_kanat.glb" if t >= 5 and cfg.get("wings", true) else ""]:
+		if p != "" and ResourceLoader.exists(p):
+			_bl_file(p, t)
+	return true
+
+
+## Rol (UV.x) -> köşe rengi (tür, ton). Aynı ağ bir kez çevrilir.
+static var _bl_col_cache := {}
+static func _bl_color(src: Mesh) -> ArrayMesh:
+	var key := src.get_instance_id()
+	if _bl_col_cache.has(key):
+		return _bl_col_cache[key]
+	var out := ArrayMesh.new()
+	for si in src.get_surface_count():
+		var a: Array = src.surface_get_arrays(si)
+		var uv = a[Mesh.ARRAY_TEX_UV]
+		var nv: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var cols := PackedColorArray()
+		cols.resize(nv)
+		for i in nv:
+			var k: Array = _BL_KIND[clampi(int(uv[i].x * 8.0), 0, 7) if uv != null else 0]
+			cols[i] = Color(k[0], k[1], 1.0)
+		a[Mesh.ARRAY_COLOR] = cols
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	_bl_col_cache[key] = out
+	return out
+
+
+## Bir Blender dosyasının bu kademeye ait parçaları. Ad "<Kemik>__<kademeler>_<parça>" ise yalnız o kademelerde ("345", "2"),
+## "<Kemik>__T<n>_<parça>" (kademe dosyası) her zaman.
+func _bl_file(path: String, t: int) -> void:
+	var sc: Node = (load(path) as PackedScene).instantiate()
+	for mi in sc.find_children("*", "MeshInstance3D", true, false):
+		var nm := String(mi.name)
+		var tag := nm.get_slice("__", 1).get_slice("_", 0)
+		if tag.is_valid_int() and not tag.contains(str(t)):
+			continue
+		var bone := nm.get_slice("__", 0)
+		if bone == "Kok":
+			bone = ""
+		_rec.append([bone, _bl_color(mi.mesh), 2 if nm.ends_with("_goz") else 0])
+	sc.free()
 
 
 ## 1. kademe: kullanıcıyı saran dev kaburga kafesi (Madara'nın kaburgası: yassı geniş bantlar, arkada omurga)
@@ -1319,110 +1419,14 @@ func _aura() -> void:
 
 
 ## Dev savuruş (sol tık). Hasar ve menzil kademeyle büyür.
+## Sol tık: silahın ağır kombosu + silaha göre iz / yer darbesi (fx/susanoo_saldiri.gd)
 func swipe(owner_f: Node3D, dir: Vector3) -> void:
-	swing_t = 0.0
-	body.play(["slash_a", "slash_b", "hook"].pick_random() if tier >= 3 else "hook", 0.05, 1.3, true)
-	var H = TIER_HEIGHT[tier]
-	var reach = maxf(3.0, H * 0.75)
-	# savuruş önündeki yelpaze alanın tamamına iner (yerdeki küçük hedef dahil)
-	var gp = owner_f.global_position
-	var info = {"dmg": 16.0 * tier * LazyFx.g("Stats").melee_mult(Game.profile), "knock": 12.0 + tier * 4.0, "launch": 4.0, "kind": "heavy", "dir": dir}
-	get_tree().create_timer(0.18 if tier < 3 else 0.3).timeout.connect(func():
-		if is_instance_valid(owner_f):
-			Combat.hit_zone(owner_f, gp, dir, reach, 75.0, H * 1.1, info)
-			for k in 3:
-				var q = gp + dir.rotated(Vector3.UP, deg_to_rad((k - 1) * 40.0)) * reach * 0.6
-				q.y = Game.jutsu_floor_at(q).y
-				FX.impact(q + Vector3.UP * 0.5, color(), 0.8 + tier * 0.3)
-			if tier >= 3:
-				FX.ring(gp + Vector3.UP * 0.4 + dir * reach * 0.4, color(), reach * 0.6, 0.35)
-				if Game.world:
-					Game.world.env.add_shake(0.2 + tier * 0.1))
-	var pt = gp + Vector3.UP * H * 0.35 + dir * reach * 0.6
-	Sfx.play("whoosh", pt, 0.6, 0.8)
+	SusanooSaldiri.sol(self, owner_f, dir)
 
 
-## Silah özel saldırısı (sağ tık): kılıç dalgası / ok / kalkan / mızrak
+## Sağ tık: silahın kendi tekniği (kılıç yer yarar, mızrak matkap, Fūma döner gelir...)
 func special(owner_f: Node3D, dir: Vector3) -> void:
-	var wp = String(cfg.get("weapon", "kilic"))
-	if tier < 3 or wp == "yok":
-		swipe(owner_f, dir)
-		return
-	swing_t = 0.0
-	var base = owner_f.global_position + Vector3.UP * TIER_HEIGHT[tier] * 0.35
-	var H: float = TIER_HEIGHT[tier]
-	match wp:
-		"kilic":
-			body.play("slash_c", 0.05, 1.2, true)
-			Combat.hit_zone(owner_f, owner_f.global_position, dir, 24.0 + TIER_HEIGHT[tier] * 1.2, 22.0, TIER_HEIGHT[tier] * 1.1, {"dmg": 30.0 * tier, "knock": 18.0, "kind": "heavy", "dir": dir})
-			FX.ring(base + dir * 6.0, color(), 6.0 + tier, 0.4, false, dir)
-		"yay":   # Susanoo oku: yaydan dev chakra oku fırlar, yolu boyunca vurur, ucunda patlar
-			body.play("throw", 0.05, 1.0, true)
-			var reach = 40.0 + TIER_HEIGHT[tier] * 2.0
-			_fly_bolt(owner_f, base, dir, reach, TIER_HEIGHT[tier] * 0.5, 0.35, {"dmg": 45.0 * tier, "knock": 10.0, "kind": "heavy", "dir": dir}, 1.4 + tier * 0.3)
-			FX.speed_lines(base, dir)
-		"kalkan":
-			body.play("block", 0.05, 1.0, true)
-			Buffs.add("susanoo_shield", 3.0, {"armor": 0.05})
-			FX.ring(base, color(), 5.0, 0.6, false, dir)
-		"mizrak":   # mızrak saplaması: önde uzanan dev chakra mızrak ucu
-			body.play("jab", 0.05, 1.0, true)
-			_fly_bolt(owner_f, base, dir, 6.0 + TIER_HEIGHT[tier] * 0.6, TIER_HEIGHT[tier] * 0.35, 0.12, {}, 0.0)
-			Combat.hit_zone(owner_f, owner_f.global_position, dir, 6.0 + TIER_HEIGHT[tier] * 0.8, 14.0, TIER_HEIGHT[tier] * 1.1, {"dmg": 40.0 * tier, "knock": 22.0, "launch": 6.0, "kind": "heavy", "dir": dir})
-		"cift_kilic":   # Sōtō: iki kılıçla çapraz çift kesik (Madara)
-			body.play("slash_a", 0.05, 1.4, true)
-			for k in 2:
-				var d2 = dir.rotated(Vector3.UP, deg_to_rad(-14.0 + k * 28.0))
-				get_tree().create_timer(0.16 * k).timeout.connect(func():
-					if is_instance_valid(owner_f):
-						Combat.hit_zone(owner_f, owner_f.global_position, d2, 20.0 + H * 1.1, 26.0, H * 1.1, {"dmg": 18.0 * tier, "knock": 12.0, "kind": "heavy", "dir": d2})
-						FX.ring(base + d2 * 6.0, color(), 5.0 + tier, 0.35, false, d2))
-		"kubikiri":   # dev satır: kısa menzilli ağır yarma, havaya kaldırır
-			body.play("slash_c", 0.05, 1.0, true)
-			Combat.hit_zone(owner_f, owner_f.global_position, dir, 10.0 + H * 0.9, 34.0, H * 1.1, {"dmg": 42.0 * tier, "knock": 20.0, "launch": 9.0, "kind": "heavy", "hitstop": 0.1, "dir": dir})
-			FX.ring(base + dir * 4.0, color(), 7.0 + tier, 0.45, false, dir)
-		"kusanagi":   # uzayan kılıç: çok uzun, dar saplama
-			body.play("jab", 0.05, 1.1, true)
-			_fly_bolt(owner_f, base, dir, 46.0 + H * 2.0, H * 0.4, 0.14, {}, 0.0)
-			Combat.hit_zone(owner_f, owner_f.global_position, dir, 46.0 + H * 2.0, 7.0, H * 1.1, {"dmg": 30.0 * tier, "knock": 8.0, "kind": "heavy", "dir": dir})
-		"tirpan":   # Ōgama: çevreyi biçen geniş yay, hedefi içeri çeker
-			body.play("slash_b", 0.05, 1.1, true)
-			Combat.hit_zone(owner_f, owner_f.global_position, dir, 14.0 + H * 1.0, 110.0, H * 1.1, {"dmg": 24.0 * tier, "knock": -10.0, "kind": "heavy", "dir": dir})
-			FX.ring(owner_f.global_position + Vector3.UP * 0.5, color(), 14.0 + H * 0.8, 0.4)
-		"pence":   # çift pençe: art arda üç kısa tırmalama
-			body.play("slash_a", 0.05, 1.7, true)
-			for k in 3:
-				get_tree().create_timer(0.12 * k).timeout.connect(func():
-					if is_instance_valid(owner_f):
-						Combat.hit_zone(owner_f, owner_f.global_position, dir, 7.0 + H * 0.8, 55.0, H * 1.1, {"dmg": 13.0 * tier, "knock": 5.0, "kind": "heavy", "dir": dir}))
-			FX.speed_lines(base, dir)
-		"cekic", "kanabo":   # yere inen darbe: önde dairesel şok, sarsıntı
-			body.play("slash_c", 0.05, 0.9, true)
-			var heavy = 1.0 if wp == "cekic" else 0.8
-			var hp0 = owner_f.global_position + dir * (5.0 + H * 0.5)
-			get_tree().create_timer(0.3).timeout.connect(func():
-				if is_instance_valid(owner_f):
-					Combat.hit_zone(owner_f, hp0 - dir * 0.5, dir, (6.0 + H * 0.6) * heavy, 180.0, H * 1.1, {"dmg": 44.0 * tier * heavy, "knock": 14.0, "launch": 10.0 * heavy, "kind": "heavy", "hitstop": 0.12, "dir": dir})
-					var gq = Vector3(hp0.x, Game.jutsu_floor_at(hp0).y + 0.4, hp0.z)
-					FX.ring(gq, color(), (6.0 + H * 0.6) * heavy, 0.5)
-					FX.impact(gq, color(), 1.5 + tier * 0.4)
-					if Game.world:
-						Game.world.env.add_shake(0.35 + tier * 0.12))
-		"asa":   # Shakujō: önü süpüren uzun savuruş
-			body.play("slash_b", 0.05, 1.2, true)
-			Combat.hit_zone(owner_f, owner_f.global_position, dir, 12.0 + H * 1.1, 70.0, H * 1.1, {"dmg": 26.0 * tier, "knock": 24.0, "kind": "heavy", "dir": dir})
-			FX.ring(base + dir * 5.0, color(), 8.0 + tier, 0.4, false, dir)
-		"fuma":   # dev shuriken fırlatma: yolu boyunca biçer
-			body.play("throw", 0.05, 1.0, true)
-			_fly_bolt(owner_f, base, dir, 34.0 + H * 1.8, H * 0.45, 0.5, {}, 0.0)
-			Combat.hit_zone(owner_f, owner_f.global_position, dir, 34.0 + H * 1.8, 14.0, H * 1.1, {"dmg": 36.0 * tier, "knock": 12.0, "kind": "heavy", "dir": dir})
-		"gunbai":   # Uchiha Gaeshi: gunbai ile karşıla, önündekileri rüzgârla savur
-			body.play("block", 0.05, 1.0, true)
-			Buffs.add("susanoo_shield", 2.2, {"armor": 0.1})
-			Combat.hit_zone(owner_f, owner_f.global_position, dir, 16.0 + H * 1.0, 50.0, H * 1.1, {"dmg": 14.0 * tier, "knock": 34.0, "launch": 5.0, "kind": "heavy", "dir": dir})
-			FX.ring(base + dir * 3.0, color(), 7.0 + tier, 0.5, false, dir)
-			FX.speed_lines(base, dir)
-	Sfx.play("boom", base, 0.8, 0.6)
+	SusanooSaldiri.sag(self, owner_f, dir)
 
 
 ## Mükemmel Susanoo / Zırhlı Savaşçı teknikleri (slottan): 0 Yasaka Magatama yağmuru, 1 Dev Kılıç Yarması, 2 Göğü Yaran Ok Yağmuru
@@ -1627,6 +1631,9 @@ static func of(c: Node3D, jid := "") -> Susanoo:
 			ey._start_susanoo()
 		if ey.susanoo and is_instance_valid(ey.susanoo_node):
 			sn = ey.susanoo_node
+		if sn and sn.tier < need and sn.tier < cur_tier(Game.profile):
+			Hud.msg(LazyFx.g("Lang").t("Burası bu teknik için çok dar: Susanoo tam boyuna çıkamıyor."), Color(1, 0.6, 0.5))
+			return null
 		if sn and sn.tier < need:
 			Hud.msg("Susanoo kademe tercihin düşük (%d): bu teknik %d. kademe ister." % [sn.tier, need], Color(1, 0.6, 0.5))
 			return null
@@ -1758,14 +1765,16 @@ func hide_weapons(dur: float) -> void:
 
 ## Efekt düğümü teknik boyunca Susanoo'nun bir noktasına bağlı kalır: at_fn() konum, look_fn() yön (Vector3, boşsa yön değişmez)
 func follow_fx(n: Node3D, dur: float, at_fn: Callable, look_fn := Callable(), up := Vector3.UP) -> void:
+	var n_kutu := [n]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var upd = func(_x: float):
-		if not (is_instance_valid(n) and is_instance_valid(self) and n.is_inside_tree()):
+		var n_can = VFX.canli(n_kutu)
+		if not (is_instance_valid(n_can) and is_instance_valid(self) and n_can.is_inside_tree()):
 			return
-		n.global_position = at_fn.call()
+		n_can.global_position = at_fn.call()
 		if look_fn.is_valid():
 			var d: Vector3 = look_fn.call()
 			if d.length() > 0.001 and absf(d.normalized().dot(up.normalized())) < 0.995:
-				n.global_basis = Basis.looking_at(d, up).scaled(n.global_basis.get_scale())
+				n_can.global_basis = Basis.looking_at(d, up).scaled(n_can.global_basis.get_scale())
 	upd.call(0.0)
 	n.create_tween().tween_method(upd, 0.0, 1.0, dur)
 

@@ -3,6 +3,8 @@ extends Node3D
 ## Genel mermi: kunai, shuriken, ateş topu, su ejderhası... Kapsül hitbox'lara ve dünyaya çarpar.
 
 var shooter: Node3D
+var yog := VFX.yog     # yoğrulan chakra: vuruş yarıçapı _ready'de √yog büyür (görünüşü kendi ölçen teknik 1.0 yapar)
+var yog_g := VFX.yog_g   # v2 görsel ölçeği (çarpma parçaları da aynı büyür)
 var epic := VFX.epic   # yaratıldığı yayının destan ölçeği (çarpma/iz efektleri bununla büyür)
 var vel = Vector3.ZERO
 var gravity = 0.0
@@ -16,6 +18,29 @@ var on_hit: Callable = Callable()   # func(pos: Vector3, target: Node3D)
 var on_tick: Callable = Callable()  # func(proj, dt)
 var spin = Vector3.ZERO
 var stick = false
+static var yerde: Array = []   # oyuncunun attığı, saplanıp kalan kunai / shuriken / senbon
+
+
+## Oyuncu saplanan bıçağının yanından geçince geri alır (çantası doluysa yerde kalır)
+static func topla(p: Node3D) -> void:
+	if yerde.is_empty():
+		return
+	for k in range(yerde.size() - 1, -1, -1):
+		var b = yerde[k]
+		if not is_instance_valid(b) or b.is_queued_for_deletion():
+			yerde.remove_at(k)
+			continue
+		if Game.now() - float(b.get_meta("dustu", 0.0)) < 1.0 or b.global_position.distance_to(p.global_position + Vector3.UP * 0.8) > 2.2:
+			continue
+		var id := String(b.info.get("tool", ""))
+		var inv: Dictionary = Game.profile["inventory"]
+		if int(inv.get(id, 0)) >= LazyFx.g("Stats").carry_cap(Game.profile, id):
+			continue
+		inv[id] = int(inv.get(id, 0)) + 1
+		yerde.remove_at(k)
+		b.queue_free()
+		Sfx.play("clink", p.global_position, 1.4, 0.5)
+		Hud.float_text("+1 %s" % Data.items.get(id, {"name": id})["name"], Color(0.6, 1, 0.6))
 var hit_list: Array = []
 var dead = false
 var blockable = true
@@ -23,6 +48,8 @@ var _far_done := false
 
 
 func _ready() -> void:
+	if yog > 1.01:
+		radius *= sqrt(yog)
 	add_to_group("projectiles")
 
 
@@ -58,6 +85,11 @@ func _physics_process(dt: float) -> void:
 		for an in get_tree().get_nodes_in_group("ambient_team"):
 			if is_instance_valid(an) and not an.dead and Combat.capsule_hit(to, an, radius + 0.3):
 				Combat.provoke(an)
+	if Combat.kalabalik != null:   # yoldaki köylü (iskeletsiz kalabalık)
+		var kp = Combat.kalabalik.mermi(from, to, radius, info, shooter)
+		if kp != null and not pierce:
+			_finish(kp, null)
+			return
 	# aday savaşçılar karede bir kez (alt adım başına grup + düşmanlık taraması 60 iğnelik yağmurda kareyi düşürüyordu);
 	# bu adımda erişilemeyecek kadar uzaktakiler (kapsül boyu + yarıçap + adım) baştan elenir — isabet sonucu aynı
 	var reach = step.length() + radius
@@ -94,9 +126,15 @@ func _physics_process(dt: float) -> void:
 					return
 				elif on_hit.is_valid():
 					var ep = VFX.epic
+					var ey = VFX.yog
+					var eyg = VFX.yog_g
 					VFX.epic = epic
+					VFX.yog = yog   # büyük yoğrulmuş jutsunun çarpması / patlaması da büyük (KA.kur ölçeği)
+					VFX.yog_g = yog_g
 					on_hit.call(pt, f)
 					VFX.epic = ep
+					VFX.yog = ey
+					VFX.yog_g = eyg
 	# dünya
 	var space = get_world_3d().direct_space_state
 	var q = PhysicsRayQueryParameters3D.create(from, to, 1)
@@ -116,9 +154,12 @@ func _physics_process(dt: float) -> void:
 		look_at(global_position + vel, Vector3.UP if absf(vel.normalized().y) < 0.98 else Vector3.RIGHT)
 	if on_tick.is_valid():
 		var ep = VFX.epic
+		var eyg = VFX.yog_g
 		VFX.epic = epic
+		VFX.yog_g = yog_g
 		on_tick.call(self, dt)
 		VFX.epic = ep
+		VFX.yog_g = eyg
 
 
 func _finish(pos: Vector3, target: Node3D, normal := Vector3.ZERO) -> void:
@@ -126,20 +167,33 @@ func _finish(pos: Vector3, target: Node3D, normal := Vector3.ZERO) -> void:
 		return
 	dead = true
 	var el: String = info.get("element", "")
-	if target == null and el in ["katon", "yoton"] and pos.y - Game.terrain_height(pos.x, pos.z) < 2.0:
+	if target == null and el in ["katon", "yoton"] and not info.get("kendi_iz", false) and pos.y - Game.terrain_height(pos.x, pos.z) < 2.0:   # kendi_iz: teknik kendi yanığını bırakır
 		LazyFx.g("Elements").scorch(pos, clampf(radius * 1.8, 1.2, 5.0))
 	if target == null:
 		WorldDamage.impact(pos, maxf(radius * 1.6, 1.0), info, normal)
 	if on_hit.is_valid():
 		var ep = VFX.epic
+		var ey = VFX.yog
+		var eyg = VFX.yog_g
 		VFX.epic = epic
+		VFX.yog = yog   # büyük yoğrulmuş jutsunun çarpması / patlaması da büyük (KA.kur ölçeği)
+		VFX.yog_g = yog_g
 		on_hit.call(pos, target)
 		VFX.epic = ep
-	if stick and target == null and normal != Vector3.ZERO:
+		VFX.yog = ey
+		VFX.yog_g = eyg
+	var toplanir: bool = stick and shooter == Game.player and String(info.get("tool", "")) in LazyFx.g("Stats").SERI_ALET
+	if stick and ((target == null and normal != Vector3.ZERO) or (toplanir and target != null)):
 		global_position = pos - vel.normalized() * 0.15
-		Sfx.play("clink", pos)
+		if target != null:   # bedene değen bıçak ayağının dibine düşer
+			global_position = Vector3(pos.x + randf_range(-0.6, 0.6), Game.jutsu_floor_at(pos + Vector3.UP * 0.5).y + 0.05, pos.z + randf_range(-0.6, 0.6))
+		else:
+			Sfx.play("clink", pos)
+		if toplanir:
+			set_meta("dustu", Game.now())
+			yerde.append(self)
 		var tw = create_tween()
-		tw.tween_interval(6.0)
+		tw.tween_interval(90.0 if toplanir else 6.0)
 		tw.tween_callback(queue_free)
 		return
 	# parçacıklar sönerek kaybolsun

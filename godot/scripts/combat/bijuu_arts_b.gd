@@ -162,11 +162,15 @@ static func _suna_shuriken(user: Node3D, c: Dictionary) -> void:
 				_fx("BijuShukakuFX").sand_fall(pos, 0.6 * s, 8))
 			if bl:
 				BA._blx("suna_shuriken", pr.global_position, d0, s, 0.9, pr, true)   # kendi dönüşüyle uçan kum yıldızı
+			var tgt_k := [tgt]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+			var vis_kutu := [vis]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 			pr.on_tick = func(p: Projectile, dt: float) -> void:
-				if is_instance_valid(vis):
-					vis.rotate_y(dt * 18.0)
-				if is_instance_valid(tgt) and not tgt.is_dead():   # hedefe kıvrılır
-					var want: Vector3 = (tgt.global_position + Vector3.UP - p.global_position).normalized() * p.vel.length()
+				var vis_can = VFX.canli(vis_kutu)
+				var tgt_g = VFX.canli(tgt_k)
+				if is_instance_valid(vis_can):
+					vis_can.rotate_y(dt * 18.0)
+				if is_instance_valid(tgt_g) and not tgt_g.is_dead():   # hedefe kıvrılır
+					var want: Vector3 = (tgt_g.global_position + Vector3.UP - p.global_position).normalized() * p.vel.length()
 					p.vel = p.vel.lerp(want, clampf(dt * 2.4, 0.0, 1.0)))
 
 
@@ -340,7 +344,7 @@ static func _nezumi_kedama(user: Node3D, c: Dictionary) -> void:
 			var to: Vector3 = BA._flat(goal - m.global_position)
 			var zig: Vector3 = to.cross(Vector3.UP) * sin(st["t"] * 14.0 + st["z"]) * 0.7
 			var np: Vector3 = m.global_position + (to + zig).normalized() * 0.03 * 26.0 * s
-			np.y = Game.ground_height(np.x, np.z) + 0.4 * s
+			np.y = Game.ayak_yeri(np) + 0.4 * s
 			m.look_at(np + to, Vector3.UP)
 			m.global_position = np
 			if st["t"] > 0.2 and int(st["t"] * 33.0) % 4 == 0:
@@ -520,7 +524,7 @@ static func _ko_bunshin(user: Node3D, c: Dictionary) -> void:
 			var goal: Vector3 = tgt.global_position if is_instance_valid(tgt) and not tgt.is_dead() else c["aim"]
 			var to: Vector3 = BA._flat(goal - m.global_position)
 			var np: Vector3 = m.global_position + to * 0.04 * 14.0 * s
-			np.y = Game.ground_height(np.x, np.z) + absf(sin(st["t"] * 16.0)) * 0.3 * s
+			np.y = Game.ayak_yeri(np) + absf(sin(st["t"] * 16.0)) * 0.3 * s
 			m.look_at(np + to, Vector3.UP)
 			m.global_position = np
 			if m.global_position.distance_to(goal) < 1.5 * s or st["t"] > 4.0:
@@ -1117,7 +1121,7 @@ static func _sumi_bunshin(user: Node3D, c: Dictionary) -> void:
 			var goal: Vector3 = tgt.global_position if is_instance_valid(tgt) and not tgt.is_dead() else c["aim"]
 			var to: Vector3 = BA._flat(goal - m.global_position)
 			m.global_position += to * 0.04 * 16.0 * s
-			m.global_position.y = Game.ground_height(m.global_position.x, m.global_position.z) + s * (1.0 + absf(sin(st["t"] * 12.0)) * 0.15)
+			m.global_position.y = Game.ayak_yeri(m.global_position) + s * (1.0 + absf(sin(st["t"] * 12.0)) * 0.15)
 			if m.global_position.distance_to(goal + Vector3.UP * s) < 1.8 * s or st["t"] > 3.5:
 				if not bl:
 					_fx("BijuGyukiFX").ink_splash(m.global_position, s * 0.7, to)
@@ -1303,6 +1307,8 @@ static func _biju_rasenshuriken(user: Node3D, c: Dictionary) -> void:
 	if bk:
 		# dev Rasenshuriken: dönen kanatlar + spiral çekirdek (Blender; model R 22 m)
 		BA._xx("kurama", "biju_rasenshuriken", root.global_position if root.is_inside_tree() else from, dir, s, 4.5 * s / (22.0 * BA._xk("kurama", s)), root, true)   # anime: Kurama'nın gövdesine yakın dev disk (eskiden 2.6, toplu iğne gibiydi)
+	var ring_kutu := [ring]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pr.on_tick = func(_p: Projectile, dt: float) -> void:
-		if ring != null and is_instance_valid(ring):
-			ring.rotate_y(dt * 22.0)
+		var ring_can = VFX.canli(ring_kutu)
+		if ring_can != null and is_instance_valid(ring_can):
+			ring_can.rotate_y(dt * 22.0)

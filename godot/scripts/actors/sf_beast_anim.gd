@@ -176,7 +176,7 @@ func _dust(local: Vector3, k: float) -> void:
 	if not is_instance_valid(holder) or Game.player == null:
 		return
 	var w = holder.global_transform * local
-	w.y = Game.ground_height(w.x, w.z)
+	w.y = Game.ayak_yeri(w)
 	if w.distance_to(Game.player.global_position) > 400.0:
 		return
 	VFX.puffs(w + Vector3.UP * H * 0.02, {"amount": int(10 * k), "life": 1.2, "size": H * 0.05 * k, "radius": H * 0.04, "vmin": 2, "vmax": 6 * k, "dir": Vector3.UP, "spread": 80.0,

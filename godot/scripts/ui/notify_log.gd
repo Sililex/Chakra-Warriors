@@ -6,8 +6,8 @@ extends Control
 ## Önemli bildirimler (afişler) altın renkte, kalın.
 
 const MAX := 400                 # tutulan kayıt
-const COMPACT_LINES := 7
-const DIM_AFTER := 25.0          # küçük kutuda bu kadar saniyeden eski satırlar söner
+const COMPACT_LINES := 4
+const DIM_AFTER := 9.0          # küçük kutuda bu kadar saniyeden eski satırlar söner
 const CATS := ["all", "important", "combat", "item", "relation", "mission", "news", "system", "hidden"]
 const CAT_NAME := {"all": "Tümü", "important": "Önemli", "combat": "Çatışma", "item": "Eşya", "relation": "İlişki", "mission": "Görev",
 	"news": "Haber", "system": "Sistem", "hidden": "Gizli"}
@@ -127,8 +127,8 @@ func _ready() -> void:
 	body.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # yazılar eklenirken çevrildi (yarım çeviri olmasın)
 	body.add_theme_font_override("normal_font", LazyFx.g("UI").font(false))
 	body.add_theme_font_override("bold_font", LazyFx.g("UI").font(true))
-	body.add_theme_constant_override("outline_size", 4)
-	body.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	body.add_theme_constant_override("outline_size", 3)
+	body.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(body)
 	_set_expanded(false)
@@ -141,7 +141,7 @@ func _layout() -> void:
 	# küçük: sol alt, kısayol çubuğunun solunda; büyük: sol alttan yukarı geniş pano
 	box.anchor_left = 0.0; box.anchor_right = 0.0; box.anchor_top = 1.0; box.anchor_bottom = 1.0
 	var w := 640.0 if expanded else 300.0
-	var h := 430.0 if expanded else 158.0
+	var h := 430.0 if expanded else 92.0
 	var bottom := -12.0
 	if not expanded:
 		# kısayol çubuğunun (kunai / araç yuvaları) soluna sığdır (2026-12-08 kullanıcı: kunai yuvasının üstüne biniyordu);
@@ -158,8 +158,8 @@ func _layout() -> void:
 	box.offset_bottom = bottom
 	box.offset_top = bottom - h
 	_lay_w = size.x
-	body.add_theme_font_size_override("normal_font_size", 16 if expanded else 13)
-	body.add_theme_font_size_override("bold_font_size", 16 if expanded else 13)
+	body.add_theme_font_size_override("normal_font_size", 16 if expanded else 12)
+	body.add_theme_font_size_override("bold_font_size", 16 if expanded else 12)
 
 
 func _set_expanded(on: bool) -> void:
@@ -170,7 +170,7 @@ func _set_expanded(on: bool) -> void:
 	head.visible = on
 	body.scroll_active = on
 	body.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
-	(box.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(0.02, 0.025, 0.04, 0.82 if on else 0.42)
+	(box.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(0.02, 0.025, 0.04, 0.82 if on else 0.0)
 	_layout()
 	if on:
 		Game.ui_open = true

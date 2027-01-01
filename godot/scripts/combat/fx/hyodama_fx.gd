@@ -18,6 +18,8 @@ varying float h;
 void vertex() {
 	h = VERTEX.y;
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
 	vec3 deep = vec3(0.16, 0.45, 0.72);
@@ -26,7 +28,7 @@ void fragment() {
 	ROUGHNESS = 0.12;
 	SPECULAR = 0.9;
 	METALLIC = 0.0;
-	EMISSION = vec3(0.55, 0.8, 1.0) * fres * 0.9 + vec3(0.9, 0.97, 1.0) * smoothstep(0.9, 1.0, h) * 0.35;
+	EMISSION = vec3(0.55, 0.8, 1.0) * fres * 0.9 + vec3(0.9, 0.97, 1.0) * hd_sm(0.9, 1.0, h) * 0.35;
 }
 """
 
@@ -34,17 +36,26 @@ const FROST_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 uniform float grow = 0.0;
 uniform float fade = 1.0;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float ke_k = 1.0;
 	vec2 q = UV * 2.0 - 1.0;
 	float r = length(q);
 	float a = atan(q.y, q.x);
 	float edge = grow * (0.82 + 0.18 * sin(a * 9.0 + hash(floor(q * 6.0)) * 3.0));
-	if (r > edge) discard;
-	float veins = smoothstep(0.96, 1.0, abs(sin(a * 11.0 + r * 13.0 + hash(floor(q * 9.0)) * 1.5)));   // ince kırağı damarları
+	ke_k *= ke_ad(r, edge); if (ke_k <= 0.004) { discard; }
+	float veins = hd_sm(0.96, 1.0, abs(sin(a * 11.0 + r * 13.0 + hash(floor(q * 9.0)) * 1.5)));   // ince kırağı damarları
 	float rim = smoothstep(edge - 0.18, edge, r);
 	ALBEDO = mix(vec3(0.78, 0.9, 1.0), vec3(1.0), veins * 0.6 + rim * 0.4);
 	ALPHA = (0.16 + veins * 0.28 + rim * 0.22) * fade * smoothstep(1.0, 0.55, r / max(edge, 0.001) * 0.6 + 0.4);
+	ALPHA *= ke_k;
 }
 """
 
@@ -155,13 +166,14 @@ static func erupt(who: Node3D, at: Vector3) -> void:
 	frost.mesh = qm
 	var fm := ShaderMaterial.new()
 	var fsh := Shader.new()
-	fsh.code = FROST_SH
+	fsh.code = Game.sh(FROST_SH)
 	fm.shader = fsh
 	frost.material_override = fm
 	frost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var BREAK := LIFE - 0.45
-	var s = {"t": 0.0, "hit": false, "broke": false}
+	var s = {"t": 0.0, "hit": false, "broke": false, "who": weakref(who)}   # atan silinebilir: zayıf bağ
 	var fn = func(dt: float) -> bool:
+		var atan = (s["who"] as WeakRef).get_ref()
 		s["t"] += dt
 		var t: float = s["t"]
 		if t >= LIFE + 0.6:
@@ -190,9 +202,9 @@ static func erupt(who: Node3D, at: Vector3) -> void:
 				var sc: float = float(sh[3]) * (1.0 - smoothstep(0.5, 1.05, k))
 				var rot := Basis.from_euler((sh[2] as Vector3) * k)
 				sm.set_instance_transform(i, Transform3D(rot.scaled(Vector3.ONE * sc), pos))
-		if t >= 0.06 and not bool(s["hit"]) and is_instance_valid(who):
+		if t >= 0.06 and not bool(s["hit"]) and is_instance_valid(atan):
 			s["hit"] = true
-			var hits = Combat.hit_sphere(who, g + Vector3.UP, R, {"dmg": DMG * Kit.tool_mult(who), "knock": 1.0, "launch": 7.0, "kind": "heavy", "element": "hyoton", "hitstop": 0.06, "tool": "hyodama"})
+			var hits = Combat.hit_sphere(atan, g + Vector3.UP, R, {"dmg": DMG * Kit.tool_mult(atan), "knock": 1.0, "launch": 7.0, "kind": "heavy", "element": "hyoton", "hitstop": 0.06, "tool": "hyodama"})
 			for h in hits:
 				if h.has_method("apply_status"):
 					h.apply_status("frozen", FREEZE)

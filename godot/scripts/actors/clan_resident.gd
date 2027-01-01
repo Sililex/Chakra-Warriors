@@ -45,6 +45,9 @@ func talk() -> void:
 	elif friend and grown:
 		opts.append({"label": "Klan dostu olarak antrenman iste", "cb": _lesson})
 	opts.append_array(LazyFx.g("ClanPolitics").head_options(self))   # Kage isen klan başıyla: ödenek, konsey daveti, klanın hali
+	if grown:
+		opts.append_array(LazyFx.g("Tarih").secenek(vid, clan, display))   # klanın / köyün meselesi
+	opts.append_array(LazyFx.g("ClanLead").folk_opts(self))   # kendi klanın: iş, başa geçme, klan işleri
 	opts.append_array(LazyFx.g("Friends").options_for(self))   # tanış / sohbet / hediye / takıma al
 	opts.append_array(LazyFx.g("Crime").attack_option(self))   # gerçek saldırı (suç)
 	var hello = LazyFx.g("Talk").clan_hello(clan, given, eye_kind)
@@ -57,11 +60,11 @@ func talk() -> void:
 	Hud.dialog(display, hello, opts)
 
 
-func _duel() -> void:
+func _duel(lv0 := -1, sonra := Callable()) -> void:
 	if Game.player == null:
 		return
 	duel_cd = 60.0
-	var lv := 8 + absi(hash(String(given))) % 50   # sakinin kendi gücü (oyuncuya göre değil)
+	var lv := lv0 if lv0 > 0 else 8 + absi(hash(String(given))) % 50   # sakinin kendi gücü (oyuncuya göre değil); klan başlığı düellosunda başın gerçek gücü
 	var at := global_position
 	FX.smoke_puff(at + Vector3.UP, 1.0, 14)
 	visible = false
@@ -82,6 +85,8 @@ func _duel() -> void:
 				if has_meta("friend_id"):
 					LazyFx.g("Friends").add_bond(String(get_meta("friend_id")), 6)
 				say("İyi dövüştün! %s klanı seni tanıyacak." % ClanWorld.clan_name(clan), 3.5)
+			if sonra.is_valid():
+				sonra.call(won)
 	Hud.banner("DOSTÇA DÜELLO", "%s — %s klan teknikleri" % [given, ClanWorld.clan_name(clan)], Color(0.9, 0.85, 0.55))
 
 
@@ -102,9 +107,13 @@ func _lesson() -> void:
 	var learned: Array = Game.profile.get("learned", [])
 	for id in ClanWorld.clan_jutsu(clan, plv, 12):
 		var j: Dictionary = Data.jutsu.get(id, {})
-		if id in learned or int(j.get("level", 1)) > plv:
+		if id in learned or not Mastery.sart_var(Game.profile, j):
 			continue
-		if Progress.learn(id):
+		# doğan / gözün yetmeyen teknik derste hiç seçilmez (sıradakine geçilir)
+		var lp := String(j.get("learn", ""))
+		if Progress.element_block(id) != "" or Progress.ms_block(id) != "" or (lp.begins_with("eye:") and not Progress.has_eye(lp.substr(4))):
+			continue
+		if LazyFx.g("JutsuCalisma").ogret(id):
 			Hud.dialog(display, "Klanımızın tekniği: %s. Ellerini böyle tut... evet, işte böyle." % j.get("name", id), [])
 			return
 	Hud.dialog(display, "Bildiğin her şeyi zaten biliyorsun. Sana sadece pratik kalıyor — biraz idman yaptık.", [])

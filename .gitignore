@@ -1,6 +1,7 @@
 .build/
 Test/
 Oyun/
+Paylas/
 __pycache__/
 tools/*.exe
 tools/*.zip
@@ -17,6 +18,7 @@ Ekran görüntüleri/
 SkillTest/
 tools/ext/
 ShinobiYolu_v*.zip
+ChakraWarriors_v*.zip
 launcher/bin/
 
 .elevenlabs_key
@@ -31,5 +33,3 @@ native/src/*.obj
 godot/bin/*.exp
 godot/bin/*.lib
 godot/bin/*.TMP
-ChakraWarriors_v*.zip
-ChakraWarriors_v*.parts

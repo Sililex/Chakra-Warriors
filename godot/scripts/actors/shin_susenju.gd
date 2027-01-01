@@ -40,7 +40,7 @@ func _ready() -> void:
 
 func _mi(b: MB) -> MeshInstance3D:
 	var mi = MeshInstance3D.new()
-	mi.mesh = b.build(Props.toon())
+	mi.mesh = b.build(preload("res://scripts/combat/fx/lib/mokuton_lib.gd").model_mat(3.0, 0.46))
 	body.add_child(mi)
 	return mi
 
@@ -62,7 +62,7 @@ static func arm_mesh() -> ArrayMesh:
 		var fl = [0.13, 0.16, 0.15, 0.115][f]
 		Loft.tube(b, [Vector3(fx, 0.93, 0), Vector3(fx * 1.18, 0.93 + fl * 0.55, -0.006), Vector3(fx * 1.32, 0.93 + fl, -0.02)], [0.021, 0.018, 0.012], WOOD, 6, 2)
 	Loft.tube(b, [Vector3(0.095, 0.82, 0), Vector3(0.15, 0.88, -0.012), Vector3(0.18, 0.95, -0.025)], [0.023, 0.019, 0.012], WOOD, 6, 2)
-	_arm_mesh = b.build(Props.toon())
+	_arm_mesh = b.build(preload("res://scripts/combat/fx/lib/mokuton_lib.gd").model_mat(14.0, 0.46))
 	return _arm_mesh
 
 
@@ -75,7 +75,7 @@ static func shaft_mesh() -> ArrayMesh:
 	for k in 6:
 		var a = k * TAU / 6.0 + 0.3
 		Loft.tube(b, [Vector3(cos(a) * 0.98, 0.0, sin(a) * 0.98), Vector3(cos(a + 0.05) * 0.95, 0.5, sin(a + 0.05) * 0.95), Vector3(cos(a) * 0.93, 1.0, sin(a) * 0.93)], [0.06, 0.06, 0.06], DARK, 4, 2, false, false)
-	_shaft_mesh = b.build(Props.toon())
+	_shaft_mesh = b.build(preload("res://scripts/combat/fx/lib/mokuton_lib.gd").model_mat(1.6, 0.46))
 	return _shaft_mesh
 
 
@@ -92,7 +92,7 @@ static func fist_mesh() -> ArrayMesh:
 		Loft.blob(b, Vector3(fx, 0.4, -0.14), Vector3(0, 0.3, -1).normalized(), 0.46, [Vector2(0.1, 0.1), Vector2(0.14, 0.14), Vector2(0.13, 0.13), Vector2(0.08, 0.08)], WOOD2, 8)
 		Loft.tube(b, [Vector3(fx - 0.06, 0.52, -0.08), Vector3(fx + 0.06, 0.52, -0.08)], [0.012, 0.012], DARK, 4, 1)   # boğum çizgisi
 	Loft.tube(b, [Vector3(0.42, 0.0, -0.05), Vector3(0.38, 0.2, -0.3), Vector3(0.12, 0.3, -0.4)], [0.13, 0.12, 0.09], WOOD2, 8, 2)   # başparmak
-	_fist_mesh = b.build(Props.toon())
+	_fist_mesh = b.build(preload("res://scripts/combat/fx/lib/mokuton_lib.gd").model_mat(4.0, 0.46))
 	return _fist_mesh
 
 

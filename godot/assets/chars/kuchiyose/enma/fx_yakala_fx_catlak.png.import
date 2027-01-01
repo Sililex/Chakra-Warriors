@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxwpkh2ca7xta"
-path="res://.godot/imported/fx_yakala_fx_catlak.png-d2cf09d03a05645f0c7bddcd4b2fb09d.ctex"
+path.bptc="res://.godot/imported/fx_yakala_fx_catlak.png-d2cf09d03a05645f0c7bddcd4b2fb09d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3a1e54d035d5f26ae90441db11d0a8cc"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/enma/fx_yakala_fx_catlak.png"
-dest_files=["res://.godot/imported/fx_yakala_fx_catlak.png-d2cf09d03a05645f0c7bddcd4b2fb09d.ctex"]
+dest_files=["res://.godot/imported/fx_yakala_fx_catlak.png-d2cf09d03a05645f0c7bddcd4b2fb09d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

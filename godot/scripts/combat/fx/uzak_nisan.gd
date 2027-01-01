@@ -106,6 +106,7 @@ static func credit(who: Node3D, tgt: Node3D) -> void:
 
 ## Gerçek mermi. o: g, r, life, stick, pierce, info, hit (func(pos, tgt)), tick (func(proj, dt)), vis (Node3D, -Z uçuş yönü)
 static func fire(who: Node3D, from: Vector3, vel: Vector3, o: Dictionary) -> Projectile:
+	var who_w = weakref(who)
 	var pr = Projectile.new()
 	pr.shooter = who
 	pr.vel = vel
@@ -118,7 +119,8 @@ static func fire(who: Node3D, from: Vector3, vel: Vector3, o: Dictionary) -> Pro
 	pr.info["melee"] = false
 	var cb: Callable = o.get("hit", Callable())
 	pr.on_hit = func(pos: Vector3, tgt: Node3D) -> void:
-		credit(who, tgt)
+		var who_: Node3D = who_w.get_ref()
+		credit(who_, tgt)
 		if cb.is_valid():
 			cb.call(pos, tgt)
 	var tick: Callable = o.get("tick", Callable())
@@ -144,8 +146,12 @@ static func pin(mi: Node3D, tgt: Node3D, pos: Vector3, dir: Vector3, life: float
 	tgt.add_child(mi)
 	var dn = dir.normalized()
 	mi.global_transform = Transform3D(Basis.looking_at(-dn, Vector3.UP if absf(dn.y) < 0.95 else Vector3.RIGHT), pos)
+	var mi_w = weakref(mi)
+	var tgt_w = weakref(tgt)
 	tgt.get_tree().create_timer(life).timeout.connect(func():
-		if is_instance_valid(mi):
-			mi.queue_free()
-		if is_instance_valid(tgt):
-			tgt.set_meta("uzak_sapli", maxi(0, int(tgt.get_meta("uzak_sapli", 1)) - 1)))
+		var mi_ = mi_w.get_ref()
+		var tgt_ = tgt_w.get_ref()
+		if is_instance_valid(mi_):
+			mi_.queue_free()
+		if is_instance_valid(tgt_):
+			tgt_.set_meta("uzak_sapli", maxi(0, int(tgt_.get_meta("uzak_sapli", 1)) - 1)))

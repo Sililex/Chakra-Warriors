@@ -20,19 +20,22 @@ const IDLE_WAGE := 600
 const UPGRADES := {
 	"akademi": ["Akademi", "Her seviye yeni bir genin takımı ve daha güçlü mezunlar.", "book"],
 	"hastane": ["Hastane", "Yaralı takımlar daha hızlı iyileşir, görevlerde ölüm riski azalır.", "heart"],
-	"savunma": ["Savunma", "Sur gözcü kuleleri, istila ve baskınlarda daha az kayıp.", "rock"],
-	"pazar": ["Pazar ve Ticaret", "Günlük gelir artar, tüccarlar köye akın eder.", "coin"],
-	"istihbarat": ["İstihbarat", "Görev başarı şansı ve Bingo Kitabı ipuçları artar.", "eye"],
+	"savunma": ["Savunma", "Gözcü kuleleri: baskında kapıya daha çok muhafız yetişir, istilada kayıp azalır.", "rock"],
+	"pazar": ["Pazar ve Ticaret", "Günlük gelir artar; dükkânlar sana her seviyede yüzde 5 daha ucuza satar.", "coin"],
+	"istihbarat": ["İstihbarat", "Takımların başarı şansı artar; Bingo Kitabı'ndaki yeni kaçakların saklandığı bölge haritada daralır.", "eye"],
 }
 const SQUAD_NAMES := ["Takım Hayabusa", "Takım Kagerō", "Takım Tsubaki", "Takım Raijin", "Takım Kurenai-ha", "Takım Iwatsuki", "Takım Mizuchi", "Takım Shirasagi"]
 const MEMBER_NAMES := ["Arata", "Benika", "Chōji-ro", "Daigo", "Emi", "Fuyuki", "Genma-ro", "Hikari", "Isamu", "Jun", "Kaede", "Ryūsei", "Mai", "Nobu", "Otoha", "Riku", "Sakon", "Tamaki", "Ukyō", "Yae"]
+const CLIENTS_KOY := ["Tüccar Loncası", "Köy Çiftçileri", "Liman Kaptanı", "Kaplıca Kasabası Muhtarı", "Sınır Köyü Muhtarı"]   # D ve C işi: saray / elçi kedi aratmaz
 const CLIENTS := ["Daimyō Sarayı", "Tüccar Loncası", "Ateş Tapınağı Rahipleri", "Köy Çiftçileri", "Liman Kaptanı", "Demir Ülkesi Elçisi", "Kaplıca Kasabası Muhtarı", "Sınır Köyü Muhtarı"]
-const JOBS := {"D": ["Kayıp kedi", "Tarla işi", "Tapınak temizliği"], "C": ["Kervan eskortu", "Haydut temizliği", "Köprü inşaatı koruması"],
+const JOBS := {"D": ["Kayıp kedi", "Tarla işi", "Tapınak temizliği", "Nehir temizliği", "Çocuk bakıcılığı", "Alışveriş taşıma"],
+	"C": ["Kervan eskortu", "Haydut temizliği", "Köprü inşaatı koruması", "Yaban hayvanı avı", "Tüccar koruması"],
 	"B": ["Casus avı", "Sınır devriyesi", "Kaçakçı baskını"], "A": ["Daimyō muhafızlığı", "Kaçak jōnin takibi", "Gizli belge teslimi"], "S": ["Akatsuki istihbaratı", "Savaş önleme müzakeresi", "Kuyruklu canavar takibi"]}
 const KAGE_NAMES := {"konoha": "Hokage Hōjō Akitsugu", "suna": "Kazekage Sabaku-ha Raiden", "kiri": "Mizukage Kirisame Utsuho", "kumo": "Raikage Ikazuchi Gōki", "iwa": "Tsuchikage Iwanaga Dosan"}
 
 var _decor: Node3D
 var _decor_sig := ""
+var _decor_t := 0.0
 var _reign_t := 900.0
 const REIGN_CHECK := 1500.0    # gerçek sn: her ~25 dk'da bir Kage değişimi zarı
 const REIGN_REASONS := ["yaşlandı ve şapkasını bıraktı", "bir savaşta şehit düştü", "konsey tarafından görevden alındı", "bir suikaste kurban gitti", "ağır bir hastalığa yenik düştü"]
@@ -45,6 +48,11 @@ func reign(vid: String) -> Dictionary:
 	if Game.profile.is_empty():
 		return {}
 	return p().get("reigns", {}).get(vid, {})
+
+
+## Oyuncu Kage iken köyün ona seslenen sözcüsü (hayalet "Hokage" penceresi çıkmasın, 2026-12-25); değilken Kage'nin kendisi
+func sozcu() -> String:
+	return Lang.t("Köy Danışmanı") if is_kage() else String(Progress.home_info()["kage"])
 
 
 func kage_name(vid: String) -> String:
@@ -187,7 +195,8 @@ func start_raid(from: String) -> void:
 	var n = randi_range(6, 10)
 	# akıncılar ve savunanlar dünyanın gerçek ninjaları (en güçlüsü komutan); yetmezse adsız akıncı tamamlar
 	var foes: Array = WorldDay.war_party(from, n + 1)
-	var guards: Array = WorldDay.war_party(home, maxi(5, n - 1), false)
+	var sayi := maxi(5, n - 1) + kule_muhafizi()   # gözcü kuleleri: kapıya daha çok muhafız yetişir
+	var guards: Array = WorldDay.war_party(home, sayi, false)
 	if not foes.is_empty():
 		var sum = 0
 		for wp in foes:
@@ -213,7 +222,7 @@ func start_raid(from: String) -> void:
 		e.home = q
 		e.wander_to = Game.player.global_position
 		raid["nodes"].append(e)
-	for i in maxi(5, n - 1):   # köyün muhafızları da gelir: akıncı sayısına yakın (10'a 1 savunma olmasın)
+	for i in sayi:   # köyün muhafızları da gelir: akıncı sayısına yakın (10'a 1 savunma olmasın)
 		var d: Enemy
 		if i < guards.size():
 			d = _real_ninja(guards[i], "player")
@@ -303,7 +312,7 @@ func dismiss_team() -> int:
 	if not assist.is_empty():
 		assist["calm"] = 99.0
 	for f in get_tree().get_nodes_in_group("fighters"):
-		if f is Enemy and is_instance_valid(f) and not f.is_dead() and f.get_meta("teammate", false) == true:
+		if is_instance_valid(f) and f is Enemy and not f.is_dead() and f.get_meta("teammate", false) == true:
 			if f.has_meta("escort") or f.has_meta("pain_path") or f.has_meta("kage_guard") or f.has_meta("on_talk"):
 				continue   # görevin korunan kişisi, kendi tekniğin (Altı Yol), Kage muhafızın, hikâye yol arkadaşı gönderilmez
 			FX.smoke_puff(f.global_position + Vector3.UP, 0.8, 10)
@@ -448,7 +457,9 @@ func _raid_watch(dt: float) -> void:
 		return
 	raid["t"] = float(raid["t"]) + dt
 	_raid_rally()
-	var alive = (raid["nodes"] as Array).filter(func(e): return is_instance_valid(e) and not e.is_dead())
+	# savaşı kalıcı bırakan akıncı (Izanami, teslim) artık akıncı sayılmaz; geçici ele geçirilen sayılır (kendine gelince sürer)
+	var standing = (raid["nodes"] as Array).filter(func(e): return is_instance_valid(e) and not e.is_dead())
+	var alive = standing.filter(func(e): return Combat.true_team(e) == "enemy")
 	for e in alive:
 		if e.target == null and Game.player and e.global_position.distance_to(Game.player.global_position) < 200.0:
 			e.wander_to = Game.player.global_position
@@ -460,6 +471,8 @@ func _raid_watch(dt: float) -> void:
 			var best: Node3D = null
 			var bd = 1e9
 			for e in alive:
+				if not Combat.hostile(d, e):
+					continue   # o an bizden (ele geçirilmiş): başına yığılınmaz
 				var dd = d.global_position.distance_to(e.global_position)
 				if dd < bd:
 					bd = dd
@@ -475,7 +488,7 @@ func _raid_watch(dt: float) -> void:
 	if alive.is_empty() or float(raid["t"]) > 600.0:
 		var won = alive.is_empty()
 		var from = String(raid["from"])
-		for e in alive + raid["allies"]:
+		for e in standing + raid["allies"]:
 			if is_instance_valid(e):
 				FX.smoke_puff(e.global_position + Vector3.UP, 0.8, 10)
 				e.queue_free()
@@ -542,7 +555,7 @@ func force_successor(vid: String, fid: String, reason: String) -> void:
 	f["party"] = false
 	LazyFx.g("Friends").log_event(f, "%s oldu!" % title)
 	p()["reigns"][vid] = {"name": String(f["name"]), "gen": gen, "persona": persona, "friend": fid}
-	Hud.banner("YENİ %s: %s" % [title.to_upper(), String(f["name"]).to_upper()], reason, Color(1, 0.8, 0.45))
+	Hud.news("YENİ %s: %s" % [title.to_upper(), String(f["name"]).to_upper()], reason, Color(1, 0.8, 0.45))
 	if vid != Progress.home():
 		change_relation(vid, 20 if int(f["bond"]) >= 30 else (-25 if int(f["bond"]) <= -30 else 0))
 
@@ -567,7 +580,8 @@ func kage_killed(vid: String, by_player: bool) -> void:
 	LazyFx.g("Journal").add("%s'i öldürdüm." % old if by_player else "%s öldü." % old, "milestone")
 	TailedBeasts._news("HABER", "%s öldü! %s yasta." % [old, vn])
 	if by_player:
-		Orgs.add_infamy(800)
+		# Kage öldüren herkesin gözünde S sınıfıdır (2026-12-31 oyuncu: Hokage'yi öldürünce kaçak rütbesi yalnız C'den B'ye çıkıyordu)
+		Orgs.add_infamy(maxi(800, int(Orgs.ROGUE_RANKS[3][0]) - Orgs.infamy()))
 		change_relation(vid, -60)
 		var hm := Progress.home()
 		if not (hm != "" and hm != vid and LazyFx.g("WorldRelations").at_war(hm, vid)):
@@ -640,7 +654,7 @@ func succeed(vid: String, why := "") -> void:
 				p()["reigns"][vid]["clan"] = c2   # Kage'nin klanı: baskında klanının en güçlü teknikleriyle dövüşür
 				break
 	var vn = String(Game.village(vid).get("name", vid))
-	Hud.banner("YENİ %s: %s" % [title.to_upper(), who.to_upper()], "%s %s. %s'in %d. %s'i yemin etti." % [old, why if why != "" else REIGN_REASONS.pick_random(), vn, gen, title], Color(1, 0.8, 0.45))
+	Hud.news("YENİ %s: %s" % [title.to_upper(), who.to_upper()], "%s %s. %s'in %d. %s'i yemin etti." % [old, why if why != "" else REIGN_REASONS.pick_random(), vn, gen, title], Color(1, 0.8, 0.45))
 	if is_kage():
 		add_log("%s: %s yeni %s oldu." % [vn, who, title])
 	# yeni liderin sana bakışı köyler arası ilişkiyi kaydırır
@@ -668,6 +682,7 @@ func st() -> Dictionary:
 		for v in GREAT:
 			if v != Progress.home():
 				p()["kage"]["rel"][v] = 10
+		_gen_requests()   # makama yemin töreni dışından gelen Kage'nin de masası ilk günden dolu olsun
 	return p()["kage"]
 
 
@@ -733,7 +748,12 @@ func _selection_mission() -> Dictionary:
 	var e1 = Missions._npc("danisman1", "Danışman Tsugumi", "elder")
 	var e2 = Missions._npc("danisman2", "Danışman Gonza", "elder")
 	var dm = Missions._npc("elci", "Daimyō'nun Elçisi Matsudaira", "vip")
-	var rival = Missions._npc("rakip", "Rakip Aday Kurogane Daisuke", "ninja")
+	# rakip aday köyün gerçek kişisi: şapkaya en yakın ninja (yoksa eski uydurma aday); düello dostça, ölmez, pes eder
+	var rk: Dictionary = WorldDay.kage_candidate(vid)
+	var rad := String(rk.get("name", "Kurogane Daisuke"))
+	var rival = Missions._npc("rakip", "Rakip Aday %s" % rad, "ninja")
+	if not rk.is_empty():
+		rival["look"] = (rk.get("look", {}) as Dictionary).duplicate()
 	var cur_kage = Missions._npc("kage", kage_name(vid), "elder")
 	cur_kage["look"]["top"] = Missions._hex(Color(0.95, 0.94, 0.9))
 	var gate = Missions._inside(vid, 0.85, 0.95)
@@ -752,11 +772,11 @@ func _selection_mission() -> Dictionary:
 				"choices": [{"label": "Ülkeyi koruruz ama köy kendi kararlarını verir", "ok": true, "vote": 2, "reply": "Onurlu bir denge. Daimyō'ya olumlu rapor vereceğim."},
 					{"label": "Daimyō ne isterse yaparız", "ok": true, "vote": 1, "reply": "Sadakat güzel... ama köy ninjalarına haksızlık olabilir."},
 					{"label": "Bize karışmasın", "ok": false, "vote": 0, "reply": "Bu sözler sarayda iyi karşılanmaz."}]},
-			{"kind": "talk", "at": Missions._inside(vid, 0.3, 0.5), "npc": rival, "text": "Rakip aday Kurogane ile yüzleş.", "say": "Konsey seni seviyor ama ben bu köyü yıllardır savunuyorum. Bir Kage'nin gücünü görmeden çekilmem.",
+			{"kind": "talk", "at": Missions._inside(vid, 0.3, 0.5), "npc": rival, "text": "Rakip aday %s ile yüzleş." % rad, "say": "Konsey seni seviyor ama ben bu köyü yıllardır savunuyorum. Bir Kage'nin gücünü görmeden çekilmem.",
 				"choices": [{"label": "Seni yardımcım olarak istiyorum; birlikte daha güçlüyüz", "ok": true, "vote": 2, "reply": "...Bunu beklemiyordum. Yine de gücünü göster, sonra elini sıkarım."},
 					{"label": "O halde dövüşelim", "ok": true, "vote": 1, "reply": "Güzel! Arenada görüşürüz."}]},
 			{"kind": "kill", "at_npc": "rakip", "at": Missions._inside(vid, 0.3, 0.5), "enemy": "rogue", "n": 1,
-				"boss": {"name": "Kurogane Daisuke (rakip aday)", "hp": 4200.0, "level": randi_range(45, 58), "power": 2.6}, "text": "Rakip adayı onurlu bir düelloda yen."},
+				"boss": {"name": "%s (rakip aday)" % rad, "hp": 4200.0, "level": 170, "power": 2.6, "person": String(rk.get("id", "")), "dostca": true}, "text": "Rakip adayı onurlu bir düelloda yen."},
 			{"kind": "defend", "at": gate, "enemy": "rogue", "waves": [4, 5, 6], "text": "KRİZ: Köy kapısına saldırı! Adaylığını savunmayla kanıtla."},
 			{"kind": "talk", "at": Missions._inside(vid, 0.0, 0.1), "npc": cur_kage, "text": "%s'in huzuruna çık." % kt, "say": "Konsey toplandı, oylar sayıldı..."}]}
 
@@ -831,8 +851,9 @@ func _real_member(r: int, used: Array) -> Dictionary:
 	var vid := Progress.home()
 	var guards: Array = LazyFx.g("KageGuard").D().get("ids", [])
 	var cands := []
+	var CPk = LazyFx.g("ClanPolitics")
 	for c in CF.clans(vid):
-		if CF.dispersed(vid, c):
+		if CF.dispersed(vid, c) or CPk.kuskun(vid, c):   # küskün klan takımlara ninja vermez
 			continue
 		for pp in CF.members(vid, c):
 			var key := "%s|%s" % [c, pp["id"]]
@@ -842,6 +863,14 @@ func _real_member(r: int, used: Array) -> Dictionary:
 		return {}
 	var x: Array = cands.pick_random()
 	used.append("%s|%s" % [x[0], x[1]["id"]])
+	return uye(x[0], x[1])
+
+
+## Klan kaydındaki kişiden takım üyesi
+func uye(cid: String, pp: Dictionary) -> Dictionary:
+	var CF = LazyFx.g("ClanFolk")
+	var x := [cid, pp]
+	var r := clampi(int(pp["r"]), 1, 3)
 	var rk: String = {1: "Genin", 2: "Chūnin", 3: "Jōnin"}[r]
 	var pw: int = {1: 15, 2: 30, 3: 55}[r] + clampi(int((CF.level_of(x[1]) - 30) / 5), -5, 10) + randi_range(-3, 4) + int(st()["upg"].get("akademi", 0)) * 4   # akademi: daha iyi yetişmiş mezunlar (eskiden yalnız uydurma üyelere işliyordu); eski takım ölçeği (görev zorlukları buna göre)
 	return {"name": CF.pname(x[1], x[0]), "rank": rk, "pow": pw, "cid": x[0], "pid": String(x[1]["id"])}
@@ -888,12 +917,15 @@ func _ensure_squads() -> void:
 	var sq: Array = st()["squads"]
 	# eski kayıt / ölen üyeler: takımı gerçek kişilerle yeniden kur (durumu korunur)
 	var CF = LazyFx.g("ClanFolk")
+	var CPk = LazyFx.g("ClanPolitics")
 	for i in sq.size():
 		var s0: Dictionary = sq[i]
 		var bad := false
 		for mm in s0["members"]:
 			if not mm.has("pid"):
-				bad = true
+				bad = bad or int(s0.get("kur", -1)) != int(st()["day"])   # köyde yeterli ninja yoksa her karede yeniden kurulmasın: günde bir denenir
+			elif CPk.kuskun(Progress.home(), String(mm["cid"])):
+				bad = true   # klanı küstü: ninjasını çekti
 			else:
 				var pp: Dictionary = CF.rec(Progress.home(), String(mm["cid"])).get("m", {}).get(String(mm["pid"]), {})
 				if pp.is_empty() or pp.get("d", false):
@@ -902,6 +934,9 @@ func _ensure_squads() -> void:
 			var nw := _new_squad(i)
 			for kk in ["morale", "missions"]:
 				nw[kk] = s0[kk]
+			if s0.has("report"):
+				nw["report"] = s0["report"]   # verilmemiş rapor kaybolmasın
+			nw["kur"] = int(st()["day"])
 			sq[i] = nw
 	var want = 4 + int(st()["upg"].get("akademi", 0))
 	while sq.size() < want:
@@ -910,17 +945,139 @@ func _ensure_squads() -> void:
 
 func _gen_requests() -> void:
 	var rq: Array = st()["requests"]
-	while rq.size() < 5:
-		var r = ["D", "C", "C", "B", "B", "A", "S"].pick_random()
+	# 2026-12-23 Discord: verilmeyen istek süresiz bekliyordu; kolaylar verildikçe S'ler birikip listeyi tıkıyordu. Müşteri birkaç gün
+	# bekler, sonra işini başka köye götürür. Köyün gündelik işi (D, C) hiç eksik olmaz.
+	var gun := int(st()["day"])
+	for i in range(rq.size() - 1, -1, -1):
+		if not rq[i].has("son"):
+			rq[i]["son"] = gun + randi_range(0, 1)   # eski kayıt
+		if int(rq[i]["son"]) < gun:
+			rq.remove_at(i)
+	while rq.size() < 7:
+		var r: String = ["C", "B", "B", "B", "A", "A", "S"].pick_random()
+		for g in ["C", "D"]:
+			if rq.filter(func(x): return x["rank"] == g).size() < 2:
+				r = g
 		var job: String = JOBS[r].pick_random()
-		rq.append({"id": randi(), "rank": r, "title": job, "client": CLIENTS.pick_random(), "pay": int(RANK_PAY[r] * randf_range(0.8, 1.25) / 100) * 100,
+		rq.append({"id": randi(), "son": gun + randi_range(2, 4), "rank": r, "title": job, "client": (CLIENTS_KOY if r in ["D", "C"] else CLIENTS).pick_random(), "pay": int(RANK_PAY[r] * randf_range(0.8, 1.25) / 100) * 100,
 			"diff": int(RANK_POWER[r] * randf_range(0.85, 1.2)), "days": {"D": 1, "C": 1, "B": 2, "A": 2, "S": 3}[r]})
+	rq.sort_custom(func(a, b): return int(a["diff"]) < int(b["diff"]))
 
 
 func success_chance(squad: Dictionary, req: Dictionary) -> float:
 	var c = 0.5 + (float(squad["power"]) + LazyFx.g("KageInvest").squad_bonus(Progress.home()) - float(req["diff"])) / (float(req["diff"]) * 1.4)
+	c += gonul(squad) * 0.0015   # klanları Kage'ye bağlı takım canını dişine takar
 	c += (float(squad["morale"]) - 50.0) * 0.003 + int(st()["upg"].get("istihbarat", 0)) * 0.06 + LazyFx.g("Stats").skill(p(), "squad") * 0.5
 	return clampf(c, 0.05, 0.97)
+
+
+## Takımdaki ninjaların klanlarının Kage'ye bağlılığı (ortalama, -60..60)
+func gonul(sq: Dictionary) -> float:
+	var CPk = LazyFx.g("ClanPolitics")
+	var s := 0.0
+	var n := 0
+	for mm in sq["members"]:
+		if mm.has("cid") and not LazyFx.g("ClanFolk").is_fam(String(mm["cid"])):
+			s += float(CPk.rec(Progress.home(), String(mm["cid"]))["rel"])
+			n += 1
+	return clampf(s / n, -60.0, 60.0) if n > 0 else 0.0
+
+
+func _hazir_en_guclu() -> Variant:
+	var best = null
+	for sq in st()["squads"]:
+		if sq["status"] == "hazır" and (sq["members"] as Array).size() > 0 and (best == null or int(sq["power"]) > int(best["power"])):
+			best = sq
+	return best
+
+
+func _yola(sq: Dictionary, job: Dictionary, gun: float) -> void:
+	sq["status"] = "görevde"
+	sq["busy"] = gun * DAY_LEN
+	sq["job"] = job
+
+
+## Savaşta takımı cepheye gönder (2026-12-25): sonucu gerçek bir muharebedir (WorldRelations.battle), iki yandan gerçek kişiler ölür
+const CEPHE_ZOR := 150
+
+
+func cephe_isi(foe: String) -> Dictionary:
+	return {"id": randi(), "cephe": foe, "title": LazyFx.g("Lang").t("%s cephesi") % LazyFx.g("WorldRelations").vn(foe), "rank": "A", "client": "Köy", "pay": 0, "diff": CEPHE_ZOR, "days": 2}
+
+
+func cepheye(squad_i: int, foe: String) -> void:
+	var sq: Dictionary = st()["squads"][squad_i]
+	if sq["status"] != "hazır":
+		return
+	_yola(sq, cephe_isi(foe), 2.0)
+	add_log(LazyFx.g("Lang").t("%s cepheye çıktı: %s ile savaş.") % [tad(sq), LazyFx.g("WorldRelations").vn(foe)])
+	Sfx.play("seal", null, 1.2)
+
+
+func _cephe_sonucu(req: Dictionary, ok: bool) -> Array:
+	var L = LazyFx.g("Lang")
+	var WR = LazyFx.g("WorldRelations")
+	var home := Progress.home()
+	var foe := String(req["cephe"])
+	if not WR.at_war(home, foe):
+		return [true, L.t("Cepheye vardığımızda savaş bitmişti; geri döndük.")]
+	var b: Dictionary = WR.battle(home, foe, {home: 0.45} if ok else {foe: 0.25})
+	if b.is_empty():
+		return [ok, ""]
+	var dead := ", ".join(PackedStringArray(b["dead"]))
+	if String(b["win"]) == home:
+		return [true, L.t("Cephede biz üstün geldik. %s'nin kayıpları: %s.") % [WR.vn(foe), dead]]
+	return [false, L.t("Cephede geri çekildik. Kayıplarımız: %s.") % dead]
+
+
+## Köy savunması (baskın / istila) sonucu: takımla, bizzat ya da karar verilmeden; gözcü kuleleri zararı azaltır
+func _savunma_sonucu(req: Dictionary, ok: bool) -> String:
+	var L = LazyFx.g("Lang")
+	var CPk = LazyFx.g("ClanPolitics")
+	var k = st()
+	var home := Progress.home()
+	var ist: bool = String(req["sav"]) == "istila"
+	var sav := int(k["upg"].get("savunma", 0))
+	if ok:
+		for c in CPk.clans_of(home):
+			CPk.change(home, c, 3 if ist else 1, L.t("Köy savunuldu"))
+		Missions._rep(home, 10 if ist else 4)
+		return L.t("Öncü birlik surlardan geri püskürtüldü; köy ayakta.") if ist else L.t("Haydutlar dağıldı, mezra kurtuldu.")
+	var zarar := mini(int(k["funds"]), (20000 - sav * 4000) if ist else (6000 - sav * 1000))
+	k["funds"] = int(k["funds"]) - zarar
+	Missions._rep(home, -12 if ist else -6)
+	if not ist:
+		return L.t("Mezra yağmalandı. Halka hazineden %d Ryō yardım gitti.") % zarar
+	var out: String = L.t("Birlik surları aştı, bir mahalle yandı. Onarım %d Ryō tuttu.") % zarar
+	var cs: Array = CPk.clans_of(home)
+	if not cs.is_empty():
+		var c0: String = cs.pick_random()
+		var n: int = LazyFx.g("ClanFolk").kill(home, c0, maxi(1, 3 - sav), "istilada surları savunurken düştü")
+		if n > 0:
+			CPk.change(home, c0, -5, L.t("İstilada %d ninjası düştü") % n)
+			out += " " + L.t("Surlarda %s klanından %d ninja düştü.") % [CPk.cn(c0), n]
+	return out
+
+
+## Bizzat savunma görevinin kancası (Missions "Kage.savunma_bitti")
+func savunma_bitti(m: Dictionary, ok: bool) -> void:
+	if not is_kage():
+		return
+	var ek := _savunma_sonucu(m, ok)
+	add_log("%s: %s" % [m.get("title", ""), ek])
+	Hud.msg(ek, Color(0.75, 1.0, 0.75) if ok else Color(1.0, 0.6, 0.5), 7.0)
+
+
+## Gözcü kulelerinin kapı savunmasına katkısı: gerçek baskında kademe başına iki muhafız
+func kule_muhafizi() -> int:
+	var kd = p().get("kage", {})
+	return int((kd.get("upg", {}) as Dictionary).get("savunma", 0)) * 2 if kd is Dictionary else 0
+
+
+## İstihbarat yatırımı: aranan kaçağın saklandığı bölge haritada daha dar çizilir
+func iz_alani() -> float:
+	var kd = p().get("kage", {})
+	return 450.0 - 100.0 * (int((kd.get("upg", {}) as Dictionary).get("istihbarat", 0)) if kd is Dictionary else 0)
 
 
 func assign(squad_i: int, req_id: int) -> void:
@@ -935,7 +1092,7 @@ func assign(squad_i: int, req_id: int) -> void:
 	sq["status"] = "görevde"
 	sq["busy"] = float(req["days"]) * DAY_LEN
 	sq["job"] = req
-	add_log("%s → %s (%s-rank, %s)" % [sq["name"], req["title"], req["rank"], req["client"]])
+	add_log("%s → %s (%s-rank, %s)" % [tad(sq), req["title"], req["rank"], req["client"]])
 	Sfx.play("seal", null, 1.2)
 
 
@@ -947,6 +1104,16 @@ func _finish_job(sq: Dictionary) -> void:
 		LazyFx.g("KageOrders").result(sq, req, ok)
 		sq["job"] = {}
 		return
+	var ek := ""   # ücretli iş değil: cephe, köy savunması, ortak devriye — sonucu raporda anlatılır
+	if req.has("cephe"):
+		var cs: Array = _cephe_sonucu(req, ok)
+		ok = cs[0]
+		ek = cs[1]
+	elif req.has("sav"):
+		ek = _savunma_sonucu(req, ok)
+	elif req.has("devriye"):
+		change_relation(String(req["devriye"]), 15 if ok else 4)
+		ek = LazyFx.g("Lang").t("%s sınırı bizimle birlikte temizledi (ilişki %+d).") % [LazyFx.g("WorldRelations").vn(String(req["devriye"])), 15 if ok else 4]
 	if ok:
 		var cut: int = int(round(float(req["pay"]) * VILLAGE_CUT / 100.0)) * 100
 		k["funds"] = int(k["funds"]) + cut
@@ -957,8 +1124,15 @@ func _finish_job(sq: Dictionary) -> void:
 		sq["power"] = _sum_pow(sq)
 		Missions._rep(Progress.home(), {"D": 1, "C": 2, "B": 4, "A": 7, "S": 12}[req["rank"]])
 		sq["status"] = "hazır"
-		add_log(LazyFx.g("Lang").t("✔ %s başarıyla döndü: %s (ücret %d, köyün payı +%d Ryō)") % [sq["name"], req["title"], int(req["pay"]), cut])
-		sq["report"] = {"ok": true, "title": req["title"], "rank": req["rank"], "client": req["client"], "pay": int(req["pay"]), "cut": cut, "lost": "", "heal": 0.0, "day": int(k["day"])}
+		if ek != "":
+			add_log("✔ %s: %s" % [tad(sq), ek])
+		else:
+			add_log(LazyFx.g("Lang").t("✔ %s başarıyla döndü: %s (ücret %d, köyün payı +%d Ryō)") % [tad(sq), req["title"], int(req["pay"]), cut])
+		if String(req["rank"]) in ["A", "S"]:   # büyük iş başaran ninjanın klanı gurur duyar
+			for mm in sq["members"]:
+				if mm.has("cid") and not LazyFx.g("ClanFolk").is_fam(String(mm["cid"])):
+					LazyFx.g("ClanPolitics").change(Progress.home(), String(mm["cid"]), 2, LazyFx.g("Lang").t("%s büyük bir görevi başardı") % String(mm["name"]))
+		sq["report"] = {"ok": true, "title": req["title"], "rank": req["rank"], "client": req["client"], "pay": int(req["pay"]), "cut": cut, "lost": "", "heal": 0.0, "day": int(k["day"]), "ek": ek}
 	else:
 		sq["morale"] = maxi(10, int(sq["morale"]) - 20)
 		var heal_days = maxf(0.5, 2.0 - int(k["upg"].get("hastane", 0)) * 0.5)
@@ -975,10 +1149,12 @@ func _finish_job(sq: Dictionary) -> void:
 				var pp: Dictionary = CFk.rec(Progress.home(), String(who["cid"])).get("m", {}).get(String(who["pid"]), {})
 				if not pp.is_empty():
 					CFk.kill_one(Progress.home(), String(who["cid"]), pp, "%s görevinde şehit düştü" % String(req["title"]))
+					if not CFk.is_fam(String(who["cid"])):
+						LazyFx.g("ClanPolitics").change(Progress.home(), String(who["cid"]), -6, LazyFx.g("Lang").t("%s görevde öldü") % lost_name)
 		sq["power"] = _sum_pow(sq)
 		Missions._rep(Progress.home(), -3)
-		add_log("✘ %s başarısız: %s%s" % [sq["name"], req["title"], lost])
-		sq["report"] = {"ok": false, "title": req["title"], "rank": req["rank"], "client": req["client"], "pay": int(req["pay"]), "cut": 0, "lost": lost_name, "heal": heal_days, "day": int(k["day"])}
+		add_log("✘ %s başarısız: %s%s" % [tad(sq), req["title"], lost])
+		sq["report"] = {"ok": false, "title": req["title"], "rank": req["rank"], "client": req["client"], "pay": int(req["pay"]), "cut": 0, "lost": lost_name, "heal": heal_days, "day": int(k["day"]), "ek": ek}
 	sq["job"] = {}
 	# 2026-12-05 kullanıcı: "göreve gönderdiğimiz kişiler gelip görevle ilgili rapor versin" — lider gelir, raporu bizzat verir
 	LazyFx.g("KageOffice").report_arrived((k["squads"] as Array).find(sq))
@@ -1012,13 +1188,30 @@ func buy_upgrade(id: String) -> bool:
 	return true
 
 
+## Yürürlükteki ticaret antlaşmaları (savaş ya da bozulan ilişki antlaşmayı bitirir) + himayedeki küçük köylerin payı
+const TICARET := 1500
+const HIMAYE := 700
+
+
+func ticaret_geliri() -> int:
+	var WR = LazyFx.g("WorldRelations")
+	var home := Progress.home()
+	var s := 0
+	for v in st().get("trade", {}):
+		if st()["trade"][v] and WR.pact(home, String(v)) in ["ticaret", "ittifak"] and not WR.at_war(home, String(v)):
+			s += TICARET
+	for m in WR.MINOR:
+		if m != home and WR.sway_of(m) == home:
+			s += HIMAYE
+	return s
+
+
 func daily_income() -> int:
 	var k = st()
 	# taban 3.000 (9.000 idi), pazar yükseltmesi 2.500 (5.000), ticaret antlaşması 1.500 (3.500); takım maaşı 1.500 (600)
 	var inc = 3000 + int(k["upg"].get("pazar", 0)) * 2500
-	for v in k.get("trade", {}):
-		if k["trade"][v]:
-			inc += 1500
+	inc += ticaret_geliri()
+	inc += LazyFx.g("ClanPolitics").paylar(Progress.home())   # klanların köy payı: gönlü hoş olan çok verir, küskün olan hiç
 	# görevdeki takım tam maaş, köyde bekleyen IDLE_WAGE (2026-12-01 ölçüm: 4 takım boşta günde −3.000, ilgilenmeyen Kage borca giriyordu;
 	# görevden dönen takımlar zaten hazineye pay getiriyor) — tests/dbg_treasury.gd
 	for sq0 in k["squads"]:
@@ -1030,100 +1223,64 @@ func daily_income() -> int:
 	return inc
 
 
-# ================================================================== diplomasi
-func diplomacy(vid: String, action: String) -> String:
-	var k = st()
-	var vn = String(Game.village(vid).get("name", vid))
-	match action:
-		"hediye":
-			if int(k["funds"]) < 8000:
-				return "Hazine yetersiz."
-			k["funds"] = int(k["funds"]) - 8000
-			change_relation(vid, 12)
-			add_log("%s'e hediye gönderildi (+12 ilişki)." % vn)
-			return "Hediye gönderildi."
-		"ticaret":
-			if relation(vid) < 30:
-				return "%s ile ilişkiler ticaret anlaşması için yeterli değil (30 gerekli)." % vn
-			k["trade"][vid] = true
-			if LazyFx.g("WorldRelations").pact(Progress.home(), vid) == "":
-				LazyFx.g("WorldRelations").set_pact(Progress.home(), vid, "ticaret")
-			add_log("%s ile ticaret anlaşması imzalandı (+3.500 Ryō/gün)." % vn)
-			return "Ticaret anlaşması imzalandı."
-		"ittifak":
-			if vid in LazyFx.g("WorldRelations").MINOR:
-				if relation(vid) < 60:
-					return "%s himayene girmek için 60 ilişki ister." % vn
-				LazyFx.g("WorldRelations").set_pact(Progress.home(), vid, "ittifak")
-				LazyFx.g("WorldRelations").D()["sway"][vid] = Progress.home()
-				add_log("%s köyümüzün himayesine girdi." % vn)
-				return "%s artık himayende." % vn
-			if relation(vid) < 70 or String(k.get("summit", "none")) != "done":
-				return "İttifak için 70 ilişki ve Beş Kage Zirvesi gerekir."
-			k["alliance"][vid] = true
-			LazyFx.g("WorldRelations").set_pact(Progress.home(), vid, "ittifak")
-			add_log("%s ile resmi ittifak kuruldu." % vn)
-			return "İttifak kuruldu!"
-		"baris":
-			if not LazyFx.g("WorldRelations").at_war(Progress.home(), vid):
-				return "%s ile savaşta değilsin." % vn
-			if int(k["funds"]) < 20000:
-				return "Barış teklifi için 20.000 Ryō tazminat gerekir."
-			k["funds"] = int(k["funds"]) - 20000
-			# karşı Kage'nin mizacı: temkinli / sıcak olan kabule yatkın; savaşta kayıpları ağır olan da
-			var lt = LazyFx.g("WorldRelations").leader(vid)
-			var w: Dictionary = LazyFx.g("WorldRelations").D()["war"].get(LazyFx.g("WorldRelations").key(Progress.home(), vid), {})
-			var hurt = float(int((w.get("dead", {}) as Dictionary).get(vid, 0))) / LazyFx.g("WorldRelations").WAR_DEAD
-			if randf() < 0.35 - lt.x * 0.2 + lt.y * 0.2 + hurt * 0.4:
-				LazyFx.g("WorldRelations")._end_war(LazyFx.g("WorldRelations").key(Progress.home(), vid), "%s barış teklifini kabul etti." % kage_name(vid), Progress.home())
-				add_log("%s ile ateşkes imzalandı (−20.000 Ryō tazminat)." % vn)
-				return "Ateşkes imzalandı!"
-			add_log("%s barış teklifini reddetti (−20.000 Ryō)." % vn)
-			return "%s teklifi reddetti. Savaş sürüyor." % kage_name(vid)
-		"savas":
-			if LazyFx.g("WorldRelations").at_war(Progress.home(), vid):
-				return "%s ile zaten savaştasın." % vn
-			if relation(vid) > -40:
-				return "Savaş ilanı için ilişki −40'ın altında olmalı (konsey onaylamaz)."
-			LazyFx.g("WorldRelations").break_treaty(Progress.home(), vid)   # antlaşma varken savaş: söz çiğnenir
-			LazyFx.g("WorldRelations").declare_war(Progress.home(), vid)
-			add_log("Savaş ilan edildi: %s." % vn)
-			return "Savaş ilan edildi!"
-		"tatbikat":
-			change_relation(vid, -15)
-			k["upg"]["savunma"] = int(k["upg"].get("savunma", 0))
-			Missions._rep(Progress.home(), 6)
-			add_log("%s sınırında gövde gösterisi (−15 ilişki, +6 itibar)." % vn)
-			return "Sınır tatbikatı yapıldı."
-	return ""
-
-
 # ================================================================== köy olayları
+## Takımın görünen adı ("Takım Reiko" / "Team Reiko")
+func tad(sq: Dictionary) -> String:
+	return LazyFx.g("Lang").t("Takım %s") % String(sq["name"]).trim_prefix("Takım ")
+
+
+## Olaylar beklemez: her birinin süresi var (gün). Süre dolunca mektup / festival / afet cevapsız sayılır, baskın ve istilada
+## Savunma Komutanı eldeki en güçlü takımı kendi kararıyla gönderir (2026-12-25; "ordu sınırda" yazısı günlerce asılı kalıyordu).
+const OLAY_SURE := {"mektup": 4, "festival": 5, "afet": 2, "baskin": 1, "istila": 1}
+
+
 func _gen_event() -> void:
 	var k = st()
+	var WR = LazyFx.g("WorldRelations")
+	var home := Progress.home()
 	var types = ["mektup", "festival", "afet", "baskin"]
-	var worst = ""
-	for v in k["rel"]:
-		if relation(v) < -20 and LazyFx.g("WorldRelations").treaty(Progress.home(), v) == "" and LazyFx.g("WorldRelations").pact(Progress.home(), v) != "ittifak":
-			worst = v   # antlaşmalı / müttefik köy istila etmez
+	var worst := ""
+	for v in GREAT:   # savaştaki ya da düşman köy; antlaşmalı / müttefik köy istila etmez
+		if v != home and (WR.at_war(home, v) or (relation(v) <= -40 and WR.treaty(home, v) == "" and WR.pact(home, v) != "ittifak")):
+			if worst == "" or relation(v) < relation(worst):
+				worst = v
 	if worst != "":
 		types.append("istila")
+	var dost: Array = GREAT.filter(func(v): return v != home and not WR.at_war(home, v))
+	if dost.is_empty():
+		types.erase("mektup")
 	# açıkta bekleyen aynı türden olay varken ikincisi gelmez (12 günde iki ayrı "Bahar Festivali" bekliyordu); mektup farklı köylerden olabilir
 	var open_t := (k["events"] as Array).map(func(e): return String(e.get("type", "")))
 	types = types.filter(func(x): return x == "mektup" or not x in open_t)
+	if types.is_empty():
+		return
 	var t = types.pick_random()
-	var ev = {"id": randi(), "type": t}
+	var ev = {"id": randi(), "type": t, "son": int(k["day"]) + int(OLAY_SURE[t])}
+	var L = LazyFx.g("Lang")
 	match t:
 		"mektup":
-			var v = (k["rel"] as Dictionary).keys().pick_random()
+			var v: String = dost.pick_random()
 			ev["village"] = v
 			ev["title"] = "%s'den diplomatik mektup" % Game.village(v).get("name", v)
-			ev["text"] = ["Sınırdaki ortak devriyeler için asker talep ediyorlar.", "Çalınan bir parşömenin iadesi için arabuluculuk istiyorlar.", "Ortak bir Chūnin sınavına ev sahipliği teklif ediyorlar."].pick_random()
+			var ks := ["devriye", "sinav"]
+			var oteki: Array = GREAT.filter(func(x): return x != home and x != v and not WR.at_war(x, home))
+			if not oteki.is_empty():
+				ks.append("parsomen")
+			ev["k"] = ks.pick_random()
+			match String(ev["k"]):
+				"devriye":
+					ev["text"] = "Ortak sınırımızda bir kaçakçı çetesi türedi. Bir takımınız bizimkilerle birlikte devriyeye çıkarsa ikimiz de rahat uyuruz."
+				"sinav":
+					ev["text"] = "Bu yılın Chūnin Sınavı'nı köyümüzde yapmak istiyoruz. Geninlerinizi ve masrafın bir bölümünü gönderir misiniz?"
+				"parsomen":
+					var o: String = oteki.pick_random()
+					ev["v2"] = o
+					ev["text"] = L.t("%s arşivimizden bir parşömen çaldı ve inkâr ediyor. Sözü iki tarafta da geçen bir Kage'nin hakemliğini istiyoruz.") % WR.vn(o)
 		"festival":
 			ev["title"] = "Bahar Festivali"
 			ev["text"] = "Halk festival istiyor. Masrafı köy karşılarsa moral ve itibar artar."
 		"afet":
-			ev["title"] = (["Kum fırtınası", "Sel baskını"] if Progress.home() == "suna" else ["Sel baskını", "Orman yangını"]).pick_random()   # kum fırtınası yalnız çölde
+			ev["title"] = (["Kum fırtınası", "Sel baskını"] if home == "suna" else ["Sel baskını", "Orman yangını"]).pick_random()   # kum fırtınası yalnız çölde
 			ev["text"] = "Mahalleler zarar gördü. Yardım ekibi ve para gerekiyor."
 		"baskin":
 			ev["title"] = "Mezraya haydut baskını"
@@ -1131,13 +1288,39 @@ func _gen_event() -> void:
 		"istila":
 			ev["village"] = worst
 			ev["title"] = "%s ordusu sınırda!" % Game.village(worst).get("name", worst)
-			ev["text"] = "Gerilim savaşa dönüştü. Öncü birlikler köy kapısına ilerliyor."
+			ev["text"] = "Cephe yarıldı. Öncü birlikler köy kapısına ilerliyor." if WR.at_war(home, worst) else "Savaş ilan etmeden sınırı geçtiler. Öncü birlikler köy kapısına ilerliyor."
 	k["events"].append(ev)
 	LazyFx.g("KageOffice").event_arrived(ev)   # haberi getiren kişi oyuncuyu bulur; olayı makamda kendisi anlatır
 
 
-func resolve_event(ev_id: int, choice: String) -> String:
+## Gün döndü: süresi dolan olaylar kendi sonucunu bulur
+func _olay_suresi() -> void:
+	var gun := int(st()["day"])
+	for ev in (st()["events"] as Array).duplicate():
+		if not ev.has("son"):
+			ev["son"] = gun + 2   # eski kayıt
+		if gun <= int(ev["son"]) or String(ev["type"]) == "darbe":
+			continue
+		var out := resolve_event(int(ev["id"]), "takim" if String(ev["type"]) in ["baskin", "istila"] else "ret", true)
+		Hud.msg("%s — %s" % [LazyFx.g("Lang").t(String(ev["title"])), LazyFx.g("Lang").t(out)], Color(1.0, 0.8, 0.55), 7.0)
+
+
+func olay_bedeli(ev: Dictionary, choice: String) -> int:
+	match String(ev["type"]):
+		"mektup":
+			return 5000 if (choice == "kabul" and String(ev.get("k", "")) != "devriye") or choice == "arabul" else 0
+		"festival":
+			return 12000 if choice == "kabul" else 0
+		"afet":
+			return 15000 if choice == "kabul" else 0
+	return 0
+
+
+## kendi: süre doldu, karar oyuncunun değil (Savunma Komutanı gönderdi / mektup cevapsız kaldı)
+func resolve_event(ev_id: int, choice: String, kendi := false) -> String:
 	var k = st()
+	var L = LazyFx.g("Lang")
+	var home := Progress.home()
 	var ev = {}
 	for e in k["events"]:
 		if int(e["id"]) == ev_id:
@@ -1145,10 +1328,16 @@ func resolve_event(ev_id: int, choice: String) -> String:
 	if ev.is_empty():
 		return ""
 	# para yoksa yapılamaz: olay bekler, hazine dolunca yeniden konuşulur
-	var cost: int = {"mektup": 5000, "festival": 12000, "afet": 15000}.get(String(ev["type"]), 0) if choice == "kabul" else 0
+	var cost := olay_bedeli(ev, choice)
 	if cost > 0 and int(k["funds"]) < cost:
-		return "Hazinede yeterli para yok (%s Ryō gerekiyor, hazinede %s). Karar bekliyor." % [cost, int(k["funds"])]
+		return L.t("Hazinede yeterli para yok (%s Ryō gerekiyor, hazinede %s). Karar bekliyor.") % [cost, int(k["funds"])]
+	var takim = _hazir_en_guclu()
+	if takim == null and not kendi and (choice == "takim" or (choice == "kabul" and String(ev.get("k", "")) == "devriye")):
+		return L.t("Hazır takım yok. Karar bekliyor; biri dönünce yine konuşalım.")
+	if choice == "kabul" and String(ev["type"]) in ["baskin", "istila"] and not Missions.active().is_empty():
+		return L.t("Elinizde yarım bir görev var. Önce onu bitirin ya da bir takım gönderin, Kage-sama.")
 	k["events"].erase(ev)
+	k["funds"] = int(k["funds"]) - cost
 	var out = ""
 	if String(ev["type"]) == "darbe":
 		out = LazyFx.g("ClanPolitics").resolve(ev, choice)
@@ -1156,63 +1345,79 @@ func resolve_event(ev_id: int, choice: String) -> String:
 		return out
 	match [ev["type"], choice]:
 		["mektup", "kabul"]:
+			var v := String(ev["village"])
+			if String(ev.get("k", "")) == "devriye":
+				_yola(takim, {"id": randi(), "devriye": v, "title": L.t("%s ile ortak sınır devriyesi") % LazyFx.g("WorldRelations").vn(v), "rank": "C", "client": "Köy", "pay": 0, "diff": 50, "days": 1}, 1.0)
+				out = L.t("%s ortak devriyeye çıktı. Dönünce ilişkiler ısınacak.") % tad(takim)
+			else:
+				change_relation(v, 15)
+				out = L.t("Teklif kabul edildi (+15 ilişki, −5.000 Ryō).")
+				if String(ev.get("k", "")) == "sinav" or "Chūnin" in String(ev.get("text", "")):   # gerçek etki: sınav bu yıl teklif eden köyde
+					ChuninExam.set_host(v, "ortak sınav anlaşması")
+					out += " " + L.t("Bu yılın Chūnin Sınavı orada yapılacak.")
+		["mektup", "arabul"]:
+			var a := String(ev["village"])
+			var b := String(ev["v2"])
+			var sans := clampf(0.5 + relation(b) / 200.0 + int(k["upg"].get("istihbarat", 0)) * 0.1, 0.15, 0.95)
+			if randf() < sans:
+				change_relation(a, 12)
+				change_relation(b, 8)
+				LazyFx.g("WorldRelations").change(a, b, 12)
+				out = L.t("%s parşömeni geri verdi; iki köy de hakemliğini unutmayacak (+12, +8 ilişki).") % LazyFx.g("WorldRelations").vn(b)
+			else:
+				change_relation(a, 3)
+				change_relation(b, -5)
+				out = L.t("%s suçlamayı kabul etmedi, masadan kalktı (+3, −5 ilişki).") % LazyFx.g("WorldRelations").vn(b)
+		["mektup", "yan"]:
 			change_relation(String(ev["village"]), 15)
-			k["funds"] = int(k["funds"]) - 5000
-			out = "Teklif kabul edildi (+15 ilişki, −5.000 Ryō)."
-			if "Chūnin" in String(ev.get("text", "")):   # gerçek etki: sınav bu yıl teklif eden köyde
-				ChuninExam.set_host(String(ev["village"]), "ortak sınav anlaşması")
-				out += " " + LazyFx.g("Lang").t("Bu yılın Chūnin Sınavı orada yapılacak.")
+			change_relation(String(ev["v2"]), -15)
+			out = L.t("%s'nin yanında durdun; %s bunu yazdı (+15, −15 ilişki).") % [LazyFx.g("WorldRelations").vn(String(ev["village"])), LazyFx.g("WorldRelations").vn(String(ev["v2"]))]
 		["mektup", "ret"]:
-			change_relation(String(ev["village"]), -12)
-			out = "Teklif reddedildi (−12 ilişki)."
+			change_relation(String(ev["village"]), -8 if kendi else -12)
+			out = L.t("Mektup cevapsız kaldı (−8 ilişki).") if kendi else L.t("Teklif reddedildi (−12 ilişki).")
 		["festival", "kabul"]:
-			k["funds"] = int(k["funds"]) - 12000
-			Missions._rep(Progress.home(), 12)
+			Missions._rep(home, 12)
 			for sq in k["squads"]:
 				sq["morale"] = mini(100, int(sq["morale"]) + 15)
-			out = "Festival düzenlendi! Moral ve itibar arttı."
-			LazyFx.g("ClanScene").add_village(Progress.home(), "toren", "festival")   # meydanda gerçek festival (fener, tezgâh, davul, dans)
+			for c in LazyFx.g("ClanPolitics").clans_of(home):
+				LazyFx.g("ClanPolitics").change(home, c, 2, L.t("Bahar Festivali"))
+			out = L.t("Festival düzenlendi! Moral ve itibar arttı.")
+			LazyFx.g("ClanScene").add_village(home, "toren", "festival")   # meydanda gerçek festival (fener, tezgâh, davul, dans)
 		["festival", "ret"]:
-			Missions._rep(Progress.home(), -4)
-			out = "Festival iptal edildi. Halk biraz kırgın."
-			LazyFx.g("ClanScene").add_village(Progress.home(), "protesto", "")
+			Missions._rep(home, -4)
+			out = L.t("Festival iptal edildi. Halk biraz kırgın.")
+			LazyFx.g("ClanScene").add_village(home, "protesto", "")
 		["afet", "kabul"]:
-			k["funds"] = int(k["funds"]) - 15000
-			Missions._rep(Progress.home(), 10)
-			out = "Yardım ekipleri gönderildi; halk minnettar."
-			LazyFx.g("ClanScene").add_village(Progress.home(), "teslim", "pirinc")   # yardım ekibi erzak taşır (dünyada görülür)
+			Missions._rep(home, 10)
+			out = L.t("Yardım ekipleri gönderildi; halk minnettar.")
+			LazyFx.g("ClanScene").add_village(home, "teslim", "pirinc")   # yardım ekibi erzak taşır (dünyada görülür)
 		["afet", "ret"]:
-			Missions._rep(Progress.home(), -15)
-			out = "Yardım gönderilmedi. Halk öfkeli (−15 itibar)."
-			LazyFx.g("ClanScene").add_village(Progress.home(), "protesto", "")
+			Missions._rep(home, -15)
+			out = L.t("Yardım gönderilmedi. Halk öfkeli (−15 itibar).")
+			LazyFx.g("ClanScene").add_village(home, "protesto", "")
 		["baskin", "kabul"], ["istila", "kabul"]:
 			_personal_defense(ev)
-			out = "Bizzat savunmaya gidiyorsun!"
+			out = L.t("Bizzat savunmaya gidiyorsun!")
 		["baskin", "takim"], ["istila", "takim"]:
-			var best = null
-			for sq in k["squads"]:
-				if sq["status"] == "hazır" and (best == null or int(sq["power"]) > int(best["power"])):
-					best = sq
-			if best == null:
-				out = "Hazır takım yok! Savunma zayıf kaldı."
-				Missions._rep(Progress.home(), -10)
+			var ist: bool = String(ev["type"]) == "istila"
+			var job := {"id": randi(), "sav": String(ev["type"]), "foe": String(ev.get("village", "")), "rank": "S" if ist else "B", "title": ev["title"], "client": "Köy", "pay": 0,
+				"diff": (200 - int(k["upg"].get("savunma", 0)) * 35) if ist else 90, "days": 1}
+			if takim == null:
+				out = L.t("Köyde hazır takım yoktu.") + " " + _savunma_sonucu(job, false)
 			else:
-				var diff = 90 if ev["type"] == "baskin" else 200 - int(k["upg"].get("savunma", 0)) * 35
-				var fake = {"rank": "B" if ev["type"] == "baskin" else "S", "title": ev["title"], "client": "Köy", "pay": 0, "diff": diff, "days": 1}
-				best["status"] = "görevde"
-				best["busy"] = DAY_LEN * 0.5
-				best["job"] = fake
-				out = "%s savunmaya gönderildi." % best["name"]
+				_yola(takim, job, 0.5)
+				out = (L.t("Savunma Komutanı kendi kararını verdi: %s savunmaya çıktı.") if kendi else L.t("%s savunmaya gönderildi.")) % tad(takim)
 	add_log("%s: %s" % [ev["title"], out])
 	return out
 
 
 func _personal_defense(ev: Dictionary) -> void:
 	var vid = Progress.home()
-	var kind = String(ev.get("village", "")) if String(ev.get("village", "")) in ["kumo", "kiri", "iwa", "suna"] else "bandit"
+	var kind = String(ev.get("village", "")) if String(ev.get("village", "")) in ["kumo", "kiri", "iwa", "suna", "konoha"] else "bandit"
 	var at = Missions._inside(vid, 0.85, 0.95) if ev["type"] == "istila" else Missions._spot(vid, 250, 600)
 	var waves = [5, 6, 7] if ev["type"] == "istila" else [3, 4]
 	Missions.accept({"title": ev["title"], "rank": "S" if ev["type"] == "istila" else "B", "village": vid, "giver": "Kage", "brief": ev["text"],
+		"hook": "Kage.savunma_bitti", "sav": String(ev["type"]), "foe": String(ev.get("village", "")),
 		"steps": [{"kind": "defend", "at": at, "enemy": kind, "waves": waves, "text": "Saldırıyı püskürt."}]})
 
 
@@ -1224,71 +1429,19 @@ func summit_ready() -> bool:
 
 func start_summit() -> void:
 	st()["summit"] = "active"
-	var home = Progress.home()
-	var tetsu = Game.village("tetsu")
-	# zirve: kalenin önündeki açık salon (kalenin merkezi içi dolu taş kaide — NPC'ler gömülüyordu)
-	var hall = [float(tetsu.get("x", 0)), float(tetsu.get("y", 0)) - 101.0] if not tetsu.is_empty() else Missions._spot(home, 1500, 2500)
-	var gen = Missions._npc("general", "Samuray Generali Takenouchi", "ninja")
-	gen["look"]["vest"] = Missions._hex(Color(0.55, 0.57, 0.6))
-	var steps = [{"kind": "goto", "at": hall, "r": 22.0, "name": "Demir Ülkesi — Zirve Salonu", "text": "Demir Ülkesi'ndeki zirve salonuna git."},
-		{"kind": "talk", "at": [hall[0], hall[1] - 10.0], "npc": gen, "text": "Arabulucu samuray generaliyle konuş.", "say": "Beş Kage Zirvesi'ne hoş geldiniz. Burada silahlar kınında kalır. Gündem: kuyruklu canavarları avlayan Akatsuki."}]
-	var i = 0
-	for v in GREAT:
-		if v == home:
-			continue
-		var nm = kage_name(v)
-		var k = Missions._npc("kage_" + v, nm, "elder")
-		k["look"]["top"] = Missions._hex(Color(0.95, 0.94, 0.9))
-		k["look"]["village"] = v
-		var rel = relation(v)
-		var say = ["Senin köyün de bu tehdide karşı mı, yoksa Akatsuki'yi kendi çıkarına mı kullanıyor?", "Kumo kimseye güvenmez. Neden seninle birleşelim?", "Sis köyü yalnızlığa alışkındır. Teklifin ne?", "Yaşlı bir adam olarak çok savaş gördüm. Bu sefer farklı olacak mı?"][i % 4]
-		var ka = TAU * (i + 1) / 5.0
-		steps.append({"kind": "talk", "at": [hall[0] + sin(ka) * 9.5, hall[1] - cos(ka) * 9.5], "npc": k, "text": "%s ile görüş." % nm,
-			"say": say + ("  (İlişki: %d)" % rel),
-			"choices": [{"label": "Birleşik bir ordu kuralım; komutayı paylaşalım", "ok": true, "vote": 1, "reply": "...Makul. Destekliyorum."},
-				{"label": "Önce eski anlaşmazlıklarımızı çözelim", "ok": true, "vote": 1 if rel > 0 else 0, "reply": "Geçmişi konuşmak cesaret ister."},
-				{"label": "Kendi köyümü korurum, siz de kendinizinkini", "ok": false, "vote": 0, "reply": "O halde neden geldin?"}]})
-		i += 1
-	var lead = Orgs.AKATSUKI[0]
-	steps.append({"kind": "kill", "at": [hall[0], hall[1] - 26], "enemy": "rogue", "n": 2, "boss": {"name": "%s «%s»" % [lead["name"], lead["alias"]], "hp": 3600.0, "level": maxi(45, int(p()["level"])), "power": 3.0, "look": Orgs.akatsuki_look(lead)},
-		"text": "Zirveye sızan Akatsuki üyesini durdur!"})
-	steps.append({"kind": "talk", "npc_id": "general", "text": "Zirveyi sonuçlandır.", "say": "Saldırı her şeyi netleştirdi. Kage'ler ne karar verdi?"})
-	Missions.accept({"title": "Beş Kage Zirvesi", "rank": "S", "village": home, "hook": "Kage.summit_done", "giver": "Samuray Generali", "brief": "Demir Ülkesi'nde dört Kage ile buluş. Akatsuki'ye karşı birleşik bir ordu kur — ya da köyünü yalnız bırak.", "steps": steps})
+	LazyFx.g("KageSummit").kriz_cagir()   # aynı masa, aynı salon: gündemin başında birleşik ordu (2026-12-25 oyuncu: "bu zirvede niye oturmuyoruz")
 
 
-## Eski sürümde kabul edilen zirve görevi: adımlar kalenin merkezini (içi dolu kaide, tepede görünür) gösteriyordu —
-## hepsini kalenin önündeki salona kaydır (bir kez)
-func fix_summit_steps(m: Dictionary) -> void:
-	if m.get("summit_v2", false):
+## Eski sürümde kabul edilen "Kage'leri tek tek gez" görevi: görev kalkar, zirve masaya çağrılır
+func eski_zirve() -> void:
+	if String(Missions.active().get("hook", "")) != "Kage.summit_done":
 		return
-	m["summit_v2"] = true
-	var t = Game.village("tetsu")
-	if t.is_empty():
-		return
-	var cx = float(t["x"])
-	var cy = float(t["y"])
-	var hall = [cx, cy - 101.0]
-	var i = 0
-	for st in m.get("steps", []):
-		if not st.has("at"):
-			continue
-		var a: Array = st["at"]
-		if Vector2(float(a[0]), float(a[1])).distance_to(Vector2(cx, cy)) > 60.0:
-			continue   # zaten yeni yerinde ya da başka yer
-		match String(st.get("kind", "")):
-			"goto":
-				st["at"] = hall
-				st["r"] = 22.0
-			"talk":
-				if st.get("npc", {}).get("id", "") == "general":
-					st["at"] = [hall[0], hall[1] - 10.0]
-				else:
-					var ka = TAU * (i + 1) / 5.0
-					st["at"] = [hall[0] + sin(ka) * 9.5, hall[1] - cos(ka) * 9.5]
-					i += 1
-			"kill":
-				st["at"] = [hall[0], hall[1] - 26.0]
-	Missions.target_marker = Missions._w(hall)
+	Missions._cleanup()
+	Game.profile["active_mission"] = {}
+	Hud.objective_changed()
+	st()["summit"] = "none"
+	if is_kage() and Orgs.is_hunting():
+		start_summit()
 
 
 func summit_done(m: Dictionary, ok: bool) -> void:
@@ -1303,13 +1456,23 @@ func summit_done(m: Dictionary, ok: bool) -> void:
 		change_relation(v, gain)
 	add_log("Beş Kage Zirvesi: %s (ilişkiler +%d)" % ["Müttefik Shinobi Kuvvetleri kuruldu" if votes >= 3 else "kısmi uzlaşı", gain])
 	Hud.banner("BEŞ KAGE ZİRVESİ", "Müttefik Shinobi Kuvvetleri kuruldu!" if votes >= 3 else "Kısmi bir uzlaşı sağlandı.", Color(1, 0.8, 0.4))
-	if not Orgs.is_hunting():
-		Orgs.start_beast_hunt()
 
 
 # ================================================================== köyde görünür değişiklikler
+## Kage geliştirmelerinin köydeki karşılığı. 2026-12-27 Discord: "önceki haritanın Kage yapıları yeni haritanın üstünde duruyor":
+## eskiden kod kutularıyla köy yarıçapından hesaplanan yerlere (evlerin içine, sur dışına) dikiliyordu. Artık köy yüklüyken boş arsa
+## bulunur (KageInvest.find_spot_near), Blender modeli konur, köyle birlikte silinir; yer yoksa konmaz.
+const DEKOR := {"savunma": ["kusa2:ks_gozcu", 8.0, 8.0, 2], 
+	"hastane": ["konoha2:k2_kamp_cadir_a", 4.6, 3.4, 2], "pazar": ["konoha2:k2_esya_tezgah", 2.8, 1.8, 3]}
+
+
 func decorate() -> void:
-	if Game.profile.is_empty() or not is_kage():
+	if Game.profile.is_empty() or not is_kage() or Game.world == null:
+		return
+	var KI = LazyFx.g("KageInvest")
+	var vid = Progress.home()
+	var par: Node = KI._village_node(vid)
+	if par == null:
 		return
 	var k = st()
 	var sig = str(k["upg"])
@@ -1318,54 +1481,50 @@ func decorate() -> void:
 	_decor_sig = sig
 	if is_instance_valid(_decor):
 		_decor.queue_free()
-	_decor = Node3D.new()
-	_decor.name = "KageDecor"
-	get_tree().current_scene.add_child(_decor)
-	var vid = Progress.home()
+	var kok := Node3D.new()
+	_decor = kok
+	kok.name = "KageDecor"
+	par.add_child(kok)
+	kok.global_transform = Transform3D.IDENTITY
 	var v = Game.village(vid)
-	var c = Vector2(float(v["x"]), float(v["y"]))
-	var r = float(v["r"])
-	var band: Color = Progress.home_info()["band"]
-	var tower = Exams.find_point(["mission_board"])
-	var mb = MB.new()
-	# savunma: surda gözcü kuleleri
-	var nt = int(k["upg"].get("savunma", 0)) * 6
-	for i in nt:
-		var a = TAU * i / maxf(1, nt)
-		var q = Game.from_map(c + Vector2(cos(a), sin(a)) * r * 0.93)
-		var g = Game.ground_height(q.x, q.z)
-		var base = Vector3(q.x, g, q.z)
-		mb.add("box", base + Vector3(0, 9, 0), Vector3(5, 18, 5), Color(0.5, 0.42, 0.32))
-		mb.add("box", base + Vector3(0, 19, 0), Vector3(7, 3, 7), Color(0.4, 0.33, 0.26))
-		mb.add("cone", base + Vector3(0, 22.5, 0), Vector3(9, 4, 9), band.darkened(0.2), Vector3.ZERO, 4)
-	# akademi: avluda köy sancakları
-	var acad = Exams.find_point(["academy"])
-	for i in int(k["upg"].get("akademi", 0)) * 3:
-		var q = acad + Vector3(-12 + i * 4, 0, 14)
-		q.y = Game.ground_height(q.x, q.z)
-		mb.add("cyl", q + Vector3(0, 4, 0), Vector3(0.3, 8, 0.3), Color(0.35, 0.25, 0.18), Vector3.ZERO, 6)
-		mb.add("box", q + Vector3(0.9, 6.5, 0), Vector3(1.6, 3.0, 0.08), band)
-	# hastane: yeni kanat
-	var hosp = Exams.find_point(["hospital"])
-	for i in int(k["upg"].get("hastane", 0)):
-		var q = hosp + Vector3(22 + i * 14, 0, -6)
-		q.y = Game.ground_height(q.x, q.z)
-		mb.add("box", q + Vector3(0, 5, 0), Vector3(12, 10, 10), Color(0.92, 0.92, 0.9))
-		mb.add("box", q + Vector3(0, 10.4, 0), Vector3(13, 0.8, 11), Color(0.7, 0.2, 0.2))
-	# pazar: kulenin önünde yeni tezgâhlar
-	for i in int(k["upg"].get("pazar", 0)) * 4:
-		var a = PI + (i - 6) * 0.18
-		var q = tower + Vector3(cos(a), 0, sin(a)) * 40.0
-		q.y = Game.ground_height(q.x, q.z)
-		mb.add("box", q + Vector3(0, 0.6, 0), Vector3(3, 1.2, 1.6), Color(0.55, 0.38, 0.22))
-		mb.add("box", q + Vector3(0, 2.4, 0), Vector3(3.4, 0.15, 2.2), [Color(0.8, 0.25, 0.2), Color(0.25, 0.5, 0.75), Color(0.85, 0.7, 0.3)][i % 3])
-	# istihbarat: kulenin tepesinde anten-bayrak
-	if int(k["upg"].get("istihbarat", 0)) > 0:
-		mb.add("cyl", tower + Vector3(0, 40, 0), Vector3(0.4, 14, 0.4), Color(0.3, 0.3, 0.32), Vector3.ZERO, 6)
-		mb.add("box", tower + Vector3(1.5, 45, 0), Vector3(3, 2, 0.1), band)
-	var mi = MeshInstance3D.new()
-	mi.mesh = mb.build(LazyFx.g("Props").toon())
-	_decor.add_child(mi)
+	var c := Vector2(float(v["x"]), float(v["y"]))
+	var VBL = load("res://scripts/world/villages_bl.gd")
+	var dolu: Array = []
+	for id in DEKOR:
+		var t: Array = DEKOR[id]
+		var n := int(k["upg"].get(id, 0)) * int(t[3])
+		for i in n:
+			var o: Vector3
+			match id:
+				"savunma": o = Game.from_map(c + Vector2.from_angle(TAU * i / n + 0.4) * float(v["r"]) * 0.7)
+				"hastane": o = Exams.find_point(["hospital"])
+				_: o = Exams.find_point(["mission_board"])
+			await get_tree().create_timer(0.3).timeout   # karede bir arsa araması; önceki modelin çarpışması da yerleşsin
+			if not is_instance_valid(kok) or kok != _decor or Game.world == null:
+				return
+			var sp: Dictionary = KI.find_spot_near(vid, o, float(t[1]), float(t[2]))
+			if sp.is_empty():
+				continue
+			var q: Vector3 = Game.from_map(c + Vector2(float(sp["x"]), float(sp["n"])))
+			q.y = Game.ground_height(q.x, q.z)
+			if dolu.any(func(d): return Vector2(d.x - q.x, d.z - q.z).length() < float(t[1]) + 3.0):
+				continue
+			dolu.append(q)
+			var md: Node3D = VBL._inst(String(t[0]))
+			if md == null:
+				continue
+			for m in md.find_children("*", "MeshInstance3D", true, false):
+				if String(m.name).begins_with("uzak"):
+					(m as Node3D).visible = false
+			kok.add_child(md)
+			md.global_transform = Transform3D(Basis(Vector3.UP, PI - deg_to_rad(float(sp["yaw"]))), q)
+			var g := StaticBody3D.new()
+			md.add_child(g)
+			for cs in VBL._col.get(String(t[0]), []):
+				var cn := CollisionShape3D.new()
+				cn.shape = cs[0]
+				cn.transform = cs[1]
+				g.add_child(cn)
 
 
 # ================================================================== güncelleme
@@ -1388,7 +1547,9 @@ func _process(dt: float) -> void:
 	LazyFx.g("KageGuard").tick(dt)      # Kage'nin iki koruması (yanından ayrılmaz)
 	if Time.get_ticks_usec() - __k4 > 20000: print("HP LazyFx.g('KageGuard').tick(dt) %.0f" % ((Time.get_ticks_usec() - __k4) / 1000.0))  # HPROF
 	var __k5 := Time.get_ticks_usec()  # HPROF
+	LazyFx.g("KageOrders").tick(dt)     # Akatsuki'nin peşine yollanan jōnin'in dönüşü
 	LazyFx.g("KageInvest").tick(dt)     # köy yatırımlarının yapıları (yüklü köyde)
+	LazyFx.g("Mulk").tick(dt)           # oyuncunun dükkânları: günlük hesap, kapıdaki haraççılar
 	if Time.get_ticks_usec() - __k5 > 20000: print("HP LazyFx.g('KageInvest').tick(dt) %.0f" % ((Time.get_ticks_usec() - __k5) / 1000.0))  # HPROF
 	var __k6 := Time.get_ticks_usec()  # HPROF
 	LazyFx.g("ClanScene").tick(dt)      # klan kararlarının dünyadaki sahneleri (tören, takım, devriye...)
@@ -1435,8 +1596,11 @@ func _process(dt: float) -> void:
 		return
 	var k = st()
 	_ensure_squads()
-	if not is_instance_valid(_decor):
-		decorate()
+	_decor_t -= dt
+	if _decor_t <= 0.0:
+		_decor_t = 2.0
+		if not is_instance_valid(_decor):
+			decorate()
 	k["t"] = float(k["t"]) + dt
 	for sq in k["squads"]:
 		if sq["status"] == "hazır":
@@ -1460,10 +1624,11 @@ func _process(dt: float) -> void:
 			add_log(LazyFx.g("Lang").t("Hazine boş: ninjaların maaşı ödenemedi. Takımların morali düştü."))
 			Hud.msg(LazyFx.g("Lang").t("Hazine boş: maaşlar ödenemedi, takımların morali düşüyor."), Color(1, 0.5, 0.4), 6.0)
 		LazyFx.g("KageInvest").day()   # inşaatlar ilerler
+		_olay_suresi()
 		_gen_requests()
 		# makamda bekleyen (olay habercisi + klan sözcüsü) en çok 3 kişi, yeni olay en erken 3 günde bir (2026-11-30 kullanıcı:
 		# "dışarı adım atıyorum, içeri giriyorum 10 kişi var; tek tek ya da en çok 3, her an gelmesin")
-		var waiting: int = (k["events"] as Array).size() + LazyFx.g("ClanIssues").open_count(Progress.home())
+		var waiting: int = (k["events"] as Array).size() + mini(LazyFx.g("ClanIssues").open_count(Progress.home()), 2)   # dinlenmeyen klanlar köyün olaylarını durdurmasın
 		if randf() < 0.45 and waiting < 3 and int(k["day"]) - int(k.get("ev_day", -99)) >= 3:
 			k["ev_day"] = int(k["day"])
 			_gen_event()

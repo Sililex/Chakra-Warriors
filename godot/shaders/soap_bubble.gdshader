@@ -13,6 +13,8 @@ vec3 film(float t) {
 	return 0.5 + 0.5 * cos(6.2832 * (vec3(1.0, 1.0, 1.0) * t + vec3(0.0, 0.33, 0.67)));
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec3 n = normalize(NORMAL);
 	vec3 v = normalize(VIEW);
@@ -24,13 +26,13 @@ void fragment() {
 	float a = body_alpha + fres * rim_alpha * 0.9;
 	// parlama lekesi (görüş uzayında sabit yön: yukarı-sol), küçük ikinci parlama alt-sağda
 	vec3 L = normalize(vec3(-0.45, 0.55, 0.7));
-	float hl = smoothstep(0.86, 0.97, dot(n, L)) * 0.85;   // büyük yumuşak beyaz parlama
+	float hl = hd_sm(0.86, 0.97, dot(n, L)) * 0.85;   // büyük yumuşak beyaz parlama
 	vec3 L2 = normalize(vec3(0.5, -0.45, 0.75));
 	float hl2 = pow(clamp(dot(n, L2), 0.0, 1.0), 140.0) * 0.6;
 	col = mix(col, vec3(1.0), clamp(hl + hl2, 0.0, 1.0));
 	a = max(a, (hl + hl2) * 0.95);
 	// en dış kenar ince koyu-parlak çizgi (animedeki kontur)
-	float edge = smoothstep(0.08, 0.0, ndv);
+	float edge = hd_sm(0.08, 0.0, ndv);
 	col = mix(col, tint.rgb * 0.7 + irid * 0.3, edge * 0.5);
 	a = max(a, edge * 0.7);
 	ALBEDO = col;

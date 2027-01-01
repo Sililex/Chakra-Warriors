@@ -12,6 +12,8 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 uniform float t = 0.0;
 uniform float seed = 0.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
@@ -22,9 +24,9 @@ void fragment() {
 	float ca = (sec + 0.5 + (off - 0.5) * 0.6) / n * 6.28318 - 3.14159;
 	float d = abs(sin(a - ca - 0.12 * sin(r * 8.0 + off * 6.0))) * r;
 	float len = mix(0.6, 1.0, off);
-	float core = (1.0 - smoothstep(0.01, 0.035, d)) * (1.0 - smoothstep(len * 0.85, len, r));
-	float burn = (1.0 - smoothstep(0.03, 0.1, d)) * (1.0 - smoothstep(len * 0.8, len, r));
-	float hole = 1.0 - smoothstep(0.1, 0.22, r);
+	float core = (1.0 - hd_sm(0.01, 0.035, d)) * (1.0 - smoothstep(len * 0.85, len, r));
+	float burn = (1.0 - hd_sm(0.03, 0.1, d)) * (1.0 - smoothstep(len * 0.8, len, r));
+	float hole = 1.0 - hd_sm(0.1, 0.22, r);
 	vec3 hot = mix(vec3(1.0, 0.35, 0.02), vec3(1.0, 0.9, 0.35), core);
 	ALBEDO = mix(vec3(0.08, 0.03, 0.02), hot, max(core, hole));
 	ALPHA = max(max(core, burn * 0.8), hole) * (1.0 - smoothstep(0.8, 1.0, t));
@@ -36,10 +38,12 @@ const _HEAT := """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
 uniform float t = 0.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float r = length(UV * 2.0 - 1.0);
 	float rad = mix(0.2, 0.9, t);
-	float band = 1.0 - smoothstep(0.0, 0.08, abs(r - rad));
+	float band = 1.0 - hd_sm(0.0, 0.08, abs(r - rad));
 	ALBEDO = vec3(1.0, 0.5, 0.1);
 	ALPHA = band * (1.0 - t);
 }
@@ -136,15 +140,19 @@ static func geyser(p: Vector3, h: float, w: float) -> void:
 		return
 	mi.scale = Vector3(w, 0.05, w)
 	var tw := mi.create_tween()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(x: float):
-		if is_instance_valid(mi):
-			mi.scale = Vector3(w * (1.0 + 0.15 * sin(x * 20.0)), h * x, w)
-			mi.global_position = g + Vector3.UP * h * x * 0.5, 0.05, 1.0, 0.25).set_ease(Tween.EASE_OUT)
+		var mi_can = VFX.canli(mi_kutu)
+		if is_instance_valid(mi_can):
+			mi_can.scale = Vector3(w * (1.0 + 0.15 * sin(x * 20.0)), h * x, w)
+			mi_can.global_position = g + Vector3.UP * h * x * 0.5, 0.05, 1.0, 0.25).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(0.35)
+	var mi_kutu2 := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(x: float):
-		if is_instance_valid(mi):
-			mi.scale = Vector3(w * (1.0 - x * 0.6), h * (1.0 - x), w * (1.0 - x * 0.6))
-			mi.global_position = g + Vector3.UP * h * (1.0 - x) * 0.5, 0.0, 1.0, 0.5).set_ease(Tween.EASE_IN)
+		var mi_can = VFX.canli(mi_kutu2)
+		if is_instance_valid(mi_can):
+			mi_can.scale = Vector3(w * (1.0 - x * 0.6), h * (1.0 - x), w * (1.0 - x * 0.6))
+			mi_can.global_position = g + Vector3.UP * h * (1.0 - x) * 0.5, 0.0, 1.0, 0.5).set_ease(Tween.EASE_IN)
 	tw.tween_callback(mi.queue_free)
 	BeastFX._parts(g + Vector3.UP * h * 0.9, _blob(), 12, 1.3, w * 2.0, w * 4.0, Vector3.UP, 50.0, Vector3(0, -24, 0), w * 0.3, w * 0.6, w * 0.5, false, [[0.0, 1.0], [0.8, 0.9], [1.0, 0.0]])
 	BeastFX._parts(g + Vector3.UP, _rock(), 10, 1.2, w * 5.0, w * 9.0, Vector3.UP, 30.0, Vector3(0, -28, 0), w * 0.2, w * 0.4, w * 0.5, false, [[0.0, 1.0], [0.85, 1.0], [1.0, 0.0]])

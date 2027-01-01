@@ -10,11 +10,18 @@ const SNOW := [8, 15]
 const SPRAY_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 instance uniform float fade_k = 1.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	float v = 1.0 - abs(UV.y * 2.0 - 1.0);
-	if (v < 0.2 + 0.5 * UV.x) discard;
+	ke_k *= ke_ad(0.2 + 0.5 * UV.x, v); if (ke_k <= 0.004) { discard; }
 	ALBEDO = vec3(0.93, 0.96, 1.0);
 	ALPHA = fade_k;
+	ALPHA *= ke_k;
 }
 """
 

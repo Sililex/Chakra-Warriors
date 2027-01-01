@@ -28,9 +28,7 @@ instance uniform float pulse = 0.0;
 
 varying vec3 lp;
 
-float h21(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
+float h21(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float vn(vec2 p) {
 	vec2 i = floor(p);
@@ -48,6 +46,11 @@ void vertex() {
 	VERTEX.z += (sin(an * 5.0 + TIME * 4.0 + seed) * 0.04 + pulse * 0.18) * r;
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float r = length(lp.xy);
 	float an = atan(lp.y, lp.x);
@@ -58,8 +61,8 @@ void fragment() {
 	vec3 deep = vec3(0.1, 0.3, 0.62);
 	vec3 mid = vec3(0.25, 0.52, 0.86);
 	vec3 shal = vec3(0.62, 0.84, 0.98);
-	vec3 col = mix(mid, deep, step(0.5, sw));
-	col = mix(col, shal, step(0.78, sw) * step(sw, 0.9));
+	vec3 col = mix(mid, deep, ke_ad(0.5, sw));
+	col = mix(col, shal, ke_ad(0.78, sw) * ke_ad(sw, 0.9));
 	col = mix(col, vec3(0.93, 0.98, 1.0), smoothstep(edge - 0.09, edge - 0.04, rn));
 	float core = 1.0 - smoothstep(0.0, 0.14, rn);
 	col = mix(col, shal, core * 0.6);
@@ -85,6 +88,13 @@ void vertex() {
 	lp = VERTEX;
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec3 n = normalize(NORMAL);
 	float fr = 1.0 - abs(dot(n, VIEW));
@@ -96,11 +106,11 @@ void fragment() {
 	col = mix(col, vec3(0.92, 0.98, 1.0), max(b1 * 0.7, b2));
 	a += b1 * 0.12 + b2 * 0.2;
 	float dd = length(lp - hit_l);
-	float ring = (1.0 - smoothstep(0.0, 0.07, abs(dd - hit_t * 2.6))) * (1.0 - clamp(hit_t / 0.7, 0.0, 1.0));
+	float ring = (1.0 - hd_sm(0.0, 0.07, abs(dd - hit_t * 2.6))) * (1.0 - clamp(hit_t / 0.7, 0.0, 1.0));
 	col = mix(col, vec3(1.0), ring);
 	a = max(a, ring * 0.85);
 	float bd = min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y));
-	float edge = max(step(0.94, fr), 1.0 - smoothstep(0.0, 0.025, bd));
+	float edge = max(ke_ad(0.94, fr), 1.0 - hd_sm(0.0, 0.025, bd));
 	col = mix(col, vec3(0.16, 0.42, 0.68), edge);
 	a = max(a, edge * 0.7);
 	float nearf = smoothstep(0.5, 2.2, -VERTEX.z);
@@ -121,9 +131,7 @@ instance uniform float spd = 1.0;
 
 varying vec3 lp;
 
-float h31(vec3 p) {
-	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
-}
+float h31(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float vn3(vec3 p) {
 	vec3 i = floor(p);
@@ -140,6 +148,13 @@ void vertex() {
 	lp = VERTEX;
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float an = atan(lp.z, lp.x);
 	float y = lp.y / hgt;
@@ -151,13 +166,13 @@ void fragment() {
 	vec3 deep = vec3(0.08, 0.5, 0.55);
 	vec3 mid = vec3(0.25, 0.78, 0.78);
 	vec3 lt = vec3(0.62, 0.96, 0.92);
-	vec3 col = mix(deep, mid, step(0.38, s));
-	col = mix(col, lt, step(0.56, s));
-	col = mix(col, vec3(0.92, 1.0, 0.98), step(0.7, s));
+	vec3 col = mix(deep, mid, ke_ad(0.38, s));
+	col = mix(col, lt, ke_ad(0.56, s));
+	col = mix(col, vec3(0.92, 1.0, 0.98), ke_ad(0.7, s));
 	vec3 n = normalize(NORMAL);
 	float fr = 1.0 - abs(dot(n, VIEW));
-	float ak = (0.28 + 0.42 * step(0.38, s) + 0.22 * step(0.7, s)) * mix(0.55, 1.0, fr);
-	float vy = smoothstep(0.0, 0.06, y) * (1.0 - smoothstep(0.8 + 0.12 * n1, 1.0, y));
+	float ak = (0.28 + 0.42 * ke_ad(0.38, s) + 0.22 * ke_ad(0.7, s)) * mix(0.55, 1.0, fr);
+	float vy = hd_sm(0.0, 0.06, y) * (1.0 - smoothstep(0.8 + 0.12 * n1, 1.0, y));
 	float nearf = smoothstep(0.8, 3.0, -VERTEX.z);
 	ALBEDO = pow(col, vec3(2.2));
 	ALPHA = clamp(ak * vy, 0.0, 1.0) * fade * nearf;
@@ -212,7 +227,7 @@ static func _flatm(key: String, col: Color, add := false) -> StandardMaterial3D:
 static func _smat(key: String, code: String) -> ShaderMaterial:
 	return _c("s_" + key, func():
 		var sh = Shader.new()
-		sh.code = code
+		sh.code = Game.sh(code)
 		var m = ShaderMaterial.new()
 		m.shader = sh
 		return m)
@@ -700,15 +715,19 @@ static func suiton_mizu_arare(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		_arare_flash(pj, palm, d0)
 		_arare_fan(pj, palm, d0)
 		Sfx.play("water", c.global_position, 1.5)
+		var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+		var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(0.9, 0.06, func(_i, _k):
-			if not pj.live(c):
+			var c_can: Node3D = VFX.canli(c_kutu)
+			var tt_can = VFX.canli(tt_kutu)
+			if not pj.live(c_can):
 				return
-			var from = (pj.hand_pos(c, true) + pj.hand_pos(c, false)) * 0.5 + d0 * 0.35
-			var dd = pj.aim_at(c, tt, from).rotated(Vector3.UP, randf_range(-0.14, 0.14)) + Vector3.UP * randf_range(-0.05, 0.07)
+			var from = (pj.hand_pos(c_can, true) + pj.hand_pos(c_can, false)) * 0.5 + d0 * 0.35
+			var dd = pj.aim_at(c_can, tt_can, from).rotated(Vector3.UP, randf_range(-0.14, 0.14)) + Vector3.UP * randf_range(-0.05, 0.07)
 			var dm = L.wmi(L.drop_mesh(), {"alpha": 0.9, "line": 0.14, "flow": 4.0, "streak": 1.4, "neard": 2.5})
 			dm.scale = Vector3.ONE * randf_range(0.5, 0.62)
 			var dn = dd.normalized()
-			pj.shot(c, from, dn, 36.0, dm, pj.inf(c, "suiton_mizu_arare", 0.085, {"knock": 1.5, "kind": "light", "element": "suiton"}), null, false, 1.0, func(p, _h):
+			pj.shot(c_can, from, dn, 36.0, dm, pj.inf(c_can, "suiton_mizu_arare", 0.085, {"knock": 1.5, "kind": "light", "element": "suiton"}), null, false, 1.0, func(p, _h):
 				_arare_pop(pj, p, dn)), Callable()))
 
 
@@ -750,49 +769,13 @@ static func _arare_pop(h: Node, p: Vector3, d: Vector3) -> void:
 # ================================================================== 2) Suiton: Suikōdan
 ## Hazırlık: ayak dibinden su sarmal olup avuca toplanır; mermi Jutsu.j_suiton_suikoudan (dev, çenesi açık su köpekbalığı)
 static func suiton_suikoudan(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
-	var d = pj.fwd(c, t)
-	var at = c.global_position + Vector3.UP * 1.3 + d
-	var g = pj.gp(c.global_position)
-	L.ripple(pj, g, 0.3, 2.4, 0.5, {"foam": 0.9})
-	for k in 3:   # yerden kalkan üç sarmal su kolu
-		var hx = L.wmi(L.helix_mesh(0.9, 1.6, 1.3, 0.11, k * TAU / 3.0), {"alpha": 0.85, "line": 0.12, "flow": 4.0, "streak": 2.0, "neard": 2.5})
-		L.put(pj, hx, g)
-		hx.scale = Vector3(1.2, 0.3, 1.2)
-		var tw = hx.create_tween().set_parallel(true)
-		tw.tween_property(hx, "scale", Vector3(0.35, 1.0, 0.35), 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		tw.tween_property(hx, "rotation:y", 2.4, 0.3)
-		tw.chain().tween_callback(hx.queue_free)
-	L.gather(pj, at, 1.4, 14, 0.3, 0.38)
+	preload("res://scripts/combat/fx/suiton_g1.gd").suikoudan_hazirlik(pj, c, t)
 	Jutsu.j_suiton_suikoudan(c, t)
 
 
 ## jutsu.gd j_suiton_suikoudan gövdesi (oynanış aynen): j = Jutsu otomatik yüklemesi
 static func j_suiton_suikoudan(j, c: Node3D, t: Node3D) -> void:
-	var m = j._mult(c) * j._elem_bonus(c, "suiton")
-	var pr = Projectile.new()
-	pr.shooter = c
-	pr.vel = j._aim(c, t) * 15.0   # anime Kisame: köpekbalığı görünür hızla yüzerek gelir
-	pr.radius = 1.2
-	pr.life = 3.0
-	pr.homing = t
-	pr.homing_turn = 5.0
-	pr.info = {"dmg": 34.0 * m, "element": "suiton", "knock": 14.0, "launch": 5.0, "kind": "heavy", "hitstop": 0.07}
-	var ln = 4.4   # ref: insan boyunun iki katından uzun
-	var sk = _shark(ln, {"neard": 7.0})
-	pr.add_child(sk)
-	_shark_wake(sk, ln, 40)
-	var ck = {"t": 0.0}
-	pr.on_tick = func(_p: Projectile, dt: float) -> void:
-		ck["t"] += dt
-		var tt = float(ck["t"])
-		_shark_pose(sk, tt, 0.32 + 0.22 * sin(tt * 6.0))
-		sk.position.y = sin(tt * 3.0) * 0.12
-		sk.rotation.z = sin(tt * 2.2) * 0.08
-	pr.on_hit = func(pos: Vector3, _tg: Node3D) -> void:
-		_suikoudan_burst(j, pos, pr.global_basis if is_instance_valid(pr) else Basis(), ln)
-		Sfx.play("water", pos)
-	j.get_tree().current_scene.add_child(pr)
-	pr.global_position = j._hand(c)
+	preload("res://scripts/combat/fx/suiton_g1.gd").suikoudan(j, c, t)
 
 
 ## Isırış ve dağılış: çene kapanır, köpekbalığı şişip suya çözülür; büyük taç, sis, birikinti
@@ -1127,19 +1110,21 @@ static func suiton_suijun(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			v.y = 0
 			e.take_hit(pj.inf(cc, id, 0.8, {"knock": 18.0, "launch": 2.0, "kind": "heavy", "element": "suiton", "dir": v.normalized() if v.length() > 0.1 else d}))
 			pj.st(e, "wet", 6.0))
+	var disc_kutu := [disc]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var wall = func(i, _k):
+		var disc_can = VFX.canli(disc_kutu)
 		var cc = cw.get_ref()
 		if cc == null or not pj.live(cc):
 			return
-		if is_instance_valid(disc):
-			disc.global_position = cc.global_position + d * 2.0 + Vector3.UP * 1.1
+		if is_instance_valid(disc_can):
+			disc_can.global_position = cc.global_position + d * 2.0 + Vector3.UP * 1.1
 			if i % 7 == 3:   # disk altından süzülen su
-				L.spray(pj, disc.global_position + Vector3.DOWN * 1.2, Vector3.DOWN, {"n": 4, "spread": 25.0, "vmin": 0.5, "vmax": 1.5, "life": 0.4, "smin": 0.08, "smax": 0.14})
+				L.spray(pj, disc_can.global_position + Vector3.DOWN * 1.2, Vector3.DOWN, {"n": 4, "spread": 25.0, "vmin": 0.5, "vmax": 1.5, "life": 0.4, "smin": 0.08, "smax": 0.14})
 		for p in pj.get_tree().get_nodes_in_group("projectiles"):
 			if is_instance_valid(p) and p.get("shooter") != cc:
 				var v: Vector3 = p.global_position - cc.global_position
 				if v.length() < 3.0 and Vector3(v.x, 0, v.z).normalized().dot(d) > 0.3:
-					_suijun_swallow(pj, disc, p.global_position, d)
+					_suijun_swallow(pj, disc_can, p.global_position, d)
 					p.queue_free()
 	pj.every(DUR, 0.05, wall, func():
 		_suijun_collapse(pj, disc))
@@ -1290,10 +1275,12 @@ static func suiton_teppunokyu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			_teppu_engulf(pj, e)
 			e.take_hit(pj.inf(cc, id, 1.6, {"knock": 10.0, "launch": 3.0, "kind": "heavy", "element": "suiton", "hitstop": 0.05, "stun": 0.6, "dir": s["v"]}))
 			pj.st(e, "wet", 6.0)
+	var head_kutu := [head]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(1.4, 0.03, run, func():
-		if is_instance_valid(head):
-			L.spray(pj, head.global_position, s["v"], {"n": 24, "spread": 80.0, "vmin": 3.0, "vmax": 7.0, "life": 0.6, "smin": 0.14, "smax": 0.26, "foam": 0.4})
-			_fade_out(head, 0.0, 0.3, Vector3(1.5, 1.5, 0.3))
+		var head_can = VFX.canli(head_kutu)
+		if is_instance_valid(head_can):
+			L.spray(pj, head_can.global_position, s["v"], {"n": 24, "spread": 80.0, "vmin": 3.0, "vmax": 7.0, "life": 0.6, "smin": 0.14, "smax": 0.26, "foam": 0.4})
+			_fade_out(head_can, 0.0, 0.3, Vector3(1.5, 1.5, 0.3))
 		_fade_out(body, 0.05, 0.35)
 		_fade_out(foam, 0.0, 0.3))
 
@@ -1434,10 +1421,12 @@ static func suiton_gosuikyaku_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> v
 		c.add_buff("gosuikyaku", 10.0, {"speed": 1.25, "melee": 1.2})
 	if ov:
 		var bones = ["RightUpperLeg", "LeftUpperLeg"]
+		var m_kutu := [m]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		var setb = func(x: float):
-			if is_instance_valid(m) and m.get("overlay"):
+			var m_can = VFX.canli(m_kutu)
+			if is_instance_valid(m_can) and m_can.get("overlay"):
 				for bn in bones:
-					m.overlay.bulk[bn] = x
+					m_can.overlay.bulk[bn] = x
 		var tw = c.create_tween()
 		tw.tween_method(setb, 1.0, 2.1, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_interval(9.4)
@@ -1461,9 +1450,11 @@ static func suiton_gosuikyaku_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> v
 	pj.after(0.27, func():
 		if pj.live(c):
 			L.ripple(pj, pj.gp(c.global_position), 0.2, 1.3, 0.4, {"foam": 0.8}))
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(10.0, 0.5, func(_i, _k):   # şişkin bacaklardan damlayan su
-		if pj.live(c):
-			L.spray(pj, c.global_position + Vector3.UP * 0.5, Vector3.DOWN, {"n": 3, "spread": 40.0, "vmin": 0.3, "vmax": 1.0, "life": 0.4, "smin": 0.06, "smax": 0.1, "r": 0.25}))
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if pj.live(c_can):
+			L.spray(pj, c_can.global_position + Vector3.UP * 0.5, Vector3.DOWN, {"n": 3, "spread": 40.0, "vmin": 0.3, "vmax": 1.0, "life": 0.4, "smin": 0.06, "smax": 0.1, "r": 0.25}))
 	pj.busy(c, 0.85)
 	pj.anim(c, "crouch", 2.0)
 	Sfx.play("water", c.global_position, 1.3)
@@ -1540,7 +1531,9 @@ static func mizu_tatsumaki(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	inner.set_instance_shader_parameter("spd", 1.4)
 	root.add_child(inner)
 	root.scale = Vector3(0.3, 0.25, 0.3)
+	var root_kutu := [root]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var spin = func(i, k):
+		var root_can = VFX.canli(root_kutu)
 		var cc = cw.get_ref()
 		if cc == null or not pj.live(cc):
 			return
@@ -1548,9 +1541,9 @@ static func mizu_tatsumaki(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		if "velocity" in cc:
 			cc.velocity = Vector3.ZERO
 		var grow = minf(1.0, k * 5.0) * (1.0 if k < 0.85 else (1.0 - k) / 0.15)
-		if is_instance_valid(root):
-			root.global_position = g
-			root.scale = Vector3(maxf(0.3, grow), maxf(0.25, grow), maxf(0.3, grow))
+		if is_instance_valid(root_can):
+			root_can.global_position = g
+			root_can.scale = Vector3(maxf(0.3, grow), maxf(0.25, grow), maxf(0.3, grow))
 			outer.rotation.y += 0.35
 			inner.rotation.y -= 0.22
 		if i % 3 == 0:   # dipte teğet savrulan su
@@ -1570,12 +1563,14 @@ static func mizu_tatsumaki(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 				if Vector2(pv.x, pv.z).length() < R + 0.5 and pv.y < H:
 					L.spray(pj, p.global_position, Vector3(pv.x, 0.3, pv.z).normalized(), {"n": 8, "spread": 40.0, "vmin": 2.0, "vmax": 4.0, "life": 0.4, "smin": 0.1, "smax": 0.16, "pal": L.SOAP})
 					p.queue_free()
+	var root_kutu2 := [root]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var burst = func():
-		if is_instance_valid(root):
-			var ct = root.create_tween()   # sütun dışa yıkılır
-			ct.tween_property(root, "scale", Vector3(1.6, 0.05, 1.6), 0.35).set_ease(Tween.EASE_IN)
-			ct.parallel().tween_method(func(v: float): _fade_all(root, v), 1.0, 0.0, 0.35)
-			ct.tween_callback(root.queue_free)
+		var root_can = VFX.canli(root_kutu2)
+		if is_instance_valid(root_can):
+			var ct = root_can.create_tween()   # sütun dışa yıkılır
+			ct.tween_property(root_can, "scale", Vector3(1.6, 0.05, 1.6), 0.35).set_ease(Tween.EASE_IN)
+			ct.parallel().tween_method(func(v: float): _fade_all(root_can, v), 1.0, 0.0, 0.35)
+			ct.tween_callback(root_can.queue_free)
 		var cc = cw.get_ref()
 		if cc == null or not pj.live(cc):
 			return
@@ -1680,84 +1675,7 @@ static func _blob_burst(h: Node, p: Vector3) -> void:
 ## Ref (Kisame "Bin Köpekbalığı"): ağzından boşalan, 30 m genişliğinde dik lacivert su duvarı; tepesinde ve içinde onlarca köpekbalığı yüzer,
 ## arkasında alçak sel; değdiğini sürükler ve ısırır. ClanJutsu da çağırabilir: yalnız ClanJutsu yardımcıları.
 static func suiton_senshokuko(pj: ClanJutsu, c: Node3D, t: Node3D) -> void:
-	var d = pj.fwd(c, t)
-	var side = d.cross(Vector3.UP)
-	var root = Node3D.new()
-	L.put(pj, root, pj.gp(c.global_position + d * 4.0))
-	_aim(root, d)
-	# yuvarlak, yuvarlanan dalga cephesi: kameraya (arkaya) bakan yüz alçak ve uzun eğimli, ön yüzde kıvrık dudak.
-	# tepe çizgisi yalnız çok yavaş dalgalanır (sivri dağ yok); köpük = dudak boyunca ayrı ince beyaz şerit (kamuflaj lekesi yok)
-	var wall_m = _c("senshoku_wall2", func():
-		var prof = [[-5.0, 0.0, 0.6], [-3.6, 0.55, 1.0], [-2.3, 1.35, 1.3], [-1.2, 2.2, 1.25], [-0.3, 2.8, 1.0], [0.5, 3.05, 0.75],
-			[1.15, 2.85, 0.5], [1.55, 2.35, 0.28], [1.65, 1.95, 0.08]]
-		return _extrude_mesh(prof, 30.0, 64, 0.07, 0.7, 0.2))
-	var crest_m = _c("senshoku_crest2", func():
-		var pts = []
-		var rad = []
-		var nx = 64
-		for q in nx + 1:
-			var u = float(q) / nx
-			var x = -15.0 + 30.0 * u
-			var e = maxf(0.04, pow(clampf(sin(PI * u), 0.0, 1.0), 0.35))
-			var js = 1.0 + 0.07 * (sin(x * 0.18 + 0.7) * 0.6 + sin(x * 0.46 + 1.19) * 0.4)
-			pts.append(Vector3(x, 3.1 * e * js, -0.6 * lerpf(0.6, 1.0, e)))
-			rad.append((0.16 + 0.07 * sin(x * 1.9) + 0.04 * sin(x * 4.3)) * e)
-		return L.tube_mesh(pts, rad, 8, 0.7, Vector3.UP))
-	var wall = L.wmi(wall_m, {"pal": L.DEEP, "alpha": 0.86, "foam": 0.0, "line": 0.08, "streak": 3.0, "flow": 2.5, "wob": 0.25, "neard": 9.0})
-	root.add_child(wall)
-	var crest = L.wmi(crest_m, {"pal": L.FROST, "alpha": 0.95, "foam": 0.0, "line": 0.05, "streak": 2.0, "flow": 3.0, "wob": 0.6, "neard": 9.0})
-	root.add_child(crest)
-	var crs = []   # dudak boyunca dizili küçük serpinti kaynakları (tek dev küre önplana da saçıyordu)
-	for q in 7:
-		var e1 = L.trail(root, {"n": 18, "life": 0.55, "dir": Vector3(0, 0.8, -0.6), "spread": 30.0, "vmin": 2.0, "vmax": 4.5, "g": Vector3(0, -9, 0),
-			"r": 1.2, "smin": 0.16, "smax": 0.3, "pal": L.FROST, "foam": 0.0, "alpha": 0.9, "local": false})
-		e1.position = Vector3((q - 3) * 4.0, 3.0, -0.7)
-		crs.append(e1)
-	root.scale = Vector3(0.2, 0.2, 0.2)
-	var tw = root.create_tween()
-	tw.tween_property(root, "scale", Vector3.ONE, 0.4).set_ease(Tween.EASE_OUT)
-	var sharks = []
-	for k in 22:
-		var s = _shark(randf_range(1.6, 2.1), {"neard": 4.0, "alpha": 0.9})
-		L.put(pj, s, root.global_position)
-		sharks.append([s, randf_range(-13, 13), randf_range(0.5, 4.5), randf_range(-3.5, 3.5), randf() * TAU])
-	pj.busy(c, 0.8)
-	_slowmo(pj, 0.55, 0.35)
-	var bitten = {}
-	pj.every(2.4, 1.0 / 30.0, func(i, k):
-		var center = pj.gp(c.global_position + d * (4.0 + k * 30.0))
-		if is_instance_valid(root):
-			root.global_position = center
-		for sh in sharks:
-			var ph = i * 0.18 + sh[4]
-			var p = center + side * (sh[1] + sin(ph) * 1.5) + Vector3.UP * (sh[2] + sin(ph * 1.7) * 0.6) + d * (sh[3] + cos(ph) * 1.2)
-			if is_instance_valid(sh[0]):
-				sh[0].look_at(p + d + side * cos(ph) * 0.5, Vector3.UP)
-				sh[0].global_position = p
-				_shark_pose(sh[0], i * 0.033, 0.25 + 0.3 * absf(sin(ph * 2.0)), 1.4)
-		if i % 3 == 0:
-			L.spray(pj, center + side * randf_range(-13, 13) + Vector3.UP * 2.9 + d * 0.6, d + Vector3.UP * 1.2, {"n": 8, "spread": 30.0, "vmin": 3.0, "vmax": 6.0, "life": 0.5, "smin": 0.16, "smax": 0.28, "pal": L.FROST, "foam": 0.0})
-		if i % 6 == 0:
-			L.puddle(pj, center - d * 3.5 + side * randf_range(-11, 11), 1.8, 1.2, {"dir": d, "stretch": 1.4, "alpha": 0.3, "ripple": 0.2})
-		for e in pj.enemies_near(c, center, 15.0):
-			var v = e.global_position - center
-			if absf(v.dot(d)) < 5.0:
-				e.global_position = pj.gp(e.global_position + d * 0.5)   # sel sürükler
-				pj.st(e, "slow", 0.4)
-				var key = e.get_instance_id()
-				if Time.get_ticks_msec() - int(bitten.get(key, 0)) > 400:
-					bitten[key] = Time.get_ticks_msec()
-					pj.hit(c, e.global_position + Vector3.UP, 1.0, pj.inf(c, "suiton_senshokuko", 0.18, {"knock": 3.0, "kind": "light", "element": "suiton"})), func():
-		for sh in sharks:
-			if is_instance_valid(sh[0]):
-				_fade_out(sh[0], 0.0, 0.3)
-		if is_instance_valid(root):
-			for e1 in crs:
-				if is_instance_valid(e1):
-					e1.emitting = false
-			_fade_out(root, 0.0, 0.5, Vector3(1.0, 0.15, 1.2)))
-	pj.shake(0.8)
-	Sfx.play("water", c.global_position, 0.4)
+	preload("res://scripts/combat/fx/suiton_g6.gd").senshokuko(pj, c, t)
 
 
 # ================================================================== 14) Suiton: Suikōsandan no Jutsu
@@ -1787,8 +1705,10 @@ static func suiton_suikosandan_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> 
 			var ph = k * 1.3
 			var s = {"last": from, "out": false}
 			var sink = _sr(0.36) * ln * 0.85 + 0.06   # gövde yerin altında: yalnız sırt yüzgeci dışarıda
+			var sh_kutu := [sh]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 			var swim = func(i, u):
-				if not is_instance_valid(sh):
+				var sh_can = VFX.canli(sh_kutu)
+				if not is_instance_valid(sh_can):
 					return
 				var x = tw.get_ref() if tw else null
 				var to: Vector3 = pj.gp(x.global_position) if x != null and pj.live(x) else aim0
@@ -1804,7 +1724,7 @@ static func suiton_suikosandan_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> 
 					var q = u / 0.62
 					p = from.lerp(a, q) + sd * sin(q * 7.0 + ph) * 0.7 * (1.0 - q)
 					p.y = Game.jutsu_floor_at(p).y - sink
-					_shark_pose(sh, i * 0.025, 0.0, 1.5)
+					_shark_pose(sh_can, i * 0.025, 0.0, 1.5)
 					if i % 2 == 0:   # yüzgecin açtığı V dalgası
 						L.ripple(pj, p, 0.15, 0.9, 0.4, {"foam": 1.0, "alpha": 0.75})
 					if i % 5 == 0:
@@ -1816,18 +1736,20 @@ static func suiton_suikosandan_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> 
 						L.spray(pj, a + Vector3.UP * 0.2, Vector3.UP, {"n": 22, "spread": 35.0, "vmin": 4.0, "vmax": 8.0, "life": 0.6, "smin": 0.12, "smax": 0.24, "foam": 0.35, "r": 0.5})
 						L.ripple(pj, a, 0.4, 2.2, 0.5, {"foam": 1.0})
 					p = a.lerp(to + Vector3.UP * 0.8, q) + Vector3.UP * sin(q * PI) * 3.2
-					_shark_pose(sh, i * 0.025, 0.15 + 0.5 * q, 1.0)
+					_shark_pose(sh_can, i * 0.025, 0.15 + 0.5 * q, 1.0)
 				var mv: Vector3 = p - s["last"]
 				if mv.length() > 0.01:
 					var mn = mv.normalized()
-					sh.global_basis = Basis.looking_at(mn, Vector3.UP if absf(mn.y) < 0.95 else dn)   # burun -Z hareket yönünde
-				sh.global_position = p
+					sh_can.global_basis = Basis.looking_at(mn, Vector3.UP if absf(mn.y) < 0.95 else dn)   # burun -Z hareket yönünde
+				sh_can.global_position = p
 				s["last"] = p
+			var sh_kutu2 := [sh]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 			var land = func():
-				if not is_instance_valid(sh):
+				var sh_can = VFX.canli(sh_kutu2)
+				if not is_instance_valid(sh_can):
 					return
-				var p = sh.global_position
-				sh.queue_free()
+				var p = sh_can.global_position
+				sh_can.queue_free()
 				L.spray(pj, p, Vector3.UP, {"n": 18, "spread": 85.0, "vmin": 2.5, "vmax": 5.5, "life": 0.55, "smin": 0.12, "smax": 0.22, "foam": 0.3, "r": 0.6})
 				L.puddle(pj, p, 1.3, 1.6, {"alpha": 0.5, "ripple": 0.35})
 				var c2 = cw.get_ref()

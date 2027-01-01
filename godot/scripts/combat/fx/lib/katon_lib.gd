@@ -34,11 +34,7 @@ static var _cache := {}
 
 # ================================================================== shader parçaları
 const KNOISE := """
-float kh(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
+float kh(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float kn(vec2 p) {
 	vec2 i = floor(p);
@@ -202,7 +198,10 @@ void vertex() {
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float t = TIME;
 	float y = 1.0 - UV.y;
 	float x = UV.x * 2.0 - 1.0;
@@ -250,7 +249,7 @@ void fragment() {
 	float body = (1.0 - abs(x) * (1.9 + y * 1.8)) * (1.0 - y * y * 0.9);
 	float es = body * 0.95 + (fb - 0.5) * 0.8 * (0.3 + y);
 	// kartın kenarına asla değmez (dikdörtgen kesik görünmesin)
-	es *= (1.0 - smoothstep(0.45, 0.85, abs(x))) * (1.0 - smoothstep(0.7, 0.98, y)) * smoothstep(0.0, 0.06, y);
+	es *= (1.0 - smoothstep(0.45, 0.85, abs(x))) * (1.0 - smoothstep(0.7, 0.98, y)) * hd_sm(0.0, 0.06, y);
 	e = max(es, e * 0.6) * (0.85 + 0.3 * fb);
 #endif
 #ifdef KV4
@@ -260,7 +259,7 @@ void fragment() {
 		float lob = kf(q4 + vec2(kf(q4 * 1.3 + vec2(t * 0.35, seed)) * 0.8, 0.0));
 		float body4 = (1.0 - abs(x) * (1.5 + y * 1.3)) * (1.0 - y * y * 0.75);
 		e = body4 * 0.95 + (lob - 0.5) * 1.15;
-		e *= (1.0 - smoothstep(0.55, 0.9, abs(x))) * (1.0 - smoothstep(0.8, 0.98, y)) * smoothstep(0.0, 0.12, y);
+		e *= (1.0 - smoothstep(0.55, 0.9, abs(x))) * (1.0 - smoothstep(0.8, 0.98, y)) * hd_sm(0.0, 0.12, y);
 	}
 #endif
 #ifdef KV3
@@ -297,9 +296,7 @@ void fragment() {
 #endif
 	e *= heat;
 #ifndef KOPQ
-	if (e < 0.05) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((e) - (0.05))); }
 #endif
 	vec4 rc = kramp(e, pal);
 	float tipa = 1.0 - smoothstep(0.55, 1.0, y) * 0.55;
@@ -319,16 +316,14 @@ void fragment() {
 		float fl = kf(vec2(x * 2.2 + seed * 3.0, y * 2.4 - t * 3.4));
 		// siluet: kartın kendi çok dilli, dalgalı, ucu kopan alev dilleri (koni değil) + biraz dolgun taban
 		float ef = e_cel * min(hf, 1.15) - 0.08 + (fl - 0.5) * 0.12;
-		ef *= smoothstep(0.0, 0.06, y);
-		if (ef <= 0.0) {
-			discard;
-		}
+		ef *= hd_sm(0.0, 0.06, y);
+		{ hd_k *= (hd_ken((ef) - (0.0))); }
 		float hot = ef * (1.0 - y * 0.55) * min(hf, 1.0);
 		vec3 fc = mix(k3, k2, smoothstep(0.04, 0.28, hot));
 		fc = mix(fc, k1, smoothstep(0.42, 0.72, hot));
 		ALBEDO = pow(fc, vec3(2.2)) * (1.0 + 0.4 * smoothstep(0.6, 0.9, hot));
-		ALPHA = fade * smoothstep(1.0, 3.5, -VERTEX.z) * (1.0 - smoothstep(0.62, 0.9, vface)) * smoothstep(0.0, 0.05, ef);
-		ALPHA_SCISSOR_THRESHOLD = 0.5;
+		ALPHA = fade * smoothstep(1.0, 3.5, -VERTEX.z) * (1.0 - smoothstep(0.62, 0.9, vface)) * hd_sm(0.0, 0.05, ef);
+		
 		ROUGHNESS = 0.02;
 	}
 #elif defined(KV2)
@@ -338,6 +333,11 @@ void fragment() {
 	// ekseni kameraya bakan kart bozulur (düz kenarlı dikdörtgen gibi görünüyordu): o açıda saydamlaşır
 	ALPHA *= 1.0 - smoothstep(0.62, 0.9, vface);
 #endif
+
+	hd_k *= hd_ken(ALPHA - 0.5);
+	if (hd_k < 0.5) { discard; }
+	ALPHA = 1.0;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }
 """
 
@@ -365,7 +365,15 @@ void vertex() {
 	VERTEX += NORMAL * ((n - 0.5) * 0.36 + (n2 - 0.5) * 0.1);
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float fv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	// düşük frekanslı, yumuşak bantlar (ince gri çizgi gürültüsü yok)
 	float n = kf(lp.xy * 1.3 + lp.zz * 1.0 + vec2(seed * 6.0, -TIME * roll * 1.6));
@@ -373,17 +381,11 @@ void fragment() {
 	float e = (fv * 0.6 + (n - 0.5) * 0.32) * min(heat, 1.3);
 	float edge = fv + (n2 - 0.5) * 0.25;
 #ifdef KV4
-	if (edge < 0.05) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((edge) - (0.05))); }
 #elif defined(KV2)
-	if (edge < 0.02 || e < 0.015) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((edge) - (0.02))); hd_k *= (hd_ken((e) - (0.015))); }
 #else
-	if (edge < 0.12 * (2.0 - min(heat, 1.0)) || e < 0.04) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((edge) - (0.12 * (2.0 - min(heat, 1.0))))); hd_k *= (hd_ken((e) - (0.04))); }
 #endif
 	vec3 c0;
 	vec3 c1;
@@ -401,17 +403,17 @@ void fragment() {
 #ifdef KOPQ
 	// opak gövde: içi dolu, siluet gürültüyle yırtık; arkası görünmez; çizgi efekti üstüne kontur çizmez (çimen işareti)
 	ALPHA = fade * smoothstep(1.5, 4.0, -VERTEX.z) * smoothstep(0.02, 0.3, edge + (kf(lp.xz * 4.0 + vec2(seed, TIME * roll)) - 0.5) * 0.35);
-	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	
 	ROUGHNESS = 0.02;
 #endif
 #ifdef KV4
 	// Storm: ısı düştükçe alev kömür dumanına döner (içinde turuncu parçalar kalır); siluet topak topak, opak
 	float bl = kf(lp.xy * 2.6 + lp.zz * 1.7 + vec2(seed * 2.0, -TIME * roll * 1.2));
 	float cool = smoothstep(0.75, 0.25, heat + (bl - 0.5) * 0.5);
-	vec3 smoke = mix(vec3(0.12, 0.11, 0.11), vec3(0.2, 0.18, 0.17), step(0.55, fv + (bl - 0.5) * 0.3));
+	vec3 smoke = mix(vec3(0.12, 0.11, 0.11), vec3(0.2, 0.18, 0.17), ke_ad(0.55, fv + (bl - 0.5) * 0.3));
 	vec4 rk4 = kramp(0.3 + fv * 0.45 + (bl - 0.5) * 0.5 + max(heat - 1.0, 0.0), pal);
 	ALBEDO = pow(mix(rk4.rgb, smoke, cool), vec3(2.2));
-	ALPHA = fade * smoothstep(1.5, 7.0, -VERTEX.z) * smoothstep(0.1, 0.16, edge + (bl - 0.5) * 0.25);
+	ALPHA = fade * smoothstep(1.5, 7.0, -VERTEX.z) * hd_sm(0.1, 0.16, edge + (bl - 0.5) * 0.25);
 #endif
 #ifdef KV3
 	// kabarık bulut dokusu, siluet iyice erir (katı küre okunmasın)
@@ -438,6 +440,11 @@ void fragment() {
 	ALBEDO = pow(col, vec3(2.2)) * 0.9;
 	ALPHA = fade * cam_fade * smoothstep(0.1, 0.35, edge + 0.2) * (e > 0.13 ? 1.0 : 0.85);
 #endif
+
+	hd_k *= hd_ken(ALPHA - 0.5);
+	if (hd_k < 0.5) { discard; }
+	ALPHA = 1.0;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }
 """
 
@@ -460,19 +467,20 @@ instance uniform float rag = 0.35;
 KNOISE
 KPAL
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float u = UV.x;
 	float v = UV.y * 2.0 - 1.0;
-	if (u > head || u < tail) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((head) - (u))); hd_k *= (hd_ken((u) - (tail))); }
 	float n = kf(vec2(u * tiles - TIME * flow, v * 1.5 + seed));
 	float n2 = kn(vec2(u * tiles * 2.6 - TIME * flow * 1.7, seed * 3.0));
 	float wdt = 1.0 - rag + rag * 2.0 * n2;
 	float e = (1.0 - abs(v + (n - 0.5) * rag) / max(wdt, 0.05)) * (0.8 + 0.5 * n);
 	float span = max(head - tail, 0.001);
 	float k = (u - tail) / span;
-	e *= smoothstep(0.0, 0.1, k) * (1.0 - smoothstep(0.8, 1.0, k) * 0.75);
+	e *= hd_sm(0.0, 0.1, k) * (1.0 - smoothstep(0.8, 1.0, k) * 0.75);
 	float lk = kn(vec2(u * tiles * 5.0 - TIME * flow * 2.0, v * 2.0 + seed * 5.0));
 	if (abs(v) > 0.55 && lk > 0.74) {
 		e = max(e, 0.18);
@@ -483,9 +491,7 @@ void fragment() {
 	e = e * (0.75 + 0.5 * fl) - (1.0 - abs(v)) * 0.0;
 #endif
 	e *= heat;
-	if (e < 0.05) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((e) - (0.05))); }
 	vec4 rc = kramp(e, pal);
 	ALBEDO = pow(rc.rgb, vec3(2.2)) * 1.0;
 	ALPHA = rc.a * fade * smoothstep(1.0, 5.0, -VERTEX.z);
@@ -502,8 +508,8 @@ void fragment() {
 		vec3 rc2 = mix(k3, k2, smoothstep(0.06, 0.3, hot));
 		rc2 = mix(rc2, k1, smoothstep(0.5, 0.82, hot));
 		ALBEDO = pow(rc2, vec3(2.2)) * (1.0 + 0.4 * smoothstep(0.65, 0.95, hot));
-		ALPHA = fade * smoothstep(1.0, 3.5, -VERTEX.z) * smoothstep(0.05, 0.12, e);
-		ALPHA_SCISSOR_THRESHOLD = 0.5;
+		ALPHA = fade * smoothstep(1.0, 3.5, -VERTEX.z) * hd_sm(0.05, 0.12, e);
+		
 		ROUGHNESS = 0.02;
 	}
 #elif defined(KV2)
@@ -511,6 +517,11 @@ void fragment() {
 	ALPHA *= smoothstep(0.05, 0.5, e);
 #endif
 #endif
+
+	hd_k *= hd_ken(ALPHA - 0.5);
+	if (hd_k < 0.5) { discard; }
+	ALPHA = 1.0;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }
 """
 
@@ -529,32 +540,39 @@ instance uniform float pal = 0.0;
 KNOISE
 KPAL
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float ke_k = 1.0;
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float ang = atan(p.y, p.x);
 	float rim = grow * (0.7 + 0.3 * kf(vec2(ang * 1.5 + seed * 7.0, seed)));
-	if (r > rim) {
-		discard;
-	}
+	ke_k *= ke_ad(r, rim); if (ke_k <= 0.004) { discard; }
 	float k = r / max(rim, 0.001);
 	vec2 sp = p * 3.0 + vec2(seed * 2.3);
 	float n = kf(sp * 1.4);
 	vec3 col = mix(vec3(0.05, 0.035, 0.03), vec3(0.2, 0.13, 0.09), smoothstep(0.5, 0.95, k + (n - 0.5) * 0.4));
 	float vn = kf(sp * 1.1 + vec2(3.7, seed));
-	float vein = 1.0 - smoothstep(0.0, 0.018, abs(vn - 0.5));
+	float vein = 1.0 - hd_sm(0.0, 0.018, abs(vn - 0.5));
 	if (kind > 0.5) {
 		float sw = abs(sin(ang * 3.0 + r * 6.0 + (n - 0.5) * 1.5));
-		vein = max(vein, 1.0 - smoothstep(0.0, 0.12, sw));
+		vein = max(vein, 1.0 - hd_sm(0.0, 0.12, sw));
 		col = mix(col, vec3(0.03, 0.02, 0.02), 1.0 - smoothstep(0.1, 0.4, sw));
 	}
 	// kor damarları: ince, kızıl-turuncu (beyaz değil: beyaz zikzak şimşek gibi okunuyordu), merkeze yakın ve sıcakken parlar
-	vein *= step(k, 0.8) * step(0.03, heat) * (1.0 - smoothstep(0.35, 0.8, k)) * smoothstep(0.35, 0.7, kf(sp * 0.6 + vec2(seed)));
+	vein *= ke_ad(k, 0.8) * ke_ad(0.03, heat) * (1.0 - smoothstep(0.35, 0.8, k)) * smoothstep(0.35, 0.7, kf(sp * 0.6 + vec2(seed)));
 	vec4 rc = kramp(0.12 + heat * 0.22 + (n - 0.5) * 0.08, pal);
 	col = mix(col, rc.rgb, vein * heat);
 	float a = (1.0 - smoothstep(0.6, 1.0, k)) * 0.95;
 	ALBEDO = pow(col, vec3(2.2)) * (1.0 + vein * heat * 0.8);
 	ALPHA = a * fade;
+	ALPHA *= ke_k;
 }
 """
 
@@ -617,9 +635,9 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 	if _cache.has(key):
 		return _cache[key]
 	var sh = Shader.new()
-	sh.code = code.replace("KNOISE", KNOISE).replace("KPAL", KPAL)
+	sh.code = Game.sh(code.replace("KNOISE", KNOISE).replace("KPAL", KPAL))
 	if STYLE >= 2:
-		sh.code = sh.code.replace("shader_type spatial;", "shader_type spatial;" + char(10) + "#define KV2" + (char(10) + "#define KV3" if STYLE == 3 else "") + (char(10) + "#define KV4" if STYLE == 4 else ""))
+		sh.code = Game.sh(sh.code.replace("shader_type spatial;", "shader_type spatial;" + char(10) + "#define KV2" + (char(10) + "#define KV3" if STYLE == 3 else "") + (char(10) + "#define KV4" if STYLE == 4 else "")))
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_cache[key] = m
@@ -632,7 +650,7 @@ static func _mat_opq(key: String, code: String) -> ShaderMaterial:
 		return _cache[key]
 	var m: ShaderMaterial = _mat(key + "_src", code).duplicate()
 	var sh = Shader.new()
-	sh.code = m.shader.code.replace("depth_draw_never", "depth_draw_opaque").replace("shader_type spatial;", "shader_type spatial;" + char(10) + "#define KOPQ")
+	sh.code = Game.sh(m.shader.code.replace("depth_draw_never", "depth_draw_opaque").replace("shader_type spatial;", "shader_type spatial;" + char(10) + "#define KOPQ"))
 	m.shader = sh
 	_cache[key] = m
 	return m
@@ -1618,13 +1636,15 @@ static func spiral_in(host: Node, to: Vector3, pal: float, t: float, n := 10, r 
 		var tw = mi.create_tween()
 		var dly = randf() * t * 0.3
 		tw.tween_interval(dly)
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(u: float) -> void:
-			if not is_instance_valid(mi):
+			var mi_can = VFX.canli(mi_kutu)
+			if not is_instance_valid(mi_can):
 				return
 			var a = a0 + u * 3.5
 			var rr = r * (1.0 - u)
-			mi.global_position = to + Vector3(cos(a) * rr, y0 * (1.0 - u), sin(a) * rr)
-			mi.basis = axis_basis(Vector3(-sin(a), 0.6, cos(a))) * Basis.from_scale(Vector3(0.22, 0.45, 0.22) * (0.4 + 0.8 * (1.0 - u))), 0.0, 1.0, maxf(0.05, t - dly)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			mi_can.global_position = to + Vector3(cos(a) * rr, y0 * (1.0 - u), sin(a) * rr)
+			mi_can.basis = axis_basis(Vector3(-sin(a), 0.6, cos(a))) * Basis.from_scale(Vector3(0.22, 0.45, 0.22) * (0.4 + 0.8 * (1.0 - u))), 0.0, 1.0, maxf(0.05, t - dly)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_callback(mi.queue_free)
 	glow(host, to, 1.2, pal_col(pal, 1), t + 0.15)
 
@@ -1635,16 +1655,18 @@ static func toss(host: Node, mi: Node3D, p0: Vector3, v: Vector3, life: float, g
 	var spin = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
 	var stt = {"land": false}
 	var tw = mi.create_tween()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(tm: float) -> void:
-		if not is_instance_valid(mi) or stt["land"]:
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can) or stt["land"]:
 			return
 		var pos = p0 + v * tm + Vector3.DOWN * 0.5 * g * tm * tm
 		var fy = Game.jutsu_floor_at(pos).y + 0.05
 		if pos.y < fy and tm > 0.05:
 			pos.y = fy
 			stt["land"] = true
-		mi.global_position = pos
-		mi.rotation = spin * tm, 0.0, life, life)
+		mi_can.global_position = pos
+		mi_can.rotation = spin * tm, 0.0, life, life)
 	tw.tween_property(mi, "scale", Vector3.ONE * 0.01, 0.3)
 	tw.tween_callback(mi.queue_free)
 
@@ -1827,7 +1849,10 @@ void vertex() {
 	VERTEX += NORMAL * (n - 0.5) * 0.12;
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float fv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float c1 = kf(lp.xy * 3.2 + lp.zz * 1.9 + vec2(seed, -TIME * roll * 1.6));
 	float c2 = kn(lp.zy * 6.0 + vec2(TIME * roll * 0.9, seed * 2.0));
@@ -1836,12 +1861,8 @@ void fragment() {
 	// gövde turuncu (c2), lekeler koyu kızıl (c3), kenar sarı; beyaz yalnız ince kenar çizgisinde
 	float e = 0.36 + limb * 0.4 - cells * 0.16 + (c2 - 0.5) * 0.12;
 	e *= min(heat, 1.15);
-	if (fv < 0.09 && c2 < 0.55) {
-		discard;
-	}
-	if (e < 0.04) {
-		discard;
-	}
+	{ hd_k *= ((fv < 0.09) ? hd_ken((c2) - (0.55)) : 1.0); }
+	{ hd_k *= (hd_ken((e) - (0.04))); }
 	vec4 rc = kramp(e, pal);
 	ALBEDO = pow(rc.rgb, vec3(2.2)) * 1.0;
 	ALPHA = fade * smoothstep(1.5, 7.0, -VERTEX.z);
@@ -1852,13 +1873,18 @@ void fragment() {
 	ALPHA *= smoothstep(0.05, 0.6, fv + (c1 - 0.5) * 0.35);
 #endif
 #ifdef KV4
-	ALPHA = fade * smoothstep(1.5, 7.0, -VERTEX.z) * smoothstep(0.1, 0.16, fv + (c1 - 0.5) * 0.35);
+	ALPHA = fade * smoothstep(1.5, 7.0, -VERTEX.z) * hd_sm(0.1, 0.16, fv + (c1 - 0.5) * 0.35);
 #endif
 #ifdef KOPQ
 	ALPHA = fade * smoothstep(1.5, 4.0, -VERTEX.z) * smoothstep(0.02, 0.3, fv + (c1 - 0.5) * 0.4);
-	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	
 	ROUGHNESS = 0.02;
 #endif
+
+	hd_k *= hd_ken(ALPHA - 0.5);
+	if (hd_k < 0.5) { discard; }
+	ALPHA = 1.0;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }
 """
 
@@ -1886,7 +1912,10 @@ void vertex() {
 	VERTEX += NORMAL * ((n - 0.5) * 0.3 + (n2 - 0.5) * 0.08);
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float fv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	vec3 upv = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	float n = kf(lp.xy * 2.0 + lp.zz * 1.3 + vec2(seed * 2.0, TIME * 0.2));
@@ -1914,7 +1943,7 @@ void fragment() {
 		vec4 rc = kramp(fv * 0.9 + (bn - 0.3) * 0.6 + ignite * 0.25, 0.0);
 		col = rc.rgb;
 	}
-	ALBEDO = pow(col, vec3(2.2)) * (1.0 + step(0.01, ignite) * 0.2);
+	ALBEDO = pow(col, vec3(2.2)) * (1.0 + hd_ken((ignite) - (0.01)) * 0.2);
 	float soft = smoothstep(0.0, 0.35, fv);
 	ALPHA = fade * mix(0.92, 0.5, dark) * mix(0.55, 1.0, soft) * smoothstep(1.5, 6.0, -VERTEX.z);
 #ifdef KOPQ
@@ -1941,7 +1970,7 @@ void fragment() {
 		}
 		ALBEDO = pow(oc, vec3(2.2));
 		ALPHA = fade * smoothstep(1.5, 4.0, -VERTEX.z) * smoothstep(0.05, 0.3, fv + (n - 0.5) * 0.6);
-		ALPHA_SCISSOR_THRESHOLD = 0.5;
+		
 		ROUGHNESS = 0.02;
 	}
 #endif
@@ -1951,13 +1980,18 @@ void fragment() {
 	vec3 d1 = mix(vec3(0.62, 0.59, 0.53), vec3(0.19, 0.17, 0.16), dark);
 	// gölgeli kaya gibi okunmasın: ton yüzey yönünden değil lekeli gürültüden (düz, iki ton)
 	float bt = kf(lp.xy * 2.4 + lp.zz * 1.6 + vec2(seed * 3.0, TIME * 0.3));
-	vec3 sc = bt > 0.52 ? d1 : d0;
+	vec3 sc = mix(d0, d1, hd_ken((bt) - (0.52)));
 	if (ember > 0.0 && sp > 1.0 - ember * 0.14) {
 		sc = vec3(1.0, 0.55, 0.12);
 	}
 	ALBEDO = pow(sc, vec3(2.2));
-	ALPHA = fade * smoothstep(1.5, 6.0, -VERTEX.z) * smoothstep(0.14, 0.2, fv + (n - 0.5) * 0.6);
+	ALPHA = fade * smoothstep(1.5, 6.0, -VERTEX.z) * hd_sm(0.14, 0.2, fv + (n - 0.5) * 0.6);
 #endif
+
+	hd_k *= hd_ken(ALPHA - 0.5);
+	if (hd_k < 0.5) { discard; }
+	ALPHA = 1.0;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }
 """
 
@@ -1988,7 +2022,9 @@ void vertex() {
 	VERTEX += NORMAL * ((n - 0.5) * (0.14 + lump * 0.45) + (n2 - 0.5) * lump * 0.3);
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float fv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float rr = 1.0 - fv;
 	float t = TIME * spin;
@@ -2022,13 +2058,18 @@ void fragment() {
 	// soğuma (patlama bulutu): önce kurum lekeleri belirir, sonra tamamen kömür dumanına döner (Storm sırası)
 	float cool = clamp(1.0 - heat, 0.0, 1.0);
 	float soot = smoothstep(0.7 - cool * 0.75, 0.8 - cool * 0.75, boil);
-	vec3 smoke = mix(vec3(0.2, 0.18, 0.17), vec3(0.3, 0.27, 0.25), step(0.5, kf(lp.xy * 2.0 + lp.zz * 1.5 + vec2(seed))));
+	vec3 smoke = mix(vec3(0.2, 0.18, 0.17), vec3(0.3, 0.27, 0.25), hd_ken((kf(lp.xy * 2.0 + lp.zz * 1.5 + vec2(seed))) - (0.5)));
 	col = mix(col, smoke, clamp(soot * 0.95 + cool * cool * 0.8, 0.0, 1.0));
 	glow = mix(glow, 1.0, cool);
 	ALBEDO = pow(col, vec3(2.2)) * glow;
 	ALPHA = fade * smoothstep(1.5, 4.0, -VERTEX.z) * smoothstep(0.0, 0.2, fv + (boil - 0.5) * 0.25);
-	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	
 	ROUGHNESS = 0.02;
+
+	hd_k *= hd_ken(ALPHA - 0.5);
+	if (hd_k < 0.5) { discard; }
+	ALPHA = 1.0;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }
 """
 
@@ -2048,11 +2089,12 @@ instance uniform vec3 trail = vec3(0.0, 0.6, 0.0);   // dünya yönü: diller bu
 KNOISE
 KPAL
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float fv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	if (fv > inner + 0.05) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((inner + 0.05) - (fv))); }
 	float out_k = 1.0 - fv / max(inner, 0.01);          // 0 gövde kenarı … 1 taç dışı
 	float up = NORMAL.y * 0.5 + 0.5;                     // görüntüde yukarıdaki kenarda diller daha uzun
 	float t = TIME;
@@ -2064,9 +2106,7 @@ void fragment() {
 	float tb = tl > 0.001 ? max(dot(nwc, trail / tl), 0.0) * tl : 0.0;
 	float len = ((0.25 + 0.75 * n1) * (0.5 + 0.45 * up) + (n2 - 0.5) * 0.25 + tb * (0.6 + 0.6 * n1)) * clamp(heat, 0.0, 1.2);
 	float e = len - out_k;
-	if (e < 0.0 || heat < 0.18) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((e) - (0.0))); hd_k *= (hd_ken((heat) - (0.18))); }
 	vec3 c0;
 	vec3 c1;
 	vec3 c2;
@@ -2078,9 +2118,14 @@ void fragment() {
 	vec3 col = mix(c3, c2, smoothstep(0.02, 0.25, ek));
 	col = mix(col, c1, smoothstep(0.4, 0.7, ek));
 	ALBEDO = pow(col, vec3(2.2)) * (1.0 + 0.4 * smoothstep(0.45, 0.8, ek));
-	ALPHA = fade * smoothstep(1.5, 4.0, -VERTEX.z) * smoothstep(0.0, 0.08, e);
-	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ALPHA = fade * smoothstep(1.5, 4.0, -VERTEX.z) * hd_sm(0.0, 0.08, e);
+	
 	ROUGHNESS = 0.02;
+
+	hd_k *= hd_ken(ALPHA - 0.5);
+	if (hd_k < 0.5) { discard; }
+	ALPHA = 1.0;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }
 """
 
@@ -2118,15 +2163,16 @@ void vertex() {
 	VERTEX.y *= (0.85 + 0.3 * kf(vec2(seed * 2.0, t * 3.2))) * clamp(heat, 0.25, 1.15);
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float fv = FRONT_FACING ? clamp(dot(NORMAL, VIEW), 0.0, 1.0) : 0.15;   // yırtılan uçta görünen iç yüz: koyu turuncu
 	float t = TIME;
 	float tear = kf(vec2(lp.x * 3.5 + lp.z * 2.5 + seed, hy * 3.5 - t * 5.0));
 	// uç yırtılır, kopar (2-3 yalamaya ayrılır); taban dolu
 	float cut = hy * 1.15 - 0.45 + (tear - 0.5) * 0.9;
-	if (cut > 0.42) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((0.42) - (cut))); }
 	vec3 k0;
 	vec3 k1;
 	vec3 k2;
@@ -2137,9 +2183,14 @@ void fragment() {
 	vec3 col = mix(k3, k2, smoothstep(0.08, 0.3, hot));
 	col = mix(col, k1, smoothstep(0.55, 0.85, hot));
 	ALBEDO = pow(col, vec3(2.2)) * (1.0 + 0.5 * smoothstep(0.7, 1.0, hot));
-	ALPHA = fade * smoothstep(1.0, 3.0, -VERTEX.z) * smoothstep(0.42, 0.3, cut);
-	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ALPHA = fade * smoothstep(1.0, 3.0, -VERTEX.z) * hd_sm(0.42, 0.3, cut);
+	
 	ROUGHNESS = 0.02;
+
+	hd_k *= hd_ken(ALPHA - 0.5);
+	if (hd_k < 0.5) { discard; }
+	ALPHA = 1.0;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }
 """
 

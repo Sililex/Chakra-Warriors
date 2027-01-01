@@ -119,16 +119,6 @@ static func _near(at: Array, d: float) -> Array:
 ## Keşiş / volkan / toz tapınağı görevleri
 static func site_quest(kind: String, at: Array) -> Dictionary:
 	match kind:
-		"lab":
-			return {"title": "Senju Hücresi", "rank": "A", "village": Progress.home(), "hook": "Progress.kg_quest_done", "kg": "mokuton_nakil",
-				"brief": "Kök'ün terk edilmiş laboratuvarında Shodai'nin hücreleriyle yapılan deneylerin kayıtları ve son hücre kabı duruyor. Altmış denekten yalnız biri sağ çıkmış. Kayıtları topla, kaçan deneği durdur ve nakle dayan.",
-				"steps": [
-					{"kind": "goto", "at": at, "r": 10.0, "name": "Laboratuvar Girişi", "text": "Laboratuvarın girişini bul."},
-					{"kind": "collect", "at": _near(at, 90.0), "item": "deney kaydı", "n": 5, "spread": 22, "text": "Dağılmış deney kayıtlarını topla (5)."},
-					{"kind": "kill", "at": _near(at, 260.0), "enemy": "rogue", "n": 3, "camp": true,
-						"boss": {"name": "Kaçak Denek: Kırk Yedi Numara", "hp": 2600.0, "level": 34, "power": 2.8}, "text": "Bedeni ağaca dönmeye başlamış kaçak deneği durdur."},
-					{"kind": "points", "at": at, "n": 1, "spread": 2, "label": "[F] Hücre kabını aç ve nakle gir", "fx": "seal", "text": "Son hücre kabıyla nakle gir."},
-					{"kind": "defend", "at": at, "enemy": "rogue", "waves": [2, 3, 3], "text": "Hücreler bedeninde kök salarken laboratuvarı basan Kök ajanlarına dayan."}]}
 		"moon":
 			return {"title": "Ay Mabedi (Gizli S-Rank)", "rank": "S", "village": Progress.home(), "hook": "Progress.kg_quest_done", "kg": "tenseigan",
 				"brief": "Mabedin taşlarında, gökten inen eski bir soyun ay chakrası mühürlü. Byakugan'ın onu görebiliyor: mühür taşlarını aç, mabedin bekçisini yen ve chakrayı gözlerine al.",
@@ -154,11 +144,14 @@ static func interact_site(it: Dictionary) -> void:
 	var s: Dictionary = SITES.get(kind, {})
 	var p = pr()
 	var nat: String = s.get("nature", "")
+	if kind == "lab":
+		LazyFx.g("KokLab").etkiles(it)   # 2026-12-31: görev değil, içine girilen gerçek yer
+		return
 	if kind == "moon":
 		_moon_site(it, s)
 		return
 	if Progress.has_nature(nat):
-		Hud.dialog(s["title"], "Kan ve hücre zaten bedeninde. Ustalaşmaya devam et." if kind == "lab" else "Tozun sırrı artık senin. Ustalaşmaya devam et.", [])
+		Hud.dialog(s["title"], "Tozun sırrı artık senin. Ustalaşmaya devam et.", [])
 		return
 	var at = [Game.to_map(it["pos"]).x, Game.to_map(it["pos"]).y]
 	var need = ""
@@ -173,16 +166,9 @@ static func interact_site(it: Dictionary) -> void:
 			need = "Bu sır yalnızca Jōnin ve üstüne açılır."
 		if need == "" and int(p["missions_done"].get("S", 0)) < 1:
 			need = "En az bir S-rank görevi başarmış olmalısın."
-	elif kind == "lab":
-		if String(p.get("clan", "")) == "senju":
-			need = "Senju kanı zaten bu hücreleri taşıyor."
-		elif Gear.eff_rank(p) < 2:
-			need = "Kayıtlara bakılırsa denekler en az Chūnin seviyesindeymiş. Bedenin henüz dayanamaz."
 	if need == "" and int(p.get("level", 1)) < int(s["level"]):
 		need = LazyFx.g("Lang").t("Henüz hazır değilsin (Güç %d gerekli).") % int(s["level"])
-	var intro = {"lab": "Paslı demir kapının ardında kırık cam tüpler ve kurumuş kökler var. Duvardaki kayıt: \"Denek 60/60... yalnız biri hayatta. Hücreler yabancı bedeni reddediyor.\"
-
-Nakil Mokuton'u açar ama bedenin hücrelerle savaşır: Mokuton teknikleri %30 fazla chakra yer, Hashirama seviyesi teknikler (Mokujin, Mokuryū, Shin Sūsenju...) hiç açılmaz.",
+	var intro = {
 		"dust": "Kayalara oyulmuş kulübede yaşlı bir Iwa ustası seni süzüyor: \"Üç doğayı tek küpte birleştiren, her şeyi toza çevirir. Bu sırrı ustam bana, ben de yalnız bir çırağa veririm.\""}.get(kind, "")
 	# 2026-12-14 Discord: "Root lab intro is in Turkish": parçalar birleştirilmeden önce çevrilir (birleşik metin çeviride eşleşmiyordu)
 	intro = LazyFx.g("Lang").t(intro)
@@ -266,9 +252,9 @@ static func site_world(kind: String) -> Vector3:
 		return Vector3.INF
 	for cc in Game.world_info["countries"]:
 		if cc["id"] == s["country"]:
-			var p = Vector2(float(cc["x"]), float(cc["y"])) + s["off"]
+			var p = Game.saha_yeri(Vector2(float(cc["x"]), float(cc["y"])) + s["off"])
 			if Game.terrain_height(p.x, -p.y) < 1.0:
-				p = Vector2(float(cc["x"]), float(cc["y"])) + s["off"] * 0.5
+				p = Game.saha_yeri(Vector2(float(cc["x"]), float(cc["y"])) + s["off"] * 0.5)
 			var w: Vector3 = Game.from_map(p)
 			w.y = Game.ground_height(w.x, w.z)
 			return w
@@ -285,32 +271,17 @@ static func build_all(parent: Node3D) -> void:
 				c = cc
 		if c.is_empty():
 			continue
-		var p = Vector2(float(c["x"]), float(c["y"])) + s["off"]
+		var p = Game.saha_yeri(Vector2(float(c["x"]), float(c["y"])) + s["off"])
 		var base = Game.terrain_height(p.x, -p.y)
 		if base < 1.0:
-			p = Vector2(float(c["x"]), float(c["y"])) + s["off"] * 0.5
+			p = Game.saha_yeri(Vector2(float(c["x"]), float(c["y"])) + s["off"] * 0.5)
 			base = Game.terrain_height(p.x, -p.y)
 		var b = Builder.new(parent, p.x, p.y, base, "KG_%s" % kind)
 		var g = func(x: float, n: float) -> float:
 			return Game.terrain_height(p.x + x, -(p.y + n)) - base
 		match kind:
 			"lab":
-				# yamaca gömülü beton sığınak, paslı kapı, kırık deney tüpleri ve kapıdan taşmış kurumuş kökler
-				var y = g.call(0, 0)
-				var stone = Color(0.42, 0.42, 0.4)
-				b.box(Vector3(0, y + 2.2, 4), Vector3(12, 4.4, 9), stone)
-				b.box(Vector3(0, y + 4.6, 4), Vector3(12.6, 0.5, 9.6), stone.darkened(0.2))
-				b.box(Vector3(0, y + 1.5, -0.55), Vector3(2.6, 3.0, 0.2), Color(0.32, 0.2, 0.14), 0.0, false)   # paslı kapı
-				b.kanji(Vector3(0, y + 3.7, -0.5), "根", 1.2, Color(0.15, 0.12, 0.1), 0)
-				for k in 5:   # kırık cam tüpler
-					var x = -5.0 + k * 2.5
-					b.cyl(Vector3(x, g.call(x, -5) + 0.9, -5), 0.45, 1.8, Color(0.55, 0.7, 0.65), true, 10)
-					b.cyl(Vector3(x, g.call(x, -5) + 1.9, -5), 0.5, 0.15, Color(0.3, 0.3, 0.3), true, 10)
-				for k in 7:   # kapıdan ve çatlaklardan taşmış kurumuş Mokuton kökleri
-					var a2 = -0.9 + k * 0.3
-					b.cyl(Vector3(sin(a2) * 3.0, y + 0.25, -1.0 - cos(a2) * 2.0), 0.18, 0.5, Color(0.36, 0.26, 0.17), true, 6)
-				b.lantern(-3.0, -2.0)
-				b.interact(Vector3(0, y, -2.5), 7, "kg_site", "[F] Laboratuvar kapısını incele", {"site": "lab"})
+				LazyFx.g("KokLab").dis_kur(b, g)
 			"dust":
 				var y = g.call(0, 0)
 				for i in 8:

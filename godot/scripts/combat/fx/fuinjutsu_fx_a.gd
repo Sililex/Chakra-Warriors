@@ -18,8 +18,8 @@ static var _cache := {}
 
 # ================================================================== gölgelendiriciler
 const COMMON := """
-float fh1(float n) { return fract(sin(n * 127.1 + 0.3) * 43758.5453); }
-float fh2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float fh1(float n) { uint krm_h = floatBitsToUint(n) * 1597334677u; krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
+float fh2(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float near_cut(vec3 vpos, vec2 fc, float nfd) {
 	return step(smoothstep(nfd * 0.4, nfd, length(vpos)), fh2(floor(fc)));
 }
@@ -140,8 +140,11 @@ void vertex() {
 	}
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
-	if (near_cut(VERTEX, FRAGCOORD.xy, nf) > 0.5) { discard; }
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	{ hd_k *= (smoothstep(nf * 0.35, nf, length(VERTEX))); }
 	vec2 uv = UV;
 	float st = style;
 	float planks = 0.0;
@@ -170,7 +173,7 @@ void fragment() {
 	} else if (lay < 1.5) {
 		vec2 c = uv * 2.0 - 1.0;
 		float r = length(c);
-		if (r > 1.0) { discard; }
+		{ hd_k *= (hd_ken((1.0) - (r))); }
 		float an = atan(c.y, c.x) / 6.2831853 + 0.5;
 		if (an <= clamp(reveal * 2.0, 0.0, 1.0)) {
 			lines = min(abs(r - 0.955) - 0.014, abs(r - 0.885) - 0.006);
@@ -194,7 +197,7 @@ void fragment() {
 	} else {
 		vec2 c = uv * 2.0 - 1.0;
 		float r = length(c);
-		if (r > 1.0) { discard; }
+		{ hd_k *= (hd_ken((1.0) - (r))); }
 		float an = atan(c.y, c.x) / 6.2831853 + 0.5;
 		float N = grid.x;
 		float cs = 0.95 / grid.y;
@@ -221,7 +224,7 @@ void fragment() {
 	float a = paper.a * pm;
 	if (planks > 0.5) {
 		float s = (0.5 - abs(fract(uv.x * grid.x * 0.5) - 0.5)) / (grid.x * 0.5);
-		col = mix(col, ink.rgb, (1.0 - smoothstep(0.0012, 0.0025, s)) * 0.35);
+		col = mix(col, ink.rgb, (1.0 - hd_sm(0.0012, 0.0025, s)) * 0.35);
 	}
 	col = mix(col, edge.rgb, wide * edge.a);
 	a = max(a, wide * edge.a);
@@ -231,6 +234,8 @@ void fragment() {
 	if (a < 0.01) { discard; }
 	ALBEDO = col;
 	ALPHA = a;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -260,8 +265,11 @@ void vertex() {
 	}
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
-	if (near_cut(VERTEX, FRAGCOORD.xy, nf) > 0.5) { discard; }
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	{ hd_k *= (smoothstep(nf * 0.35, nf, length(VERTEX))); }
 	vec2 p = (UV * 2.0 - 1.0) * vec2(1.0, -1.0);
 	float r = length(p);
 	float an = atan(p.y, p.x);
@@ -272,8 +280,8 @@ void fragment() {
 	float halo = 0.0;
 	if (kind < 0.5) {
 		float tl = length((p - vec2(0.0, -0.08)) * vec2(1.0, 0.9));
-		a = (1.0 - smoothstep(0.9, 0.92, tl)) * fill.a * clamp(reveal * 4.0, 0.0, 1.0);
-		if (tl > 0.8) { col = accent.rgb; }
+		a = (1.0 - hd_sm(0.9, 0.92, tl)) * fill.a * clamp(reveal * 4.0, 0.0, 1.0);
+		col = mix(col, accent.rgb, hd_ken((tl) - (0.8)));
 		float rv = reveal * 7.5;
 		float d = 1000.0;
 		d = min(d, sd_segp(p, vec2(-0.2, 0.62), vec2(0.08, 0.4), rv * 2.0));
@@ -291,17 +299,17 @@ void fragment() {
 		float g = max(clamp(reveal * 1.4, 0.0, 1.0), 0.01);
 		vec2 q = p / g;
 		float s = pow(abs(q.x), 0.66) + pow(abs(q.y), 0.66);
-		a = (1.0 - smoothstep(0.88, 0.92, s)) * fill.a;
+		a = (1.0 - hd_sm(0.88, 0.92, s)) * fill.a;
 		dk = abs(s - 0.88) - 0.035;
 		float rq = length(q);
-		if (abs(rq - 0.27) < 0.065) { col = vec3(0.1, 0.52, 0.56); }
+		col = mix(col, vec3(0.1, 0.52, 0.56), hd_ken((0.065) - (abs(rq - 0.27))));
 		dk = min(dk, abs(abs(rq - 0.27) - 0.065) - 0.01);
 		if (length(q - vec2(0.0, -0.03)) < 0.085 || length(q - vec2(0.0, 0.07)) < 0.05) { col = accent.rgb; }
 		if (length(q - vec2(0.0, 0.5)) < 0.035 || length(q - vec2(0.0, -0.5)) < 0.035) { col = accent.rgb; }
 	} else if (kind < 2.5) {
 		float g = max(clamp(reveal * 3.0, 0.0, 1.0), 0.01);
 		float dd = (abs(p.x) + abs(p.y)) / g;
-		a = (1.0 - smoothstep(0.88, 0.91, dd)) * fill.a;
+		a = (1.0 - hd_sm(0.88, 0.91, dd)) * fill.a;
 		float d = abs(dd - 0.82) - 0.06;
 		float rv = clamp(reveal * 1.5 - 0.5, 0.0, 1.0) * 11.0;
 		d = min(d, sd_segp(p, vec2(-0.36, 0.42), vec2(-0.36, -0.42), rv) - 0.04);
@@ -363,18 +371,18 @@ void fragment() {
 		float e = abs(x) / max(wy, 0.001);
 		if (flame) {
 			col = (e < 0.5 && yy < 0.55) ? fill.rgb : accent.rgb;
-			a = 1.0 - smoothstep(0.9, 1.0, e);
+			a = 1.0 - hd_sm(0.9, 1.0, e);
 		} else {
 			col = mix(fill.rgb, accent.rgb, smoothstep(0.35, 0.9, e));
 			a = (1.0 - smoothstep(0.85, 1.0, e)) * 0.85;
 		}
 	} else if (kind < 6.5) {
-		col = r < 0.3 ? fill.rgb : (r < 0.6 ? mix(fill.rgb, accent.rgb, 0.5) : accent.rgb);
+		col = mix(mix(accent.rgb, mix(fill.rgb, accent.rgb, 0.5), hd_ken((0.6) - (r))), fill.rgb, hd_ken((0.3) - (r)));
 		a = r < 0.6 ? 0.9 : 0.55 * (1.0 - smoothstep(0.8, 1.0, r));
 		if (abs(r - (0.2 + 0.75 * reveal)) < 0.05) { col = fill.rgb; a = 1.0; }
 	} else if (kind < 8.5) {
 		float arms = abs(fract(ar * 3.0 + r * 1.6 - TIME * 2.5) - 0.5);
-		col = arms < 0.18 ? fill.rgb : accent.rgb;
+		col = mix(accent.rgb, fill.rgb, hd_ken((0.18) - (arms)));
 		a = (1.0 - smoothstep(0.75, 0.95, r)) * (arms < 0.18 ? 1.0 : 0.6);
 		if (r < 0.2) { col = fill.rgb; a = 1.0; }
 	} else {
@@ -400,6 +408,8 @@ void fragment() {
 	if (a < 0.01) { discard; }
 	ALBEDO = col;
 	ALPHA = a;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -419,11 +429,19 @@ instance uniform float seed = 0.0;
 
 COMMON
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
-	if (near_cut(VERTEX, FRAGCOORD.xy, nf) > 0.5) { discard; }
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	float ke_k = 1.0;
+	{ hd_k *= (smoothstep(nf * 0.35, nf, length(VERTEX))); }
 	float u = UV.x;
 	float v = UV.y;
-	if (u > reveal) { discard; }
+	ke_k *= ke_ad(u, reveal); if (ke_k <= 0.004) { discard; }
 	float fres = abs(dot(normalize(NORMAL), normalize(VIEW)));
 	vec3 col = c2.rgb;
 	float a = 1.0;
@@ -433,12 +451,12 @@ void fragment() {
 		a = 1.0 - smoothstep(0.55, 1.0, ac);
 	} else if (pat < 1.5) {
 		float fl = sin(u * 26.0 - TIME * 9.0 + sin(v * 12.566) * 1.5 + seed);
-		col = fl > 0.55 ? c1.rgb : c2.rgb;
-		if (fres < 0.28) { col = c2.rgb * 0.35; }
+		col = mix(c2.rgb, c1.rgb, hd_ken((fl) - (0.55)));
+		col = mix(col, c2.rgb * 0.35, hd_ken((0.28) - (fres)));
 		a = 0.95;
 	} else if (pat < 2.5) {
 		float sw = sin(u * 18.0 - TIME * 6.0 + v * 8.0 + seed);
-		col = mix(c2.rgb, c1.rgb, step(0.3, sw) * 0.6 + 0.2);
+		col = mix(c2.rgb, c1.rgb, ke_ad(0.3, sw) * 0.6 + 0.2);
 		a = (1.0 - smoothstep(0.45, 1.0, ac)) * 0.7 * (1.0 - u * 0.6);
 	} else if (pat < 3.5) {
 		float w = (0.35 + 0.45 * fh1(floor(u * 34.0) + seed * 7.0)) * (1.0 - smoothstep(0.8, 1.0, u));
@@ -447,7 +465,7 @@ void fragment() {
 		else { a = 0.0; }
 	} else if (pat < 4.5) {
 		col = c1.rgb;
-		if (min(v, 1.0 - v) < 0.08) { col = c2.rgb; }
+		col = mix(col, c2.rgb, hd_ken((0.08) - (min(v, 1.0 - v))));
 		if (abs(fract(u * 14.0) - 0.5) < 0.02) { col = mix(col, c2.rgb, 0.5); }
 	} else if (pat < 5.5) {
 		col = c1.rgb;
@@ -455,16 +473,19 @@ void fragment() {
 		if (ring < 0.16 && abs(fract(v * 10.0 + u * 3.0) - 0.5) < 0.32) { col = c2.rgb; }
 		if (fres < 0.3) { col = c2.rgb; }
 	} else if (pat < 6.5) {
-		col = ac > 0.7 ? c2.rgb : c1.rgb;
+		col = mix(c1.rgb, c2.rgb, hd_ken((ac) - (0.7)));
 	} else {
-		col = v < 0.32 ? c2.rgb : c1.rgb;
-		if (ac > 0.88) { col = c2.rgb * 0.6; }
+		col = mix(c1.rgb, c2.rgb, hd_ken((0.32) - (v)));
+		col = mix(col, c2.rgb * 0.6, hd_ken((ac) - (0.88)));
 		a = 0.95 * (1.0 - smoothstep(0.85, 1.0, u));
 	}
 	a *= alpha;
 	if (a < 0.01) { discard; }
 	ALBEDO = col;
 	ALPHA = a;
+	ALPHA *= ke_k;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -490,15 +511,17 @@ void vertex() {
 	lp = VERTEX;
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
-	if (near_cut(VERTEX, FRAGCOORD.xy, nf) > 0.5) { discard; }
-	if (fh2(floor(FRAGCOORD.xy) + vec2(seed)) > alpha) { discard; }
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	{ hd_k *= (smoothstep(nf * 0.35, nf, length(VERTEX))); }
+	{ hd_k *= (clamp(alpha, 0.0, 1.0)); }
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float sh = dot(wn, normalize(vec3(0.42, 0.82, 0.38))) > -0.15 ? 1.0 : 0.74;
 	vec3 col = body.rgb * COLOR.rgb;
 	float ln = 0.0;
 	if (pat > 0.5 && pat < 1.5) {
-		if (lp.y + 0.5 > reveal) { discard; }
+		{ hd_k *= (hd_ken((reveal) - (lp.y + 0.5))); }
 		float an = atan(lp.z, lp.x);
 		if (abs(fract((lp.y + an * 0.006) / 0.072) - 0.5) > 0.46) { ln = 1.0; }
 		float sg = fh1(floor((lp.y + 0.5) / 0.072) * 3.1 + floor(an * 3.0));
@@ -522,10 +545,11 @@ void fragment() {
 	} else if (pat > 4.5 && pat < 5.5) {
 		if (min(UV.x, 1.0 - UV.x) < 0.05 || min(UV.y, 1.0 - UV.y) < 0.025) { col = line.rgb; }
 	} else if (pat > 5.5) {
-		col = fract(lp.y * 5.0) < 0.5 ? vec3(0.58, 0.12, 0.14) : body.rgb;
+		col = mix(body.rgb, vec3(0.58, 0.12, 0.14), hd_ken((0.5) - (fract(lp.y * 5.0))));
 	}
-	if (ln > 0.5) { col = mix(col, line.rgb, 0.85); }
+	col = mix(col, mix(col, line.rgb, 0.85), hd_ken((ln) - (0.5)));
 	ALBEDO = col * sh;
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -549,11 +573,14 @@ void vertex() {
 	VERTEX += NORMAL * ow;
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
-	if (near_cut(VERTEX, FRAGCOORD.xy, nf) > 0.5) { discard; }
-	if (fh2(floor(FRAGCOORD.xy) + vec2(seed)) > alpha) { discard; }
-	if (lp.y + 0.5 > reveal) { discard; }
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	{ hd_k *= (smoothstep(nf * 0.35, nf, length(VERTEX))); }
+	{ hd_k *= (clamp(alpha, 0.0, 1.0)); }
+	{ hd_k *= (hd_ken((reveal) - (lp.y + 0.5))); }
 	ALBEDO = oc.rgb;
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -563,7 +590,7 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 	if _cache.has(key):
 		return _cache[key]
 	var sh = Shader.new()
-	sh.code = code.replace("COMMON", COMMON)
+	sh.code = Game.sh(code.replace("COMMON", COMMON))
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_cache[key] = m
@@ -620,9 +647,11 @@ static func _tp(n: Node, key: String, a: float, b: float, dur: float, delay := 0
 	var tw = n.create_tween()
 	if delay > 0.0:
 		tw.tween_interval(delay)
+	var n_k := [n]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 	tw.tween_method(func(v: float):
-		if is_instance_valid(n):
-			_all(n, key, v), a, b, maxf(dur, 0.01))
+		var n_g: Node = VFX.canli(n_k)
+		if is_instance_valid(n_g):
+			_all(n_g, key, v), a, b, maxf(dur, 0.01))
 	return tw
 
 
@@ -811,7 +840,9 @@ static func _arrays(v: PackedVector3Array, nr: PackedVector3Array, uv: PackedVec
 
 
 ## Tüp: pts boyunca yarıçap dizisi; UV.x boy (0..1), UV.y çevre. Yan vektör eğri boyunca taşınır (burulma yok).
-static func _tube(pts: Array, radii: Array, sides := 8) -> Array:
+static func _tube(pts: Array, radii: Array, sides := 16) -> Array:
+
+	sides = maxi(sides, 14) if sides >= 6 else sides   # yakından köşeli durmasın (3-5 kenar: bilerek köşeli iğne / kristal)
 	var v := PackedVector3Array()
 	var nr := PackedVector3Array()
 	var uv := PackedVector2Array()
@@ -903,15 +934,22 @@ static func _strand(pj: PathJutsu, mat: Material, prm: Dictionary, a_fn: Callabl
 	var n: int = int(o.get("n", 12))
 	var tube: bool = o.get("tube", false)
 	var tw = mi.create_tween()
+	var bos := [0]
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(t: float):
-		if not is_instance_valid(mi):
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can):
 			return
 		var a: Vector3 = a_fn.call()
 		var b: Vector3 = b_fn.call()
 		if a == Vector3.ZERO or b == Vector3.ZERO:
-			mi.visible = false
+			mi_can.visible = false
+			bos[0] += 1
+			if bos[0] > 12:   # ucu tutan kişi öldü: ip biter (kişi silinince her karede hata yazılıyordu)
+				mi_can.queue_free()
 			return
-		mi.visible = true
+		bos[0] = 0
+		mi_can.visible = true
 		var pts: Array = []
 		var ws: Array = []
 		var wv = o.get("w", 0.05)
@@ -972,24 +1010,28 @@ static func kekkaifu_gansoko(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	rt.tween_property(ring, "scale", Vector3.ONE * 0.3, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	rt.tween_callback(ring.queue_free)
 	var tw = holder.create_tween()
+	var c_k := [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+	var holder_kutu := [holder]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(tm: float):
-		if not is_instance_valid(holder):
+		var holder_can = VFX.canli(holder_kutu)
+		var c_g: Node3D = VFX.canli(c_k)
+		if not is_instance_valid(holder_can):
 			return
-		if not pj.live(c):
-			holder.queue_free()
+		if not pj.live(c_g):
+			holder_can.queue_free()
 			return
-		var fd = _flat_dir(c.face_dir())
-		var eye = _bone(c, "Head", Vector3.UP * 1.62) + Vector3.UP * 0.06 + fd * 0.16
+		var fd = _flat_dir(c_g.face_dir())
+		var eye = _bone(c_g, "Head", Vector3.UP * 1.62) + Vector3.UP * 0.06 + fd * 0.16
 		var b = Basis.looking_at(-fd, Vector3.UP)
 		if tm < 0.16:
 			var u = tm / 0.16
-			holder.global_transform = Transform3D(b, hand0.lerp(eye, u * u) + Vector3.UP * sin(u * PI) * 0.15)
+			holder_can.global_transform = Transform3D(b, hand0.lerp(eye, u * u) + Vector3.UP * sin(u * PI) * 0.15)
 		elif tm < 8.0:
-			holder.global_transform = Transform3D(b, eye)
+			holder_can.global_transform = Transform3D(b, eye)
 		else:
 			var u = (tm - 8.0) / 0.7
 			var ax = fd.cross(Vector3.UP).normalized()
-			holder.global_transform = Transform3D(b.rotated(ax, u * 1.6), eye + Vector3.DOWN * u * u * 1.4 + fd * u * 0.3), 0.0, 8.7, 8.7)
+			holder_can.global_transform = Transform3D(b.rotated(ax, u * 1.6), eye + Vector3.DOWN * u * u * 1.4 + fd * u * 0.3), 0.0, 8.7, 8.7)
 	tw.tween_callback(holder.queue_free)
 	_tp(holder, "alpha", 1.0, 0.0, 0.5, 8.2)
 	if c is Player:
@@ -1113,13 +1155,17 @@ static func nunoshibari_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		tw.tween_interval(2.8)
 		tw.tween_callback(root.queue_free)
 		pj.st(tt, "bind", 3.0)
+		var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+		var piv_kutu := [piv]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(3.0, 0.5, func(_i, _k):
-			if pj.live(tt):
-				tt.take_hit(pj.inf(c, "nunoshibari_no_jutsu", 0.2, {"knock": 0.0, "kind": "light"}))
-				if is_instance_valid(piv):
-					var sq = piv.create_tween()
-					sq.tween_property(piv, "scale", Vector3(0.92, 1.03, 0.92), 0.06)
-					sq.tween_property(piv, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK), Callable()))
+			var piv_can = VFX.canli(piv_kutu)
+			var tt_can = VFX.canli(tt_kutu)
+			if pj.live(tt_can):
+				tt_can.take_hit(pj.inf(c, "nunoshibari_no_jutsu", 0.2, {"knock": 0.0, "kind": "light"}))
+				if is_instance_valid(piv_can):
+					var sq = piv_can.create_tween()
+					sq.tween_property(piv_can, "scale", Vector3(0.92, 1.03, 0.92), 0.06)
+					sq.tween_property(piv_can, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK), Callable()))
 	Sfx.play("whoosh", c.global_position, 0.9)
 
 
@@ -1779,15 +1825,21 @@ static func fuinjutsu_genryu_kyufujin(pj: PathJutsu, c: Node3D, t: Node3D) -> vo
 			var hist: Array = [from]
 			var mid = tt.global_position + Vector3(cos(a + 1.2) * 4.0, 5.0, sin(a + 1.2) * 4.0)
 			var tw = head.create_tween()
+			var tt_k := [tt]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+			var bodym_kutu := [bodym]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+			var head_kutu := [head]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 			tw.tween_method(func(u: float):
-				if is_instance_valid(head) and is_instance_valid(tt):
-					var p = from.lerp(mid, u).lerp(mid.lerp(tt.global_position + Vector3.UP, u), u)
-					head.look_at(p + (p - head.global_position).normalized() * 0.1 + Vector3(0.001, 0, 0), Vector3.UP)
-					head.global_position = p
-					hist.push_front(p - head.global_transform.basis.z * -0.5)
+				var bodym_can = VFX.canli(bodym_kutu)
+				var head_can = VFX.canli(head_kutu)
+				var tt_g = VFX.canli(tt_k)
+				if is_instance_valid(head_can) and is_instance_valid(tt_g):
+					var p = from.lerp(mid, u).lerp(mid.lerp(tt_g.global_position + Vector3.UP, u), u)
+					head_can.look_at(p + (p - head_can.global_position).normalized() * 0.1 + Vector3(0.001, 0, 0), Vector3.UP)
+					head_can.global_position = p
+					hist.push_front(p - head_can.global_transform.basis.z * -0.5)
 					if hist.size() > 16:
 						hist.pop_back()
-					if hist.size() >= 3 and is_instance_valid(bodym):
+					if hist.size() >= 3 and is_instance_valid(bodym_can):
 						var rr: Array = []
 						for i in hist.size():
 							rr.append(lerpf(0.3, 0.03, float(i) / float(hist.size() - 1)))

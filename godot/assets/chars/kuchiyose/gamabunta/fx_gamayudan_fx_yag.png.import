@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6jd80p20ni2f"
-path="res://.godot/imported/fx_gamayudan_fx_yag.png-b7de1be9dd96d8f06ee72420fcbe7efb.ctex"
+path.bptc="res://.godot/imported/fx_gamayudan_fx_yag.png-b7de1be9dd96d8f06ee72420fcbe7efb.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c569482f8228ccec058790719f432300"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/gamabunta/fx_gamayudan_fx_yag.png"
-dest_files=["res://.godot/imported/fx_gamayudan_fx_yag.png-b7de1be9dd96d8f06ee72420fcbe7efb.ctex"]
+dest_files=["res://.godot/imported/fx_gamayudan_fx_yag.png-b7de1be9dd96d8f06ee72420fcbe7efb.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

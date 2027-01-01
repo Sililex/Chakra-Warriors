@@ -13,6 +13,10 @@ func _ready() -> void:
 	await get_tree().create_timer(3.0).timeout
 	Hud.close_dialog()
 	Hud.show_game_hud(false)
+	if Interiors.inst.inside != "":   # yeni oyun evde başlar
+		Interiors.inst.exit()
+		await get_tree().create_timer(3.0).timeout
+	Game.world.env.weather = "açık"
 	WorldDay.auto = false
 	Game.world.env.time_of_day = 0.42
 	var avg = 100.0 * pow(60.0 / 100.0, 1.0 / 0.7)

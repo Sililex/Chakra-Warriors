@@ -13,7 +13,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
 uniform float speed = 2.2;
 uniform float a = 1.0;
-float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float h(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float n2(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void fragment() {
@@ -35,7 +35,7 @@ const _TONGUE := """
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
 varying float seed;
-float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float h(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float n2(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void vertex() {
@@ -45,19 +45,28 @@ void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(rgt * sc.x, 0.0), vec4(vec3(0.0, 1.0, 0.0) * sc.y, 0.0), vec4(fw * sc.z, 0.0), MODEL_MATRIX[3]);
 	seed = fract(MODEL_MATRIX[3].x * 0.37 + MODEL_MATRIX[3].z * 0.71);
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y);
 	float t = TIME * 3.0 + seed * 20.0;
 	float sway = (n2(vec2(p.y * 2.5 - t, seed * 9.0)) - 0.5) * 0.9 * p.y * p.y;
 	float w = 0.9 * sqrt(clamp(p.y * 5.0, 0.0, 1.0)) * pow(1.0 - p.y, 0.75) * (0.75 + 0.5 * n2(vec2(p.y * 5.0 - t * 1.3, seed * 5.0)));
 	float d = abs(p.x - sway) / max(w, 0.001);
 	float shape = 1.0 - d;
-	if (shape < 0.0 || p.y > 0.98) discard;
+	{ hd_k *= (hd_ken((shape) - (0.0))); hd_k *= (hd_ken((0.98) - (p.y))); }
 	vec3 c = vec3(0.08, 0.2, 0.82);
-	c = mix(c, vec3(0.28, 0.58, 1.0), step(0.35, shape));
-	c = mix(c, vec3(0.78, 0.94, 1.0), step(0.7, shape) * step(p.y, 0.6));
+	c = mix(c, vec3(0.28, 0.58, 1.0), ke_ad(0.35, shape));
+	c = mix(c, vec3(0.78, 0.94, 1.0), ke_ad(0.7, shape) * ke_ad(p.y, 0.6));
 	ALBEDO = c;
 	ALPHA = 0.95;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 

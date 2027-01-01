@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cfk2fg6u2th8i"
-path="res://.godot/imported/fx_davul_fx_davul.png-d273a133affed79a5bfbf0e0b0591cab.ctex"
+path.bptc="res://.godot/imported/fx_davul_fx_davul.png-d273a133affed79a5bfbf0e0b0591cab.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "84f5d262c8c83cabbaa5a15a06eaf51f"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/iwahibiki/fx_davul_fx_davul.png"
-dest_files=["res://.godot/imported/fx_davul_fx_davul.png-d273a133affed79a5bfbf0e0b0591cab.ctex"]
+dest_files=["res://.godot/imported/fx_davul_fx_davul.png-d273a133affed79a5bfbf0e0b0591cab.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

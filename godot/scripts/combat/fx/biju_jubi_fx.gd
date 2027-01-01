@@ -22,11 +22,13 @@ const _FUNNEL := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 uniform float a = 0.8;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float s = 0.5 + 0.5 * sin(UV.x * 6.28318 * 5.0 + UV.y * 14.0 - TIME * 14.0);
 	float band = smoothstep(0.35, 0.75, s);
 	ALBEDO = mix(vec3(0.6, 0.63, 0.7), vec3(0.93, 0.95, 1.0), band);
-	ALPHA = (0.35 + band * 0.55) * a * smoothstep(0.0, 0.15, UV.y) * (1.0 - smoothstep(0.9, 1.0, UV.y));
+	ALPHA = (0.35 + band * 0.55) * a * smoothstep(0.0, 0.15, UV.y) * (1.0 - hd_sm(0.9, 1.0, UV.y));
 }
 """
 
@@ -173,13 +175,16 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform float grow = 0.0;
 uniform float wither = 0.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
-	if (UV.y > grow) discard;
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	{ hd_k *= (hd_ken((grow) - (UV.y))); }
 	float fib = 0.5 + 0.5 * sin(UV.x * 6.28318 * 7.0 + sin(UV.y * 40.0) * 0.6);
 	vec3 bark = mix(vec3(0.26, 0.2, 0.15), vec3(0.38, 0.31, 0.24), smoothstep(0.2, 0.9, fib)) * (0.85 + 0.3 * fract(sin(floor(UV.y * 60.0) * 12.9898) * 43758.5));
 	bark = mix(bark, vec3(0.2, 0.17, 0.15), wither);
 	ALBEDO = bark;
 	ROUGHNESS = 0.95;
+	if (hd_k < 0.5) { discard; }
 }
 """
 

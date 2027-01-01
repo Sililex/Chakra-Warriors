@@ -61,6 +61,11 @@ uniform float phase = 0.0;
 void vertex() {
 	VERTEX += sway_dir * sin(TIME * sway_f + UV.x * 5.0 + phase) * UV.x;
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float v = UV.y;
 	float d = mix(abs(v - 0.5) * 2.0, 1.0 - v, asym);
@@ -70,7 +75,7 @@ void fragment() {
 	a *= 1.0 - smoothstep(1.0 - soft, 1.0, d);
 	a *= 1.0 - inner_fade * smoothstep(0.25, 1.0, v);
 	float x = UV.x;
-	a *= step(x, head) * smoothstep(tail, tail + 0.08, x);
+	a *= ke_ad(x, head) * smoothstep(tail, tail + 0.08, x);
 	a *= 1.0 - tip_fade * smoothstep(0.7, 1.0, x);
 	a *= smoothstep(near_a, near_b, -VERTEX.z);
 	ALBEDO = c * COLOR.rgb;
@@ -97,6 +102,11 @@ uniform float near_b = 2.5;
 varying vec3 lp;
 void vertex() { lp = VERTEX; }
 float band(float x, float w) { float f = abs(fract(x) - 0.5) * 2.0; return smoothstep(1.0 - w, 1.0, f); }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	vec3 p = normalize(lp + vec3(0.00001));
 	float lon = atan(p.z, p.x);
@@ -105,9 +115,9 @@ void fragment() {
 	float lon2 = atan(p.y, p.x);
 	float lat2 = asin(clamp(p.z, -1.0, 1.0));
 	float l2 = band(lon2 * max(arms - 1.0, 1.0) / 6.2831853 - lat2 * twist * 0.8 - TIME * spin * 1.3, lw * 0.7);
-	float lines = max(l1, l2 * 0.75) * step(0.001, lw);
+	float lines = max(l1, l2 * 0.75) * ke_ad(0.001, lw);
 	float fr = 1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
-	float core = (1.0 - smoothstep(core_size * 0.5, core_size, fr)) * step(0.001, core_size);
+	float core = (1.0 - smoothstep(core_size * 0.5, core_size, fr)) * ke_ad(0.001, core_size);
 	vec3 c = mix(body_col.rgb, line_col.rgb, lines);
 	c = mix(c, core_col.rgb, core * core_col.a);
 	float rim = smoothstep(1.0 - rim_w, 1.0 - rim_w * 0.4, fr);
@@ -135,7 +145,9 @@ void vertex() {
 	float s = length(MODEL_MATRIX[0].xyz);
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * s, INV_VIEW_MATRIX[1] * s, INV_VIEW_MATRIX[2] * s, MODEL_MATRIX[3]);
 }
-float hsh(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+float hsh(float n) { uint krm_h = floatBitsToUint(n) * 1597334677u; krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	float r = length(q);
@@ -145,7 +157,7 @@ void fragment() {
 	float ray = smoothstep(0.5, 0.15, abs(f - 0.5));
 	float len = mix(r0, r1, hsh(idx + floor(TIME * 12.0) * 0.37));
 	float a = ray * smoothstep(r0 * 0.8, r0, r) * (1.0 - smoothstep(len - 0.08, len, r));
-	float ring = smoothstep(0.04, 0.0, abs(r - r0)) * 0.6;
+	float ring = hd_sm(0.04, 0.0, abs(r - r0)) * 0.6;
 	a = max(a * 0.7, ring);
 	a *= smoothstep(near_a, near_b, -VERTEX.z);
 	ALBEDO = col.rgb;
@@ -203,7 +215,14 @@ uniform float seed = 0.0;
 uniform float fade = 1.0;
 uniform float spokes = 0.0;
 uniform float square = 0.0;
-float hsh(float n) { return fract(sin(n * 91.7 + seed * 13.3) * 43758.5453); }
+float hsh(float n) { uint krm_h = floatBitsToUint(n) * 1597334677u; krm_h ^= floatBitsToUint(seed) * 3266489917u; krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	float r = mix(length(q), max(abs(q.x), abs(q.y)), square);
@@ -222,11 +241,11 @@ void fragment() {
 		float f = abs(fract(s) - 0.5) / spokes * 6.2831853 * r;
 		float wid = 0.035 * (1.0 - r) + 0.006;
 		float lim = 0.45 + 0.5 * hsh(idx);
-		float sp = (1.0 - smoothstep(wid * 0.5, wid, f)) * step(r, lim);
+		float sp = (1.0 - smoothstep(wid * 0.5, wid, f)) * ke_ad(r, lim);
 		a = max(a, sp);
 		c = mix(c, col.rgb * 0.7, sp);
 	}
-	a *= 1.0 - smoothstep(0.97, 1.0, r);
+	a *= 1.0 - hd_sm(0.97, 1.0, r);
 	ALBEDO = c;
 	ALPHA = clamp(a * col.a * fade, 0.0, 1.0);
 }
@@ -341,7 +360,7 @@ static func _shader(kind: String) -> Shader:
 		"disc_add":
 			src = SRC_DISC.replace("%BLEND%", "blend_add")
 	var s = Shader.new()
-	s.code = src
+	s.code = Game.sh(src)
 	_sh[kind] = s
 	return s
 
@@ -1345,34 +1364,20 @@ static func barion_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	_decal(g, 10.0, Color(1.0, 0.45, 0.35, 0.85), 0.5, {"ring_r": 0.85, "ring_w": 0.05, "add": true, "grow": 0.5})
 	_decal(g, 3.0, Color(0.18, 0.1, 0.08, 0.7), 6.0, {"spokes": 10.0, "disc_r": 0.3, "jag": 0.3})
 	_light(c.global_position + Vector3.UP, BARYON_RED, 8.0, 12.0, 0.6)
-	var parts = []
-	var hb = pj.bone_attach(c, "Head")
-	if hb:
-		for sx in [-1.0, 1.0]:
-			_flame_petal(hb, Vector3(sx * 0.08, 0.11, -0.01), Vector3(sx * 0.3, 1.0, 0.05), 0.42, 0.09, Vector3(sx * 0.12, 0, 0))   # dip saçın içinde (eskisi tepenin üstünde havada duruyordu)
-		parts.append(hb)
-	var host: Node3D = c.model if c.get("model") else c
-	var cloak = Node3D.new()
-	host.add_child(cloak)
-	cloak.position = Vector3(0, 1.25, 0.15)
-	var specs = [
-		[Vector3(0.3, 1.0, 0.35), 1.9, 0.3, Vector3(0.5, 0, 0.1)],
-		[Vector3(0.8, 0.75, 0.4), 1.7, 0.28, Vector3(0.3, 0.45, 0)],
-		[Vector3(0.9, -0.3, 0.35), 1.6, 0.26, Vector3(0.15, -0.5, 0)],
-		[Vector3(0.45, -0.9, 0.3), 1.45, 0.22, Vector3(0.3, -0.15, 0.1)]]
-	for sx in [-1.0, 1.0]:
-		for sp in specs:
-			var dv: Vector3 = sp[0]
-			var bv: Vector3 = sp[3]
-			_flame_petal(cloak, Vector3(sx * 0.12, 0.0, 0.0), Vector3(dv.x * sx, dv.y, dv.z), sp[1], sp[2], Vector3(bv.x * sx, bv.y, bv.z))
-	cloak.scale = Vector3.ONE * 0.1
-	cloak.create_tween().tween_property(cloak, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	parts.append(cloak)
-	parts.append(_embers(cloak, BARYON_RED))
+	var gor := {}   # kızıl pelerin (öbür Baryonlarla aynı sistem; kıyafet değişince geri gelir)
+	LazyFx.g("CloakLook").apply_mode(c.get("model"), gor, "kurama", 3)
+	var bit := {"on": false}
 	if c is Player:
-		Buffs.add("barion", LazyFx.g("Modes").mode_s("barion"), {"melee": 1.6, "speed": 1.2, "armor": 0.8, "_name": "Baryon Modu", "_desc": "yaşam gücü yanıyor: vuruşlar hedefin ömrünü yakar; can erir"})
+		c.add_look_hook("barion", func(nm, _om):
+			if not bit["on"]:
+				LazyFx.g("CloakLook").apply_mode(nm, gor, "kurama", 3))
+	var guc: Dictionary = LazyFx.g("BijuModes").BARYON.duplicate()
+	guc["armor"] = 0.8
+	if c is Player:
+		guc.merge({"_name": "Baryon Modu", "_desc": "yaşam gücü yanıyor: vuruşlar hedefin ömrünü yakar; can erir"})
+		Buffs.add("barion", LazyFx.g("Modes").mode_s("barion"), guc)
 	elif c.has_method("add_buff"):
-		c.add_buff("barion", LazyFx.g("Modes").mode_s("barion"), {"melee": 1.6, "speed": 1.2, "armor": 0.8})
+		c.add_buff("barion", LazyFx.g("Modes").mode_s("barion"), guc)
 	var tick = func(_i):
 		if not pj.live(c):
 			return
@@ -1384,14 +1389,10 @@ static func barion_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 			_life_burn(e)
 			e.take_hit(pj.inf(c, "barion_modo", 0.2, {"knock": 0.0, "kind": "light", "burn": 2.0}))
 	var done = func():
-		for pp in parts:
-			if is_instance_valid(pp):
-				if pp is Node3D and not (pp is CPUParticles3D):
-					var tw = pp.create_tween()
-					tw.tween_property(pp, "scale", Vector3.ONE * 0.05, 0.25)
-					tw.tween_callback(pp.queue_free)
-				else:
-					pp.queue_free()
+		bit["on"] = true
+		LazyFx.g("CloakLook").clear(gor)
+		if is_instance_valid(c) and c is Player:
+			c.remove_look_hook("barion")
 	# Baryon bitince canavar bitkin (2026-12-08 kullanıcı: ölmesin, bekleme girsin) — oyuncuda Modes._baryon_watch, NPC'de burada
 	var done2 = func():
 		done.call()
@@ -1610,8 +1611,10 @@ static func bubitorappu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		tpos.append(at + tg_mi.position)
 	_decal(at, 1.0, Color(0.25, 0.19, 0.13, 0.45), 20.0, {"jag": 0.35})
 	var fired := {"v": false}
+	var root_kutu := [root]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var chk = func(_i, _k):
-		if fired["v"] or not is_instance_valid(root):
+		var root_can = VFX.canli(root_kutu)
+		if fired["v"] or not is_instance_valid(root_can):
 			return
 		if not pj.enemies_near(c, at, 2.0).is_empty():
 			fired["v"] = true
@@ -1627,12 +1630,14 @@ static func bubitorappu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			var boom = func():
 				_tag_blast(pj, at, tpos)
 				pj.hit(c, at + Vector3.UP, 3.8, pj.inf(c, "bubitorappu", 1.2, {"knock": 14.0, "launch": 9.0, "kind": "heavy", "element": "katon"}))
-				if is_instance_valid(root):
-					root.queue_free()
+				if is_instance_valid(root_can):
+					root_can.queue_free()
 			pj.after(0.25, boom)
+	var root_kutu2 := [root]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var done = func():
-		if is_instance_valid(root):
-			root.queue_free()
+		var root_can = VFX.canli(root_kutu2)
+		if is_instance_valid(root_can):
+			root_can.queue_free()
 	pj.every(20.0, 0.12, chk, done)
 
 

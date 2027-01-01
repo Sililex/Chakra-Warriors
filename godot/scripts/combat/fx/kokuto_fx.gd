@@ -10,11 +10,18 @@ const SMEAR_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 instance uniform float fade_k = 1.0;
 uniform vec2 near_d = vec2(0.5, 1.8);
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float v = abs(UV.y * 2.0 - 1.0);
 	float body = 1.0 - smoothstep(0.2, 0.9, v);
-	float edge = smoothstep(0.82, 0.9, v) * (1.0 - smoothstep(0.94, 1.0, v)) * step(0.5, UV.y);
-	float tail = smoothstep(0.0, 0.4, UV.x) * (1.0 - smoothstep(0.88, 1.0, UV.x));
+	float edge = hd_sm(0.82, 0.9, v) * (1.0 - hd_sm(0.94, 1.0, v)) * ke_ad(0.5, UV.y);
+	float tail = smoothstep(0.0, 0.4, UV.x) * (1.0 - hd_sm(0.88, 1.0, UV.x));
 	vec3 col = mix(vec3(0.06, 0.06, 0.08), vec3(0.62, 0.66, 0.72), edge);
 	ALBEDO = col;
 	ALPHA = clamp((body * 0.55 + edge * 0.7) * tail * fade_k * smoothstep(near_d.x, near_d.y, -VERTEX.z), 0.0, 1.0);
@@ -24,10 +31,15 @@ void fragment() {
 const VENOM_SH := """shader_type spatial;
 render_mode unshaded, cull_back, blend_mix;
 instance uniform float fade_k = 1.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float fr = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
 	vec3 col = mix(vec3(0.45, 0.85, 0.3), vec3(0.42, 0.12, 0.5), smoothstep(0.2, 0.7, fr));
-	ALBEDO = mix(col, vec3(0.08, 0.02, 0.1), step(0.82, fr));
+	ALBEDO = mix(col, vec3(0.08, 0.02, 0.1), ke_ad(0.82, fr));
 	ALPHA = fade_k;
 }
 """
@@ -49,7 +61,7 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 	var k = "mat:" + key
 	if not _c.has(k):
 		var s = Shader.new()
-		s.code = code
+		s.code = Game.sh(code)
 		var m = ShaderMaterial.new()
 		m.shader = s
 		_c[k] = m
@@ -64,9 +76,11 @@ static func _root() -> Node:
 static func _fade(gi: GeometryInstance3D, delay: float, t: float) -> void:
 	var tw = gi.create_tween()
 	tw.tween_interval(delay)
+	var gi_kutu := [gi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(v: float):
-		if is_instance_valid(gi):
-			gi.set_instance_shader_parameter("fade_k", v), 1.0, 0.0, t)
+		var gi_can = VFX.canli(gi_kutu)
+		if is_instance_valid(gi_can):
+			gi_can.set_instance_shader_parameter("fade_k", v), 1.0, 0.0, t)
 	tw.tween_callback(gi.queue_free)
 
 
@@ -178,7 +192,7 @@ static func slip_behind(who: Node3D) -> void:
 		return
 	var to = tg.global_position - tf.normalized() * 1.2
 	var from = who.global_position
-	to.y = Game.ground_height(to.x, to.z)
+	to.y = Game.ayak_yeri(to)
 	who.global_position = Vector3(to.x, maxf(to.y, from.y - 1.5), to.z)
 	if who.has_method("look_at"):
 		var lk = Vector3(tg.global_position.x, who.global_position.y, tg.global_position.z)

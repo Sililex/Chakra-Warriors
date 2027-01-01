@@ -179,7 +179,7 @@ static func _one(here: String, r: String, rng: RandomNumberGenerator) -> Diction
 			sp.merge({"t": cp[0], "b": cp[1] % gang, "n": {"C": 4, "B": 5, "A": 6, "S": 7}.get(r, 4),
 				"s1": "Kampları %s yakınında olmalı." % _rand(PLACES, rng), "s2": "Bir daha buralara uğrayamazlar. Teşekkürler!"})
 			if r in ["B", "A", "S"]:
-				sp["boss"] = "%s %s" % [_rand(BOSS_T, rng), gang.split(" ")[0]]
+				sp["boss"] = _rand(BOSS_T, rng)   # yalnız lakap: "Tek Göz Mühür" gibi yarım çete adı iki dilde de anlamsızdı
 		"escort":
 			var es: Array = _rand(ESCORT, rng)
 			var who = _name(rng)

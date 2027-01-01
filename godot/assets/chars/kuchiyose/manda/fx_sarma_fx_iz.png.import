@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bsxy3lhvpil5k"
-path="res://.godot/imported/fx_sarma_fx_iz.png-3de095a91ff360ae4ce93a839353baf5.ctex"
+path.bptc="res://.godot/imported/fx_sarma_fx_iz.png-3de095a91ff360ae4ce93a839353baf5.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7ae309e8ef55b268dd452db5c43b36a6"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/manda/fx_sarma_fx_iz.png"
-dest_files=["res://.godot/imported/fx_sarma_fx_iz.png-3de095a91ff360ae4ce93a839353baf5.ctex"]
+dest_files=["res://.godot/imported/fx_sarma_fx_iz.png-3de095a91ff360ae4ce93a839353baf5.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

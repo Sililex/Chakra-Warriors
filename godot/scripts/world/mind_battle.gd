@@ -5,6 +5,7 @@ extends Node
 ##   2. aşama: kafesin önünde canavarın chakrasını çek — [sol tık] art arda çeker, canavar geri asılır; ara ara nefret dalgası
 ##      gelir: [sağ tık] ile karşıla, yoksa çekişin bir kısmını kaybedersin. Direnç sıfırlanınca chakra senin, tam kontrol.
 ##   Kaybetmek (can %15 altı ya da süre biter): zihin dünyasından atılırsın, güven düşer, bir süre yeniden deneyemezsin.
+const BijuBag := preload("res://scripts/core/biju_bag.gd")   # canavarla bağ
 
 const RETRY_S := 600.0   # kaybedince gerçek 10 dakika bekleme
 const PULL_TIME := 50.0
@@ -298,8 +299,8 @@ func _clear_rope() -> void:
 func _win() -> void:
 	_ending = true
 	var b: Dictionary = TailedBeasts.beasts().get(bid, {})
+	BijuBag.olay("yendi", 1.0, bid)
 	b["unbound"] = true
-	TailedBeasts.add_trust(5.0, bid)
 	Game.player.input_locked = 0.0
 	Hud.boss_bar(null)
 	_clear_rope()
@@ -307,7 +308,7 @@ func _win() -> void:
 		beast.rig.play_action("roar", 2.0)
 	Hud.banner("TAM KONTROL", "%s'in chakrasını kafesten çekip aldın: pelerin artık bedenini yakmaz, öfke krizi yok." % _bname(), Color(1, 0.8, 0.35))
 	if bid == "kurama":
-		Hud.msg("Kyūbi Chakra Modu açıldı. Kurama ile tam güvene (100) ulaşınca Kurama Bağ Modu.", Color(1, 0.82, 0.3), 8.0)
+		Hud.msg("Kyūbi Chakra Modu açıldı. Kurama ile güven 60 olunca Kurama Bağ Modu.", Color(1, 0.82, 0.3), 8.0)
 		TailedBeasts.teach_beast_arts()
 	Sfx.play("roar", mind.global_position + Vector3(0, 10, -60), 1.0, 1.0)
 	get_tree().create_timer(4.0).timeout.connect(func():
@@ -320,7 +321,7 @@ func _lose() -> void:
 	var pl = Game.player
 	var b: Dictionary = TailedBeasts.beasts().get(bid, {})
 	b["mind_fail_t"] = Time.get_unix_time_from_system()
-	TailedBeasts.add_trust(-3.0, bid)
+	BijuBag.olay("yenildi", 1.0, bid)
 	pl.hp = maxf(1.0, pl.max_hp * 0.12)
 	pl.input_locked = 0.0
 	Hud.boss_bar(null)

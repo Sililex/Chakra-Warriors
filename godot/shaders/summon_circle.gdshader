@@ -12,7 +12,7 @@ uniform float seed = 0.0;
 
 const int N = 6;
 
-float hash(float p) { return fract(sin(p * 127.1 + seed * 31.7) * 43758.5453); }
+float hash(float p) { uint krm_h = floatBitsToUint(p) * 1597334677u; krm_h ^= floatBitsToUint(seed) * 3266489917u; krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 // yazı fırça darbesi: eksen boyunca tırtıklı zikzak + yer yer dik kısa çentikler (harf izlenimi)
 float stroke(float along, float across, float w, float k) {
@@ -42,10 +42,12 @@ float seg(vec2 p, vec2 a, vec2 b, float w, float k, out float t) {
 	return stroke(along, across, w, k);
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 q = (UV - 0.5) * 2.0;
 	float r = length(q);
-	if (r > grow || r > 1.0) discard;
+	{ hd_k *= (hd_ken((grow) - (r))); hd_k *= (hd_ken((1.0) - (r))); }
 	float ink = 0.0;
 	float t;
 	for (int i = 0; i < N; i++) {
@@ -67,9 +69,11 @@ void fragment() {
 		ink = max(ink, seg(q, d0 * (len0 - 0.18), tip - d0 * 0.18 + br * 0.16, 0.009, float(i) + 60.0, t));
 	}
 	// avucun altında küçük mürekkep lekesi
-	ink = max(ink, step(r, 0.05));
-	if (ink < 0.5) discard;
+	ink = max(ink, hd_ken((0.05) - (r)));
+	{ hd_k *= (hd_ken((ink) - (0.5))); }
 	float front = smoothstep(grow - 0.12, grow, r);
 	ALBEDO = mix(col.rgb, glow.rgb * 1.8, front);
 	ALPHA = (1.0 - fade) * 0.96;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }

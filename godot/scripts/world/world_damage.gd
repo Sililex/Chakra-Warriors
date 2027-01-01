@@ -5,6 +5,7 @@ extends Node
 ## Evler HouseKit.Placer MultiMesh örnekleridir: kayıtla bulunur, yanar (renk kararır), yıkılınca moloz yığını + çarpışma kalır.
 ## Her şey REGEN saniye sonra (oyuncu uzaktayken) eski hâline döner; dünya kalıcı olarak harabeye dönmez.
 
+const MmSleep = preload("res://scripts/world/mm_sleep.gd")
 const FIRE := ["katon", "yoton"]   # Shakuton kavurur, Bakuton patlar (duman): ortamı tutuşturmazlar
 const WATER := ["suiton"]                      # Futton buhar/asit, Hyōton buz: su değil
 const WIND := ["fuuton"]                       # Jinton toza ayrıştırır, savurmaz
@@ -23,6 +24,8 @@ const TREE_T := [0, 1, 2, 3, 5, 7, 9]
 const TREE_GEOM := {0: [10.0, 7.2, 3.2, 0.38], 1: [12.0, 6.5, 2.6, 0.36], 2: [8.0, 5.5, 2.0, 0.3], 3: [4.2, 2.5, 0.8, 0.36],
 	5: [70.0, 52.0, 17.0, 3.2], 7: [9.0, 8.0, 2.5, 0.25], 9: [32.0, 22.0, 10.0, 1.05]}
 
+const YI := preload("res://scripts/world/yer_izi.gd")
+const TB := preload("res://scripts/world/tree_break.gd")
 var trees := {}        # ağaç kimliği (Vector3i) -> durum
 var gone := {}         # devrilen ağaçlar (Vegetation çarpışma havuzu bunları atlar)
 var active := []       # yanan / yanık / yıkık ev kayıtları (her karede yalnız bunlar dolaşılır)
@@ -55,16 +58,38 @@ func impact(pos: Vector3, radius: float, info: Dictionary, normal := Vector3.ZER
 	if Game.world == null or Game.player == null:
 		return
 	if pos.distance_to(Game.player.global_position) < 300.0:
+		LazyFx.g("SunaGarasu").Diken.darbe(pos, radius, info)   # yerdeki cam dikenler kırılır
+		LazyFx.g("Soen").MaviAtes.darbe(pos, radius, info)   # yerdeki mavi ateş: su söndürür, rüzgâr harlar
+		LazyFx.g("KuyrukMod").Yer.darbe(pos, radius, info)   # 4-10 kuyruk modlarının yerde kalan izleri (lav, asit, toz...)
+		LazyFx.g("Sangoko").Mercan.darbe(pos, radius, info)   # yerdeki mercan: darbe kırar, su onarır
 		WaterWaves.impact(pos, radius, info)   # suya değen çarpma: boyuna göre halka dalga + sıçrama / buhar
+	if info.get("saplanir", false):   # saplanan bıçak: ne bina yıkar ne ağaç devirir
+		return
 	var el: String = info.get("element", "")
 	var dmg: float = float(info.get("dmg", 0.0))
 	var heavy: bool = info.get("kind", "") == "heavy"
 	var fire: bool = el in FIRE or info.has("burn")
 	var water: bool = el in WATER
 	var wind: bool = el in WIND
+	# çimen izi: yere yakın vuruşta (havada geçen mermi çimi etkilemez)
+	if (fire or water or wind) and radius > 0.8 and pos.y - Game.ground_height(pos.x, pos.z) < 1.5 + radius:
+		var yon: Vector3 = info["dir"] if info.get("dir") is Vector3 else Vector3.ZERO
+		var yp := Vector3(pos.x, Game.ground_height(pos.x, pos.z), pos.z)
+		if fire:
+			YI.ekle(yp, radius, YI.YANIK, 60.0)
+		elif water:
+			YI.ekle(yp, radius * 1.15, YI.SU, 6.0, yon)
+		else:
+			YI.ekle(yp, radius * 1.4, YI.RUZGAR, 2.2, yon)
 	var force := dmg * (1.0 if heavy else 0.4) + radius * 4.0
+	if info.get("yikmaz", false):
+		force = minf(force, 40.0)   # sarsar, yıkmaz
 	if fire:
 		force *= 0.5     # ateş devirmez, yakar
+	# yumruk, tekme, silah kombosu ("melee" bilgisi taşıyan vuruş; jutsuda bu bilgi yok) bina ve ağaç devirmez
+	# (2026-12-23 kullanıcı: "yumrukla etraf iki vuruşta yıkılıyor"). Dev bedenlerin vuruşu (geniş alan) yine yıkar.
+	if info.has("melee") and not info.has("tier") and radius < 4.0:
+		force = minf(force, 11.0)
 	if force < 12.0 and not fire and not water:
 		return
 	if pos.distance_to(Game.player.global_position) > 400.0 + radius * 2.0:   # dev patlama (Bijūdama ~100 m) uzağa düşer: eskiden 400 m ötesi hiç işlenmiyordu
@@ -77,9 +102,10 @@ func impact(pos: Vector3, radius: float, info: Dictionary, normal := Vector3.ZER
 	_recent[rk] = [_now, force]
 	if water:
 		_extinguish(pos, radius * 1.6 + 2.0)
+		TB.sondur(pos, radius * 1.6 + 2.0)
 		return
-	# ağaçlar devrilmez (oyuncu isteği); ateş yakıp kül eder, rüzgâr eğer
 	_hit_trees(pos, radius, fire, wind, force, dmg)
+	TB.vur(self, pos, radius, fire, wind, force, dmg)   # haritanın ağaçları: devrilir ve yanar (kullanıcı 2026-12-23)
 	_atk = info.get("attacker")
 	_hit_houses(pos, radius, fire, force, dmg)
 	_atk = null
@@ -535,11 +561,12 @@ func _origins(mm: MultiMesh) -> Dictionary:
 
 func _hit_houses(pos: Vector3, radius: float, fire: bool, force: float, dmg: float) -> void:
 	_drain()
-	if hgrid.is_empty():
-		return
 	# 2026-12-18 kullanıcı: sınır yok, her bina yıkılır; 2026-12-19: kaçak olma şartı da yok, herkes her köyü yıkabilir
+	# 2026-12-23: eski haritanın ev listesi (hgrid) yeni haritada boş; köy yapısı ondan önce işlenir, yoksa hiçbir köy yıkılmıyordu
 	if not fire and force >= 46.0:
 		VB.hit(pos, radius * 1.15 + clampf(force / 30.0, 0.0, 3.5), self)
+	if hgrid.is_empty():
+		return
 	for rec in _houses_near(pos, radius + 14.0):
 		# güçlü darbenin şok dalgası da yıkar (Rasengan hedefi duvara gömer)
 		if _house_dist(rec, pos) > radius * 1.3 + 1.6 + (clampf(force / 30.0, 0.0, 3.5) if not fire else 0.0):
@@ -610,12 +637,14 @@ func _part_col(rec: Dictionary, part: String) -> Color:
 func _house_char(rec: Dictionary, f: float) -> void:
 	for e in rec["mm"]:
 		var c: Color = _part_col(rec, e[2])
+		MmSleep.wake(e[0], true)
 		e[0].set_instance_color(e[1], c.lerp(CHARCOAL if e[2] != "roof" else Color(0.1, 0.09, 0.09), f))
 
 
 func _house_hidden(rec: Dictionary, hidden: bool) -> void:
 	for e in rec["mm"]:
 		var xf: Transform3D = e[3]
+		MmSleep.wake(e[0], true)
 		e[0].set_instance_transform(e[1], Transform3D(xf.basis.scaled(Vector3.ONE * 0.001), xf.origin) if hidden else xf)
 	for sh in rec["shapes"]:
 		if is_instance_valid(sh):
@@ -751,8 +780,6 @@ func _collapse(rec: Dictionary, from: Vector3, burnt: bool) -> void:
 			rub.mesh = _rubble_wd(snappedf(w, 2.0), snappedf(d, 2.0), _snap_col(rw), _snap_col(rr))   # yuvarlanmış: binlerce moloz az sayıda mesh paylaşır
 			rub.layers = 2
 			root.add_child(rub)
-			rub.scale = Vector3(1, 0.2, 1)
-			rub.create_tween().tween_property(rub, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			parts["walls"].queue_free()
 			parts["detail"].queue_free()
 			# çatı bütün halde yere oturmasın: toz bulutunun altında ezilip molozun içine gömülür
@@ -803,6 +830,11 @@ func _shake_ok() -> bool:
 
 
 ## Yıkık bina ne zaman onarılır: süre dolmuş + köydeyse oyuncu köyden çıkmış ve uzakta (gözünün önünde köy yeniden dikilmesin)
+## (ağaçlar) oyuncu köyde kalsa da uzağındaki ağaç yeniden büyür
+func may_renew_t(p: Vector3, gecen: float) -> bool:
+	return gecen > REGEN and Game.player != null and p.distance_to(Game.player.global_position) > REGEN_DIST * 1.5
+
+
 func may_renew(p: Vector3, t: float) -> bool:
 	if _now - t < REGEN or Game.player == null:
 		return false
@@ -1021,6 +1053,7 @@ func _process(dt: float) -> void:
 			st["spread"] = true
 			_spread(st)
 	_tick_falls()
+	TB.adim(self, dt)
 	VB.tick(self)
 	_drain_houses()
 	_prune()

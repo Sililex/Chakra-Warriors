@@ -29,6 +29,8 @@ static func tick() -> void:
 				any = true
 	var ac = Exams.find_point(["academy"])
 	var near = any and ac != Vector3.ZERO and ac.distance_to(Game.player.global_position) < 90.0
+	if any and not near and is_instance_valid(cur) and cur.c.distance_to(Game.player.global_position) < 60.0:
+		near = true   # avlunun kapıdan uzak ucundayken sahne kapanmasın
 	if is_instance_valid(cur):
 		if not near and not cur.busy:
 			cur.queue_free()
@@ -37,13 +39,27 @@ static func tick() -> void:
 	if not near:
 		return
 	var s = SchoolVisit.new()
-	s.c = Missions.ceremony_site(ac, 8.0, 150.0)
+	s.c = _yer(ac)
+	var wp = pr().get("waypoint")   # işaret kapıyı değil çocuğun durduğu yeri gösterir
+	if wp is Array and wp.size() > 3 and String(wp[3]).begins_with("Akademi ("):
+		pr()["waypoint"] = [s.c.x, s.c.y, s.c.z, wp[3]]
 	cur = s
 	Friends.inst().get_parent().add_child(s)
 
 
+## Talim yeri: akademinin hemen dibindeki düz boşluk (2026-12-27 Discord: 150 m'ye kadar uzağa düşüyordu, işaretin yanında kimse yoktu)
+static func _yer(ac: Vector3) -> Vector3:
+	for h in [4.5, 3.2]:
+		var q: Vector3 = Missions.ceremony_site(ac, h, 36.0)
+		if q.distance_to(ac) < 45.0 and Missions.site_score(q, h) < 3.0:
+			return q
+	return Missions.open_ground(ac, 30.0)
+
+
 ## Haritada işaretlemek için
 static func yard() -> Vector3:
+	if is_instance_valid(cur):
+		return cur.c
 	var ac = Exams.find_point(["academy"])
 	return Vector3.INF if ac == Vector3.ZERO else ac
 
@@ -122,7 +138,30 @@ func _kid(v: Node) -> Dictionary:
 	return {}
 
 
+## Okuldan erken al: çocuk eve gider, orada ders verilir / oynanır
+static func _eve(v: Node, kid: Dictionary) -> void:
+	KidLife.izin_al(kid)
+	Hud.dialog(String(v.display_override), Lang.t(["Gerçekten mi?! Hocama söyleyip hemen geliyorum!", "Yaşasın! Evde bana yeni bir şey öğretecek misin?"].pick_random()), [])
+	Hud.msg(Lang.t("%s eve gitti: bugün evde ders verebilir, birlikte vakit geçirebilirsin.") % String(kid["name"]).split(" ")[-1], Color(1, 0.8, 0.88), 6.0)
+	if is_instance_valid(cur):
+		cur.nodes.erase(v)
+	if Interiors.inst:
+		Interiors.inst.npcs.erase(v)
+	v.queue_free()
+
+
+## Dersliğin içindeki çocuğun (akademi binası)
+static func sinif_opts(v: Node) -> Array:
+	for kid in pr().get("children", []):
+		if String(kid["name"]) == String(v.get_meta("school_kid", "")):
+			return [{"label": "Bugün erken çıkalım, eve gel", "cb": func(): _eve(v, kid)},
+				{"label": "Dersine dön, evde görüşürüz", "cb": func(): Hud.dialog(String(v.display_override), ["Tamam! Geç kalma ama!", "Akşam sana yeni öğrendiğimi göstereceğim!"].pick_random(), [])}]
+	return []
+
+
 static func opts(v: Node) -> Array:
+	if v.get("interior") == true:
+		return sinif_opts(v)
 	if not is_instance_valid(cur) or cur.busy:
 		return []
 	var me = cur
@@ -134,13 +173,14 @@ static func opts(v: Node) -> Array:
 		o.append({"label": "Talimini izle", "cb": func(): me._watch(v, kid)})
 	if KidLife.cd_left(kid, "bento") <= 0.0:
 		o.append({"label": "Sana bento getirdim (birlikte yiyelim)", "cb": func(): me._bento(v, kid)})
+	o.append({"label": "Bugün erken çıkalım, eve gel", "cb": func(): _eve(v, kid)})
 	o.append({"label": "Akşam evde görüşürüz", "cb": func(): Hud.dialog(String(v.display_override), ["Tamam! Geç kalma ama!", "Akşam sana yeni öğrendiğimi göstereceğim!"].pick_random(), [])})
 	return o
 
 
 ## Kütüğe atış. Isabet: kütüğe saplanır; ıska: yanından geçip yere düşer
 func _throw(n: Node3D, hit: bool) -> void:
-	n.model.play("throw", 0.1, 1.25, true)
+	_oyna(n, "throw", 0.1, 1.25, true)
 	await _wait(0.36)
 	if not is_instance_valid(n):
 		return
@@ -185,7 +225,7 @@ func _throw(n: Node3D, hit: bool) -> void:
 		Sfx.play("clink", end, 0.4)
 	await _wait(0.3)
 	if is_instance_valid(n):
-		n.model.play("idle", 0.3)
+		_oyna(n, "idle", 0.3)
 
 
 func _begin() -> void:
@@ -233,10 +273,10 @@ func _watch(k: Node3D, kid: Dictionary) -> void:
 		Sfx.play("click", pl.global_position, 0.4)
 		_say(k, ["Üçte üç! Gördün mü?!", "İkisi saplandı!", "Bir tane... ama en zoru oydu!", "Bugün elim titredi..."][3 - hits], 2.6)
 		if hits >= 2:
-			k.model.play("jump", 0.1, 1.2, true)
+			_oyna(k, "jump", 0.1, 1.2, true)
 		await _wait(2.0)
 		if is_instance_valid(k):
-			k.model.play("idle", 0.2)
+			_oyna(k, "idle", 0.2)
 			Combat.popup_text(_bone(k, "Head") + Vector3.UP * 0.4, "Shuriken +0.3", Color(0.6, 1.0, 0.7))
 	if not kid.has("tr"):
 		kid["tr"] = {}
@@ -279,7 +319,7 @@ func _bento(k: Node3D, kid: Dictionary) -> void:
 	if is_instance_valid(k):
 		_clear_pose(k)
 		k.global_position = _gy(k.global_position)
-		k.model.play("idle", 0.3)
+		_oyna(k, "idle", 0.3)
 	if not kid.has("tr"):
 		kid["tr"] = {}
 	kid["tr"]["bond"] = KidLife.skill(kid, "bond") + 1.0

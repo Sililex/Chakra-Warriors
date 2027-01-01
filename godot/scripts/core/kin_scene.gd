@@ -43,7 +43,7 @@ func _finish() -> void:
 	_release_player()
 	if is_instance_valid(v):
 		_clear_pose(v)
-		v.model.play("idle", 0.3)
+		_oyna(v, "idle", 0.3)
 		v.home = v.global_position
 		v.goal = v.global_position
 		v.set_physics_process(_was_phys)
@@ -100,7 +100,7 @@ func _lesson() -> void:
 		var learned: Array = pr_().get("learned", [])
 		for c in ClanWorld.clan_jutsu(clan, plv, 12):
 			var j: Dictionary = Data.jutsu.get(c, {})
-			if not c in learned and int(j.get("level", 1)) <= plv and Progress.element_block(String(c)) == "" and not String(j.get("learn", "")).begins_with("eye:"):
+			if not c in learned and Mastery.sart_var(Game.profile, j) and Progress.element_block(String(c)) == "" and not String(j.get("learn", "")).begins_with("eye:"):
 				jid = String(c)
 				break
 	if jid != "":
@@ -112,10 +112,10 @@ func _lesson() -> void:
 		Sfx.play("seal", v.global_position, 0.6)
 		await _wait(1.5)
 		_clear_pose(v)
-		v.model.play("cast_out", 0.1, 1.0, true)
+		_oyna(v, "cast_out", 0.1, 1.0, true)
 		Sfx.play("chakra", v.global_position, 0.5)
 		await _wait(1.3)
-		v.model.play("idle", 0.3)
+		_oyna(v, "idle", 0.3)
 		_say(v, "Mühürleri acele etme. Şimdi sen.", 2.6)
 		await _wait(1.2)
 		_pose(pl, "seal", {"anim": "idle"})
@@ -126,10 +126,10 @@ func _lesson() -> void:
 		Sfx.play("chakra", pl.global_position, 0.5)
 		await _wait(1.2)
 		pl.model.play("idle", 0.3)
-		v.model.play("yes", 0.15, 1.0, true)
-		if Progress.learn(jid):
-			_say(v, "İşte böyle. Artık senin.", 3.0)
-			Journal.add("Babam bana %s tekniğini öğretti." % jn, "milestone")
+		_oyna(v, "yes", 0.15, 1.0, true)
+		if LazyFx.g("JutsuCalisma").ogret(jid):
+			_say(v, "İşte böyle. Gerisi çalışmana kalmış.", 3.0)
+			Journal.add(("Babam bana %s tekniğini öğretti." % jn) if String(f.get("kin", "")) == "baba" else LazyFx.g("Lang").t("%s bana %s tekniğini öğretti.") % [LazyFx.g("Lang").t(LazyFx.g("Kin").my_word(id)), jn], "milestone")
 		else:
 			_say(v, "Henüz hazır değilsin. Biraz daha güçlen, yine gel.", 3.0)
 		await _wait(2.0)
@@ -150,7 +150,7 @@ func _lesson() -> void:
 			await _wait(0.34 if i < 4 else 0.26)
 		pl.model.play("idle", 0.3)
 		_clear_pose(v)
-		v.model.play("yes", 0.15, 1.0, true)
+		_oyna(v, "yes", 0.15, 1.0, true)
 		_say(v, ["Omuzların gevşedi, güzel.", "Fena değil. Ben senin yaşındayken iki katını yapardım ama."].pick_random(), 3.0)
 		Mastery.gain(pr_(), "taijutsu", 1.0)
 		Progress.add_xp(30 + plv * 8)
@@ -183,16 +183,16 @@ func _bento() -> void:
 	await _wait(0.5)
 	box_at = pl
 	_clear_pose(v)
-	v.model.play("idle", 0.3)
+	_oyna(v, "idle", 0.3)
 	await _wait(0.7)
-	await _tell("Sağ ol anne.", 1.2)
+	await _tell("Sağ ol anne." if String(f.get("kin", "")) == "anne" else "Sağ ol. İyi ki varsın.", 1.2)
 	_pose(pl, "bow", {"anim": "idle", "len": 1.4})
 	box.queue_free()
 	_say(v, "Dikkatli ol, tamam mı? Akşama eve gel.", 3.0)
 	await _wait(1.6)
 	pl.hp = pl.max_hp
 	Buffs.add("anne_bentosu", 300.0, {"melee": 1.08, "armor": 0.92})
-	Hud.msg("Annenin bentosu: can doldu; 5 dakika güç +%8.", Color(1.0, 0.85, 0.5))
+	Hud.msg("Annenin bentosu: can doldu; 5 dakika güç +%8." if String(f.get("kin", "")) == "anne" else "Evden bento: can doldu; 5 dakika güç +%8.", Color(1.0, 0.85, 0.5))
 	f["kin_bento"] = Time.get_unix_time_from_system()
 	Friends.add_bond(id, 2, true)
 

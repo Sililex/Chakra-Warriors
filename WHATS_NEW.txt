@@ -1,0 +1,1015 @@
+CHAKRA WARRIORS 0.706.0 (1 January 2027)
+Changes since 0.703.0
+
+NEW
+  - Scars: losing a fight can leave a permanent scar that matches the blow (cut, burn, lightning or stitched wound). At most 5 per person. People you know can get them too. The hospital removes them for 1,500 Ryo each.
+  - Torn clothes: heavy hits tear or burn outfits. It only changes the look. Sleep at home or visit a tailor to mend them.
+  - Both can be turned off in Settings, Graphics.
+  - New Ten-Tails model.
+  - New look for wings.
+  - New open training ground in Konoha.
+  - 58 clan crests to choose from.
+  - New jutsu: Oboro Bunshin.
+  - Super jump settings and minimap zoom.
+
+FIXED
+  - Rogue ninja wear a scratched headband again, and the scratch is easier to see.
+  - The super jump message no longer keeps popping up.
+  - On the clan page you now choose which member to train, and it says why when nobody can be trained yet.
+  - Furniture and family seating inside houses.
+  - Small villages also send envoys.
+  - The door of the summit building in Tetsu.
+  - Hiraishin damage numbers.
+  - When several actions share the F key, you can choose which one you want.
+  - Aging speed, Kumogakure, rivers and terrain fixes.
+
+
+CHAKRA WARRIORS 0.703.0 (1 January 2027)
+Changes since 0.702.0
+
+FASTER TRAVEL
+  - Fast travel waits only for the area around you. Villagers and distant places settle in after the screen opens.
+  - If the place you travel to is already loaded, there is no loading screen.
+  - Villages are built faster and in smaller steps, so there is less stutter when a village appears nearby.
+  - Street lanterns are set up area by area instead of all at once, which removes a stutter near villages.
+  - Roads no longer look like grass for a moment when you arrive.
+
+GRAPHICS
+  - DirectX 11 was added for old graphics cards (Settings, "Graphics driver", restart needed). The first start can take a few minutes. MSAA and FSR are not available with it.
+  - If Vulkan and DirectX 12 both fail to start, the game tries DirectX 11 by itself.
+  - Village parts far away no longer fill graphics memory. This mostly helps 4 GB cards on DirectX 12.
+  - People too far away to be seen are no longer drawn.
+  - Brightness (50-180%) and Night brightness (50-200%) are now sliders, and you see the result while dragging. Your old choice is kept.
+  - Village parts that appeared without textures in 0.702 are fixed.
+  - Missing Shukaku and Son Goku textures were added.
+
+MISSIONS
+  - Escorts and suspects you follow walk around mountains, rocks and walls instead of through them.
+  - Footprint trails also go around obstacles.
+  - Camps, mission places and battle fronts are placed on open ground, not inside rocks.
+  - Chūnin Exam: the start point and the scroll camps are no longer placed inside a mountain.
+  - If a save was made inside a mountain, loading it moves you to open ground.
+  - An enemy who gives up the fight (for example through Izanami) counts as defeated, so missions, raids and village attacks no longer stay open forever.
+  - Talking again to someone who already rewarded you no longer gives the reward again.
+
+PEOPLE
+  - Talking to a jinchūriki in your village no longer makes them disappear.
+  - The same person no longer appears twice, for example a sensei who walks with you and also waits at the mission meeting point.
+  - When someone you know dies, they are dead everywhere: no more walking around the village with a gravestone. Their spouse and family mourn them.
+  - Betraying or attacking a friend asks for confirmation first.
+
+COMBAT
+  - Mind and body control ends properly. The target always returns to its own side, even if the user dies or two techniques overlap.
+  - Guards no longer crowd around a raider who is under mind control.
+  - A summoned tailed beast no longer stays behind after its owner is gone.
+  - Mangekyō techniques that don't match your eyes can no longer be learned and then lost.
+
+OTHER
+  - Discord: your profile can show the game, your character's name, rank and location. Turn it off with "Show on Discord" in Settings.
+  - Only one copy of the game can run at a time. A second start shows a message instead of disturbing the first one.
+  - Starting a new game in Iwagakure no longer freezes on the loading screen.
+  - Returning to the main menu during loading stops that loading properly.
+  - The save folder now has the game's current name. Old saves and settings are moved automatically.
+  - Many half-translated texts were fixed in the English version.
+  - The launcher downloads over 8 connections at once.
+
+
+========================================================================
+
+CHAKRA WARRIORS: EVERYTHING NEW SINCE THE HOTFIX VERSION
+From 0.633 (19 December 2026; 0.634 and 0.635 were launcher fixes)
+To   0.702.0 (31 December 2026)
+
+IN NUMBERS
+  - 5 new clans (40 -> 45)
+  - 58 new jutsu, 66 ordinary or useless ones removed
+  - 48 new outfits
+  - 49 new How To cards, most of the old ones updated
+  - 21 languages
+
+CONTENTS
+  1 World and villages | 2 Combat | 3 Chakra and jutsu | 4 New clans | 5 Other new jutsu
+  6 Tailed beasts | 7 Modes | 8 Outfits and looks | 9 Life, family and home
+  10 Clans, Kage and village life | 11 Missions, ANBU, news and crime | 12 Organizations and paths
+  13 Interface, languages, mods and saves | 14 Performance and fixes | 15 Removed jutsu
+
+
+========================================================================
+1. WORLD AND VILLAGES
+========================================================================
+
+THE MAP
+  - The whole world was rebuilt. Terrain now comes from simulated water erosion, and every country has its own land, forests, streams and dunes.
+  - Important places were made by hand: Dead Tree Forest, Mount Myōboku, the Uchiha hideout, the Waterfall of Truth, the Mountains' Graveyard, the snake cave, the Crashing Waves coast and the Akatsuki canyon.
+  - Roads follow the valleys, and bridges stand where a road crosses a stream.
+  - Konoha is surrounded by real forest again, with a wooded valley in front of the main gate.
+  - The stream and water mill at the Konoha gate were fixed: the wheel stands in the water at the bank, and trees no longer grow in the river.
+  - Close to 2,900 other plants that stood under water were removed across the world.
+
+VILLAGES
+  - All villages were rebuilt with new models and their own layout.
+  - Academies, hospitals and leader offices have their own building and an interior that fits the village.
+  - Each village has its own sounds. Windows and lanterns light up at night.
+  - Streets have crowds of villagers, and arena stands fill with spectators.
+  - Clan members live in their own district instead of being scattered around the village.
+  - Every village has a barber, a training ground and a Kuchiyose building of its own.
+  - Nineteen mission locations were remade.
+  - The great villages have their own Chūnin Exam areas, not only the Forest of Death.
+
+DESTRUCTION
+  - Buildings in the villages have ruined versions. Rubble lies there for a while, then workers put up scaffolding and rebuild in about 2 to 4 minutes. The Kage building and hospital come first, then the academy and shops, then houses.
+  - You can't enter a building until it stands again.
+  - Second way to destroy a village (rogues only): each house you bring down fills a destruction bar. At 75% of the houses the Kage comes for you; beat them and the village is gone.
+  - Defenders and clans keep coming in waves during the attack.
+  - Trees can be knocked down and set on fire. Fire spreads, water puts it out and rain stops it spreading.
+
+TRAINING GROUNDS (ONE IN EVERY VILLAGE)
+  Every village has its own training ground, each with its own course.
+  - What it is for: hitting the three dummies there trains your fist or sword branch at double speed; climbing, wall running and jumping on the course trains Chakra Control and Speed
+  - How to start: go to the ground and just hit a dummy, or press [F] at the entrance to talk to the instructor (techniques of that village, chakra paper test)
+  - Cost: none. Dummies do not hit back and stand up again
+  - Other uses: team training, sparring with friends and parts of the exams take place here
+    Village  |  Ground  |  Course
+    Konoha  |  Training Ground 3  |  stumps and dummies
+    Suna  |  Suna no Keikoba  |  sand court, target boards
+    Kiri  |  Muchū no Hashira  |  stone pillars in the mist
+    Kumo  |  Raimei no Dai  |  top of a needle peak
+    Iwa  |  Ishiwari no Ba  |  stone lifting, block breaking, crags
+    Kusa  |  Kinoko no Hiroba  |  giant mushrooms to climb, bamboo
+    Ame  |  Haikan no Ba  |  pipes, steel wall-run panels
+    Taki  |  Ne no Hiroba  |  giant roots, hanging logs
+    Oto  |  Hibiki no Niwa  |  bell ropes, echo pipes
+    Yu  |  Yukemuri no Kui  |  posts above a steaming pool
+    Shimo  |  Hyōchū no Niwa  |  ice pillars, fire pit
+    Tani  |  Wareme no Ba  |  ravine walls, rope bridge
+    Nami  |  Hobashira no Hama  |  ship mast and net
+    Uzushio  |  Uzu no Niwa  |  spiral court, seal posts
+    Tetsu  |  Tameshigiri no Ba  |  straw-roll cutting ground
+
+
+========================================================================
+2. COMBAT
+========================================================================
+
+HOW A FIGHT FEELS NOW
+  - Combos have 3 to 9 hits depending on your weapon and style. Every punch and kick winds up, lands and recovers.
+  - Timing beats mashing: click once per blow as your fist or foot comes back. The next blow is faster and hits 20% harder. Hammering the button makes blows weaker and slower.
+  - Hold S in the middle of a combo to knock the enemy down. Press Space right after a bare-handed hit to launch them.
+  - A perfect block fully stops melee and small jutsu, and the attacker staggers.
+  - Taijutsu mastery speeds up punches, kicks and combos: about +17% at 50, +25% at 100, never above +50%.
+  - Running jumps and leaps are fluid again. Hold Ctrl to charge a super jump while you keep running, release to leap. It unlocks at Speed mastery 80.
+  - Below Speed 80 a quick Ctrl tap still takes you to the marked branch or roof.
+  - Enemies follow the same combat rules.
+
+THE FIVE FIGHTING BASES
+  Every unarmed style stands on one of five bases:
+  - Fast – quick, light hits that keep the enemy close. Long combos, 4 hits in the air
+  - Heavy – slow swings that push the enemy away. While you swing, two light hits won't stop you; the third, a heavy hit or a jutsu will
+  - Kicking – long reach, and the best in the air: 5 hits before the slam
+  - Grappling – close, weighty hits that daze the enemy
+  - Counter – short, flowing moves that start quickly
+  Fast beats slow when it hits first. Heavy wins when both swing at once. Against heavy styles don't trade small punches: block, dodge or launch.
+
+FIGHTING IN THE AIR
+  1. Hit the enemy bare-handed and press Space right as the hit lands: they fly up
+  2. Keep clicking: you jump after them and go on hitting in the air
+  3. The last hit slams them into the ground
+  How long you can keep it up depends on your style's base: Kicking 5 hits, Fast 4, Counter 3, Grappling 2, Heavy 1. Enemies can do this to you as well. Kawarimi gets you out.
+
+BREAKING BALANCE
+  Everyone has balance. Clean melee hits wear it down; heavy hits take more than light ones.
+  - When it breaks you see "Balance broken!". For 2 seconds the target can't dodge, block or use Kawarimi, and takes almost 3 times the damage
+  - That is the moment for your biggest jutsu
+  - A perfect block takes nearly half of the attacker's balance
+  - Repeating the same hit wears balance down less and less, because the target reads you
+  - Balance recovers when nobody hits you for about 5 seconds
+  - Giant creatures have no balance to break
+  The same rules apply to you.
+
+KNOCKED OUT, NOT DEAD
+  Running out of health doesn't always mean death.
+  - Fists usually knock people out. Blades, fire, lightning and crushing blows usually kill
+  - An unconscious person lies there for about a minute and a half. Walk up and press [F]: search them, tie them up and kidnap them, execute them, or leave them
+  - They still count as defeated for missions, but the person lives on in your world and may tell the village what you did
+  - The rule is the same for everyone, no matter who strikes
+
+ORGAN WOUNDS
+  Heavy hits on a weakened fighter can reach a vital spot.
+  - Heart: 20% less health and slower movement
+  - Brain: slower hand signs and slower mastery gains
+  - Stomach: you get hungry sooner and stay full for less time
+  - An active Byakugan sees vital points, so melee hits find them much more often
+  - A blade can behead a fighter who is almost dead
+  - Treatment: hospital surgery (3000 Ryō, free if your medical mastery is 60 or more). Untreated wounds close after about an hour of play, twice as fast with Senju cells
+
+
+========================================================================
+3. CHAKRA AND JUTSU
+========================================================================
+
+JUTSU LOOKS
+  - The fire, water, earth, lightning and wind jutsu were redone one by one, followed by the clan, kekkei genkai and legendary path techniques.
+
+LEARNING A JUTSU
+  - Scrolls and teachers no longer hand you a technique. They show you the way, and you practise it.
+  - Go to Tab > Inventory > Scrolls and practice, pick a technique and choose Open and practice.
+  - Make the hand seals in order. Each seal has its own key, and you can change the keys.
+  - Then keep your chakra in the green zone with Space. Every nature behaves differently: fire rises, lightning jumps.
+  - Perfect repetitions needed: E 1, D 2, C 4, B 7, A 10, S 15.
+  - After two thirds of them the sequence is hidden. H shows it, but that attempt doesn't count.
+  - Failed attempts cost extra chakra, and heavy techniques also hurt you. Getting hit breaks your practice.
+  - Outside villages a perfect attempt really casts the technique.
+
+CHAKRA AND COOLDOWNS
+  - C no longer charges chakra. Holding it makes you sit and meditate, which trains Chakra Control. Only outside a fight.
+  - Chakra comes back on its own, even in a fight. Chakra Control sets how fast.
+  - Each clan has its own chakra reserve and recovery (table below).
+  - Cooldowns depend on the jutsu's rank, your mastery and how often you have used it.
+  - Taijutsu techniques grow only with taijutsu mastery, and genjutsu only with genjutsu mastery.
+
+FINDING A JUTSU
+  - The jutsu book has a detailed search that ignores accents, with element, rank and "no element" filters.
+  - You can hide jutsu you don't want to see.
+
+TOOLS ARE COUNTED
+  - Kunai, shuriken, senbon, tagged kunai, makibishi, smoke bombs, salves and soldier pills now run out.
+  - Buy more at the weapon shop or pharmacy. Kunai, shuriken and senbon come in packs of ten.
+  - Thrown kunai, shuriken and senbon stay on the ground, and you pick them up by walking past.
+  - Enemies have a limited supply too.
+
+HOLD THE KEY TO GROW A JUTSU
+  Fire, water, lightning, wind and earth jutsu grow while you keep the key held. You must have a grip on that jutsu first.
+  - Press the slot key: your ninja makes the hand seals. Keep holding and more chakra is kneaded into the technique
+  - Press it in the middle of a punch or a stagger and the jutsu is queued: the seals start as soon as that move ends
+  - The longer you hold, the bigger and stronger it gets. About 2 seconds doubles it
+  - There is no upper limit except your chakra: when it runs out, growing stops
+  - Let go to release it
+  - You stand still while holding, so do it from a distance or after breaking the enemy's balance
+  Grip: a jutsu you have just learned is a little smaller and weaker, and improves with every use. After 10 to 25 uses, depending on its rank, it reaches full size and holding unlocks. Keep using it and it grows up to 25% more. The jutsu card on the K screen shows your count.
+  Enemies do the same. If you see someone holding a seal for long, interrupt them.
+
+JUTSU CLASHES, FIRE, TREES AND MIST
+  Jutsu don't just hit people. They meet each other and change the ground you fight on. All of this is the same for enemies.
+  The nature circle: fire beats wind, wind beats lightning, lightning beats earth, earth beats water, water beats fire.
+  When two jutsu collide in the air (or hit a wall)
+  - Water puts out fire and leaves steam. A small splash can't stop a huge fire without being used up
+  - Wind meeting fire makes the fire half again as big. Never answer fire with wind
+  - Wind scatters lightning, lightning shatters earth, earth stops water
+  - Ice freezes water but melts in fire. Lava melts earth, ice and wood. Wood drinks water
+  - Same nature: the stronger one wins. If they are close, both vanish
+  Trees and fire
+  - Heavy blows and cutting wind knock trees down; thin ones fall easily, giants hardly
+  - Fire jutsu set trees alight. The fire can jump to neighbouring trees and burns until the tree is charcoal
+  - Water puts it out, and rain stops it spreading. The trees grow back once you are away
+  Mist (Kirigakure no Jutsu)
+  - It stays for up to about 4 minutes. Enemies inside lose sight of you
+  - Wind jutsu blow it away. Byakugan, Rinnegan, sensors and the Inuzuka see through it
+  Weather: in rain, fire and lava are 25% weaker; water and lightning are 15% stronger. Big water jutsu do half damage unless there is water nearby or rain (Hoshigaki don't need it). Earth jutsu can't be cast while you stand on water.
+
+CHAKRA RESERVE
+  Your chakra reserve is how much chakra you can hold. See it, and where it comes from, in Tab > Inventory, on the status card.
+  What makes it bigger
+  - Chakra Control mastery: the base. It also speeds up recovery
+  - Your clan (table below). Clans that are not listed have x1 for both
+  - Senju cells: double your clan's reserve, up to x2.4. Recovery becomes x2
+  - A tailed beast: more with every tail and with its trust, but low trust slows your recovery (see Life as a jinchūriki). With everything together the limit is x2.8
+  - Some gear and traits add a flat amount
+  How it comes back: on its own, all the time. It speeds up once you have been out of a fight for a while. Blows that land give a little back.
+  Enemies use the same numbers: a Hoshigaki or a jinchūriki will outlast you, a Hatake will not.
+    Clan  |  Reserve  |  Recovery
+    Senju  |  x2  |  x2
+    Hoshigaki  |  x2  |  x1.2
+    Uzumaki  |  x1.9  |  x1.5
+    Yotsuki  |  x1.35  |  x1
+    Jūgo Clan  |  x1.35  |  x1
+    Suien  |  x1.3  |  x1
+    Akimichi  |  x1.3  |  x1
+    Terumi  |  x1.25  |  x1
+    Uchiha  |  x1.2  |  x1.1
+    Sarutobi  |  x1.2  |  x1
+    Kazekage Family  |  x1.15  |  x1
+    Karatachi  |  x1.15  |  x1
+    Kaguya  |  x1.15  |  x1
+    Hagoromo  |  x1.15  |  x1
+    Namikaze  |  x1.1  |  x1.1
+    Yūzen  |  x1.1  |  x1
+    Yuki  |  x1.1  |  x1
+    Kurama  |  x1.1  |  x1
+    Tsuchigumo  |  x1.05  |  x1
+    Shimura  |  x1.05  |  x1
+    Momochi  |  x1.05  |  x1
+    Kamizuru  |  x1.05  |  x1
+    Funato  |  x1.05  |  x1
+    Chinoike  |  x1.05  |  x1
+    Hyūga  |  x1  |  x1.25
+    Yamanaka  |  x1  |  x1.2
+    Shirogane  |  x1  |  x1.15
+    Aburame  |  x1  |  x1.1
+    Nara  |  x0.95  |  x1.2
+    Yūhi  |  x0.95  |  x1.15
+    Mitarashi  |  x0.95  |  x1
+    Inuzuka  |  x0.95  |  x1
+    Fūma  |  x0.95  |  x1
+    Shiranui  |  x0.9  |  x1
+    Hatake  |  x0.85  |  x1.2
+    Gekkō  |  x0.85  |  x1
+
+
+========================================================================
+4. NEW CLANS
+========================================================================
+
+  Each clan has 10 techniques and its own fighting style. Enemy ninja of these clans use them too.
+
+KŌSETSU (Shimogakure): snow and frost, controls the ground
+  - Kōsetsu: Yukiwatari (Snow Crossing) [C · Power 3]
+      A crust of snow freezes under your feet and you glide forward; hits miss during the rush. Anyone stepping on the frost trail you leave is chilled.
+  - Kōsetsu: Tsurara (Icicle Kunai) [C · Power 5]
+      You throw three icicles that freeze between your fingers. Whoever they touch is chilled and slowed.
+  - Kōsetsu: Shimogiri (Frost Mist) [C · Power 12]
+      Your breath spreads low, freezing mist around you. You are hard to make out inside it and enemies are chilled. Wind scatters it, fire warms it.
+  - Kōsetsu: Yuki Bunshin (Snow Clones) [C · Power 18]
+      You form two clones of packed snow. A struck clone collapses, and the falling snow hits and chills those nearby.
+  - Kōsetsu: Setsujin (Snow Blades) [B · Power 25]
+      You sweep out a fan of five blades of compressed snow. Up close, several can hit the same enemy.
+  - Kōsetsu: Itetsuchi (Frozen Ground) [B · Power 32]
+      The ground freezes over in plates. An enemy running on it slips, is dazed and loses balance. Fire melts the ice.
+  - Kōsetsu: Shimogoromo (Frost Mantle) [B · Power 40]
+      Layers of frost scales cover your shoulders and arms. They soak up a certain amount of damage, then crack, scatter and chill those close by.
+  - Kōsetsu: Shimobashira (Frost Pillars) [A · Power 50]
+      Water in the soil freezes into needles that rise in a row and throw enemies upward. The bundles of ice block the way until they melt.
+  - Kōsetsu: Rikka (Six-Petal Frost) [A · Power 62]
+      A giant six-armed snow crystal opens on the ground. Anyone standing on it is worn down and slowed.
+  - Kōsetsu: Fubuki (Snowstorm) [S · Power 80]
+      You whip up a snowstorm in a small area. Those inside are worn down and chilled, and projectiles passing through are thrown off course. Strong wind breaks it up.
+
+HIBIKI (Otogakure): close combat with vibration
+  - Hibiki: Dakyō (Struck Resonance) [C · Power 3]
+      Air packed in front of your fist bursts open on impact, knocking the enemy back and briefly dazing them.
+  - Hibiki: Shinshō (Trembling Palm) [C · Power 5]
+      The vibration passes through the body the moment your palm lands. Little damage, but it shatters balance.
+  - Hibiki: Zankyō (Lingering Echo) [C · Power 14]
+      You rush in and strike three times. The echo of each blow hits the same spot again a moment later.
+  - Hibiki: Kyōkyaku (Resonant Kick) [B · Power 20]
+      The arc of your leg becomes a blade of sound that staggers everyone in front of you and breaks their balance.
+  - Hibiki: Onsa-dori (Tuning Fork Hold) [B · Power 26]
+      You clamp the enemy between two vibrations. They can't move, and can't form hand seals for a while.
+  - Hibiki: Kyōha (Wave Volley) [B · Power 32]
+      Four waves of sound leave your cuffs one after another, slowing everyone they pass through and wearing down balance.
+  - Hibiki: Onatsu (Sound Pressure) [B · Power 42]
+      Pressure bursts from your feet, throwing everyone nearby away and slowing them.
+  - Hibiki: Genpeki (String Wall) [A · Power 50]
+      Twenty-four strings of sound stretch around you. Light projectiles such as kunai and shuriken bounce back; the strings snap after a certain amount of damage.
+  - Hibiki: Jikyō (Ground Resonance) [A · Power 60]
+      You make the ground tremble like a drum skin. Enemies around you lose their footing and are stuck in place.
+  - Hibiki: Kyōon Kaihō (Resonance Unbound) [S · Power 80]
+      Every tongue on your cuffs is released at once, striking and dazing everyone around. The shock costs you health and slows you, too.
+
+AMADOKU (Amegakure): poison that builds up in five stages, then bursts
+  - Amadoku: Dokubari (Poison Needles) [C · Power 3]
+      You throw five curved needles. Each one that lands adds to the enemy's poison.
+  - Amadoku: Dokuiki (Venom Breath) [C · Power 8]
+      You breathe out heavy, toxic air that wears down and poisons everyone in front of you.
+  - Amadoku: Dokushō (Venom Palm) [C · Power 15]
+      You burst a pouch of venom against the enemy's chest. The more poisoned they are, the harder it hits.
+  - Amadoku: Doku Bunshin (Poison Clone) [B · Power 22]
+      You form a clone filled with toxic gas. When struck it bursts and leaves a poisonous cloud behind.
+  - Amadoku: Dokugiri (Toxic Mist) [B · Power 28]
+      A heavy toxic mist settles over the area. Wind scatters it; if fire touches it, it ignites.
+  - Amadoku: Dokuwana (Venom Trap) [B · Power 35]
+      You bury a small capsule in the ground. It bursts under any enemy who steps on it. Up to three can be set at once.
+  - Amadoku: Shibire (Numbing Venom) [A · Power 45]
+      You launch a sticky glob of venom that leaves the enemy unable to move. The higher the poison stage, the longer it lasts.
+  - Amadoku: Dokuame (Venom Rain) [A · Power 55]
+      You call down venom over a small area. Those caught beneath are worn down and poison builds up fast.
+  - Amadoku: Dokubaku (Venom Burst) [A · Power 65]
+      You set off all the poison built up in nearby enemies. The higher the stage, the heavier the blast; the poison is used up.
+  - Amadoku: Kuchiyose: Hitomoshi Imori (Summoning: Lantern Newt) [S · Power 80]
+      A giant lantern newt rises from a pool of venom, glides to the enemy, bites, breathes numbing gas and dives back down.
+
+YŪZEN (Yugakure): hot springs and steam, healing and scalding
+  - Yūzen: Tōji (Thermal Recovery) [C · Power 3]
+      A small hot spring opens under your feet and you draw in its warmth. A small but quick heal.
+  - Yūzen: Yumuchi (Hot Water Whip) [C · Power 8]
+      You lash from right and left with a whip of hot water. The second lash pulls the enemy to you.
+  - Yūzen: Yugiri (Hot Spring Mist) [C · Power 14]
+      Your breath spreads hot mist ahead of you. Enemies inside can't see and are slowed. Wind scatters it.
+  - Yūzen: Yukemuri (Onsen Veil) [C · Power 20]
+      Warm steam wraps around you and makes you hard to see. Slows, burns, poison and bleeding are washed away.
+  - Yūzen: Nettō (Boiling Surge) [B · Power 26]
+      A wave of boiling water swells up in front of you, sweeping enemies along and scalding them.
+  - Yūzen: Funki (Steam Vent) [B · Power 32]
+      The ground cracks under the enemy and a geyser erupts, tossing them up and breaking their hand seals.
+  - Yūzen: Yugaki (Steam Barrier) [B · Power 38]
+      Petals of steam rise around you. Incoming projectiles are lifted by the hot air and pass over your head.
+  - Yūzen: Yudeppō (Pressurized Jet) [A · Power 46]
+      You release hot water compressed between your palms as a narrow jet that drives enemies back.
+  - Yūzen: Iyashi no Yu (Healing Spring) [A · Power 55]
+      A small stone-rimmed hot spring rises from the ground. You and allies standing in it are healed; its water runs down as it heals.
+  - Yūzen: Yu no Hana (Hot Spring Bloom) [S · Power 80]
+      Seven hot springs open like a flower. Allies inside are healed and shake off harmful effects sooner; enemies are scalded.
+
+KAZETSUNA (Tanigakure): steel wire, traps and wind
+  - Kazetsuna: Kagi-ito (Wire Dart) [C · Power 3]
+      You throw a three-pronged hook on a steel wire. An enemy it catches can't get farther away than the wire allows for a while.
+  - Kazetsuna: Tsunawatari (Wire Traverse) [C · Power 6]
+      You throw a hook where you are looking and the wire pulls you there. It catches on walls, roofs and trees.
+  - Kazetsuna: Kemuridama (Smoke Cover) [C · Power 12]
+      Thick smoke bursts from pellets you throw down. You are hard to see inside it and enemies are blinded. Wind clears it.
+  - Kazetsuna: Shibari-ito (Binding Wire) [C · Power 20]
+      You string three strands of steel wire across the path. The first enemy to touch them is tangled and can't move for a while.
+  - Kazetsuna: Kazeutsushi (Wind Decoy) [B · Power 24]
+      You leave a decoy made of wind. When struck the air inside bursts out, throwing back, dazing and blinding the attacker.
+  - Kazetsuna: Bakusen (Explosive Wire) [B · Power 30]
+      You string a wire with three explosive tags. They go off one after another when touched or when the fuse runs out.
+  - Kazetsuna: Tanikaze (Valley Wind Slash) [B · Power 36]
+      You swing out a wide cutting arc of wind that drives back everyone ahead and scatters mist and smoke.
+  - Kazetsuna: Hayategiri (Razor Gust) [A · Power 48]
+      You send five thin blades of wind down a single line. Enemies they cut bleed for a short time.
+  - Kazetsuna: Kazaori (Wind Cage) [A · Power 56]
+      Wind whirls around the enemy. If they try to step out they are cut and pushed back in.
+  - Kazetsuna: Taniami (Valley Net) [S · Power 80]
+      A huge wire net opens from eight stakes and drops over your enemies. Those inside are bound, then move slowly across the net.
+
+
+========================================================================
+5. OTHER NEW JUTSU
+========================================================================
+
+YAMANAKA AND UZUMAKI (original techniques built on the clans' canon powers)
+  - Shinran Jishō (Mind Disturbance: Self-Harm) [A]
+      Chakra nerve threads sink into the enemy's arm: they beat themselves with their own fist while the other hand tries to stop it. The stronger they are, the harder they hit themselves.
+  - Shinkai Hōkai (Collapse of the Mind World) [S]
+      Your spirit rises as a giant behind the enemy and the ground turns into mirror water. Whatever your spirit does, the enemy does to themselves, until their mind shatters. Your body lies defenceless; if it is hit, your spirit is pulled back.
+  - Kongō Fūsa: Haritsuke (Adamantine Sealing Chains: Crucifixion) [S]
+      Giant chains rise from your back and the ground, stretch the enemy in the air, drain their chakra and slam them down. Giant beasts are dragged to the ground instead. You cannot move either; a heavy wound breaks the chains.
+  - Uzushio Fūin: Ōuzu (Whirling Tide Seal: Great Maelstrom) [S]
+      A huge maelstrom of sealing script opens on the ground. It drags in enemies, thrown techniques and fire, then seals them into a single point. Enemies cannot mould chakra on the mark it leaves behind.
+  - Limit of the Yamanaka pair: a much stronger rival, a boss or a tailed beast throws you out of their mind early.
+
+SUMMONING AND SURVIVAL
+  - Kuchiyose: Kyōmei no Kōmori (Summoning: Resonance Bat) [B]
+      The Hidden Sound Village's sound bat: a giant bat with purple membrane wings and three glowing stripes on its forehead. It hovers in the air, looses a stunning sound wave from its mouth, reveals enemies hidden under cloaks, underground or in tall grass to its summoner with its echo, and its screech breaks the technique of any nearby enemy forming hand seals.
+  - Kusa-wana (Grass Snare) [C]
+      You knot the grass on the ground into a snare. It wraps around the ankle of whoever steps in and ties them down. At most three snares stand; fire burns them. Learned in the wild by tracking.
+  - Kehai-dachi (Hushed Presence) [C]
+      You hold your breath and chakra; your steps go silent and even animals don't notice you. It breaks when you attack, use a technique or get hit. Learned in the wild by hunting.
+  - Yasō Chiryō (Wild Herb Dressing) [C]
+      You press crushed wild herbs on the wound: poison, burns and bleeding stop and health slowly returns. It also helps friends beside you. Learned in the wild by cooking.
+
+
+========================================================================
+6. TAILED BEASTS
+========================================================================
+
+  - Shukaku, Matatabi, Isobu, Kokuō, Saiken, Chōmei, Gyūki and Kurama have new models.
+  - All ten beasts have a new chakra mode with its own opening, stance and combo.
+  - The bubbling cloak and the skeletal second cloak were remade for all ten beasts.
+  - All ten Baryon Modes were remade with new cloaks and combos.
+  - The beast's reach is realistic now. It can no longer grab you from hundreds of metres away.
+  - A transformed beast crushes buildings instead of getting stuck on them.
+  - With full transformation and Susanoo both open, the beast wears your Susanoo as armour. Left click becomes its own combo with your Susanoo weapon: weapon cut, other arm, both arms into the ground, tail sweep.
+  - If a jinchūriki dies inside a village, the beast breaks loose there. Villagers run and the village's ninja gather to fight it.
+
+YOUR BOND WITH A TAILED BEAST
+  The beast inside you watches what you do. Its trust goes from 0 to 100. See it in Tab > Beasts, with the next reward, what the beast likes and what it remembers.
+  What raises it
+  - Fighting with its cloak or chakra mode on, and surviving a close call that way
+  - Missions, and beating the people who hunt it
+  - Its wishes. From time to time it asks for something: stand on water, climb a peak, visit another beast, don't kill anyone for a while, run in the open. A wish is worth the most. You don't have to wait for one: enter the mind world and choose What do you want from me? It needs a few minutes between wishes
+  - Beating it fairly in the mind world
+  What lowers it
+  - Killing civilians (most beasts hate it), a fit of rage, taking its power by force, turning down a wish
+  What it opens
+    Trust  |  You get
+    20  |  Three tails are safe even without control
+    40  |  The fourth tail at will. It gives power willingly when asked
+    60  |  Link Mode. It lends chakra when you are badly hurt
+    80  |  Partial and direct full transformation. It opens the cage without a fight
+    100  |  Baryon Mode
+  The higher the trust, the less chakra its modes cost. Every beast has its own taste: Shukaku loves battle, Saiken hates it. Talking doesn't raise trust; it only tells you what the beast thinks. Village jinchūriki have the same bond with their beasts.
+
+TAILED BEAST STRIKES AND TAIL COMBOS
+  - In the Chakra and Link Modes of all ten beasts your tails fight with you. Left click: every punch and kick of the combo lands together with a tail, so your hits reach a little farther. Each beast has its own combo; the last hit uses all its tails.
+  - Hold left click for the beast's own strike, let go to release it. The longer you hold, the harder and farther it goes (14–28 chakra). Getting hit while holding ruins it. For Kurama this works in Kyūbi Chakra Mode.
+  - The One-, Two- and Three-Tails have their own tail combos too, next to the tail strikes they already had.
+  - Four-Tails, Enkō: the tails dive into the ground and lava erupts under your target. The lava pool burns everyone but you until it cools. Water or rain turns it to stone. Weak when wet.
+  - Five-Tails, Hakujō: steam pressure builds, then launches you into a flying kick. The hot cloud left behind scalds and blinds enemies. Wind scatters it; cold or water turns it into rain that soaks everyone inside. Weak when chilled.
+  - Six-Tails, Shabon: a bubble flies out, traps whoever it touches, lifts them and bursts into acid that eats armour. Giant bodies can't be trapped. Water thins the acid pool, fire dries it. Weak when burning.
+  - Seven-Tails, Rinpun: you hover and beat your wings, up to three times. The scale dust blinds enemies. Fire makes the dust explode, and that hits you too. Wind and water clear it. Weak when wet.
+  - Eight-Tails, Gyūma: the tentacles grab up to four enemies, lift them and slam them down. The ink pool slows enemies until it thins out; water washes it away. Giant bodies can't be lifted. Weak when burning.
+  - Nine-Tails, Kin'en: three to nine flame fists in a row, the last one explodes. Golden embers stay until their fuel runs out. Wind makes them flare, water puts them out. Weak when sealed.
+  - Ten-Tails, Shinju: roots cage your target and drain its chakra into you while Gudōdama rain down. The roots stay until broken and slow enemies; fire breaks them faster. Weak when sealed.
+  - While a mode is weakened its boost shrinks, its strike does about half damage and it leaves nothing on the ground.
+  - Enemies using these modes have the same combos and strikes.
+
+GEDŌ MAZŌ AND THE TEN-TAILS
+  Seal all nine tailed beasts and you can bring back the Ten-Tails.
+  - Needs: Rinnegan equipped, and all nine in your statue (as Akatsuki leader), your jar or inside you
+  - You then learn Kuchiyose: Gedō Mazō: put it in a jutsu slot and summon the statue
+  - Stand at its feet and press [F] to revive the Ten-Tails under your command
+  - Rikudō Jūbi Kyūin draws it into your body
+  - The statue belongs to the organisation: its beasts go free only if the organisation is wiped out or nobody is left to hold it
+
+
+========================================================================
+7. MODES
+========================================================================
+
+EIGHT GATES
+  - Every stage has a new look, opening, stance and unarmed combo.
+  - Gates 1-2 show nothing. From the 3rd the skin turns red, the pupils vanish and the body steams. From the 4th veins bulge.
+  - The 6th burns green with two blue ribbons. The 7th gives off blue steam. The 8th gives off red steam, the hair turns red and a full aura wraps the body.
+  - Combos: gates 1-3 (7 hits), 4-6 Ura Renge (7 hits), 7 (5 crushing hits), 8 (6 hits).
+  - Fatigue now depends on taijutsu mastery and age.
+
+CURSED SEAL (JUIN)
+  The cursed seal is taught on the Snake Path: first Ten no Juin: Ichi no Dankai, later Juin: Ni no Dankai.
+  - First stage: black marks spread from the neck over the body. It lasts up to 5 minutes
+  - Second stage: the first time, a list opens before the seal does. Pick the form with the mouse or 1-5, or press Esc to back out at no cost. Your choice stays; change it any time in Tab > Modes
+  - Winged Form: hand-shaped wings. You stay on the ground when it opens: jump and press Space in the air to fly, hold Ctrl until you touch the ground to land. Claw swipes, wing sweeps and a dive from above (6 hits)
+  - Horned Form: strongest for jutsu. Slap, elbow, knee, spinning kick and a horn butt (5 hits)
+  - Giant Body: the heaviest punches and you take less damage. Palms, shoulder, stomp and a two-palm smash (5 hits)
+  - Spider Form: four extra arms, the longest reach and the fastest form. The extra arms punch with you (7 hits)
+  - Bone Form: six giant bones and a tail grow from your back, and you take less damage. Palm bones, a spinning cut, a ram with the back bones and a bone drill around the arm (6 hits)
+  - Combos are for bare hands. Hold a weapon and you keep the weapon's combo
+  - Price: your health drains every second, up to 3 minutes. Late in the second stage the seal can seize your body for a moment. When it ends you lose most of your chakra and stay exhausted for 40 seconds
+  - Fūja Hōin suppresses the seal, and it will not awaken until that wears off
+  - Give it to a teammate: learn Orochimaru no Juinjutsu on the Snake Path, aim at a friend within a few steps and bite (bond 25 needed, not with an enemy locked). They collapse and drop to about a third of their health, you pick their form once, and the seal stays for good. They open it alone in hard fights and pay the same price. Bite them again to awaken the second stage at once
+  - Enemies who carry the seal use the same forms and combos. In fighters of the Kaguya clan it always awakens as bone
+  - New: when the seal changes your skin colour, the bare skin shown by your outfit changes too.
+
+CHAKRA, SAGE AND ARMOUR MODES IN A FIGHT
+  Apart from the tailed beasts, the Eight Gates and the Cursed Seal, every mode technique also has its own body, its own opening, its own fighting stance and its own combo. While the mode is open and your hands are empty, left click plays that mode's combo.
+  - How to open: choose it in Tab > Modes with ◀ ▶, then press B. Press B again to close it.
+  - Tenseigan Chakra Mode: floating palm strikes; the orbs circling you erase projectiles that come close
+  - Six Paths Sage Mode / Six Paths Senjutsu: flight (Space in the air), truth-seeking orbs, you sense enemies. The Sage Mode's orbs also strike your target
+  - Lava Chakra Mode: anyone who stands close burns, and your steps leave lava
+  - Lightning armour and Lightning Chakra Mode: reflex dodges, and whoever touches you is shocked
+  - Sage Mode: Frog Kata reaches further than your fist. White Snake Sage Mode: you heal slowly, a snake strikes nearby enemies, and once per use you shed your skin when your health falls below 30%
+  - Samehada Yūgō: your bites steal health and chakra, and you are very fast in water
+  - Senninka: huge blows, but the Jūgo form can lose control for a moment. In the first stage only the right arm changes, in the second the whole upper body
+  - Butterfly Mode: very strong, but it burns your health the whole time
+  - Rock armour, Raigeki armour and Sanmai no Shinka are short: 12 seconds. Rock armour also slows you down
+  Enemies who know these techniques use them the same way, with the same combos.
+
+WHICH MODES STACK
+  Some modes can be open at the same time, others close each other. When you turn on a mode with B, only the open modes that don't fit with it close. Tab > Modes lists what each mode stacks with.
+  - Sennin Mōdo, Hakuja Sennin, Rikudō Senjutsu: Tenseigan Chakra, all armors, every beast mode except Baryon, Eight Gates, Chō Mōdo, Yōton Chakra
+  - Rikudō Sennin Mōdo: armors and Yōton Chakra
+  - Senninka (both) and Juin stage 2: armors, beast cloak, beast chakra and link modes, Eight Gates, Chō Mōdo, Yōton Chakra
+  - Tenseigan Chakra: the Sage modes above, beast cloak, chakra and link modes, Eight Gates
+  - Samehada Yūgō: armors, beast cloak, Yōton Chakra
+  - Full Tailed Beast form: only Sennin, Hakuja Sennin and Rikudō Senjutsu
+  - Eight Gates and Chō Mōdo don't stack with each other
+  - Armors are Raiton Chakura Mōdo, Raiton no Yoroi, Raigeki no Yoroi and Iwa no Yoroi: only one armor at a time, and none with Yōton Chakra
+  - Never stack: Baryon, Tsukuyomi Mōdo, Sanmai no Shinka
+  Price: every extra open mode eats chakra each second. When your chakra runs out, all of them close.
+  Baryon, the 8th Gate and an uncontrolled beast cloak can't be closed early, so a mode that doesn't fit with them won't open. Your dōjutsu (V) works with any mode, but it also counts as an extra mode for the chakra price. Enemies follow the same rules.
+
+
+========================================================================
+8. OUTFITS AND LOOKS
+========================================================================
+
+  - You can wear any village's outfits. Only ANBU sets and Kage robes stay locked to their rank.
+  - Metal plates on outfits show your own village's symbol. It is slashed if you are a rogue who scratched your headband.
+  - The forehead protector is one item with nine ways to wear it: head, tilted over the eye, tilted to the side, hair band, neck, waist, arm, sash and bandana.
+  - Many older outfits were improved: shoes, wraps, gloves, skirts, and how coats sit on the back.
+  - Weapon shops and tailors change stock every 10 minutes. Basic blades (kunai, tantō, wakizashi, katana) are always there.
+
+TEN STARTING OUTFITS (also worn by genin)
+  - Hayate Dōgi: Sleeveless grey-green crossover dōgi over a black undershirt, rope belt, white forearm wraps.
+  - Yamaji Hanten: Open rust-coloured hanten with a dark undershirt, navy cloth sash and a mountain crest on the back.
+  - Tetsuji Shōzoku: High-collared short-sleeved top, wide leather belt with two pouches, leather bracers, plain dark trousers.
+  - Ginrei Haori: Long sleeveless grey haori over a navy long-sleeved tunic, burgundy sash.
+  - Arashi Happi: Dark green crossover top, mustard neck cloth, forearm wraps, loose shorts and long shin wraps.
+  - Sakuya Kosode: Dusty rose wide-sleeved short kosode, purple obi with a gold stripe, dark arm covers, slim trousers.
+  - Tsubame Dōgi: Sleeveless high-collared navy top, cream sash, arm wraps, short trousers and long shin wraps.
+  - Kaede Hanten: Short orange-brown open jacket over a cream tunic, rope belt, ring crest on the back.
+  - Mizuki Shōzoku: Long crossover tunic with side slits, narrow sleeves, leather belt and pouch.
+  - Suzume Haori: Light lilac open haori over a dark dōgi and leggings, burgundy cord.
+
+OTHER NEW OUTFITS
+  - Hakusa Nagagi: A long bone-white slit coat with a turquoise sash, a brick-red shoulder cape and copper plates at the hips. Fūton and Doton jutsu are 5% stronger.
+  - Kogarashi Dōfuku: A short chestnut jacket with amber edging, a dark teal undershirt and sash, and a stitched leather guard on the left shoulder. A bamboo crest marks the back.
+  - Kuretake Nagagi: A long ink-purple slit coat with a short silver-edged shoulder cape, a crimson sash and leather bracers. Katon jutsu are 10% stronger.
+  - Sunaarashi Dōgi: An indigo short-sleeved top with a wide sand-coloured sash and baggy trousers, a brick-red strap over the shoulder and wrapped forearms. Three wind marks sit on the hem.
+  - Aiiro Kunoichi: An indigo high-neck crop top with a crossed front, a mustard sash knotted at the side and a short slit skirt with a crescent mark; loose cloth at the elbows, mesh on the forearms, a thigh wrap and knee-high black boots.
+  - Amagappa: A yellow raincoat whose skirt is made of pointed pieces like folded paper. The hood rests at the back and the wide cuffs are turned back in navy.
+  - Amagasa: For a ninja of cities where the rain never stops: a hood that opens like a steel-ribbed umbrella with bells at its tips, a clipped raincoat lined in mustard and baggy navy trousers. Your forehead protector is hidden while you wear it.
+  - Fujikaze: Sleeveless training wear for fist fighters: an ash-grey high-collared vest with a ring of eight wisteria clusters on the back, a wide indigo sash with a plain metal buckle, two lilac tassels and baggy pants gathered at the knee.
+  - Ganseki: For a fighter of the rocky canyons: a short open rust jacket with broken rock-layer stripes, hexagonal stone plates on the forearms with embers glowing between them, a double belt and baggy trousers patched at the knees.
+  - Haiiro Zukin: A light grey zip-up hooded top; short navy sleeves, dark arm guards, dark calf-length pants, a navy-striped wrap on the right thigh, black sandals.
+  - Hanashōbu: Wear for ninja who raise flowers: a midnight-blue tunic with an iris climbing from hem to chest, wide elbow-length sleeves, mesh forearms with lilac wrist wraps, a belt with a leather pouch, slim dark pants and a village plate on the left sleeve.
+  - Hibiki: For a ninja of the echoing caves: a short purple jacket with bell sleeves, a sound wave running around the cuffs, metal zipper teeth, real tuning forks on the forearms, crossed thigh straps and baggy black trousers.
+  - Hibiware: A dark vest crossed by ember-red cracks, a mustard sash and deep red trousers. The arm guards are bone plates tied with cord.
+  - Honebari: A burgundy vest laced at the sides, a slate blue rope sash and an arm guard with three bone spikes on the left forearm. Worn by those who fight on the sea cliffs.
+  - Ishikudaki: An open mustard jacket with black rings on its puffed sleeves and work trousers with knee patches. The fists are wrapped up to the elbows.
+  - Karakasa: An outfit made from an old paper umbrella: a half umbrella with bamboo ribs opening from the left shoulder to the back, one huge open eye across it, a slanted paper wrap and a torn paper skirt over one leg.
+  - Karakurishi: Gear of the travelling puppet makers: a short navy jacket with bell sleeves and cream lines, a loose cream scarf, a folding wooden frame on the back, a tool belt with a roll pouch, orange baggy trousers and a village plate on the right shoulder.
+  - Kemonomichi: Trail wear for beast handlers: a maroon vest with a torn hem and dark fur spread over the shoulders, three claw marks on the chest, a brass clasp, a village plate on the right arm, wrapped forearms, fingerless gloves and baggy dark pants with a side pocket.
+  - Kenpo Dogi: A martial artist's outfit: a sleeveless navy tunic with a standing collar and cream trim, orange ties at the side, an orange sash with a bow and green skirt panels with ring patterns; wrapped forearms and shins and a plated band on the left upper arm.
+  - Kodama: Gear of the forest wardens: a long olive-green vest with cream piping and knotted fastenings, layered maroon wooden armour lashed to the right shoulder, one long dark sleeve on the left, a woven maroon sash, patched pants and open sandals.
+  - Kokusa: Long cream coat of the desert wanderers: a wide standing collar, black iron-sand streaks from shoulder to waist, a teal sash with two brass rings, dark baggy trousers and a village plate at the collar.
+  - Kumogasumi: A grey half-cape with cloud-shaped tiers falling from the right shoulder down the back. It is lined in sky blue and worn over a dark sleeveless top with a teal sash.
+  - Nagisa: Gear of the shore ninja: a cropped, padded petrol-blue vest with two clasps and three slits on the chest, a horn-shaped flask whose tube runs up to the collar, baggy purple trousers, green shin wraps and a village plate on the left arm.
+  - Nisshoku: A cream shirt with a rayed black sun on the back. A brick-red sash with frayed ends is tied over the black one.
+  - Raitei: For a fighter of the stormy heights: a three-layer shoulder guard toothed like lightning, a copper-edged sash zigzagging across the chest, a ribbed tank top, a copper-ringed bracer and baggy trousers.
+  - Shida: For a scout of the waterfall forests: a zipped vest with a fern leaf growing across the chest, a double climbing rope worn crosswise, a figure-eight ring at the waist, mesh at the shoulders, forearm wraps with metal plates and baggy cargo trousers.
+  - Shiosai: An outfit for a ninja of the misty harbours: a short rain cape with turquoise trim and a rust lining, a grey-blue tunic with knotted ties, a braided rope sash and a wave pattern on its pointed skirt; metal plates on the forearms.
+  - Suishō: A purple jacket whose left sleeve is covered in pink crystal scales from shoulder to wrist. The right sleeve is short, with a mesh undershirt showing beneath it.
+  - Sumie: A cream top with ink brush strokes across its wide left sleeve. A leather case with four brushes and a strapped scroll hang at the waist.
+  - Sumigaki: For the ninja who fights with ink: a cream vest with flared shoulders, an inscribed scroll wound around the left forearm under a leather strap, three ink bottles on a teal sash, ink-stained fingertips and loose trousers with a crimson knee patch.
+  - Sunakaze: A desert traveller's outfit: a short sand-coloured jacket with one wide sleeve bearing a wing pattern and the left arm bare, mesh underneath; a teal scarf with two tails swaying at the back, a rust sash, a pointed skirt panel and a plated wrap on the left forearm.
+  - Takajō: A falconer's outfit: a thick leather glove on the left hand, feather-shaped panels behind the right arm and a corded whistle at the belt.
+  - Takegusuri: For the healer of the bamboo forest: a chest guard of bamboo slats laced with black cord, a cream scarf draped over the shoulders, a mustard sash, an open medicine box on the left forearm, a plain plate on the upper arm, loose plum trousers and bamboo shin splints.
+  - Tsunokage: Gear for tacticians who work from the shadows: an open dark green vest with a high collar, a broad left shoulder piece embroidered with a bone-coloured antler, a black turtleneck, a mustard belt with a five-sided buckle, a leather pouch, fingerless gloves and a village plate on the left arm.
+  - Usurai: A navy jacket whose left half is covered in shards like broken ice. The right sleeve is long, the left one short, held by a belt with a hexagonal buckle.
+  - Yoiyami: For those who work at night: a dark steel-blue jacket closed at the side with two buckles, a three-layer leather guard on the left shoulder, a copper-ringed bracer, thigh straps and an eclipse mark on the back.
+  - Yukemuri: For a ninja of the hot spring valleys: a short black haori with copper, cream and teal stone layers along the hem and cuffs, a stand collar with cream trim, fishnet at the chest, a wide sash with a plain metal buckle, and copper bracers with steam slits on the forearms.
+  - Yukimichi: For the ninja who crosses snowbound passes: a quilted cream collar up to the chin, a navy mountain jacket with a diagonal closure, jagged snow stripes on the sleeves, a double braided red cord belt, ribbed gloves past the elbow, cream leg warmers and spiked snow boots.
+
+THE BARBER
+  Every village has a barber, near the tailor. Look for the scissors banner by the door.
+  - Walk in, talk to the barber with [F] and take the chair (60 Ryō)
+  - Change everything about your looks except your gender: pick a Section with ◀ ▶ (hair, face, eyes, brows, nose, mouth, ears, body, colors and face paint)
+  - You see it on yourself at once; look from the front, the sides or behind with ◀ ▶
+  - Second Colour: wear two hair colours. Tips, roots, highlights, fringe, half and half or a single lock; set the colour, amount and blend with ◀ ▶. Both colours grey with age, and your child may inherit them
+  - Pay only if you like it. Cancel gives you your old looks back
+  The Equipment page can put the nearest barber on your map. Wanted by your village? The Black Tailor in your hideout hands you the scissors and a mirror, and you do it yourself.
+
+
+========================================================================
+9. LIFE, FAMILY AND HOME
+========================================================================
+
+LIFE MODE
+  Choose Life Mode in the main menu to skip character creation and be born at random.
+  - Rolled: village, clan, chakra nature, kekkei genkai bloodline, family, strengths and flaws
+  - Rare: born with an eye dōjutsu (5%; Ketsuryūgan, Byakugan or very rarely Rinnegan), born a jinchūriki (4%), born without an arm or a leg (3%)
+  - Reroll as often as you like, then press Live This Life
+  - Strengths and flaws stay with the character for good
+  - A missing limb can be replaced at a hospital (prosthetics)
+
+YOUR FAMILY IS DIFFERENT EVERY TIME
+  Every new game rolls a new family, so no two childhoods are the same.
+  - Parents: both alive, no father, no mother, or an orphan
+  - Siblings: none to three, older or younger, brothers or sisters
+  - An orphan may be raised by a grandparent, an aunt or an uncle, be looked after by an older sibling, or be completely alone
+  Your home, the beds in it, what people say to you and what you start with all follow from that. The reason you lost someone is written in your chronicle.
+
+FAMILY STORIES
+  Every family has one unfinished story, and it depends on what happened to your family.
+  - It opens once you are a Genin and not on another mission
+  - Talk to whoever keeps your home and choose Is there something you want to tell me?
+  - If nobody is waiting at home, a neighbor's letter finds you while you are in the village
+  - There are 11 stories. You get a keepsake or some money, and the people at home remember it
+  Said no? They will ask again later.
+
+YOUR PAST CHARACTERS
+  The world remembers who you used to be.
+  - Characters from your other saves, deleted saves and earlier generations are remembered if they were jōnin, Kage, rogue or simply strong
+  - Villagers of their village bring them up in conversation
+  - When you create a character, Tie to a past character makes you their child, sibling, grandchild, or niece / nephew. People recognise you, and part of their good or bad name becomes yours
+
+MARRIAGE, CHILDREN AND TEACHING
+  - Compliments, moonlight walks and dates stay available after the wedding.
+  - School-age children are at the Academy only during class. In the evening they are at home, so you can talk, train and team up with them.
+  - You can choose your child's surname in Tab > Family.
+  - Injured family and friends lie in the village hospital. Sit by their bed and they recover sooner.
+  - You can teach Sage Mode to your student or child.
+  - Choose how fast you age: 40, 60 or 80 minutes per year.
+
+FURNISHING YOUR HOME
+  Your house is yours to fill. At the desk in your home press F and choose Furnish the house.
+  - You see the room from above. Pick a piece from the catalogue with ◀ ▶, buy it and put it down with the left mouse button
+  - Mouse wheel turns it, right click cancels; click a piece already in the room to move or sell it (half its price back)
+  - Red means it doesn't fit: the doorway, the dining spot and the front of the bed must stay clear
+  - Every different piece adds comfort; a second copy of the same piece adds very little
+  - Sleep in a comfortable home and you wake up Refreshed: a little faster and stronger for a while. The more comfort, the longer it lasts
+
+OWNING A SHOP
+  You can buy the real shops of every village: tea house, tailor, pharmacy, scroll shop, weapon shop and inn. Look for the notice board just inside the shop's door.
+  What you need: the price and a reputation of 10 in that village. An enemy village won't sell to you.
+  How it earns: once per in-game day. War, a village on alert or a ruined building means no earnings that day. Your renown brings customers.
+  - Prices: cheap earns less but raises your reputation; expensive only works for a famous, respected owner
+  - Till: the money waits in the shop and the till fills up after about 6 days, so drop by and empty it
+  - Manager: sends you the money every day and runs the shop better, for a daily wage
+  - Guard: meets burglars and extortionists; a strong guard drives them off, a weak one can be injured
+  You hire people you know (bond 25+) or ninja of that village who are looking for work. By day they stand at your shop's door.
+  Trouble: extortionists may settle at your door and take most of your earnings. Go there: throw them out, pay them, or let your name scare them away.
+  All your shops are listed at the desk in your home. If you desert your village you lose your shops there; if you die, your heir keeps them.
+
+HUNGER AND FATIGUE
+  Choose how hard survival is in Settings > General > Hunger and fatigue.
+  - No penalty (default): eating gives a bonus, skipping meals costs nothing
+  - Realistic and Harsh: without food or sleep your chakra and stamina recover slowly and you move slower. You never starve to death
+  - Eat ramen, home meals, camp stew or with friends. Sleep at home, at an inn or in a tent
+  - Rogues get hungry 25% faster
+
+MORNING TRAINING WITH YOUR SENSEI
+  Once you have a sensei, they call you to the training ground in the morning. There are different exercises:
+  - Sparring, throwing practice, the leaf exercise
+  - Stealth: first move 15 meters away from your sensei. When they turn their back, sneak (Z) or walk (Caps Lock) up and take the ribbon from their shoulder. They hear you if you run and see you if you move while they look; you have 3 tries
+  - Teamwork: two against one with your squad
+  - Survival lesson: earns you a camp kit
+  Academy students get a lesson in the classroom instead, with questions about chakra natures and genjutsu. Each exercise trains what it uses.
+
+CAMPING AND SURVIVAL SKILLS
+  Use a camp kit from your bag anywhere outside a village.
+  1. Gather 3 dry branches and light the fire
+  2. Pitch the tent
+  3. Read tracks to find game, or fish at the shore
+  4. Cook what you caught and eat
+  5. Sleep until morning. Without a fire, something may visit your camp at night
+  Five skills grow by doing: fire, hunting, cooking, camping, tracking. Hunting, cooking and tracking each teach you a technique at level 3. New game and branches appear every morning.
+  On camping missions you can work in any order: pitch the tent first and that step counts when its turn comes. If game or branches run out, more will appear.
+
+
+========================================================================
+10. CLANS, KAGE AND VILLAGE LIFE
+========================================================================
+
+FOUNDING YOUR OWN CLAN
+  No clan? Make one. It works in every village.
+  You need: Chūnin rank, some village reputation, 20,000 Ryō, and no clan of your own.
+  1. Go to your village leader's office and choose I want to found my own clan
+  2. Write its name, then pick a crest and a colour
+  3. The first two households move into your district
+  The people are real: they have names, ages, families and ranks. They wear your colour, marry, have children, graduate from the Academy, and can die on missions.
+
+BECOMING THE HEAD OF YOUR CLAN
+  Born into a clan? You can lead it.
+  - Work for the clan first. Talk to the clan head or an elder in your district and ask for a job. Every finished job raises your standing
+  - At 40 standing and Jōnin rank, tell the head you want the seat
+  - Let the elders decide: they vote. Your standing and your Power count. Once per season
+  - Prove it in a duel: beat the head and the seat is yours. Lose, and your standing drops
+  The former head stays as your deputy. If your standing ever falls to zero, the elders take the seat back.
+
+RUNNING YOUR CLAN
+  Open Tab > Clan, or talk to your deputy.
+  - Dues come into the treasury every season
+  - Send ninja on D, C or B jobs. The screen shows the pay and the chance. They really leave the village, and on harder jobs some may not come back
+  - Train a member: one per season rises a rank
+  - Take in a household: new people for 3,000 Ryō. You need houses for them
+  - Hold a gathering: raises your standing
+  - You can put your own money in, or take some out. Taking costs standing
+  Loyalty to the Kage, coups, gifts to other clans and moving to another village are on the same page.
+
+STANDING BEFORE THE KAGE
+  When you lead a clan, the Kage deals with you. A messenger calls you; go to the office and choose I come before you for my clan.
+  The Kage may ask for
+  - money from the treasury
+  - ninja for a season on the border (they may die there)
+  - a job you must do yourself
+  - peace with a clan you are on bad terms with
+  Agreeing raises your clan's loyalty, refusing lowers it, and so does ignoring the call for a whole season.
+  You may ask for (once per season)
+  - a stipend
+  - a council seat (great villages only)
+  - new houses for your district
+  The Kage only gives to clans on good terms. The village's other clans get the same orders.
+
+CLAN AND VILLAGE HISTORY
+  Every clan and village has a turning point waiting: the Uchiha's anger, Kiri's bloodline hunt, Ame's rebellion and more.
+  - It starts on its own. You hear about it as news or rumour
+  - Getting involved: talk to people of that clan or village and choose The clan's trouble or The village's trouble
+  - Three paths, each with its own mission and ending. Picking one closes the others
+  - Your odds depend on your standing there, your strength and your clan. Even a finished mission may only half succeed
+  - If you stay out of it, the clan's loyalty decides how it ends
+  - Results last: loyalty, alliances, population and what people say years later
+
+VILLAGE FESTIVALS
+  Every village holds its own evening festival once every ten days. You hear about it the day before and on the morning itself.
+  - It starts at sunset in the open ground of the village and ends at midnight. The real ninja of the village come to dance
+  - Dance: walk up to the drum tower and press [F]. Press each direction when its arrow reaches the ring, in time with the drum. Dancing next to friends brings you closer
+  - Target stall: 14 boards pop up on three shelves. Only kunai and shuriken count
+  - Eating contest: press left and right in turn. Eat too fast and you choke, so drink tea with the jump key. Nobody beats an Akimichi easily
+  - Fireworks begin around nine and end with the village symbol in the sky
+  Everything pays festival tokens. Trade them at the prize stall for masks. Tokens stay valid for the next festival.
+
+VILLAGE TOURNAMENT
+  Five days after its festival, each great village holds a tournament in its own arena. The stands are full.
+  - Go to the arena between morning and mid-afternoon and talk to the referee on the field. You may enter in any village that is not at war with yours
+  - Sixteen fighters, all real ninja of that village with their own power, clan and techniques
+  - The early rounds are fought in teams of two or four at once; the last two standing advance. Semi-finals and the final are one on one
+  - In a sealed round the referee closes everyone's chakra: taijutsu only
+  - Before each of your matches you can bet on yourself. Stronger opponents mean better odds
+  - Watch the other matches or skip them
+  - Whoever drops to a quarter of their health gives up. Nobody dies
+  The champion's prize is announced before you sign up. The referee also keeps the list of past champions.
+
+KAGE: TRACKING THE AKATSUKI
+  Once the Akatsuki exist, talk to the ANBU Commander in your office and choose Have the Akatsuki tracked.
+  - Who goes: an ANBU squad (strong, easy to spot) or a single jōnin of your village (quiet, alone). The odds are shown before you send them. The intelligence upgrade helps
+  - It takes 3 days. Then the Commander reports to you
+  What you learn, step by step: the leader and members, then who they are hunting (for a year your own jinchūriki is half as likely to be captured), then the hideout, marked on your map.
+  What can go wrong
+  - Ambush: they come back wounded, sometimes with part of the story
+  - Death: the real person dies. A last note may still arrive by hawk
+  - Betrayal: someone with weak ties to the village, or in mourning, may accept the Akatsuki's offer. They become a rogue and, if strong enough, take an empty ring
+
+ANNEXED VILLAGES CAN BREAK AWAY
+  An annexed village is not yours forever. If the alliance collapses (relations fall too low), it declares independence and leaves with its people and clans.
+  As Kage you can also declare war on a village you have annexed, at the ANBU Commander. It becomes independent first, and then the war starts. After that it is a normal village again: war, peace, treaties and annexation all work.
+
+OTHER KAGE CHANGES
+  - Squads are made of the village's real ninja. If one dies on a mission, they are gone for good.
+  - Messengers bring events in person, and every event has a deadline.
+  - You can hand over the hat and choose your successor.
+
+
+========================================================================
+11. MISSIONS, ANBU, NEWS AND CRIME
+========================================================================
+
+NEWS, RUMOURS AND TRACKING PEOPLE
+  You don't know everything the moment it happens.
+  - News travels. Events in your own village, anything about you or your friends, and war declarations reach you at once. News from other villages takes time and arrives while you are in a village, an inn or a hamlet. A Kage and the leader of an information network hear it anywhere, and sooner
+  - Ask around. Talk to a villager: What's going on in the village? can bring you a story early. I'm looking for someone... asks about a jinchūriki or the wanted ninja you track. If they hesitate, 300 Ryō may help
+  - Jinchūriki travel. They spend about a third of their time at home and the rest at inns, shrines and hamlets. The world map lists only those you have heard of, with the last place they were seen
+  - Follow the trail. The marker leads to a search area, not to the person. Clues there point to the next spot. If they have moved on, locals tell you where they went. Sensing skill and tracker clans notice clues from further away
+  - Settings > General > World news switches back to instant news
+
+WITNESSES AND INVESTIGATIONS
+  A crime counts only when somebody knows about it.
+  - Witnesses. If anyone nearby can see you attack, kill, kidnap or steal eyes, the village knows at once. Night, stealth skill and empty streets lower the risk
+  - Survivors talk. A victim who escapes tells the village everything
+  - Missing people. If nobody saw it, the victim is missed after a few days and an investigation opens. The more important the victim and the more unsolved cases you left in that village, the more likely the tracks lead to you
+  - Kidnapping. Without a witness no trackers follow you until the investigation finds you
+  - Rumours. Big missions, failures, lost limbs and proven crimes become village gossip for a few days
+
+EXPEDITION MISSIONS
+  Some missions on the board send you into the wild for one or two nights: a night of training, a map to draw, a trail to follow, or two nights deep in the country.
+  - Fire, shelter and food are up to you
+  - Don't go back to the village before it is done. You have 25 seconds to turn around
+  - The first night, something always happens
+  - Hand the work in to the person who asked for it
+
+SPECIAL JŌNIN CASES
+  From jōnin rank on, your Kage may call you: a secret organisation has a mole inside your village. The case waits at the mission desk under your name.
+  - The scene: three traces tell you what the mole must be like: hair, clan, chakra nature, rank
+  - Five suspects, all real people of the village. Compare their cards with the traces and rule people out
+  - Two witnesses: one of them lies. Confront the one the traces speak against and you learn where the hideout is
+  - Watch book: shows who was on duty with others that night
+  - Night courier: follow unseen and you are led to the hideout. If you are noticed, their leader may be gone when you arrive
+  Confront the one you believe is the mole. A wrong name hurts your standing, and the hideout moves. After two wrong names you lose the case. With the right one you choose: arrest, double agent, or let them go.
+  The case ends with a night raid. Their leader is a real rogue from the Bingo Book, so bring your friends. You have 14 days. You open the file under Tab > Missions.
+
+ANBU: SPYING ON ANOTHER VILLAGE
+  As ANBU you can be sent into a real foreign village at night. The target depends on how the villages really get along: war first, then tense borders, then cold peace.
+  - Slip past the sentries around the Kage building. Wearing that village's outfit helps
+  - On the Kage's desk: copy the papers (slow, leaves no trace) or take them (fast, noticed by morning)
+  - When you hear footsteps, get behind the desk and use Lay Low [Z]
+  - Leave the village, then report
+  If you are seen, relations drop by 15 and any treaty breaks. A clean job gives your village the upper hand in a war for a year.
+
+ANBU AND THE CLANS
+  The Kage watches angry clans through ANBU. As ANBU you decide what the Kage hears.
+  - On the Clan page each clan has an ANBU file. Listen to their meeting tonight sends you to their quarter
+  - Hide close enough to hear. They talk about their real troubles, friends, enemies and plans
+  - Tell the Kage the truth, soften it or exaggerate. Each choice has consequences
+  - Your own clan may ask you for word. Warning them raises your say there but can make ANBU suspect you
+  At 3 suspicion you hand over your mask and become a jōnin again.
+
+KIDNAPPING
+  - Ransom: the price depends on the captive's strength, rank, clan, eyes and village. Asking more raises the risk of a rescue squad.
+  - Removing a captive's dōjutsu in your hideout is much safer than on the battlefield.
+  - Experiments raise your medical mastery once a day. From mastery 50 you can attempt a curse mark: most subjects die, survivors serve you.
+  - Ninja can also steal the eyes of the dead, and you can hunt the thief to get them back.
+
+
+========================================================================
+12. ORGANIZATIONS AND PATHS
+========================================================================
+
+RUNNING YOUR ORGANIZATION
+  Your members live in the hideout. Walk in and your right hand reports what happened while you were away. Talk to anyone with F: give them a job, a purse from the coffers, or name them your right hand.
+  Jobs: Raider (stronger team), Sentry (earlier raid warning), Healer (wounded recover twice as fast), Trainer (weaker members grow), Messenger (brings news every day).
+  Loyalty (0–100) decides everything. It rises when you lead them, save them, pay them and share the spoils; it falls when wages are missed or people are sent to die. A member with very low loyalty may leave, or run off with part of the coffers and give away your hideout. You can hunt that traitor down.
+  Money: once a day (5 minutes) wages are taken from the coffers. Set the share of the spoils with ◀ ▶: a bigger share keeps people loyal but fills the coffers slowly.
+  Meetings: from time to time a matter waits for your decision: a thief, a quarrel, a member's family in trouble, a rival's demand, a war offer. Call everyone to the table and decide; the choice has real consequences.
+  Raids: villages and rival groups may come for the hideout. You get a warning with the time left. Be there and fight at the gate; if you don't come, your members defend it alone.
+  Buildings: watchtower (3 more minutes of warning), food store (wages −40%), training ground (weaker members grow daily), healing corner (faster recovery). They stand in front of your hideout or inside it.
+  Members stronger than you: someone far above your Power who never lost to you respects you a little less every day. When the loyalty is gone they challenge you for the leadership in front of the hideout. Beat them and they never ask again. Strong members also cost much higher wages.
+
+ORGANIZATION EXPEDITIONS
+  Open the Expeditions tab of the organization board. Every job is at a real place in the world. Pick up to three members with ◀ ▶, then choose:
+  - Lead them: the members walk and fight beside you. This is the only way to do a hunt, a trap, a secret meeting or a coup
+  - Send the team: they go alone and come back in a few minutes. The board tells you beforehand whether they are strong enough, on the edge (someone gets wounded), not enough or sent to die. There is no dice roll. Travel to the place and you will find them in the middle of the fight
+  When a member falls they kneel and bleed for 45 seconds. Go to them and press F to bandage the wound. If you don't, they die for good and their name goes on the memorial wall. Bandaged members rest in the hideout and trust you far more.
+  Fame: every finished job makes your organization better known and brings higher ranked jobs (B at 60, A at 180, S at 420).
+  Revolution: leaflets, secret meetings and sabotage build support (you need 40 of 100). The more support, the fewer guards stand at the Kage's door. After you win, you choose who sits in the office: a member pays you tribute, a child of the village keeps the village your friend.
+
+AKATSUKI
+  - You no longer have to be a member to take the Akatsuki. Challenge the leader, or enter as a rogue without a ring.
+  - You need a Rinnegan to lead. Without one you can still kill the leader, but the organization falls apart.
+  - Other ninja can hardly kill the leader, so that job is yours. When the leader dies, the members scatter.
+
+SNAKE PATH, REBUILT
+  - From Power 52 someone watches you from a nearby roof. Talk to them, and they mark the area of a dried-up well in the Land of Sound.
+  - The underground den is called Nukegara no Ana. The candles at each door show the right way; wrong turns include a cistern full of snakes.
+  - The mentor is Kuchinawa Sesshin, the Skin Tailor.
+
+ROOT'S ABANDONED LABORATORY — WHERE AND HOW
+  The place where the First Hokage's cells are kept. The transplant here unlocks Mokuton for someone who is not a Senju.
+  Where
+  - In the Land of Fire, about 9 km southeast of Konoha, under a low hill in a meadow. A crossed-out 根 plate hangs above the rusty door
+  - You hear a rumour about it at Power 30, or you can find it by walking past. From then on, track it with L. The arrow stays until you are done
+  What to do inside
+  1. Read the five experiment records (corridor, archive, operating room, beside the tanks, the desk at the far end)
+  2. Stop Number Forty-Seven, who comes out of its tank (Power 34, uses Mokuton)
+  3. Open the cell jar on the pedestal at the far end and take the transplant
+  4. Hold out against three waves of Root agents while the cells take root
+  Requirements: Power 30 and Chūnin (or the rogue equivalent). Anyone can enter the laboratory. The requirements are only for the transplant.
+  Good to know
+  - It is not a mission, so you can do it while you have another one. If you die, run or get into a fight, the records you read and the subject you beat stay saved
+  - If you leave or fall while holding out, you only repeat the transplant
+  - The price: Mokuton techniques cost 30% more chakra, and Hashirama-level techniques never unlock
+
+SQUADS
+  - Team formations in Tab > Team: Free, Defense, Attack, Stay close and Mirror me.
+  - With Mirror me your squad sneaks when you sneak, uses Henge when you do and leaps into the trees with you.
+
+
+========================================================================
+13. INTERFACE, LANGUAGES, MODS AND SAVES
+========================================================================
+
+  - The interface has a new Naruto-themed look.
+  - 21 languages: Turkish, English and 19 community translations, including Persian. Newer texts may still appear in English in the community ones.
+  - Create a translation file, or fix a wrong line, from inside the game (Settings > General).
+  - Player mods for jutsu, outfits, animations and weapons (Settings > General).
+  - F11 hides the whole interface for screenshots.
+  - Brightness and night brightness settings. The normal values keep the original look.
+  - As many characters as you want. New Game never overwrites another character.
+  - Copy a character, or go back to one of up to 5 restore points. Not available for Ironman.
+  - When an Ironman character dies without an heir, a life summary opens: time survived, enemies beaten, strongest rival, favourite jutsu, missions, distance and more. You can save it as a picture.
+
+PLAYING WITH A CONTROLLER
+  Plug in an Xbox or PlayStation controller and press any button. Keyboard and mouse keep working.
+  - Move / look: left and right stick, L3 sprint
+  - A interact, X attack, B substitution, Y meditate, LT guard, LB jump / leap
+  - RB opens the jutsu wheel: flick the right stick to cast, keep it pushed to grow the jutsu, R3 next page, hold RT to look around
+  - D-pad: eyes, gates, next tool, throw; R3 lock on
+  - Hold View / touchpad for more: A summon, X draw weapon, LT salve, RT pill, D-pad inventory / jutsu / map / log; tap it for the map
+  - Menus: D-pad to move, A confirm, B back, LB / RB tabs, A on a text box opens the on-screen keyboard
+
+
+========================================================================
+14. PERFORMANCE AND FIXES
+========================================================================
+
+PERFORMANCE
+  - Starting the game and entering the world are much faster.
+  - Higher FPS in the villages, indoors and in fights.
+  - Characters are processed on several CPU cores.
+  - New launcher that downloads only the changed parts.
+
+FIXES
+  - Enemy Susanoo no longer lasts forever, and enemies can't open it with only a 3-tomoe Sharingan.
+  - Betraying your village makes its ninja really attack you. The choice now asks for confirmation.
+  - Opening Susanoo or a beast form indoors no longer leaves you stuck outside the room.
+  - Chibaku Tensei, Tengai Shinsei and Chō Shinra Tensei destroy houses.
+  - The Tailed Beast Ball is far bigger and has a longer cooldown.
+  - Amenotejikara really swaps places with its target.
+  - Zōfuku Kuchiyose splits twice at most, and every split costs your chakra.
+  - Sōzō Saisei now does what its description says.
+  - Kaguya bone dances also count as kenjutsu.
+  - Rikudō Sennin Mode belongs only to the Ten-Tails jinchūriki.
+  - Kumo's Chūnin Exam: bridges meet the platforms, rivals are weaker and the needed scroll can always be found.
+  - Losing in the Chūnin Exam no longer kills an Ironman character.
+  - Killing a friend who turned rogue can awaken the Mangekyō.
+  - Children no longer vanish after school, and your spouse no longer disappears after a birth.
+  - Doors, stairs and exits were corrected in Kumo, Shimo, Taki and other villages.
+  - Kage summit seating works, and a village you raise to a Hidden Village can join.
+  - Hospital respawn no longer drops you back into the same enemy.
+  - Bounty targets' health bars no longer stay on screen after the hunt.
+  - Shirogane strings come out of the fingertips.
+  - The Kibaku Nendo bird and dragon face the way they fly, and the slab under the bird's feet is gone.
+
+
+========================================================================
+15. REMOVED JUTSU
+========================================================================
+
+  These did little or nothing in play, or were ordinary moves:
+
+  Zankō, Ansatsu Jutsu, Kekkaifu: Gansōkō, Kekkai: Tengai Hōjin, Nekozume,
+  Gake Nobori no Gyō, Sensa Kaibyō, Keiyaku Fūin, Zekka Konzetsu no In, Fūkoku Hōin,
+  Dainamikku Entorī, Hayanie, Doton: Doryūkatsu, Fūnyū no Jutsu, Tanuki Neiri no Jutsu,
+  Shikoku Fūin, Gogyō Kaiin, Gofū Kekkai, Kinkoju no Fuda, Genjutsu Tsūshin,
+  Hāremu no Jutsu, Tensō no Jutsu, Gamagakure no Jutsu, Iaigiri, Iaidō,
+  Uchi Naru Sakura, Konoha Reppū, Konoha Daisenpū, Konoha Shōfū, Raitoningu Sutorēto,
+  Shindenshin no Jutsu, Kyōmen Shūja no Jutsu, Sennen Goroshi, Saiko Denshin, Fūinjutsu: Shishi Heikō,
+  Fūinjutsu: Koshi Tandan, Jigō Jubaku no In, Kanchi no Jutsu, Kanchi Suikyū, Oiroke no Jutsu,
+  Spontaneous Tree Summoning, Narikawari no Jutsu, Kaibi Hōin, Tailed Beast Telepathy, Tōmegane no Jutsu,
+  Ki Nobori no Shugyō, Kaifū no Jutsu, Gentōshin no Jutsu, Sōshinki, Kaija Hōin,
+  Kanchi Denden, Aian Kurō, Issen, Yōjinbō, Uchiha Ryū Kenjutsu,
+  Tsukikage, Konoha Otoshi, Sōshūga, Fūinjutsu: Kai, Doton: Kakōgan,
+  Doton: Kage Bunshin, Sōsai no Ne, Jigyaku no Jutsu, Fōmēshon Ino–Shika–Chō, Ninpō: Shinken Shirahadori,
+  Kisei Bunshin
+
+
+Very small fixes are not listed one by one.

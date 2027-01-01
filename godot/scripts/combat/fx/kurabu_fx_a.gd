@@ -20,7 +20,7 @@ const WOOD := Color(0.34, 0.21, 0.11)
 
 # ================================================================== shader'lar
 const NOISE := """
-float kh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float kh(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float kn(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -364,7 +364,7 @@ static func _shader(key: String, modes: String, body: String) -> Shader:
 	var k = "sh:" + key
 	if not _cache.has(k):
 		var s = Shader.new()
-		s.code = "shader_type spatial;\nrender_mode " + modes + ";\n" + NOISE + body
+		s.code = Game.sh("shader_type spatial;\nrender_mode " + modes + ";\n" + NOISE + body)
 		_cache[k] = s
 	return _cache[k]
 
@@ -531,7 +531,9 @@ static func _ribbon(pts: PackedVector3Array, w: PackedFloat32Array, nrm: Vector3
 
 
 ## Tüp (sarmaşık, kol, sap): UV.x boy boyu (u_reveal ile uzayarak belirir), UV.y çevre
-static func _tube(pts: PackedVector3Array, radii: PackedFloat32Array, cols: PackedColorArray, sides := 8) -> ArrayMesh:
+static func _tube(pts: PackedVector3Array, radii: PackedFloat32Array, cols: PackedColorArray, sides := 16) -> ArrayMesh:
+
+	sides = maxi(sides, 14) if sides >= 6 else sides   # yakından köşeli durmasın (3-5 kenar: bilerek köşeli iğne / kristal)
 	var V = PackedVector3Array()
 	var N = PackedVector3Array()
 	var C = PackedColorArray()
@@ -1814,7 +1816,7 @@ class BugSwarm extends MultiMeshInstance3D:
 		multimesh = mm
 		material_override = mat
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		custom_aabb = AABB(Vector3(-2000, -2000, -2000), Vector3(4000, 4000, 4000))
+		custom_aabb = Game.yol_kutusu()
 		pos.resize(n)
 		vel.resize(n)
 		sd.resize(n)
@@ -2114,19 +2116,23 @@ static func kidaichu_mushikui(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var dur = 8.0
 	var tm = tt.get("model")
 	var sk: Skeleton3D = tm.skel if tm and is_instance_valid(tm) else null
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var sk_kutu := [sk]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(dur, 1.0 / 30.0, func(i, k):
-		if not pj.live(tt):
+		var sk_can = VFX.canli(sk_kutu)
+		var tt_can = VFX.canli(tt_kutu)
+		if not pj.live(tt_can):
 			return
 		for bg in bugs:
-			var mi: MeshInstance3D = bg["mi"]
+			var mi: MeshInstance3D = bg["mi"] if is_instance_valid(bg["mi"]) else null
 			if not is_instance_valid(mi):
 				continue
 			var bxf: Transform3D
-			var bi = sk.find_bone(bg["bone"]) if sk and is_instance_valid(sk) else -1
+			var bi = sk_can.find_bone(bg["bone"]) if sk_can and is_instance_valid(sk_can) else -1
 			if bi >= 0:
-				bxf = sk.global_transform * sk.get_bone_global_pose(bi)
+				bxf = sk_can.global_transform * sk_can.get_bone_global_pose(bi)
 			else:
-				bxf = Transform3D(Basis.IDENTITY, tt.global_position + Vector3.UP * float(tt.height) * 0.6)
+				bxf = Transform3D(Basis.IDENTITY, tt_can.global_position + Vector3.UP * float(tt_can.height) * 0.6)
 			bg["a"] = float(bg["a"]) + float(bg["sp"]) * 0.06
 			var r = 0.16 if String(bg["bone"]).contains("Arm") or String(bg["bone"]).contains("Leg") else 0.2
 			var ax: Vector3 = bxf.basis.y.normalized()   # kemik ekseni etrafında dolaş
@@ -2142,9 +2148,9 @@ static func kidaichu_mushikui(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			if i % 3 == 0:
 				mi.mesh = mB if mi.mesh == mA else mA   # tripod yürüyüş: bacak fazları değişir
 		if i % 15 == 0:
-			pj.hit(c, tt.global_position + Vector3.UP, 1.0, pj.inf(c, "kidaichu_mushikui", 0.08 + k * 0.3, {"knock": 0.0, "kind": "light", "chakra_drain": 4.0 + k * 8.0, "bleed": 0.5}))
+			pj.hit(c, tt_can.global_position + Vector3.UP, 1.0, pj.inf(c, "kidaichu_mushikui", 0.08 + k * 0.3, {"knock": 0.0, "kind": "light", "chakra_drain": 4.0 + k * 8.0, "bleed": 0.5}))
 			if i % 60 == 0:   # ısırık: kan lekeleri
-				_flecks(pj, tt.global_position + Vector3.UP * float(tt.height) * 0.6, [Color(0.55, 0.05, 0.05), Color(0.32, 0.02, 0.02)], 8, 3.0, 0.4, 0.08, 9.0, Vector3.UP, 90.0, 0.25), func():
+				_flecks(pj, tt_can.global_position + Vector3.UP * float(tt_can.height) * 0.6, [Color(0.55, 0.05, 0.05), Color(0.32, 0.02, 0.02)], 8, 3.0, 0.4, 0.08, 9.0, Vector3.UP, 90.0, 0.25), func():
 		for bg in bugs:
 			if is_instance_valid(bg["mi"]):
 				bg["mi"].queue_free())
@@ -2192,28 +2198,36 @@ static func mushi_kabe(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	sw.go("shell", {"r": 3.08 * bs, "spin": 2.6})
 	var taken = [0.0]
 	var cap = 140.0 * Jutsu._mult(c)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var dome_kutu := [dome]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var halo_kutu := [halo]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var sw_kutu := [sw]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(8.0, 0.1, func(_i, _k):
-		if not is_instance_valid(c) or not is_instance_valid(dome):
+		var dome_can = VFX.canli(dome_kutu)
+		var halo_can = VFX.canli(halo_kutu)
+		var sw_can = VFX.canli(sw_kutu)
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not is_instance_valid(c_can) or not is_instance_valid(dome_can):
 			return
-		dome.rotation.y += 0.45
+		dome_can.rotation.y += 0.45
 		for n in pj.get_tree().current_scene.get_children():
-			if n is Projectile and not n.dead and n.shooter != c and Combat.hostile(c, n.shooter) and n.global_position.distance_to(c.global_position + Vector3.UP) < 3.4:
+			if n is Projectile and not n.dead and n.shooter != c_can and Combat.hostile(c_can, n.shooter) and n.global_position.distance_to(c_can.global_position + Vector3.UP) < 3.4:
 				taken[0] += float(n.info.get("dmg", 10.0))
 				_gulp(pj, n.global_position)
 				n.queue_free()
 		if taken[0] > cap:   # yeterince güçlü saldırı: kubbe dağılır
-			if is_instance_valid(sw):
-				sw.go("scatter", {"burst": 7.0, "grav": 1.0})
-				sw.end_in(1.2)
-			_flecks(pj, c.global_position + Vector3.UP, [Color(0.06, 0.06, 0.05), Color(0.2, 0.18, 0.2)], 40, 9.0, 1.0, 0.1, 3.0, Vector3.UP, 180.0, 2.0)
-			if is_instance_valid(halo):
-				halo.queue_free()
-			dome.queue_free()
+			if is_instance_valid(sw_can):
+				sw_can.go("scatter", {"burst": 7.0, "grav": 1.0})
+				sw_can.end_in(1.2)
+			_flecks(pj, c_can.global_position + Vector3.UP, [Color(0.06, 0.06, 0.05), Color(0.2, 0.18, 0.2)], 40, 9.0, 1.0, 0.1, 3.0, Vector3.UP, 180.0, 2.0)
+			if is_instance_valid(halo_can):
+				halo_can.queue_free()
+			dome_can.queue_free()
 			return
 		if _i % 5 == 0:
-			for e in pj.enemies_near(c, c.global_position, 3.6):
-				pj.hit(c, e.global_position + Vector3.UP, 0.8, pj.inf(c, "mushi_kabe", 0.12, {"knock": 5.0, "chakra_drain": 4.0}))
-				pj.chakra_gain(c, 2.0))
+			for e in pj.enemies_near(c_can, c_can.global_position, 3.6):
+				pj.hit(c_can, e.global_position + Vector3.UP, 0.8, pj.inf(c_can, "mushi_kabe", 0.12, {"knock": 5.0, "chakra_drain": 4.0}))
+				pj.chakra_gain(c_can, 2.0))
 	Sfx.play("wind", c.global_position, 2.2, 0.6)
 
 
@@ -2256,13 +2270,17 @@ static func hijutsu_mushiheki(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	wall.scale = Vector3(1, 0.05, 1)
 	var tw = wall.create_tween()
 	tw.tween_property(wall, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK)
+	var gm_kutu := [gm]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.parallel().tween_method(func(v: float):
-		if is_instance_valid(gm):
-			gm.set_instance_shader_parameter("u_fade", v), 0.0, 1.0, 0.3)
+		var gm_can = VFX.canli(gm_kutu)
+		if is_instance_valid(gm_can):
+			gm_can.set_instance_shader_parameter("u_fade", v), 0.0, 1.0, 0.3)
 	tw.tween_interval(6.0)
+	var gm_kutu2 := [gm]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(v: float):
-		if is_instance_valid(gm):
-			gm.set_instance_shader_parameter("u_fade", v), 1.0, 0.0, 0.6)
+		var gm_can = VFX.canli(gm_kutu2)
+		if is_instance_valid(gm_can):
+			gm_can.set_instance_shader_parameter("u_fade", v), 1.0, 0.0, 0.6)
 	tw.tween_callback(wall.queue_free)
 	# avuçtan akan böcekler duvara yayılıp yüzeyinde kaynar
 	var hand: Vector3 = pj.hand_pos(c, true)
@@ -2270,8 +2288,10 @@ static func hijutsu_mushiheki(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	sw.center = at
 	sw.go("stream", {"from": hand, "to": at + Vector3.UP * 3.0, "dur": 0.35, "spread": 0.35, "arc": 1.0, "next": "wall", "b": wb, "w": 11.0, "h": 9.5, "th": 1.8, "spin": 1.0})
 	_emitter(wall, Vector3.UP * 9.5, [Color(0.1, 0.1, 0.09), Color(0.2, 0.2, 0.19)], 14, 1.6, Vector2(0.35, 0.25), -0.8, Vector3.UP, 1.2, Vector3(4.5, 0.4, 0.5), 6.2)
+	var wall_kutu := [wall]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(6.5, 0.05, func(_i, _k):
-		if not is_instance_valid(wall):
+		var wall_can = VFX.canli(wall_kutu)
+		if not is_instance_valid(wall_can):
 			return
 		for n in pj.get_tree().current_scene.get_children():
 			if n is Projectile and not n.dead and n.shooter != c and Combat.hostile(c, n.shooter):
@@ -2314,11 +2334,13 @@ static func hijutsu_mushimayu(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	sw.anchor = weakref(c)
 	sw.off = Vector3.UP * (0.75 - 1.05) * bs
 	sw.go("weave", {"h": 2.1 * bs, "r": 1.05 * bs, "spin": 1.4, "die_with_anchor": true})
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(DUR, 0.1, func(_i, _k):
-		if pj.live(c) and c.get("model"):   # koza boyunca diz çökük + eller mühürde (anime)
-			c.set_meta("kneel", true)
-			c.model.overlay.charge_k = 1.0
-			c.model.overlay.set_pose("seal", 1.0), Callable())
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if pj.live(c_can) and c_can.get("model"):   # koza boyunca diz çökük + eller mühürde (anime)
+			c_can.set_meta("kneel", true)
+			c_can.model.overlay.charge_k = 1.0
+			c_can.model.overlay.set_pose("seal", 1.0), Callable())
 	pj.busy(c, DUR)
 	if c is Player:
 		c.input_locked = DUR
@@ -2366,9 +2388,11 @@ static func _billow(pj: PathJutsu, pos: Vector3, s: float, life: float, grow_t: 
 	tw.parallel().tween_property(mi, "position", pos + drift, life).set_ease(Tween.EASE_OUT)
 	var ft = mi.create_tween()
 	ft.tween_interval(life * 0.55)
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	ft.tween_method(func(v: float):
-		if is_instance_valid(mi):
-			mi.set_instance_shader_parameter("u_fade", v), 1.0, 0.0, life * 0.45)
+		var mi_can = VFX.canli(mi_kutu)
+		if is_instance_valid(mi_can):
+			mi_can.set_instance_shader_parameter("u_fade", v), 1.0, 0.0, life * 0.45)
 	ft.tween_callback(mi.queue_free)
 	return mi
 
@@ -2437,16 +2461,21 @@ static func kodoku_no_jutsu(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	sw.center = cen + Vector3.UP * 1.5
 	sw.go("cloud", {"r": R * 0.7, "h": 3.0, "spin": 1.2})
 	sw.multimesh.visible_instance_count = 20
+	var root_kutu := [root]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var sw_kutu := [sw]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(2.6, 0.1, func(_i, _k):
-		if is_instance_valid(sw):
-			sw.multimesh.visible_instance_count = clampi(20 + int(_k * 300.0), 20, 300), func():
-		if is_instance_valid(root):
-			root.queue_free()
+		var sw_can = VFX.canli(sw_kutu)
+		if is_instance_valid(sw_can):
+			sw_can.multimesh.visible_instance_count = clampi(20 + int(_k * 300.0), 20, 300), func():
+		var root_can = VFX.canli(root_kutu)
+		var sw_can = VFX.canli(sw_kutu)
+		if is_instance_valid(root_can):
+			root_can.queue_free()
 		# patlama: koyu mor kabaran bulut geniş alana yayılır, sürü dışa akar
-		if is_instance_valid(sw):
-			sw.multimesh.visible_instance_count = -1
-			sw.rate = 2.5
-			sw.go("cloud", {"r": 10.0, "h": 5.0, "spin": 0.5})
+		if is_instance_valid(sw_can):
+			sw_can.multimesh.visible_instance_count = -1
+			sw_can.rate = 2.5
+			sw_can.go("cloud", {"r": 10.0, "h": 5.0, "spin": 0.5})
 		for k in 16:
 			var a = TAU * k / 16.0 + randf_range(-0.2, 0.2)
 			var dist = randf_range(1.0, 5.5)
@@ -2483,6 +2512,8 @@ static func dokujin_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			orbs.go("stream", {"from": orb_at, "to": c.global_position + Vector3.UP * 1.2 + d * 18.0, "dur": 1.0, "spread": 0.3, "arc": 0.4})
 		var hits = {}
 		pj.every(1.4, 0.07, func(_i, k):
+			if not pj.live(c):
+				return   # atan kişi bulut sürerken sahneden silindi
 			var p = c.global_position + Vector3.UP * 1.2 + d * (1.5 + k * 13.0)
 			var r = 0.8 + k * 3.2
 			if _i % 2 == 0:
@@ -2494,7 +2525,9 @@ static func dokujin_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 					Combat.popup_text(e.global_position + Vector3.UP * 2.3, "Zehirlendi!", Color(0.75, 0.45, 0.85))
 					_crawl(pj, e, 6.0, "poison", 36)
 					var ee = e
+					var ee_kutu := [ee]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 					pj.every(6.0, 0.5, func(_i2, _k2):
-						if pj.live(ee):
-							ee.take_hit(pj.inf(c, "dokujin_no_jutsu", 0.14, {"knock": 0.0, "kind": "light", "pierce_guard": true}))
-							pj.st(ee, "slow", 0.6), Callable()), Callable()))
+						var ee_can = VFX.canli(ee_kutu)
+						if pj.live(ee_can) and is_instance_valid(c):
+							ee_can.take_hit(pj.inf(c, "dokujin_no_jutsu", 0.14, {"knock": 0.0, "kind": "light", "pierce_guard": true}))
+							pj.st(ee_can, "slow", 0.6), Callable()), Callable()))

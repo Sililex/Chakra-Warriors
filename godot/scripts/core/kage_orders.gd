@@ -15,6 +15,10 @@ const OPS := {
 	"ansatsu": {"name": "Ansatsu (suikast)", "rank": "S", "days": 3, "catch": 0.55, "rel": -40,
 		"desc": "Hedef köyün gerçek bir ninjası öldürülür. Yakalanırsa savaş çıkar."},
 }
+## Akatsuki istihbaratı (2026-12-27 Discord önerisi): ANBU takımı ya da tek bir jōnin yollanır; takım güçlü ama göze batar, jōnin
+## sessiz ama yalnız. Bilgi üç kademe: üyeler -> av hedefleri -> sığınak. Ölebilir, pusuya düşebilir ya da örgütün teklifine kanabilir.
+const AKA_ZOR := 170
+const AKA_GUN := 3
 
 static func L():
 	return LazyFx.g("Lang")
@@ -46,6 +50,8 @@ static func war_options(vid: String) -> Array:
 		var lab: String = L().t("%s'ye savaş ilan et") % WR().vn(vv)
 		if unjust:
 			lab += L().t(" (gerekçesiz: halk ve klanlar tepki verir)")
+		if WR().annexed(vv) == vid:
+			lab += L().t(" (ilhaklı köy: bağımsızlığını ilan eder)")
 		if WR().treaty(vid, vv) != "":
 			lab += L().t(" (antlaşmayı bozar!)")
 		opts.append({"label": lab, "cb": func(): _confirm_war(vid, vv, unjust)})
@@ -77,11 +83,22 @@ static func declare(vid: String, foe: String, unjust: bool) -> void:
 
 
 ## Savaş gücüne katkı (WorldRelations.battle bonusu): casusluk ve sabotaj
+## Bu köy bizim makamın planını kopyaladı mı (WorldRelations "casus" olayı); ANBU casus kampını dağıtınca silinir
+static func calindi(v: String) -> bool:
+	return Aging.clock() < float((D().get("bize", {}) as Dictionary).get(v, 0.0))
+
+
+static func bizden_cal(v: String) -> void:
+	if not D().has("bize"):
+		D()["bize"] = {}
+	D()["bize"][v] = Aging.clock() + Aging.YEAR
+
+
 static func battle_bonus(a: String, b: String) -> float:
 	if a != Progress.home():
 		return 0.0
 	var now := Aging.clock()
-	var bonus := 0.0
+	var bonus := -0.12 if calindi(b) else 0.0   # planlarımız onlarda: aynı üstünlük karşı tarafta
 	if now < float((D()["intel"] as Dictionary).get(b, 0.0)):
 		bonus += 0.12
 	if now < float((D()["sabo"] as Dictionary).get(b, 0.0)):
@@ -182,6 +199,9 @@ static func send(vid: String, si: int, tgt: String, op: String, pid: String) -> 
 
 ## Kage._finish_job çağırır (job.op varsa): sonuç
 static func result(sq: Dictionary, job: Dictionary, ok: bool) -> void:
+	if String(job["op"]) == "akatsuki":
+		_aka_takim(sq, job, ok)
+		return
 	var vid := Progress.home()
 	var tgt := String(job["tgt"])
 	var op := String(job["op"])
@@ -227,6 +247,253 @@ static func result(sq: Dictionary, job: Dictionary, ok: bool) -> void:
 		rep = L().t("Operasyon başarısız ama takım iz bırakmadan çekildi.")
 	Kage.add_log("✘ " + String(job["title"]) + ": " + rep)
 	Hud.dialog(L().t("ANBU Komutanı"), rep, [])
+
+
+# ------------------------------------------------------------------ Akatsuki istihbaratı
+static func aka_kademe() -> int:
+	return int((D().get("aka", {}) as Dictionary).get("kad", 0))
+
+
+## Örgütün av hedefini öğrenen köy jinchūriki'sini bir yıl korur (WorldAkatsuki._hunt)
+static func aka_uyari() -> bool:
+	return Aging.clock() < float((D().get("aka", {}) as Dictionary).get("koru", 0.0))
+
+
+static func _aka_ekip() -> Array:
+	if not D().has("casus"):
+		D()["casus"] = []
+	return D()["casus"]
+
+
+static func aka_menu(vid: String) -> void:
+	if not WorldAkatsuki.exists():
+		Hud.dialog(L().t("ANBU Komutanı"), L().t("Akatsuki diye bir örgütün izine henüz rastlamadık, Kage-sama. Duyarsak ilk siz bileceksiniz."), [])
+		return
+	if WorldAkatsuki.player_in():
+		Hud.dialog(L().t("ANBU Komutanı"), L().t("Akatsuki dosyası... sizin emrinizle kapatılmıştı, Kage-sama."), [])
+		return
+	var opts := []
+	var k: Dictionary = Kage.st()
+	var job := {"op": "akatsuki", "diff": AKA_ZOR}
+	for i in (k["squads"] as Array).size():
+		var sq: Dictionary = k["squads"][i]
+		if String(sq["status"]) != "hazır" or (sq["members"] as Array).is_empty():
+			continue
+		var ii: int = i
+		opts.append({"label": L().t("ANBU takımı: %s (güç %d, başarı ~%%%d)") % [String(sq["name"]), int(sq["power"]), int(Kage.success_chance(sq, job) * 100.0)], "cb": func(): _aka_yolla_takim(ii)})
+	for p in aka_joninler(vid):
+		var pid := String(p["id"])
+		opts.append({"label": L().t("Jōnin: %s (Güç %d, başarı ~%%%d)") % [String(p["name"]), int(p["level"]), int(_aka_sans(p) * 100.0)], "cb": func(): _aka_yolla_jonin(pid)})
+	if opts.is_empty():
+		Hud.dialog(L().t("ANBU Komutanı"), L().t("Yollayacak kimse yok, Kage-sama: takımlar görevde, jōnin'ler de köy dışında."), [])
+		return
+	opts.append({"label": L().t("Vazgeç"), "cb": func(): pass})
+	var bil: String = [L().t("Haklarında hiçbir şey bilmiyoruz."), L().t("Üyelerini biliyoruz; kimin peşinde olduklarını bilmiyoruz."), L().t("Üyelerini ve hedeflerini biliyoruz; sığınaklarını bilmiyoruz."), L().t("Sığınaklarını bile biliyoruz; yeni giden bilgiyi tazeler.")][clampi(aka_kademe(), 0, 3)]
+	Hud.dialog(L().t("ANBU Komutanı"), bil + "\n" + L().t("Akatsuki'nin peşine kimi yollayalım? Takım güçlüdür ama göze batar; tek jōnin sessizdir ama yalnızdır. Dönmeyebilirler. Köye bağı zayıf olanı örgüt kendine çekebilir."), opts)
+
+
+## Köyün gerçek jōnin'leri (Kage, tutsak, görevde olan ve oyuncunun yanındakiler hariç), en güçlü altısı
+static func aka_joninler(vid: String) -> Array:
+	var ps: Array = WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and String(q.get("village", "")) == vid and not WorldPeople.is_rogue(q) \
+		and int(q.get("rank", 0)) >= 3 and String(q.get("kage", "")) == "" and not q.get("missing", false) and not q.get("porg", false) and not q.has("jailed") and not WorldAkatsuki.is_member(q))
+	ps.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
+	return ps.slice(0, 6)
+
+
+static func _aka_sans(p: Dictionary) -> float:
+	return clampf(0.2 + float(p["level"]) / 330.0 + int(Kage.st()["upg"].get("istihbarat", 0)) * 0.06, 0.1, 0.9)
+
+
+static func _aka_yolla_takim(si: int) -> void:
+	var sq: Dictionary = Kage.st()["squads"][si]
+	if String(sq["status"]) != "hazır":
+		return
+	sq["status"] = "görevde"
+	sq["busy"] = float(AKA_GUN) * Kage.DAY_LEN
+	sq["job"] = {"id": randi(), "op": "akatsuki", "tgt": "", "pid": "", "diff": AKA_ZOR, "rank": "S", "title": L().t("Akatsuki istihbaratı"), "client": L().t("Gizli"), "pay": 0, "days": AKA_GUN}
+	Kage.add_log(L().t("%s Akatsuki'nin izini sürmeye çıktı.") % String(sq["name"]))
+	Hud.msg(L().t("%s yola çıktı. Dönünce ANBU Komutanı rapor verir.") % String(sq["name"]), Color(0.75, 0.8, 0.95), 5.0)
+
+
+static func _aka_yolla_jonin(pid: String) -> void:
+	var p: Dictionary = WorldPeople.get_p(pid)
+	if p.is_empty() or not WorldPeople.alive(p) or p.get("missing", false):
+		return
+	p["missing"] = true   # köyde görünmez, başka işe alınmaz; dönünce kalkar
+	_aka_ekip().append({"pid": pid, "bit": Aging.clock() + AKA_GUN * Kage.DAY_LEN})
+	WorldPeople.log_event(p, "Akatsuki'nin izini sürmek için gizlice köyden çıktı")
+	Kage.add_log(L().t("%s Akatsuki'nin izini sürmeye çıktı.") % String(p["name"]))
+	Hud.msg(L().t("%s yola çıktı. Dönünce ANBU Komutanı rapor verir.") % String(p["name"]), Color(0.75, 0.8, 0.95), 5.0)
+	Game.save_soon()
+
+
+## Kage._process her kare çağırır (iç işi saniyede bir): süresi dolan jōnin'in akıbeti. Kagelik bitse de kişi geri döner.
+static var _aka_t := 0.0
+static func tick(dt: float) -> void:
+	_aka_t -= dt
+	if _aka_t > 0.0 or not (Game.profile.get("kage_ops") is Dictionary) or Game.paused:
+		return
+	_aka_t = 1.0
+	var l: Array = D().get("casus", [])
+	for c in l.duplicate():
+		if Aging.clock() < float(c["bit"]):
+			continue
+		l.erase(c)
+		var p: Dictionary = WorldPeople.get_p(String(c["pid"]))
+		if p.is_empty() or not WorldPeople.alive(p):
+			continue
+		p["missing"] = false
+		if Kage.is_kage() and not WorldPeople.is_rogue(p):
+			_aka_jonin(p)
+		return
+
+
+## Kanma payı: köye bağı zayıf ya da yasta olan kişi teklife daha açık (sadakat 80 üstü kanmaz)
+static func _aka_kanar(p: Dictionary) -> bool:
+	return randf() < clampf((80.0 - float(p.get("loyalty", 50))) / 100.0, 0.0, 0.6) + (0.15 if p.get("grief", false) else 0.0)
+
+
+static func _aka_jonin(p: Dictionary) -> void:
+	var nm := String(p["name"])
+	if not WorldAkatsuki.exists():
+		_aka_rapor(true, L().t("%s döndü: örgüt dağılmış, ortada Akatsuki kalmamış.") % nm)
+		return
+	if randf() < _aka_sans(p):
+		_aka_bilgi(1)
+		_aka_rapor(true, L().t("%s kimseye görünmeden döndü.") % nm + "\n" + aka_rapor_metni())
+		return
+	var r := randf()
+	if r < 0.4 and _aka_kanar(p):
+		_aka_don(p)
+		return
+	if r < 0.7:   # pusu: kaçıp yaralı döner, gördüğü kadarını anlatır
+		var gordu := randf() < 0.5
+		if gordu:
+			_aka_bilgi(1)
+		WorldPeople.log_event(p, "Akatsuki'nin pususundan yaralı kurtuldu")
+		_aka_rapor(gordu, L().t("%s pusuya düştü; ağır yaralı ama sağ döndü.") % nm + ("\n" + aka_rapor_metni() if gordu else " " + L().t("İşe yarar bir şey öğrenemedi.")))
+		return
+	var kim := _aka_uye()
+	WorldPeople._die(p, "Akatsuki'nin izini sürerken %s tarafından öldürüldü" % kim)
+	var not_: bool = randf() < 0.45   # ölmeden önce yolladığı şahin
+	if not_:
+		_aka_bilgi(1)
+	_aka_rapor(false, L().t("%s geri dönmeyecek, Kage-sama. %s onu öldürmüş.") % [nm, kim] + ("\n" + L().t("Ölmeden önce şahiniyle bir not yollamış.") + "\n" + aka_rapor_metni() if not_ else ""))
+
+
+static func _aka_uye() -> String:
+	var ms: Array = WorldAkatsuki.members()
+	return String(ms.pick_random()["name"]) if not ms.is_empty() else L().t("Akatsuki'nin bir üyesi")
+
+
+## Taraf değiştirir: gerçekten kaçak olur (Bingo Kitabı), yeterince güçlüyse boş yüzüğü takar; köyün planlarını da götürür
+static func _aka_don(p: Dictionary) -> void:
+	WorldPeople.defect(p, "Akatsuki'nin peşine yollandı, teklifine kandı ve köyüne sırt çevirdi")
+	var ek := ""
+	var sl: Array = WorldAkatsuki.D()["slots"]
+	var bos := sl.find("", 1)
+	if bos >= 0 and int(p["level"]) >= WorldAkatsuki.MEMBER_LV and not WorldAkatsuki.player_leads() and not WorldAkatsuki._ring_held():
+		sl[bos] = String(p["id"])
+		WorldPeople.log_event(p, "Akatsuki'ye katıldı; %s yüzüğünü taktı" % WorldAkatsuki.ring(bos))
+		ek = " " + L().t("Artık %s yüzüğünü takıyor.") % WorldAkatsuki.ring(bos)
+	if D().has("aka"):
+		D()["aka"]["koru"] = 0.0   # korumanın nasıl kurulduğunu örgüt öğrendi
+	Missions._rep(Progress.home(), -4)
+	_aka_rapor(false, L().t("%s bize ihanet etti, Kage-sama. Örgütün teklifine kanıp köye sırt çevirdi.") % String(p["name"]) + ek)
+	Hud.banner(L().t("İHANET"), L().t("%s Akatsuki'nin yanına geçti.") % String(p["name"]), Color(0.9, 0.3, 0.3))
+
+
+static func _aka_takim(sq: Dictionary, job: Dictionary, ok: bool) -> void:
+	sq["status"] = "hazır"
+	var nm := String(sq["name"])
+	if not WorldAkatsuki.exists():
+		_aka_rapor(true, L().t("%s döndü: örgüt dağılmış, ortada Akatsuki kalmamış.") % nm)
+		return
+	if ok:
+		sq["morale"] = mini(100, int(sq["morale"]) + 6)
+		_aka_bilgi(2 if randf() < 0.35 else 1)
+		_aka_rapor(true, L().t("%s kimseye görünmeden döndü.") % nm + "\n" + aka_rapor_metni())
+		return
+	sq["status"] = "yaralı"
+	sq["busy"] = Kage.DAY_LEN
+	sq["morale"] = maxi(10, int(sq["morale"]) - 25)
+	var txt: String = L().t("%s pusuya düştü.") % nm
+	var ms: Array = sq["members"]
+	if ms.size() > 2 and randf() < 0.6:
+		var who: Dictionary = ms.pop_at(randi_range(1, ms.size() - 1))
+		var CF = LazyFx.g("ClanFolk")
+		var vid := Progress.home()
+		var fp: Dictionary = CF.rec(vid, String(who["cid"])).get("m", {}).get(String(who["pid"]), {}) if who.has("pid") else {}
+		if randf() < 0.25 and not fp.is_empty() and Kage.gonul(sq) < 30.0:   # klanı Kage'ye bağlı olan kanmaz
+			CF.kill_one(vid, String(who["cid"]), fp, "köyünden kaçtı")
+			var np: Dictionary = WorldPeople.new_person(vid, 3, "" if CF.is_fam(String(who["cid"])) else String(who["cid"]))
+			if np.is_empty():
+				txt += " " + L().t("%s geri dönmedi.") % String(who["name"])
+			else:
+				np["name"] = String(who["name"])
+				np["female"] = bool(fp.get("f", false))
+				np["look"] = WorldPeople._make_look(np)
+				np["level"] = maxi(int(np["level"]), CF.level_of(fp))
+				sq["power"] = Kage._sum_pow(sq)
+				Kage.add_log("✘ " + txt)
+				_aka_don(np)
+				return
+		else:
+			if not fp.is_empty():
+				CF.kill_one(vid, String(who["cid"]), fp, "Akatsuki'nin izini sürerken öldü")
+				if not CF.is_fam(String(who["cid"])):
+					CP().change(vid, String(who["cid"]), -6, L().t("%s görevde öldü") % String(who["name"]))
+			txt += " " + L().t("%s öldü.") % String(who["name"])
+		sq["power"] = Kage._sum_pow(sq)
+	if randf() < 0.4:
+		_aka_bilgi(1)
+		txt += "\n" + L().t("Yine de elleri boş dönmediler.") + "\n" + aka_rapor_metni()
+	_aka_rapor(false, txt)
+
+
+static func _aka_bilgi(n: int) -> void:
+	if not D().get("aka") is Dictionary:
+		D()["aka"] = {"kad": 0, "koru": 0.0}
+	var a: Dictionary = D()["aka"]
+	a["kad"] = mini(3, int(a["kad"]) + n)
+	if int(a["kad"]) >= 2:
+		a["koru"] = Aging.clock() + Aging.YEAR
+	if int(a["kad"]) >= 3:
+		var c: Vector3 = WorldAkatsuki.cave_pos()
+		if c != Vector3.ZERO:
+			Game.profile["waypoint"] = [c.x, c.y, c.z, L().t("Akatsuki sığınağı")]
+
+
+static func aka_rapor_metni() -> String:
+	var s: Array = []
+	var kad := aka_kademe()
+	if kad >= 1:
+		var ld: Dictionary = WorldAkatsuki.leader()
+		if not ld.is_empty():
+			s.append(L().t("Lider: %s (Güç %d)") % [String(ld["name"]), int(ld["level"])])
+		var ad: Array = WorldAkatsuki.members().filter(func(q): return q != ld).map(func(q): return "%s (%s, %d)" % [String(q["name"]), WR().vn(String(q["village"])), int(q["level"])])
+		s.append(L().t("Üyeler: %s") % (", ".join(PackedStringArray(ad)) if not ad.is_empty() else L().t("yok")))
+	if kad >= 2:
+		var hd: Array = []
+		var asg: Dictionary = WorldAkatsuki.D()["assign"]
+		var bs: Dictionary = TailedBeasts.beasts()
+		for key in asg:
+			var b := String(asg[key])
+			if b == "":
+				continue
+			var hv := String(((bs.get(b, {}) as Dictionary).get("host", {}) as Dictionary).get("village", ""))
+			hd.append(TailedBeasts._bname(b) + (" (%s)" % WR().vn(hv) if hv != "" else ""))
+		s.append(L().t("Peşinde oldukları: %s") % (", ".join(PackedStringArray(hd)) if not hd.is_empty() else L().t("şu an kimse")))
+		s.append(L().t("Bir yıl boyunca jinchūriki'miz sıkı korumada: örgütün onu alması yarı yarıya zor."))
+	if kad >= 3:
+		s.append(L().t("Sığınakları bulundu; yerini haritanızda işaretledim."))
+	return "\n".join(PackedStringArray(s))
+
+
+static func _aka_rapor(iyi: bool, txt: String) -> void:
+	Kage.add_log(("✔ " if iyi else "✘ ") + L().t("Akatsuki istihbaratı") + ": " + txt.replace("\n", " · "))
+	Hud.dialog(L().t("ANBU Komutanı"), txt, [])
+	Game.save_soon()
 
 
 static func _intel_report(tgt: String) -> String:

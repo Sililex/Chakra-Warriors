@@ -185,14 +185,20 @@ static func _fly(who: Node3D, side: String, T: float, path: Callable, tick := Ca
 	ch.a = other["node"]
 	ch.b = fly
 	var tw = fly.create_tween()
+	var fly_kutu := [fly]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var n_kutu := [n]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var who_kutu := [who]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var step = func(k: float) -> void:
-		if not is_instance_valid(fly) or not is_instance_valid(who) or not is_instance_valid(n):
+		var fly_can = VFX.canli(fly_kutu)
+		var n_can = VFX.canli(n_kutu)
+		var who_can: Node3D = VFX.canli(who_kutu)
+		if not is_instance_valid(fly_can) or not is_instance_valid(who_can) or not is_instance_valid(n_can):
 			return
-		var p: Vector3 = path.call(k, n.global_position)
-		var d: Vector3 = p - fly.global_position
-		fly.global_position = p
+		var p: Vector3 = path.call(k, n_can.global_position)
+		var d: Vector3 = p - fly_can.global_position
+		fly_can.global_position = p
 		if d.length() > 0.01:
-			fly.look_at(p + d, Vector3.UP if absf(d.normalized().y) < 0.95 else Vector3.RIGHT)
+			fly_can.look_at(p + d, Vector3.UP if absf(d.normalized().y) < 0.95 else Vector3.RIGHT)
 		if tick.is_valid():
 			tick.call(k, p)
 	var done = func() -> void:
@@ -279,17 +285,19 @@ static func _throw_over(who: Node3D, h: Node3D, dmg: float) -> void:
 	var f = _face(who)
 	var from = h.global_position
 	var to = who.global_position - f * 2.6
-	to.y = Game.ground_height(to.x, to.z) + 0.05
+	to.y = Game.ayak_yeri(to) + 0.05
 	var T = 0.42
 	who.set_meta("kf_bound_t", 0.0)
 	if h.has_method("apply_status"):
 		h.apply_status("bind", T + 0.1)
 	var tw = h.create_tween()
+	var h_kutu := [h]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var arc = func(k: float) -> void:
-		if is_instance_valid(h):
-			h.global_position = from.lerp(to, k) + Vector3.UP * sin(k * PI) * 3.0
-			if h is CharacterBody3D:
-				h.velocity = Vector3.ZERO
+		var h_can = VFX.canli(h_kutu)
+		if is_instance_valid(h_can):
+			h_can.global_position = from.lerp(to, k) + Vector3.UP * sin(k * PI) * 3.0
+			if h_can is CharacterBody3D:
+				h_can.velocity = Vector3.ZERO
 	var land = func() -> void:
 		if not is_instance_valid(h) or not is_instance_valid(who):
 			return

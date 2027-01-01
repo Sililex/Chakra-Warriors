@@ -15,7 +15,7 @@ const T = preload("res://scripts/actors/set_el_t.gd")
 const X = preload("res://scripts/actors/set_el_x.gd")
 const G = preload("res://scripts/actors/set_el_g.gd")
 
-const DONE := ["ss_soylu_pelerin", "ss_goksel_beyaz", "ss_karga_tunik", "ss_karga_cubbe", "ss_kaya_paltosu", "ss_kabuk_cubbe"]
+const DONE := ["ss_soylu_pelerin", "ss_goksel_beyaz", "ss_karga_cubbe", "ss_kabuk_cubbe"]
 
 
 static func recipe(k, sid: String) -> void:
@@ -24,9 +24,7 @@ static func recipe(k, sid: String) -> void:
 	match sid:
 		"ss_soylu_pelerin": _soylu(k)
 		"ss_goksel_beyaz": _goksel(k)
-		"ss_karga_tunik": _karga_tunik(k)
 		"ss_karga_cubbe": _karga_cubbe(k)
-		"ss_kaya_paltosu": _kaya(k)
 		"ss_kabuk_cubbe": _kabuk(k)
 	P._cur_leg = 0.58
 	P._cur_long = false

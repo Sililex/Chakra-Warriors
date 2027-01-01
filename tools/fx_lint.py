@@ -12,7 +12,10 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.path.join(ROOT, 'godot')
-BANNED = re.compile(r'\b(WaterArt\.\w+|FireArt\.\w+|IceArt\.\w+|WindFX\.\w+|FX\.\w+|VFX\.\w+|impact_fx|stream_fx|eshot|melee_fx|_water_jet|_gen|mesh_of|tether|smoke_puff|_sense_pulse|_cling_glow|_trail_ghost|JutsuEngine\.(?!info|power|base_dmg|_target_in_range)\w+)\b')
+BANNED = re.compile(r'\b(WaterArt\.\w+|FireArt\.\w+|IceArt\.\w+|WindFX\.\w+|FX\.\w+|VFX\.(?!yog\b|canli\b)\w+|impact_fx|stream_fx|eshot|melee_fx|_water_jet|_gen|mesh_of|tether|smoke_puff|_sense_pulse|_cling_glow|_trail_ghost|JutsuEngine\.(?!info|power|base_dmg|_target_in_range)\w+)\b')
+
+
+YERI = {}   # gövde -> dosya: sınıfı preload ile çağrılan dosyaların kendi yerel işlevleri de izlenir
 
 
 def load_funcs():
@@ -20,16 +23,19 @@ def load_funcs():
     files = [os.path.join(G, 'scripts', 'combat', f + '.gd') for f in ['path_jutsu', 'clan_jutsu', 'jutsu', 'ms_arts']]
     fxdir = os.path.join(G, 'scripts', 'combat', 'fx')
     if os.path.isdir(fxdir):
-        files += [os.path.join(fxdir, f) for f in os.listdir(fxdir) if f.endswith('.gd')]
+        files += [os.path.join(k, f) for k, _, fs in os.walk(fxdir) for f in fs if f.endswith('.gd')]   # alt klasörler de (klan_v2...)
     for p in files:
         s = open(p, encoding='utf-8').read()
         cls = os.path.splitext(os.path.basename(p))[0]
+        yol = 'res://' + os.path.relpath(p, G).replace(os.sep, '/')
         cm = re.search(r'^class_name (\w+)', s, re.M)
         if cm:
             cls = cm.group(1)
         for m in re.finditer(r'^(?:static )?func (\w+)\(.*?\n(?=^(?:static )?func |^const |^var |^class |\Z)', s, re.S | re.M):
             funcs.setdefault(m.group(1), m.group(0))
             funcs[cls + '.' + m.group(1)] = m.group(0)
+            funcs[yol + '.' + m.group(1)] = m.group(0)
+            YERI.setdefault(m.group(0), yol)
     return funcs
 
 
@@ -45,6 +51,13 @@ def body_of(funcs, jid):
     while todo:
         b = todo.pop()
         out += b
+        kom = [m.group(1) + '.' + m.group(2) for m in re.finditer(r'load\("(res://[^"]+)"\)\.(\w+)\(', b)]
+        if '/fx/' in YERI.get(b, ''):
+            kom += [YERI[b] + '.' + w for w in re.findall(r'(?<![.\w])([a-z_]\w*)\(', b)]
+        for w in kom:
+            if w in funcs and w not in seen:
+                seen.add(w)
+                todo.append(funcs[w])
         for w in re.findall(r'\b((?:[A-Z]\w+\.)?[a-z_]\w*)\(', b):
             if w in seen or w.split('.')[-1] in ('after', 'every', 'hit', 'inf', 'tg', 'gp', 'fwd', 'live'):
                 continue
@@ -66,9 +79,16 @@ def main():
     else:
         ids = [k for k, v in d.items() if isinstance(v, dict) and v.get('element', '') in args]
     bad = 0
+    yok = 0
     for jid in ids:
         hits = {}
-        for ln in body_of(funcs, jid).splitlines():
+        govde = body_of(funcs, jid)
+        if not govde.strip():
+            yok += 1
+            if '--all' not in args:
+                print('BULUNAMADI %s (işleyicisi okunamadı, denetlenmedi)' % jid)
+            continue
+        for ln in govde.splitlines():
             for m in BANNED.findall(ln):
                 hits[m] = hits.get(m, 0) + 1
         if hits:
@@ -77,7 +97,7 @@ def main():
                 print('IHLAL %-34s %s' % (jid, ', '.join('%s x%d' % kv for kv in sorted(hits.items()))))
         elif '--all' not in args:
             print('temiz %s' % jid)
-    print('SONUC: %d / %d teknikte hazır efekt' % (bad, len(ids)))
+    print('SONUC: %d / %d teknikte hazır efekt, %d teknik denetlenemedi' % (bad, len(ids), yok))
     sys.exit(1 if bad else 0)
 
 

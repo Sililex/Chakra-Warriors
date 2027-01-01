@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cmy32yx6ktibc"
-path="res://.godot/imported/fx_yeralti_cikis_fx_delik.png-676ea5473008ce0a86a9d55537591771.ctex"
+path.bptc="res://.godot/imported/fx_yeralti_cikis_fx_delik.png-676ea5473008ce0a86a9d55537591771.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e3a18b77f5fe964e497d931cc2d8171a"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/devyilan/fx_yeralti_cikis_fx_delik.png"
-dest_files=["res://.godot/imported/fx_yeralti_cikis_fx_delik.png-676ea5473008ce0a86a9d55537591771.ctex"]
+dest_files=["res://.godot/imported/fx_yeralti_cikis_fx_delik.png-676ea5473008ce0a86a9d55537591771.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

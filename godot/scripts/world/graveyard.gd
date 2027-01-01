@@ -6,6 +6,8 @@ extends Node3D
 var vid := ""
 var item := {}
 var center := Vector3.ZERO
+var stones := {}       # dünya kişisi -> adlı taşının yeri (mezarlığa göre)
+var named: Array = []  # taşında adı yazan tanıdıklar
 
 
 ## Köyün mezarlık yeri (harita [x, y]); bir kez seçilip kayda yazılır.
@@ -13,8 +15,42 @@ var center := Vector3.ZERO
 ## üstüne, başka köylerde yapıların içine düşüyordu. Yeni seçim: köy kenarı kuşağında (içeriden dışarıya) DÜZ (eğim < 1.4 m),
 ## köy zemini yüksekliğinde (plato / yamaç üstü değil), yoldan uzak, alanında hiç çarpışma (bina, duvar, kaya, ağaç) olmayan ilk yer.
 ## Köy daha kurulmamışsa (çarpışma yok) sonuç kayda yazılmaz, köy kurulunca yeniden seçilir. Eski kayıtlar "graveyards4" ile yeniden seçilir.
+## Konoha (2026-12-24 kullanıcı: "mezarlık ormanın ortasında kalmış, güzel bir yere çek"): köyün batısındaki elle yapılmış duvarlı mezarlık
+## (konoha_graveyard, planda −600, 150; kapısı güneyde). Merkez = tören alanı: taş sıralarıyla aile mezarları arasındaki boşluk (dünya yeri).
+const ELLE := {"konoha": Vector3(-1100.0, 0.0, 415.5)}
+const ELLE_X := [2.6, 3.8, 5.0, 6.2, 7.4, 8.6, 9.8, 11.0]
+
+
+## Törende duracak yer: v = eski düzendeki yer (rahip arkada, yakınlar ortada, konuklar önde). Konoha'da konuklar taş sıralarının arasında
+static func toren(v_id: String, v: Vector3) -> Vector3:
+	if not ELLE.has(v_id):
+		return v
+	if v.z < 0.0:
+		return Vector3(v.x, v.y, v.z * 0.9)
+	return Vector3(v.x, v.y, v.z - 1.9) if v.z < 3.0 else Vector3(v.x, v.y, 5.3 + (v.z - 4.2) * 0.6)
+
+
+## Mezar taşlarının yeri (merkeze göre): önce adlı ölüler
+static func taslar(v_id: String) -> Array:
+	var o := []
+	if ELLE.has(v_id):
+		for x in [-3.6, 3.6, -6.8, 6.8, -10.0, 10.0]:   # büyük aile mezarları
+			o.append(Vector3(x, 0, -4.9))
+		for z in [1.7, 4.0, 8.2, 10.5]:
+			for x in ELLE_X:
+				o.append(Vector3(-x, 0, z))
+				o.append(Vector3(x, 0, z))
+		return o
+	for row in 3:
+		for col in 7:
+			o.append(Vector3(-9.0 + col * 3.0, 0, 5.0 - row * 3.4))
+	return o
+
+
 static var _lv_slope := 1.4
 static func pos_of(v_id: String, force := false) -> Vector3:
+	if ELLE.has(v_id):
+		return ELLE[v_id] as Vector3
 	var fl: Dictionary = Game.profile.get("flags", {})
 	if not fl.has("graveyards4"):
 		fl["graveyards4"] = {}
@@ -99,6 +135,8 @@ static func _hits(ss, at: Vector3, half: Vector3, n := 1) -> Array:
 
 ## Kayıtlı mezarlık yeri hâlâ düz mü (köy arazisi mezarlık kurulduktan sonra şekillenebiliyor: Ame); değilse kayıt silinir
 static func still_ok(v_id: String) -> bool:
+	if ELLE.has(v_id):
+		return true
 	var g: Dictionary = Game.profile.get("flags", {}).get("graveyards4", {})
 	if not g.has(v_id):
 		return not village_ready(v_id)   # geçici (köy kurulmadan) yer: köy kurulunca yeniden seçilsin
@@ -173,7 +211,7 @@ static func dead_of(v_id: String) -> Array:
 	var out = []
 	for id in Friends.all():
 		var f: Dictionary = Friends.all()[id]
-		if String(f.get("status", "")) == "öldü" and String(f.get("village", Progress.home())) == v_id:
+		if String(f.get("status", "")) == "öldü" and not f.get("twin", false) and String(f.get("village", Progress.home())) == v_id:
 			out.append(id)
 	out.sort_custom(func(a, b): return float(Friends.all()[a].get("died_t", 0.0)) < float(Friends.all()[b].get("died_t", 0.0)))
 	return out
@@ -190,8 +228,9 @@ func build(v_id: String, force := false) -> void:
 	var gy = func(x: float, z: float) -> float: return Game.ground_height(center.x + x, center.z + z) - center.y
 	var wood = Color(0.38, 0.27, 0.18)
 	var stone = Color(0.55, 0.55, 0.53)
+	var elle: bool = ELLE.has(v_id)   # duvarı, taşları, ağaçları köyün kendi modelinde: yalnız adlar ve çiçekler eklenir
 	# alçak taş çit + giriş
-	for side in 4:
+	for side in (0 if elle else 4):
 		for k in 13:
 			var t = -12.0 + k * 2.0
 			if side == 0 and absf(t) < 2.0:
@@ -199,29 +238,30 @@ func build(v_id: String, force := false) -> void:
 			var p = Vector3(t, 0, 9.0) if side == 0 else (Vector3(t, 0, -9.0) if side == 1 else Vector3(-13.0 if side == 2 else 13.0, 0, t * 0.7))
 			b.add("box", p + Vector3(0, gy.call(p.x, p.z) + 0.4, 0), Vector3(2.0 if side < 2 else 0.5, 0.8, 0.5 if side < 2 else 1.5), stone.darkened(0.08 * (k % 3)))
 	# giriş fenerleri + küçük tapınak (sunak) + tütsü kabı
-	for sx in [-1.0, 1.0]:
+	for sx in ([] if elle else [-1.0, 1.0]):
 		b.add("box", Vector3(sx * 2.4, gy.call(sx * 2.4, 9.5) + 0.7, 9.5), Vector3(0.4, 1.4, 0.4), stone)
 		b.add("box", Vector3(sx * 2.4, gy.call(sx * 2.4, 9.5) + 1.55, 9.5), Vector3(0.6, 0.35, 0.6), stone.lightened(0.1))
-	b.add("box", Vector3(0, gy.call(0, -6.5) + 0.3, -6.5), Vector3(3.0, 0.6, 2.0), stone.darkened(0.1))
-	b.add("box", Vector3(0, gy.call(0, -6.5) + 1.3, -6.5), Vector3(2.0, 1.4, 1.4), wood)
-	b.add("prism", Vector3(0, gy.call(0, -6.5) + 2.4, -6.5), Vector3(2.8, 0.9, 2.2), Color(0.22, 0.2, 0.22))
-	b.add("cyl", Vector3(0, gy.call(0, -4.6) + 0.35, -4.6), Vector3(0.6, 0.7, 0.6), Color(0.3, 0.28, 0.25), Vector3.ZERO, 10)
+	if not elle:
+		b.add("box", Vector3(0, gy.call(0, -6.5) + 0.3, -6.5), Vector3(3.0, 0.6, 2.0), stone.darkened(0.1))
+		b.add("box", Vector3(0, gy.call(0, -6.5) + 1.3, -6.5), Vector3(2.0, 1.4, 1.4), wood)
+		b.add("prism", Vector3(0, gy.call(0, -6.5) + 2.4, -6.5), Vector3(2.8, 0.9, 2.2), Color(0.22, 0.2, 0.22))
+		b.add("cyl", Vector3(0, gy.call(0, -4.6) + 0.35, -4.6), Vector3(0.6, 0.7, 0.6), Color(0.3, 0.28, 0.25), Vector3.ZERO, 10)
 	# mezar sıraları: önce dostların taşları (adlı), kalanı eski taşlar
 	var dead = dead_of(v_id)
-	var slots = []
-	for row in 3:
-		for col in 7:
-			slots.append(Vector3(-9.0 + col * 3.0, 0, 5.0 - row * 3.4))
-	for i in slots.size():
+	named = dead
+	var slots = taslar(v_id)
+	for i in (mini(slots.size(), dead.size()) if elle else slots.size()):
 		var p: Vector3 = slots[i]
 		var g = gy.call(p.x, p.z)
-		var named = i < dead.size()
-		var h = 1.3 if named else rng.randf_range(0.8, 1.2)
-		b.add("box", p + Vector3(0, g + 0.12, 0), Vector3(1.4, 0.24, 1.0), stone.darkened(0.15))
-		b.add("box", p + Vector3(0, g + 0.24 + h * 0.5, -0.2), Vector3(0.6, h, 0.35), stone.lightened(0.08 if named else rng.randf() * 0.1))
-		b.add("box", p + Vector3(0, g + 0.24 + h + 0.05, -0.2), Vector3(0.7, 0.1, 0.42), stone.darkened(0.05))
-		if named:
+		var has_name = i < dead.size()
+		var h = (1.2 if i < 6 else 0.5) if elle else (1.3 if has_name else rng.randf_range(0.8, 1.2))
+		if not elle:
+			b.add("box", p + Vector3(0, g + 0.12, 0), Vector3(1.4, 0.24, 1.0), stone.darkened(0.15))
+			b.add("box", p + Vector3(0, g + 0.24 + h * 0.5, -0.2), Vector3(0.6, h, 0.35), stone.lightened(0.08 if has_name else rng.randf() * 0.1))
+			b.add("box", p + Vector3(0, g + 0.24 + h + 0.05, -0.2), Vector3(0.7, 0.1, 0.42), stone.darkened(0.05))
+		if has_name:
 			var f: Dictionary = Friends.all()[dead[i]]
+			stones[String(f.get("wid", ""))] = Vector3(p.x, 0, p.z)
 			for sx in [-0.45, 0.45]:   # çiçekler
 				b.add("sphere", p + Vector3(sx, g + 0.35, 0.25), Vector3(0.25, 0.22, 0.25), [Color(0.95, 0.85, 0.3), Color(0.95, 0.95, 0.95), Color(0.85, 0.3, 0.4)][i % 3], Vector3.ZERO, 6)
 			var l = Label3D.new()
@@ -234,9 +274,13 @@ func build(v_id: String, force := false) -> void:
 			l.visibility_range_end = 14.0
 			l.position = p + Vector3(0, g + h + 0.6, 0)
 			add_child(l)
-	var mi = MeshInstance3D.new()
-	mi.mesh = b.build(Props.toon())
-	add_child(mi)
+	var bl := "res://assets/world_bl/suna2/s2_mezarlik.glb"
+	if v_id == "suna" and ResourceLoader.exists(bl):   # yeni Sunagakure: kerpiç duvarlı Blender mezarlığı (aynı ölçü, aynı mezar yerleri)
+		add_child((load(bl) as PackedScene).instantiate())
+	elif not elle or not dead.is_empty():
+		var mi = MeshInstance3D.new()
+		mi.mesh = b.build(Props.toon())
+		add_child(mi)
 	item = {"pos": center + Vector3(0, 0.4, 7.0), "radius": 7.0, "kind": "graveyard", "label": "[F] Mezarlık", "vid": v_id}
 	Interact.add(item)
 	tree_exiting.connect(func(): Interact.items.erase(item))

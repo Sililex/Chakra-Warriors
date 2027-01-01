@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dpsg6hot5dbac"
-path="res://.godot/imported/fx_tas_yagmuru_fx_levha.png-10ac7d72be178c8271d7487263ff095c.ctex"
+path.bptc="res://.godot/imported/fx_tas_yagmuru_fx_levha.png-10ac7d72be178c8271d7487263ff095c.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d367e12c007805a92fcab05182567d88"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/iwahibiki/fx_tas_yagmuru_fx_levha.png"
-dest_files=["res://.godot/imported/fx_tas_yagmuru_fx_levha.png-10ac7d72be178c8271d7487263ff095c.ctex"]
+dest_files=["res://.godot/imported/fx_tas_yagmuru_fx_levha.png-10ac7d72be178c8271d7487263ff095c.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

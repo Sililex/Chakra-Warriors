@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cc1wots4sxv2h"
-path="res://.godot/imported/fx_yutma_dalis_fx_toz.png-3f63f94503ec1f177f4a37a7a8158f0a.ctex"
+path.bptc="res://.godot/imported/fx_yutma_dalis_fx_toz.png-3f63f94503ec1f177f4a37a7a8158f0a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ac55e6670a76139d8c88a36bba102298"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/ibuse/fx_yutma_dalis_fx_toz.png"
-dest_files=["res://.godot/imported/fx_yutma_dalis_fx_toz.png-3f63f94503ec1f177f4a37a7a8158f0a.ctex"]
+dest_files=["res://.godot/imported/fx_yutma_dalis_fx_toz.png-3f63f94503ec1f177f4a37a7a8158f0a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -94,17 +94,17 @@ static func parry(who: Node3D, info: Dictionary) -> bool:
 		return false
 	var atk = info.get("attacker")
 	var f = Yk.face(who)
-	var to: Vector3 = (atk.global_position - who.global_position) if atk is Node3D and is_instance_valid(atk) else -Vector3(info.get("dir", Vector3.ZERO))
+	var to: Vector3 = (atk.global_position - who.global_position) if is_instance_valid(atk) and atk is Node3D else -Vector3(info.get("dir", Vector3.ZERO))
 	to.y = 0.0
 	if to.length() < 0.05 or to.normalized().dot(f) < 0.2:
 		return false
 	var c = who.global_position + Vector3.UP * 1.2 + f * 0.5
 	Sfx.play("clash", c, randf_range(1.15, 1.35), 0.8)
 	if thrown:
-		if atk is Node3D and is_instance_valid(atk):
+		if is_instance_valid(atk) and atk is Node3D:
 			_bounce(who, c, atk, float(info.get("dmg", 6.0)))
 		Combat.popup_text(who.global_position + Vector3.UP * 2.2, "Geri Çevrildi!", Color(0.8, 0.88, 1.0))
-	elif win and now - float(who.get_meta("ht_win0", -9.0)) <= FRESH and atk is Node3D and is_instance_valid(atk):
+	elif win and now - float(who.get_meta("ht_win0", -9.0)) <= FRESH and is_instance_valid(atk) and atk is Node3D:
 		if atk.has_method("stagger"):
 			atk.stagger(0.6)
 		elif atk.has_method("apply_status"):

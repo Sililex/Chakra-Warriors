@@ -13,9 +13,7 @@ uniform float spin = 0.0;       // hortum/kubbe: yatay akış
 uniform float cover = 1.0;      // bedene kaplama: kapladığı oran (Kikaichū yapışması 0.4 benek, Mushidama 1.0 tam silüet)
 uniform float grow = 0.0;       // bedene kaplama: kütle kalınlığı (normal boyunca şişirme, metre)
 
-float h21(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
+float h21(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 void vertex() {
 	// yüzey kaynar: normal boyunca küçük titreşim (kütle canlı görünsün)
@@ -23,7 +21,9 @@ void vertex() {
 	VERTEX += NORMAL * ((n - 0.5) * 0.06 + grow);
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	// taneler ekran ölçeğinde (her uzaklıkta ince kum gibi; yakında kare blok olmaz) + yüzeye bağlı yavaş kaynama
 	vec2 px = floor(FRAGCOORD.xy / 2.0);
 	float g = h21(px + floor(TIME * 24.0) * 0.37);
@@ -32,17 +32,12 @@ void fragment() {
 	float band = 0.5 + 0.5 * sin(uv.x * 40.0 + uv.y * 9.0 + TIME * 3.0);   // dönen kütlede koyu/açık akış izleri
 	// silüet: kenara yaklaştıkça tane tane delinir (tırtıklı, böcek böcek)
 	float fr = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
-	if (fr > edge + (g - 0.5) * 0.3 + (g2 - 0.5) * 0.25) {
-		discard;
-	}
+	{ hd_k *= (clamp(1.0 - (fr), 0.0, 1.0)); }
 	vec2 cell = floor(UV * grain + vec2(TIME * crawl * 3.0, TIME * crawl));
-	if (h21(cell + 7.3) > cover) {
-		discard;   // kısmi kaplama: yalnız böceklerin olduğu hücreler
-	}
-	if (fade < g) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((cover) - (h21(cell + 7.3)))); }
+	{ hd_k *= (clamp(fade, 0.0, 1.0)); }
 	vec3 c = col.rgb * (0.7 + g * 0.45 + band * 0.25 * step(0.001, spin));
-	c = mix(c, fleck.rgb, step(0.985, g2) * 0.6);   // tek tük kanat parıltısı
+	c = mix(c, fleck.rgb, hd_ken((g2) - (0.985)) * 0.6);   // tek tük kanat parıltısı
 	ALBEDO = c;
+	if (hd_k < 0.5) { discard; }
 }

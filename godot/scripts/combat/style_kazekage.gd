@@ -162,13 +162,17 @@ static func sakin(i: int, who: Node3D, dmg: float, f: Vector3, side: Vector3) ->
 			vt.tween_property(wv, "global_position", pj.gp(o + f * 8.5), 0.6)
 			JitonLib.crumble(cm, 0.5, 0.35, wv)
 			var struck = []
+			var who_kutu := [who]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+			var wv_kutu := [wv]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 			pj.every(0.6, 0.06, func(_k, _n):
-				if not is_instance_valid(wv):
+				var wv_can = VFX.canli(wv_kutu)
+				var who_can: Node3D = VFX.canli(who_kutu)
+				if not is_instance_valid(wv_can):
 					return
-				var q: Vector3 = pj.gp(wv.global_position)
-				wv.global_position.y = q.y
+				var q: Vector3 = pj.gp(wv_can.global_position)
+				wv_can.global_position.y = q.y
 				JitonLib.grains(pj, q + Vector3.UP * 0.5, 10, {"gold": true, "r": 1.2, "dir": Vector3.UP + f, "spread": 40.0, "vmin": 2.0, "vmax": 4.0, "g": 10.0, "life": 0.5, "size": 0.08})
-				for e in pj.hit(who, q + Vector3.UP * 0.8, 1.9, _info(dmg, 1.0, {"knock": 9.0, "launch": 2.5, "kind": "heavy", "dir": f}), struck):
+				for e in pj.hit(who_can, q + Vector3.UP * 0.8, 1.9, _info(dmg, 1.0, {"knock": 9.0, "launch": 2.5, "kind": "heavy", "dir": f}), struck):
 					struck.append(e)
 					_gold_weighs(pj, e), Callable())
 			pj.shake(0.3)

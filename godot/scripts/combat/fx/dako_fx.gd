@@ -88,6 +88,7 @@ static func _lash(who: Node3D, T: float, path: Callable, tick := Callable()) -> 
 	who.set_meta("dako_tok", tok)
 	(n as MeshInstance3D).mesh = CharacterModel.weapon_mesh("dako_sap")
 	var head = MeshInstance3D.new()
+	var head_w = Combat.weak(head)
 	head.mesh = CharacterModel.weapon_mesh("dako_bas")
 	var im = ImmediateMesh.new()
 	var band = MeshInstance3D.new()
@@ -95,18 +96,23 @@ static func _lash(who: Node3D, T: float, path: Callable, tick := Callable()) -> 
 	band.material_override = Kit.shader_mat("dako_band", BAND_SH)
 	band.extra_cull_margin = 30.0
 	var s = {"t": 0.0}
+	var n_w = weakref(n)   # yakalanan düğüm silinince motor her karede uyarı basıyordu
+	var who_w = weakref(who)
 	var fn = func(dt: float) -> bool:
+		var head_ = head_w.get_ref()
+		var n_ = n_w.get_ref()
+		var who_ = who_w.get_ref()
 		s["t"] += dt
 		var k = float(s["t"]) / T
-		if k >= 1.0 or not is_instance_valid(who) or not is_instance_valid(n) or who.is_dead():
-			if is_instance_valid(n) and is_instance_valid(who) and int(who.get_meta("dako_tok", 0)) == tok:
-				(n as MeshInstance3D).mesh = CharacterModel.weapon_mesh(ID)
+		if k >= 1.0 or not is_instance_valid(who_) or not is_instance_valid(n_) or who_.is_dead():
+			if is_instance_valid(n_) and is_instance_valid(who_) and int(who_.get_meta("dako_tok", 0)) == tok:
+				(n_ as MeshInstance3D).mesh = CharacterModel.weapon_mesh(ID)
 			return true
 		var pts: Array = path.call(k)
-		var a = _hand(who)
+		var a = _hand(who_)
 		var dir = _ribbon(im, a, pts[0], pts[1])
 		var x = dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT).normalized()
-		head.global_transform = Transform3D(Basis(x, dir.cross(x), dir), pts[1])
+		head_.global_transform = Transform3D(Basis(x, dir.cross(x), dir), pts[1])
 		if tick.is_valid():
 			tick.call(k, pts[1])
 		return false

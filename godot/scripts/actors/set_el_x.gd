@@ -12,17 +12,13 @@ const I = preload("res://scripts/actors/set_el_i.gd")
 const T = preload("res://scripts/actors/set_el_t.gd")
 
 ## ss_soylu_pelerin tarifi (_soylu) hazır ama koşuda temiz değil: kalkan uyluk kimono önünü deliyor, kimono yan / arkada cübbeden taşıyor. Bu yüzden DONE dışında.
-const DONE := ["ss_kumo_genin", "ss_konoha_genin", "ss_kiri_genin", "ss_suna_genin", "ss_iwa_genin"]
+const DONE := ["ss_iwa_genin"]
 
 
 static func recipe(k, sid: String) -> void:
 	P._cur_leg = 0.58
 	P._cur_long = false
 	match sid:
-		"ss_kumo_genin": _kumo(k)
-		"ss_konoha_genin": _konoha(k)
-		"ss_suna_genin": _suna(k)
-		"ss_kiri_genin": _kiri(k)
 		"ss_iwa_genin": _iwa(k)
 		"ss_soylu_pelerin": _soylu(k)
 	P._cur_leg = 0.58

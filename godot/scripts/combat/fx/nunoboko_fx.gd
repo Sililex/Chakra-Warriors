@@ -14,10 +14,13 @@ const BUFFS := ["rikudo_sennin", "rikudo_senjutsu", "rikudo_no_jutsu"]
 const VOID_SH := """shader_type spatial;
 render_mode unshaded, cull_back;
 instance uniform float fade = 1.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float rim = 1.0 - abs(dot(NORMAL, VIEW));
 	ALBEDO = mix(vec3(0.015, 0.015, 0.02), vec3(0.2, 0.2, 0.26), pow(rim, 3.0));
-	if (fade < 0.999 && fract(sin(dot(floor(FRAGCOORD.xy * 0.5), vec2(12.9898, 78.233))) * 43758.5453) > fade) discard;
+	{ hd_k *= ((fade < 0.999) ? clamp(fade, 0.0, 1.0) : 1.0); }
+	if (hd_k < 0.5) { discard; }
 }
 """
 

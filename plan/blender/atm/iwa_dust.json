@@ -1,0 +1,126 @@
+{
+ "effect": "iwa_dust",
+ "desc": "Iwa: kuru rüzgâr hamlelerinde (gust) yerden kalkan kaya kırıntıları - kısa sekme / yuvarlanma, sonra yere iner; havada asılı ince taş tozu yavaşça çöker; yere yakın (0-2 m) kahverengi pus hacmi.",
+ "meshes": [
+  {
+   "glb": "_tmp/assets/glb/atm_iwa_chip.glb",
+   "tris": 10,
+   "size_m": [
+    0.0173,
+    0.0216,
+    0.01
+   ],
+   "desc": "kaya tozu kırığı",
+   "uv2": null,
+   "name": "iwa_chip"
+  }
+ ],
+ "particles": {
+  "chip": {
+   "cap": 300,
+   "gust": {
+    "interval_s": [
+     4,
+     9
+    ],
+    "duration_s": [
+     1.5,
+     3.0
+    ],
+    "speed_ms": [
+     2.0,
+     4.5
+    ]
+   },
+   "hop_m": [
+    0.03,
+    0.4
+   ],
+   "lifetime_s": [
+    2,
+    5
+   ],
+   "scale": [
+    0.9,
+    2.4
+   ]
+  },
+  "suspended": {
+   "cap": 200,
+   "height_m": [
+    0.3,
+    2.0
+   ],
+   "settle_ms": 0.05,
+   "drift_ms": [
+    0.3,
+    1.2
+   ],
+   "scale": [
+    0.4,
+    0.7
+   ]
+  },
+  "colors": [
+   "#85705c",
+   "#6e6255",
+   "#9a8a74"
+  ]
+ },
+ "fog": {
+  "layers": [
+   {
+    "name": "yer tozu",
+    "h0_m": -0.5,
+    "h1_m": 2.0,
+    "soft_m": 1.2,
+    "density": 0.07,
+    "emission": "#9e8a75",
+    "emission_energy": 0.25,
+    "noise_scale_m": [
+     12,
+     12,
+     3
+    ],
+    "contrast": [
+     0.45,
+     0.7
+    ],
+    "wind_ms": [
+     1.2,
+     0.3
+    ]
+   }
+  ],
+  "albedo": "#a89480"
+ },
+ "where_when": {
+  "villages": [
+   "iwa",
+   "taş sınır",
+   "toprak ülkesi kanyonları"
+  ],
+  "biome": "rock",
+  "time": "gündüz (gece x0.4)",
+  "weather": "açık; yağmurda yok"
+ },
+ "lod": {
+  "full_m": 20,
+  "cull_m": 35
+ },
+ "fps_budget": {
+  "typical_on_screen": 200,
+  "max": 500
+ },
+ "logic": "Toz kaya zemininden ve kaya yüzünden kalkar, rüzgâr hamlesiyle gelir-gider (sürekli akış değil = kumdan farkı).",
+ "godot": {
+  "file": "godot/scripts/world/ambience.gd",
+  "node": "yeni iwa_dust (sand_grit benzeri ama gust zarflı)",
+  "replaces": "yok"
+ },
+ "preview": {
+  "video": "Ekran görüntüleri/2026-12-14/assets/atm_iwa_dust.mp4",
+  "sheet": "Ekran görüntüleri/2026-12-14/assets/atm_iwa_dust.png",
+  "builder": "plan/blender/atm_effects.py"
+ }
+}

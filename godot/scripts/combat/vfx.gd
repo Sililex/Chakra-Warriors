@@ -9,6 +9,8 @@ static var _speed_rect: ColorRect
 static var _active := 0
 ## Destan ölçeği: yayın sırasında jutsunun rütbe/ustalık büyüklüğü (E 0.7 … S 2.2+). Kurucular ve tek seferlik efektler bununla büyür.
 static var epic := 1.0
+static var yog := 1.0   # yalnız yoğrulan chakra çarpanı (Combat.yogurma): Blender efektleri (katon_alev.kur) ve element vuruş alanı bununla büyür
+static var yog_g := 1.0   # v2 tekniklerin görsel ölçeği (√yoğurma); ortak.sahne() ve mermi gövdesi bununla büyür, kendi ölçekleyen teknikte 1.0
 const MAX_ACTIVE := 90   # aynı anda canlı ağır efekt sınırı (performans)
 
 const FIRE_PRESETS := {
@@ -19,6 +21,14 @@ const FIRE_PRESETS := {
 	"green": [Color(0.9, 1.0, 0.85), Color(0.55, 1.0, 0.45), Color(0.15, 0.8, 0.3), Color(0.05, 0.45, 0.2), Color(0.02, 0.18, 0.08)],
 	"purple": [Color(1.0, 0.9, 1.0), Color(0.85, 0.55, 1.0), Color(0.55, 0.25, 0.95), Color(0.3, 0.1, 0.6), Color(0.12, 0.03, 0.25)],
 }
+
+
+## [kişi] kutusundan kişi; silindiyse null. Her karede çalışan işlev kişiyi doğrudan tutarsa, kişi ölüp silinince motor her karede
+## hata yazar ve oyun takılır: böyle işlevler kişiyi kutuda tutar.
+static func canli(kutu: Array):
+	if typeof(kutu[0]) != TYPE_OBJECT:   # nokta / sayı: kişi değil, aynen geri ver
+		return kutu[0]
+	return kutu[0] if is_instance_valid(kutu[0]) else null
 
 
 static func scene() -> Node:
@@ -849,18 +859,20 @@ static func goo_drops(pos: Vector3, kind := "molten", n := 8, s := 1.0, vmax := 
 		var gy = Game.jutsu_floor_at(Vector3(pos.x + v.x * 0.5, pos.y, pos.z + v.z * 0.5)).y
 		var st0 = {"t": 0.0, "landed": false}
 		var tw = mi.create_tween()
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(t: float):
-			if not is_instance_valid(mi) or st0["landed"]:
+			var mi_can = VFX.canli(mi_kutu)
+			if not is_instance_valid(mi_can) or st0["landed"]:
 				return
 			var p = pos + v * t + Vector3.DOWN * 9.8 * t * t
 			if p.y <= gy + 0.05 and t > 0.05:
 				st0["landed"] = true
-				mi.global_position = Vector3(p.x, gy + 0.04, p.z)
-				mi.scale = Vector3(r * 2.2, r * 0.35, r * 2.2)   # yere yapışır, yassılaşır
+				mi_can.global_position = Vector3(p.x, gy + 0.04, p.z)
+				mi_can.scale = Vector3(r * 2.2, r * 0.35, r * 2.2)   # yere yapışır, yassılaşır
 			else:
-				mi.global_position = p
+				mi_can.global_position = p
 				var sp = v + Vector3.DOWN * 19.6 * t
-				mi.scale = Vector3(r, r * (1.0 + clampf(sp.length() * 0.08, 0.0, 1.0)), r), 0.0, 1.4, 1.4)
+				mi_can.scale = Vector3(r, r * (1.0 + clampf(sp.length() * 0.08, 0.0, 1.0)), r), 0.0, 1.4, 1.4)
 		tw.tween_interval(randf_range(0.8, 1.6))
 		tw.tween_property(mi, "scale", Vector3(r * 2.2, 0.01, r * 2.2), 0.6)
 		tw.tween_callback(mi.queue_free)
@@ -1228,6 +1240,8 @@ static func warmup() -> void:
 	var tr = tree()
 	if tr and not tr.node_added.is_connected(_keep_node):
 		tr.node_added.connect(_keep_node)
+	if Game.hafif_acilis:
+		return   # zayıf kart: bütün efektleri aynı anda çizdirmek ekran kartını kilitliyordu
 	var host = scene()
 	var W = Vector3(0, 2600, 0)
 	var sv = SubViewport.new()
@@ -1299,9 +1313,12 @@ static func warmup() -> void:
 	var nm = 0
 	var dir = DirAccess.open("res://scripts/combat/fx/lib")
 	if dir:
-		for fn in dir.get_files():
-			if not fn.ends_with(".gd") or fn == "ground_drape.gd":
+		var gor := {}
+		for fn0 in dir.get_files():   # oyun paketinde dosya adı .gd.remap / .gdc: süzgeç yalnız .gd aradığı için exe'de hiç malzeme ısınmıyordu
+			var fn := fn0.trim_suffix(".remap").replace(".gdc", ".gd")
+			if not fn.ends_with(".gd") or fn == "ground_drape.gd" or gor.has(fn):
 				continue
+			gor[fn] = true
 			var sc = load("res://scripts/combat/fx/lib/" + fn)
 			if sc == null:
 				continue
@@ -1328,6 +1345,10 @@ static func warmup() -> void:
 					mi.material_override = m
 					put.call(mi)
 					nm += 1
+	var agm := MeshInstance3D.new()   # devrilen / yanan ağaç: ilk ağaç yıkımında derlenip takıyordu
+	agm.mesh = q
+	agm.material_override = load("res://scripts/world/tree_break.gd").malzeme(null, 10.0)
+	put.call(agm)
 	FX._puddle(0)   # kan birikintisi dokuları (ilk kanda piksel piksel üretiliyordu: ~180 ms)
 	for i in 8:
 		mover.position.y = i * 0.3

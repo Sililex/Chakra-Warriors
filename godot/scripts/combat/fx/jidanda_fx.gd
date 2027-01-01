@@ -11,8 +11,9 @@ const BALL := 1.5     # uçan güllenin ölçeği (mesh yarıçapı 0.62)
 
 const BAND_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
-	float tick = step(0.82, fract(UV.x * 16.0));
+	float tick = hd_ken((fract(UV.x * 16.0)) - (0.82));
 	float e = abs(UV.y * 2.0 - 1.0);
 	vec3 c = mix(vec3(0.34, 0.33, 0.33), vec3(0.17, 0.16, 0.16), tick);
 	ALBEDO = mix(c, vec3(0.06, 0.06, 0.06), smoothstep(0.78, 0.95, e));

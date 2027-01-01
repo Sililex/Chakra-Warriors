@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ccc52romcmrjh"
-path="res://.godot/imported/kongonyoi_kongonyoi_renk.png-4ecead775522d70e55d7fc2b34c5d661.ctex"
+path.bptc="res://.godot/imported/kongonyoi_kongonyoi_renk.png-4ecead775522d70e55d7fc2b34c5d661.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2727a45cb20ff1d488ff5f8996771ed4"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/kongonyoi/kongonyoi_kongonyoi_renk.png"
-dest_files=["res://.godot/imported/kongonyoi_kongonyoi_renk.png-4ecead775522d70e55d7fc2b34c5d661.ctex"]
+dest_files=["res://.godot/imported/kongonyoi_kongonyoi_renk.png-4ecead775522d70e55d7fc2b34c5d661.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

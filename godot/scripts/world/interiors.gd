@@ -8,11 +8,11 @@ static var inst: Interiors
 const ALT := 1500.0
 
 const TITLES := {
-	"academy": "Ninja Akademisi", "hokage": "Hokage Kulesi — Görev Ofisi", "weapon_shop": "Silah Dükkânı",
-	"pharmacy": "Eczane", "scrolls": "Parşömenci", "contract_hall": "Sözleşme Ustası — Kuchiyose Salonu", "chunin_hall": "Merkez Kule — Ön Eleme Salonu", "secret_hq": "Gizli Birlik Karargâhı", "tailor": "Terzi", "bbq": "Yakiniku Restoranı", "hospital": "Konoha Hastanesi",
+	"zirve": "Kage Zirvesi Salonu", "academy": "Ninja Akademisi", "hokage": "Hokage Kulesi — Görev Ofisi", "weapon_shop": "Silah Dükkânı",
+	"pharmacy": "Eczane", "scrolls": "Parşömenci", "contract_hall": "Sözleşme Ustası — Kuchiyose Salonu", "chunin_hall": "Merkez Kule — Ön Eleme Salonu", "secret_hq": "Gizli Birlik Karargâhı", "tailor": "Terzi", "berber": "Berber", "bbq": "Yakiniku Restoranı", "hospital": "Konoha Hastanesi",
 	"hozuki_keep": "Hōzuki-jō — Efendinin Dairesi",
 	"gamble": "Kumarhane (Bakuchi-ba)", "home_player": "Senin Evin", "home": "Bir Ev", "teahouse": "Dango ve Çay Evi", "inn": "Han (Ryokan)",
-	"summit": "Demir Kalesi — Beş Kage Zirve Salonu", "naka_shrine": "Naka Tapınağı", "rogue_hideout": "Kaçak Sığınağı", "prison_cell": "Hapishane Hücresi", "akatsuki_cave": "Akatsuki Mağarası", "snake_lab": "Yer Altı Laboratuvarı", "lair_cave": "Kaçakların Sığınağı", "lair_lab": "Gizli Deney İni",
+	"summit": "Demir Kalesi — Beş Kage Zirve Salonu", "kok_lab": "Kök'ün Terk Edilmiş Laboratuvarı", "naka_shrine": "Naka Tapınağı", "rogue_hideout": "Kaçak Sığınağı", "prison_cell": "Hapishane Hücresi", "akatsuki_cave": "Akatsuki Mağarası", "snake_lab": "Nukegara no Ana", "lair_cave": "Kaçakların Sığınağı", "lair_yuva": "Gizli Yuva", "lair_lab": "Gizli Deney İni",
 }
 
 var inside := ""
@@ -32,6 +32,7 @@ var body: StaticBody3D
 const SEAT_LAYER := 16
 var seat_body: StaticBody3D
 var busy := false
+var _gen := 0   # abort() artırır: kararma beklenirken oda bırakıldıysa (menüye dönüş, ölüm) süren geçiş yarıda kesilir
 var spawn_q: Array = []
 var entry_yaw := 0.0
 var rng := RandomNumberGenerator.new()
@@ -118,6 +119,22 @@ func _room_for_cam() -> void:
 	var hf = space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + f * 12.0, 1, [pl.get_rid()]))
 	var front = eye.distance_to(hf["position"]) if not hf.is_empty() else 12.0
 	var move = clampf(4.5 - back, 0.0, maxf(0.0, front - 2.0))
+	# önündeki alçak eşya (sofra, minder yığını) göz hizasındaki ışına görünmez: evde yeni oyuncu masanın üstünde başlıyordu
+	var kap := PhysicsShapeQueryParameters3D.new()
+	var kaps := CapsuleShape3D.new()
+	kaps.radius = 0.4
+	kaps.height = 1.3
+	kap.shape = kaps
+	kap.collision_mask = 1
+	kap.exclude = [pl.get_rid()]
+	var git := 0.0
+	while git < move:
+		var son := minf(move, git + 0.15)
+		kap.transform = Transform3D(Basis.IDENTITY, pl.global_position + f * son + Vector3.UP * 0.85)
+		if not space.intersect_shape(kap, 1).is_empty():
+			break
+		git = son
+	move = git
 	if move > 0.1:
 		var to = pl.global_position + f * move
 		pl.global_position = to
@@ -126,30 +143,63 @@ func _room_for_cam() -> void:
 
 
 # ------------------------------------------------------------------ giriş / çıkış
+## Giriş 20 sn içinde bitmezse kararan ekran açılır (2026-12-30 oyuncu: sığınağa girince ekran siyah kaldı): bekleyen bir adım
+## takılsa da oyuncu odada kalır, kapıdan çıkabilir. Kayda düşer ki takılan yer bulunsun.
+var _giris_no := 0
+func _giris_bekcisi() -> void:
+	_giris_no += 1
+	var no := _giris_no
+	await get_tree().create_timer(20.0, true, false, true).timeout
+	if no == _giris_no and busy and fade.color.a > 0.9:
+		push_warning("İç mekân girişi takıldı: %s, sırada %d kişi" % [String(door.get("room", "?")), spawn_q.size()])
+		spawn_q.clear()
+		fade.color.a = 0.0
+		busy = false
+
+
 func enter(it: Dictionary) -> void:
 	if busy or inside != "" or Game.player == null:
 		return
+	if _dev_formda():
+		Hud.msg(Lang.t("Bu hâlde kapıdan sığmazsın: önce normal boyuna dön."), Color(1, 0.75, 0.5), 3.0)
+		return
 	var opx: Vector3 = it.get("out", it["pos"])
 	for z in WorldAssault.ruins():   # yıkılmış bina (saklanılan bina bombalandı / köy düştü): içine girilmez
-		if bool(z.get("total", false)) and not String(it.get("room", "")) in ["prison_cell", "akatsuki_cave", "rogue_hideout", "lair_cave", "lair_lab", "snake_lab"] and Vector2(opx.x - float(z["x"]), opx.z - float(z["z"])).length() < WorldAssault.ruin_r(z):
+		if bool(z.get("total", false)) and not String(it.get("room", "")) in ["prison_cell", "akatsuki_cave", "rogue_hideout", "lair_cave", "lair_yuva", "lair_lab", "snake_lab", "kok_lab"] and Vector2(opx.x - float(z["x"]), opx.z - float(z["z"])).length() < WorldAssault.ruin_r(z):
 			Hud.msg(Lang.t("Bina yıkık: içine girilemez."), Color(1, 0.6, 0.45))
 			return
+	var yk: Dictionary = LazyFx.g("VillageBlast").yikik(LazyFx.g("VillageBlast").SAN.kapi_yeri(it))
+	if not yk.is_empty():
+		Hud.msg(Lang.t("Bina yıkık, ustalar onarıyor: yaklaşık %d dakika sonra girebilirsin.") % maxi(1, ceili(LazyFx.g("VillageBlast").SAN.kalan(yk, WorldDamage._now) / 60.0)), Color(1, 0.6, 0.45))
+		return
 	busy = true
 	door = it
 	entry_yaw = Game.player.yaw
+	_giris_bekcisi()
 	Sfx.play("step", Game.player.global_position, 0.8)
+	var g := _gen
 	await _fade(1.0)
+	if g != _gen:
+		_fade(0.0)
+		return
 	# oda kapının tam üstünde kurulur (görev masası vb. hangi köyde olduğunu konumdan anlar)
 	var op: Vector3 = it.get("out", it["pos"])
 	origin = Vector3(op.x, Game.terrain_height(op.x, op.z) + ALT, op.z)
 	var kind: String = it.get("room", "home")
+	# Demir Ülkesi'nin büyük salonu: zirve oradayken aynı kapı zirve salonuna açılır (planlı köyde ayrı zirve kapısı kalmamıştı)
+	if kind == "kage" and LazyFx.g("KageSummit").tetsu_salonu(it):
+		kind = "summit"
 	# köy alarmdayken (kan döküldü / kuşatma) ya da kaçak olarak girilen köy binasında içeride kimse olmaz: Kage masasında
 	# oturup adamlarıyla beklemez, dükkâncı tezgâhta durmaz (2026-11-28). Kendi evin ve sığınaklar hariç.
 	var dvid = String(LazyFx.g("VillageFall").vid_at(op, 1.08))
 	_no_people = dvid != "" and (Orgs.blood_on(dvid) or Orgs.is_rogue()) and not kind.begins_with("lair") and not kind in ["home_player", "secret_hq"]
+	if LazyFx.g("AnbuGizli").gece_bos(String(it.get("vid", dvid)), kind):
+		_no_people = true   # gece sızması: makam boş, yalnız devriye geçer
 	if OS.has_environment("KT_NOPPL"): _no_people = true  # KTPROF
 	var t_b := Time.get_ticks_usec()
 	_build(kind, int(it.get("seed", 0)))
+	if kind == "home_player":
+		LazyFx.g("EvEsya").kur(self)   # oyuncunun yerleştirdiği eşyalar
 	if OS.has_environment("KTIME"):
 		print("KTIME build %s %.0f ms" % [kind, (Time.get_ticks_usec() - t_b) / 1000.0])
 	inside = kind
@@ -168,9 +218,15 @@ func enter(it: Dictionary) -> void:
 	if kind == "naka_shrine" and LazyFx.g("UchihaLife").can_open_seal(Game.profile):
 		# 2026-12-14 Discord: kaçak Uchiha gizli salonu bulamadı (kaçakken bekçi yok, hangi tatami olduğu hiçbir yerde yazmıyordu)
 		Hud.msg(Lang.t("Babanın sözü aklına geliyor: «Ana salonda, sağdan yedinci tataminin altında...»"), Color(0.95, 0.45, 0.4), 7.0)
+	await LazyFx.g("Mulk").oda(self, kind)   # dükkânsa kapı yanına ilan / defter panosu
 	await _view_build()   # pencere manzarası (varsa): ekran kararıkken çekilir
 	await _drain_spawns()   # kişiler ekran kararıkken kurulsun (girişten sonra kare kare takılma: 2026-12-02 kule)
+	if g != _gen:
+		_fade(0.0)
+		return
 	await _fade(0.0)
+	if g != _gen:
+		return
 	var tw = create_tween()
 	tw.tween_property(title_lbl, "modulate:a", 1.0, 0.3)
 	tw.tween_interval(1.4)
@@ -185,7 +241,11 @@ func exit() -> void:
 		Hud.msg(Lang.t("Zirve sürüyor: toplantı bitmeden salondan çıkamazsın."), Color(1, 0.8, 0.5), 3.0)
 		return   # 2026-12-01 Discord: toplantı bitmeden çıkınca oyun çöküyordu
 	busy = true
+	var g := _gen
 	await _fade(1.0)
+	if g != _gen:
+		_fade(0.0)
+		return
 	_clear()
 	var was = inside
 	inside = ""
@@ -200,6 +260,8 @@ func exit() -> void:
 	if was == "gamble":
 		LazyFx.g("Gamble").outside(p)   # kaybeden kumarbaz kapıda bekliyorsa
 	await _fade(0.0)
+	if g != _gen:
+		return
 	busy = false
 
 
@@ -209,13 +271,19 @@ func switch_room(kind: String, vid: String) -> void:
 		return
 	busy = true
 	Sfx.play("step", Game.player.global_position, 0.8)
+	var g := _gen
 	await _fade(1.0)
+	if g != _gen:
+		_fade(0.0)
+		return
 	_clear()
 	var d2: Dictionary = door.duplicate()
 	d2["vid"] = vid
 	var keep: Dictionary = door
 	door = d2
 	_build(kind, int(d2.get("seed", 0)))
+	if kind == "home_player":
+		LazyFx.g("EvEsya").kur(self)
 	door = keep   # dışarı çıkış hep binanın gerçek kapısından
 	if kind in ["konsey", "zirve"]:
 		# salonun kapısı makama açılır (2026-11-30 kullanıcı: "konsey salonu direkt dışarı çıkıyor")
@@ -230,7 +298,12 @@ func switch_room(kind: String, vid: String) -> void:
 	title_lbl.text = Lang.t(TITLES[kind]) if kind == "home_player" else {"konsey": Lang.t("Konsey Salonu"), "zirve": Lang.t("Kage Zirvesi Salonu")}.get(kind, ((Lang.t("%s Köy Meclisi — Liderin Ofisi") % String(Game.village(vid).get("name", ""))) if Progress.minor_leader(vid) else Lang.t("%s Kulesi — Kage Ofisi") % Progress.kage_title(vid)))
 	await _view_build()   # pencere manzarası (varsa): ekran kararıkken çekilir
 	await _drain_spawns()   # kişiler ekran kararıkken kurulsun (girişten sonra kare kare takılma: 2026-12-02 kule)
+	if g != _gen:
+		_fade(0.0)
+		return
 	await _fade(0.0)
+	if g != _gen:
+		return
 	var tw = create_tween()
 	tw.tween_property(title_lbl, "modulate:a", 1.0, 0.3)
 	tw.tween_interval(1.4)
@@ -240,6 +313,7 @@ func switch_room(kind: String, vid: String) -> void:
 
 ## Işınlamadan odayı kapat (oyuncu öldü / başka yere taşındı)
 func abort() -> void:
+	_gen += 1
 	var was = inside
 	_clear()
 	inside = ""
@@ -252,7 +326,8 @@ func abort() -> void:
 func _exit_floor(p: Vector3) -> Vector3:
 	var space = Game.player.get_world_3d().direct_space_state
 	var gh = Game.ground_height(p.x, p.z)
-	var top = maxf(p.y, gh) + 2.5
+	# kapısı modelden ölçülmüş yapıda çıkış yeri zaten zeminde: alçak saçağın üstüne konmasın (Kiri evi, 2,3 m)
+	var top = p.y + 1.6 if door.has("on_yer") else maxf(p.y, gh) + 2.5
 	var hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, top, p.z), Vector3(p.x, gh - 1.0, p.z), 1))
 	var fy = float(hit["position"].y) if not hit.is_empty() else gh
 	var sq = PhysicsShapeQueryParameters3D.new()
@@ -361,6 +436,7 @@ func _clear() -> void:
 	_views.clear()   # görüntü alanları odanın altında: oda silinince gider
 	view_req = {}
 	view_on = false
+	kapali_oda = false
 	if room:
 		room.queue_free()
 		room = null
@@ -397,6 +473,22 @@ func _room_bounds() -> AABB:
 	bounds = bb
 	_bounds_ok = true
 	return bounds
+
+
+## Bu boydaki beden şu an bulunulan yere sığar mı (dışarıda ve zihin dünyasında hep sığar). Dev salonlar (Akatsuki mağarası) sığdırır.
+static func sigar(boy: float) -> bool:
+	if inst == null or inst.inside == "" or TailedBeasts.mind != null:
+		return true
+	var s: Vector3 = inst._room_bounds().size
+	return boy <= s.y * 0.95 and boy <= minf(s.x, s.z)
+
+
+func _dev_formda() -> bool:
+	var m = Game.player.combat.modes if Game.player.combat else null
+	if m == null:
+		return false
+	var ey = m.get("eyes")
+	return (ey != null and ey.susanoo and is_instance_valid(ey.susanoo_node) and ey.susanoo_node.tier >= 2) or (m.cloak != null and int(m.cloak.level) >= 6)
 
 
 func _in_room(p: Vector3, pad: float) -> bool:
@@ -537,14 +629,29 @@ func lamp(x: float, y: float, d: float, col := Color(1.0, 0.78, 0.5), energy := 
 	l.light_energy = energy
 	l.omni_range = rng_
 	l.omni_attenuation = 1.2
+	if shadow and Game.dx11:   # DirectX 11: her gölgeli lamba bütün odayı bir kez daha çizdirir (4 lamba: 36 FPS) -> odada tek gölgeli lamba
+		shadow = not room.has_meta("dx_lamp")
+		room.set_meta("dx_lamp", true)
+	# her gölgeli lamba bütün odayı ve kişileri yeniden çizdirir: evde altısı da gölgeliydi, kartın yarısı oraya gidiyordu (2026-12-27).
+	# Odada ana ışık + ilk iki lamba gölge düşürür, gerisi yalnız aydınlatır
+	if shadow and room.get_children().filter(func(c): return c is OmniLight3D and c.shadow_enabled).size() >= 2:
+		shadow = false
 	l.shadow_enabled = shadow   # iç mekânda eşya / karakter gölgesi (oda başına birkaç lamba: ucuz; büyük salonda yalnız biri)
+	if shadow and Game.dx11:
+		l.light_specular = Game.Dx11Fix.LAMP_MARK
 	l.shadow_blur = 0.8   # 1.5: lamba gölgesinin kenarı noktalı desene dönüşüyordu
 	l.shadow_bias = 0.06
 	room.add_child(l)
 	l.global_position = L(x, y, d)
 
 
+## Kişisi olmadan anlamı olmayan işler: oda boşken (kan alarmı, gece sızması) "konuş" yazısı da çıkmaz
+const KISILI := ["mission_board", "clan_report", "envoy", "petition", "event_talk", "squad_talk", "dept_talk", "fushin", "kage_audience", "anbu_report", "berber"]
+
+
 func act(x: float, d: float, radius: float, kind: String, label: String, data := {}) -> void:
+	if _no_people and kind in KISILI:
+		return
 	var it = {"pos": L(x, float(data.get("y", 0.0)), d), "radius": radius, "kind": kind, "label": label, "interior": true}   # data.y: üst kat / balkon
 	it.merge(data)
 	Interact.items.append(it)
@@ -553,6 +660,7 @@ func act(x: float, d: float, radius: float, kind: String, label: String, data :=
 
 ## İnsan: rol + yerel konum + bakış (derece; 0 = kapıya doğru bakar) + isteğe bağlı ad/replikler
 var _no_people := false
+var ward_beds: Array = []   # hastane: yaralı yakınlara ayrılan yataklar [x, derinlik, başın yönü]
 func person(role: String, x: float, d: float, face_deg: float, display := "", lines: Array = [], extra := {}) -> void:
 	if _no_people:
 		return
@@ -574,14 +682,20 @@ func _spawn_npc(req: Dictionary) -> void:
 		vg.display_override = req["display"]
 	vg.lines_override = req["lines"]
 	for k in req["extra"]:
-		if k in ["council_clan", "council_elder", "summit_kage", "squad_i", "gamble_seat", "gamble_dealer", "gamble_boss", "gamble_guard"]:
+		if k in ["yatak", "yatak_y"]:
+			continue
+		if k in ["council_clan", "council_elder", "summit_kage", "summit_general", "squad_i", "gamble_seat", "gamble_dealer", "gamble_boss", "gamble_guard", "serves", "berber_koltuk"]:
 			vg.set_meta(k, req["extra"][k])   # konsey: toplantı sahnesi bu kişileri bulur
+		elif k == "school_kid":
+			vg.set_meta(k, req["extra"][k])
 		elif k != "kage_vid":
 			vg.set(k, req["extra"][k])
 		else:
 			vg.set_meta("kage_vid", req["extra"][k])
 	room.add_child(vg)
-	if req["extra"].has("kage_vid"):
+	if req["extra"].has("summit_kage"):   # zirvede şapka çıkar, önündeki masaya konur (hem başında hem masada duruyordu, 2026-12-25)
+		_zirve_sapka.call_deferred()
+	elif req["extra"].has("kage_vid"):
 		LazyFx.g("KageAttire").hat(vg.model, req["extra"]["kage_vid"])
 	vg.global_position = req["pos"]
 	vg.home = req["pos"]
@@ -591,11 +705,19 @@ func _spawn_npc(req: Dictionary) -> void:
 	if vg.model:
 		vg.model.rotation.y = vg.facing
 	npcs.append(vg)
+	if req["extra"].has("yatak"):   # hastane hastası yatağında yatar (eskiden yüzü yastığa dönük, bacakları yatağın içinde oturuyordu)
+		LazyFx.g("KinDrama").yatir(vg, self, req["extra"]["yatak"], float(req["extra"].get("yatak_y", 0.0)))
+	if req["extra"].has("berber_koltuk"):
+		LazyFx.g("Berber").oturt(vg, req["extra"]["berber_koltuk"])
 	# konuşma noktası masada değil kişinin kendisinde: yakındaki hizmet noktası bu kişiye bağlanır, onunla birlikte gezer
 	# yalnız hizmet veren kişiye (öğrenci/müşteri/hasta değil); birden çok aday varsa noktanın asıl yerine en yakını
-	if String(vg.role) in PASSIVE_ROLES:
+	if String(vg.role) in PASSIVE_ROLES and not vg.has_meta("serves"):
 		return
 	for it in items:
+		if vg.has_meta("serves") and String(it["kind"]) != String(vg.get_meta("serves")):
+			continue   # yalnız kendi hizmeti
+		if it.has("only") and not vg.has_meta("serves"):
+			continue   # bu hizmetin belli bir sahibi var (akademi: masadaki ana hoca)
 		if String(it["kind"]) in NOT_PERSON or it.get("fixed", false):
 			continue
 		if not it.has("orig_pos"):
@@ -808,6 +930,7 @@ var view_on := false   # pencere manzarası açık: camlı odalar cam yerine ger
 var round_shell := false  # bir sonraki shell() yuvarlak bina: yan duvar yok, ön duvar yalnız kapı çevresi (ring_wall çizer)
 var open_back := false     # bir sonraki shell() arka duvarsız (yuvarlak kule: makam arka kapının ardında)
 var upper_shell := false   # bir sonraki shell() binanın üst katı (KageTower): çıkış [F] yok, ön kapı sahanlığa açık
+var kapali_oda := false    # dört duvarı ve tavanı kapalı oda: güneş girmez (environment.gd)
 func shell(W: float, D: float, H: float, wall := Color(0.93, 0.88, 0.76), floor_col := Color(0.62, 0.44, 0.28), windows := true) -> void:
 	if not _room_theme.is_empty():
 		wall = _room_theme["wall"]
@@ -815,6 +938,7 @@ func shell(W: float, D: float, H: float, wall := Color(0.93, 0.88, 0.76), floor_
 		plain_shell = true
 		windows = false
 		_theme_decor(W, D, H)
+	kapali_oda = not (open_back or upper_shell or round_shell)
 	var wood = Color(0.42, 0.29, 0.18)
 	# tavandan aşağı bakan sıcak ana ışık (gölgeli): eşyalar ve karakter yere gölge düşürür, oda düz aydınlık durmasın
 	var key = SpotLight3D.new()
@@ -833,7 +957,7 @@ func shell(W: float, D: float, H: float, wall := Color(0.93, 0.88, 0.76), floor_
 	# zemin (çarpışma tek kutu, görsel tahta şeritler)
 	bx(0, -0.1, D * 0.5, W + 0.4, 0.2, D + 0.4, floor_col, true)
 	var n = int(W / 0.6)
-	for i in n:
+	for i in (n if floor_col.s > 0.2 or floor_col.v < 0.45 else 0):   # taş / karo zeminde tahta şerit yok
 		var x = -W * 0.5 + (i + 0.5) * W / n
 		bx(x, 0.005, D * 0.5, W / n - 0.03, 0.01, D, floor_col.darkened(0.06 if i % 2 else -0.04))
 	# duvarlar (çarpışmalı)
@@ -1085,8 +1209,8 @@ func plant(x: float, d: float, kind := "fern", s := 1.0) -> void:
 
 
 ## Yer minderi (zabuton): yuvarlak kenarlı, ortası kabarık yastık + ortada düğme
-func cushion(x: float, d: float, col := Color(0.55, 0.2, 0.22)) -> void:
-	LazyFx.g("Furni").zabuton(mb, fxf(x, 0.0, d, 0.0), col)   # kare yer minderi
+func cushion(x: float, d: float, col := Color(0.55, 0.2, 0.22), y := 0.0) -> void:
+	LazyFx.g("Furni").zabuton(mb, fxf(x, y, d, 0.0), col)   # kare yer minderi
 
 func stool(x: float, d: float, col := Color(0.7, 0.18, 0.15)) -> void:
 	var metal := Color(0.25, 0.25, 0.27)
@@ -1131,7 +1255,7 @@ func bench(x: float, d: float, w: float, along_x := true, back := 0.0) -> void:
 
 ## Makam koltuğu: kabarık döşemeli oturak, hafif geriye yatık kavisli yüksek arkalık (çerçeve + döşeme), kıvrık kolçaklar,
 ## tornalanmış ayaklar. sd: oturak merkezi derinliği, y0: oturak üstü, bh: arkalık boyu, wd: genişlik. Oturak katı (Kage oturur).
-func kage_chair(sd: float, y0: float, frame: Color, pad: Color, bh := 1.4, wd := 1.0) -> void:
+func kage_chair(sd: float, y0: float, frame: Color, pad: Color, bh := 1.4, wd := 1.0, zemin := 0.0) -> void:
 	var fwd := Vector3(0, 0, 1)   # dünya +z = kapıya doğru (L derinliği eksiler)
 	var sy := y0 - 0.07
 	# oturak: çerçeve + kabarık minder
@@ -1150,7 +1274,7 @@ func kage_chair(sd: float, y0: float, frame: Color, pad: Color, bh := 1.4, wd :=
 		_lf().tube(mb, [L(ax0, sy + 0.32, bz - 0.05), L(ax0, sy + 0.34, sd - 0.05), L(ax0, sy + 0.3, sd - 0.36), L(ax0, sy + 0.02, sd - 0.4)],
 			[Vector2(0.05, 0.035), Vector2(0.055, 0.04), Vector2(0.045, 0.04), Vector2(0.04, 0.04)], frame.darkened(0.08), 10, 4)
 		for sz in [-0.34, 0.34]:   # ayaklar
-			_lf().limb(mb, L(sx * (wd * 0.5 - 0.06), sy - 0.06, sd + sz), L(sx * (wd * 0.5 - 0.03), 0.0, sd + sz * 1.08), 0.04, 0.03, frame.darkened(0.25), 8, 1.06)
+			_lf().limb(mb, L(sx * (wd * 0.5 - 0.06), sy - 0.06, sd + sz), L(sx * (wd * 0.5 - 0.03), zemin, sd + sz * 1.08), 0.04, 0.03, frame.darkened(0.25), 8, 1.06)
 	solid(0, (sy + 0.05) * 0.5, sd, wd, sy + 0.05, 0.86)
 
 
@@ -1350,9 +1474,11 @@ func _build(kind: String, seed: int) -> void:
 	seat_body.collision_layer = SEAT_LAYER
 	room.add_child(seat_body)
 	mb = MB.new()
+	mb.dok = true
 	glow_mb = MB.new()
 	_room_theme = {}
 	office_seat = Vector3.INF
+	office_yer = 0.0
 	office_stand = Vector3.INF
 	office_door = Vector3.INF
 	if kind in ["weapon_shop", "pharmacy", "tailor", "scrolls", "teahouse", "inn", "home_player", "home", "bbq"] and ROOM_THEME.has(_door_vid()):
@@ -1366,6 +1492,7 @@ func _build(kind: String, seed: int) -> void:
 		"weapon_shop": _big_weapon_shop(_door_vid()) if _door_vid() in ["suna", "kiri", "kumo", "iwa"] else (_kusa_weapon_shop() if _door_vid() == "kusa" else _weapon_shop())
 		"pharmacy": _big_pharmacy(_door_vid()) if _door_vid() in ["suna", "kiri", "kumo", "iwa"] else (_kusa_pharmacy() if _door_vid() == "kusa" else _pharmacy())
 		"tailor": _tailor()
+		"berber": _berber()
 		"scrolls": _scrolls()
 		"contract_hall": _contract_hall(String(door.get("vid", "konoha")))
 		"chunin_hall": _chunin_hall()
@@ -1380,12 +1507,16 @@ func _build(kind: String, seed: int) -> void:
 		"rogue_hideout": _rogue_hideout()
 		"akatsuki_cave": AkatsukiCave.interior(self)
 		"prison_cell": LazyFx.g("Capture").build_cell(self)
-		"snake_lab": _snake_lab()
+		"snake_lab": LazyFx.g("YilanIni").kur(self)
+		"kok_lab": LazyFx.g("KokLab").kur(self)
 		"hozuki_keep": _hozuki_keep()
 		"creator": _creator_room(String(door.get("vid", "konoha")))
 		"lair_cave": _lair(false)
+		"lair_yuva": _yuva()
 		"lair_lab": _lair(true)
 		_: _home(false)
+	if kind == "creator" or _bl_room(kind) or _bl_oda(kind):
+		return
 	var mi = MeshInstance3D.new()
 	var _kb := Time.get_ticks_usec()  # KTPROF
 	mi.mesh = mb.build(LazyFx.g("Props").toon())
@@ -1518,10 +1649,18 @@ func _academy(vid := "konoha") -> void:
 	var hi: Dictionary = Progress.HOME_VILLAGES.get(vid, Progress.HOME_VILLAGES["konoha"])
 	# hocalar sabit (2026-12-01 Discord: ikisi birbirinin ve duvarın içinden geçerek dolaşıyordu): ana hoca masanın arkasında oturur,
 	# yardımcı hoca masanın yanında ayakta durur
-	person("sitter", 0, D - 1.2, 0.0, String(hi["s1"]), th["lines"])
-	act(0, D - 2.9, 2.2, "academy", "[F] Akademi hocasıyla konuş")
+	person("sitter", 0, D - 1.2, 0.0, String(hi["s1"]), th["lines"], {"serves": "academy"})
+	act(0, D - 2.9, 2.2, "academy", "[F] Akademi hocasıyla konuş", {"only": true})
 	act(2.3, D - 2.8, 1.8, "trainer", "[F] Yardımcı hoca: temel teknikler", {"kinds": ["academy", "taijutsu", "genjutsu"], "title": "Akademi Yardımcı Hocası"})
 	person("teacher", 2.3, D - 1.7, 0.0, "Yardımcı Hoca", ["Temel teknikleri öğrenmeden ileri gidemezsin.", "Kawarimi, Henge, Bunshin: üç temel!"], {"stay": true})
+	# ders saatinde senin çocukların da sınıfta (2026-12-27 Discord: "akademiye giriyorum, içeride de yoklar")
+	if vid == Progress.home() and not Orgs.is_rogue():
+		var KL = LazyFx.g("KidLife")
+		var ks := 0
+		for kid in Game.profile.get("children", []):
+			if ks < 4 and KL.at_school(kid):
+				person("kid", [-1.6, -2.6, 3.4, 4.4][ks], D - 3.6, 180.0, String(kid["name"]), ["%s! Okula mı geldin?" % KL.parent_word(kid)], {"stay": true, "school_kid": String(kid["name"]), "look_extra": KL.look(kid, "child")})
+				ks += 1
 
 
 ## Köy temaları: [duvar, zemin, vurgu, kanji, gök (pencere), çatı silueti]
@@ -1538,6 +1677,9 @@ const OFFICE := {
 	"yu": [Color(0.9, 0.86, 0.76), Color(0.55, 0.42, 0.28), Color(0.16, 0.22, 0.4), "湯", Color(0.98, 0.9, 0.76), Color(0.5, 0.4, 0.3)],
 	"shimo": [Color(0.56, 0.58, 0.6), Color(0.3, 0.26, 0.22), Color(0.3, 0.42, 0.56), "霜", Color(0.82, 0.9, 1.0), Color(0.3, 0.3, 0.32)],
 	"tani": [Color(0.74, 0.6, 0.44), Color(0.46, 0.36, 0.26), Color(0.6, 0.36, 0.16), "谷", Color(1.0, 0.86, 0.62), Color(0.5, 0.38, 0.26)],
+	"nami": [Color(0.86, 0.84, 0.78), Color(0.5, 0.42, 0.32), Color(0.2, 0.42, 0.6), "波", Color(0.6, 0.8, 0.95), Color(0.4, 0.5, 0.55)],   # 2026-12-21: Nami / Tetsu / Uzushio Konoha temasına (火) düşüyordu
+	"tetsu": [Color(0.84, 0.84, 0.86), Color(0.3, 0.28, 0.27), Color(0.25, 0.25, 0.3), "鉄", Color(0.8, 0.86, 0.95), Color(0.75, 0.78, 0.82)],
+	"uzushio": [Color(0.88, 0.8, 0.7), Color(0.5, 0.34, 0.26), Color(0.7, 0.2, 0.18), "渦", Color(0.55, 0.78, 0.95), Color(0.4, 0.5, 0.45)],
 }
 const KAGE_LINES := {
 	"konoha": ["Ateşin İradesi bu köyün her taşında yaşar.", "Bir ninjanın değeri, koruduğu insanlarla ölçülür.", "Kayadaki yüzlere bak... onlar da senin gibi başladı."],
@@ -1912,12 +2054,39 @@ var _views: Array = []   # [{"vp": SubViewport, "cam": Camera3D, "v": iç yön}]
 var _view_tod := 0.0
 var _view_busy := false
 const VIEW_DIRS := [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(0, -1, 0)]
-const VIEW_RES := 768
+const VIEW_RES := 1280
 
 
 func window_view(c: Vector3, real: Vector3, out: Vector3, r: float, eye: float, D := 45.0) -> void:
 	view_req = {"c": c, "real": real, "out": out, "r": r, "eye": eye, "D": D}
 	view_on = true
+
+
+## Kage kulesinin gerçek yeri binanın kendisinden: [kapı cephesinden gövde merkezine, gövde yarıçapı, makam katının kapıdan yüksekliği,
+## ufkun kaç derece kaldırıldığı (cam göz hizasının üstünde başlıyor: kaldırılmazsa odadan yalnız gök görünür, şehir pervazın altında kalır)]
+## (Blender modellerinin ölçüsü). Eski kulelerin sabit sayılarıyla Kumo'da (kapı ters yöne bakar) çekim kulenin karşısına düşüyor,
+## makamın camından kulenin kendisi görünüyordu.
+const KULE := {"suna": [28.5, 28.5, 30.0, 13.0], "kiri": [35.0, 35.0, 48.0, 7.0], "iwa": [45.5, 45.5, 62.0, 8.0], "kumo": [0.0, 36.5, 60.0, 9.0]}   # Raikage kulesi köyde 1,6 kat durur
+func _kule_manzara(vid: String, c: Vector3) -> void:
+	var k: Array = KULE[vid]
+	var kp: Vector3 = door.get("pos", origin)
+	var on := Vector3(0, 0, 1)   # kapının baktığı yön
+	var yer := kp - on * 3.4     # cephenin dibi
+	if vid == "kumo":
+		var l: Array = Game.kumo_bl._bld.get("kumo_raikage_tower", []) if Game.kumo_bl != null else []
+		if not l.is_empty():   # duran kulenin kendi ekseni (kapı deposu onun 5-15 m yanında olabilir)
+			var xf: Transform3D = l[0][1]
+			on = xf.basis.z.normalized()
+			yer = xf.origin
+	elif door.get("bina") is Vector3:
+		yer = door["bina"]
+		var y := Vector3(kp.x - yer.x, 0, kp.z - yer.z)
+		if y.length() > 0.5:
+			on = y.normalized()
+	yer -= on * float(k[0])
+	yer.y = kp.y
+	var uz := 300.0   # manzara perdesi uzakta: geniş odada (Kumo) camın 5 m arkasında kalıp dağın bir parçasını dev gibi gösteriyordu
+	window_view(c + Vector3.UP * uz * tan(deg_to_rad(float(k[3]))), yer, on, float(k[1]) + 3.0, float(k[2]), uz)
 
 
 func _view_build() -> void:
@@ -2021,11 +2190,20 @@ func _konoha_tower(vid: String) -> void:
 	open_back = true
 	round_shell = true
 	shell(R * 2.0, R * 2.0, FH * 3.0, plaster, floor_c, false)
-	# pencere manzarası: gerçek Hokage kulesi kapının 37 m arkasında (KageHall.konoha_tower: gövde yarıçapı 35, kapı yönü +z)
+	# pencere manzarası: duran Hokage binasının kendi yerinden (gövdesi 63 x 54 m, ortası cephenin 26 m arkasında). Kanon: makamın
+	# camı köye bakar (Hokage kayası binanın arkasında) -> masanın arkasındaki cam binanın ön yönünü gösterir
 	var dp: Vector3 = door.get("out", door.get("pos", origin))
 	var rc := Vector3(dp.x, 0.0, dp.z - 37.0)
 	rc.y = Game.terrain_height(rc.x, rc.z)
-	window_view(L(0, FH * 2.0 + 1.6, C), rc, Vector3(0, 0, 1), 35.0, 26.0)   # ufuk üst kat göz hizasında: alttan şehir yüksekten görünür
+	var yon := Vector3(0, 0, 1)
+	var KB = Game.konoha_bl
+	if KB != null:
+		for e in KB.placed_all:
+			if String(e[0]) == "konoha_hokage_tower":
+				yon = Vector3(sin(float(e[3])), 0.0, cos(float(e[3])))
+				rc = KB.O + Vector3(float(e[1]), float(e[4]), float(e[2])) - yon * 26.0
+				break
+	window_view(L(0, FH * 2.0 + 1.6, C) + Vector3.UP * 300.0 * tan(deg_to_rad(14.0)), rc, -yon, 32.5, 34.0, 300.0)   # ufuk kaldırılır: şehir pervazın altında kalmasın
 	ring_wall(0, C, R, 0.0, FH, plaster, wain, dark, [[270.0, 7.0]])
 	ring_door_fill(0, C, R, 0.0, FH, 270.0, 7.0, 1.8, 2.4, plaster)   # giriş kapısı çevresindeki aralık (2026-12-03 kullanıcı: her kulede)
 	ring_wall(0, C, R, FH, FH, plaster, wain, dark)
@@ -2445,10 +2623,7 @@ func _suna_tower(vid: String) -> void:
 	open_back = true
 	round_shell = true
 	shell(R * 2.0, R * 2.0, FH * 4.2, sand, floor_c, false)
-	var dp: Vector3 = door.get("out", door.get("pos", origin))
-	var rc := Vector3(dp.x, 0.0, dp.z - 62.0)
-	rc.y = Game.terrain_height(rc.x, rc.z)
-	window_view(L(0, FH * 2.0 + 1.6, C), rc, Vector3(0, 0, 1), 58.0, 30.0)
+	_kule_manzara("suna", L(0, FH * 2.0 + 1.6, C))
 	ring_wall(0, C, R, 0.0, FH, sand, sand_d, wood, [[270.0, 7.0]])
 	ring_door_fill(0, C, R, 0.0, FH, 270.0, 7.0, 1.8, 2.4, sand)
 	ring_wall(0, C, R, FH, FH, sand, sand_d, wood)
@@ -2736,10 +2911,7 @@ func _kiri_tower(vid: String) -> void:
 	open_back = true
 	round_shell = true
 	shell(R * 2.0, R * 2.0, FH * 3.0, plaster, floor_c, false)
-	var dp: Vector3 = door.get("out", door.get("pos", origin))
-	var rc := Vector3(dp.x, 0.0, dp.z - 50.0)
-	rc.y = Game.terrain_height(rc.x, rc.z)
-	window_view(L(0, FH * 2.0 + 1.6, C), rc, Vector3(0, 0, 1), 46.0, 40.0)
+	_kule_manzara("kiri", L(0, FH * 2.0 + 1.6, C))
 	ring_wall(0, C, R, 0.0, FH, plaster, stone_d, wood, [[270.0, 7.0]], true, 2, [[90.0, 8.0], [0.0, 16.0]])   # görev panosu + kılıç duvarı: pencere yok
 	ring_door_fill(0, C, R, 0.0, FH, 270.0, 7.0, 1.8, 2.4, plaster)   # giriş kapısının yanlarındaki aralık (ARALIKVARKAPIDA)
 	ring_wall(0, C, R, FH, FH, plaster, stone_d, wood)
@@ -2961,11 +3133,7 @@ func _kumo_tower(vid: String) -> void:
 	open_back = true
 	round_shell = true
 	shell(R * 2.0, R * 2.0, FH * 3.0 + 4.6, rock, floor_c, false)
-	var dp: Vector3 = door.get("out", door.get("pos", origin))
-	var top_door: bool = dp.y - Game.terrain_height(dp.x, dp.z) > 60.0
-	var rc := Vector3(dp.x, 0.0, dp.z - (22.0 if top_door else 64.0))
-	rc.y = Game.terrain_height(rc.x, rc.z)
-	window_view(L(0, FH * 2.0 + 1.6, C), rc, Vector3(0, 0, 1), 46.0, 314.0)
+	_kule_manzara("kumo", L(0, FH * 2.0 + 1.6, C))
 	# zemin: kaya (penceresiz), üst katlar beyaz + mavi lambri; 2. kat cam kuşak (her panel pencere)
 	ring_wall(0, C, R, 0.0, FH, rock, rock.darkened(0.15), rock.darkened(0.3), [[270.0, 7.0]], false)
 	ring_door_fill(0, C, R, 0.0, FH, 270.0, 7.0, 1.8, 2.4, rock)
@@ -3136,11 +3304,7 @@ func _iwa_tower(vid: String) -> void:
 	open_back = true
 	round_shell = true
 	shell(R * 2.0, R * 2.0, FH * 3.0 + 5.0, stone, floor_c, false)
-	var dp: Vector3 = door.get("out", door.get("pos", origin))
-	var top_door: bool = dp.y - Game.terrain_height(dp.x, dp.z) > 20.0
-	var rc := Vector3(dp.x, 0.0, dp.z - (34.0 if top_door else 68.0))
-	rc.y = Game.terrain_height(rc.x, rc.z)
-	window_view(L(0, FH * 2.0 + 1.6, C), rc, Vector3(0, 0, 1), 31.0, 92.0)
+	_kule_manzara("iwa", L(0, FH * 2.0 + 1.6, C))
 	ring_wall(0, C, R, 0.0, FH, stone, stone_d, wood, [[270.0, 7.0]])
 	ring_door_fill(0, C, R, 0.0, FH, 270.0, 7.0, 1.8, 2.4, stone)
 	ring_wall(0, C, R, FH, FH, stone, stone_d, wood)
@@ -3607,17 +3771,18 @@ func _hokage_office(vid: String) -> void:
 		bx(sin(ae) * (R - 0.1), H * 0.5, R + cos(ae) * (R - 0.1), 0.3, H, 0.3, tan.darkened(0.1), true, Vector3(0, -rad_to_deg(ae), 0)))
 	# masa: ağır ahşap, ön panelde 影 + yaprak arması (krem levha), evrak yığınları
 	var dd := D - 4.2
-	bx(0, 0.55, dd, 5.6, 1.1, 1.6, wood, true)   # ref: geniş, ağır masa
-	bx(0, 1.13, dd, 5.8, 0.06, 1.75, wood.lightened(0.12))
-	bx(0, 0.57, dd - 0.82, 4.4, 0.9, 0.03, Color(0.86, 0.72, 0.46))
-	_kj("影", Vector3(-1.4, 0.6, dd - 0.85), 0.65, Color(0.25, 0.16, 0.1))
-	_kj("彡", Vector3(1.4, 0.6, dd - 0.85), 0.65, Color(0.25, 0.16, 0.1))
+	# masa üstü 0,81 (2026-12-25: 1,16 idi, 0,56'lık koltukta oturan Kage'nin çenesine geliyordu)
+	bx(0, 0.38, dd, 5.6, 0.76, 1.6, wood, true)   # ref: geniş, ağır masa
+	bx(0, 0.78, dd, 5.8, 0.06, 1.75, wood.lightened(0.12))
+	bx(0, 0.4, dd - 0.82, 4.4, 0.62, 0.03, Color(0.86, 0.72, 0.46))
+	_kj("影", Vector3(-1.4, 0.41, dd - 0.85), 0.5, Color(0.25, 0.16, 0.1))
+	_kj("彡", Vector3(1.4, 0.41, dd - 0.85), 0.5, Color(0.25, 0.16, 0.1))
 	for q in 8:   # yaprak arması: spiral
 		var t := float(q) / 7.0
-		bx(cos(t * 5.0) * 0.26 * (1.0 - t * 0.5), 0.6 + sin(t * 5.0) * 0.24 * (1.0 - t * 0.5), dd - 0.85, 0.07, 0.07, 0.02, red)
+		bx(cos(t * 5.0) * 0.26 * (1.0 - t * 0.5), 0.41 + sin(t * 5.0) * 0.24 * (1.0 - t * 0.5), dd - 0.85, 0.07, 0.07, 0.02, red)
 	for st in [[-1.6, dd + 0.1, 5], [1.5, dd + 0.2, 4], [-2.8, dd - 1.2, 6], [2.9, dd - 1.0, 5]]:
 		for q in int(st[2]):
-			bx(st[0] + randf_range(-0.04, 0.04), (1.1 if absf(float(st[1]) - dd) < 0.5 else 0.0) + 0.06 + q * 0.12, st[1], 0.6, 0.11, 0.42, [Color(0.85, 0.85, 0.82), Color(0.55, 0.62, 0.5), Color(0.62, 0.62, 0.66)][q % 3])
+			bx(st[0] + randf_range(-0.04, 0.04), (0.75 if absf(float(st[1]) - dd) < 0.5 else 0.0) + 0.06 + q * 0.12, st[1], 0.6, 0.11, 0.42, [Color(0.85, 0.85, 0.82), Color(0.55, 0.62, 0.5), Color(0.62, 0.62, 0.66)][q % 3])
 	kage_chair(D - 2.4, 0.56, Color(0.24, 0.16, 0.12), Color(0.3, 0.2, 0.15))   # makam koltuğu: koyu deri
 	# yanlar: parşömen dolapları + yasak parşömen sandığı + portreler
 	var goods := [Color(0.9, 0.86, 0.74), Color(0.7, 0.2, 0.15), Color(0.85, 0.8, 0.6)]
@@ -3707,17 +3872,17 @@ func _kazekage_office(vid: String) -> void:
 	_kj("風", Vector3(0, 4.4, D - 0.56), 1.3, Color(0.92, 0.9, 0.82))
 	# masa: kahve örtülü uzun masa (örtü önden sarkar), kitaplar, bardak, aloe
 	var dd := D - 4.0
-	bx(0, 0.5, dd, 5.0, 1.0, 1.4, Color(0.42, 0.3, 0.24), true)
-	bx(0, 1.02, dd, 5.2, 0.04, 1.6, Color(0.36, 0.22, 0.18))
-	bx(0, 0.75, dd - 0.82, 4.6, 0.55, 0.03, Color(0.34, 0.2, 0.16))
+	bx(0, 0.39, dd, 5.0, 0.78, 1.4, Color(0.42, 0.3, 0.24), true)
+	bx(0, 0.8, dd, 5.2, 0.04, 1.6, Color(0.36, 0.22, 0.18))
+	bx(0, 0.55, dd - 0.82, 4.6, 0.51, 0.03, Color(0.34, 0.2, 0.16))
 	for st in [[-1.4, 3], [1.1, 4], [1.9, 2]]:
 		for q in int(st[1]):
-			bx(st[0], 1.1 + q * 0.1, dd + randf_range(-0.2, 0.2), 0.7, 0.09, 0.5, [Color(0.3, 0.3, 0.36), Color(0.55, 0.58, 0.62), Color(0.36, 0.4, 0.5)][q % 3])
-	cy(-0.4, 1.12, dd - 0.2, 0.14, 0.2, Color(0.5, 0.56, 0.6), 8)
-	sp(2.5, 1.45, dd + 0.1, Vector3(0.9, 0.75, 0.9), Color(0.42, 0.45, 0.42))   # ref: iri yuvarlak taş saksı (masanın üstünde)
+			bx(st[0], 0.88 + q * 0.1, dd + randf_range(-0.2, 0.2), 0.7, 0.09, 0.5, [Color(0.3, 0.3, 0.36), Color(0.55, 0.58, 0.62), Color(0.36, 0.4, 0.5)][q % 3])
+	cy(-0.4, 0.9, dd - 0.2, 0.14, 0.2, Color(0.5, 0.56, 0.6), 8)
+	sp(2.5, 1.23, dd + 0.1, Vector3(0.9, 0.75, 0.9), Color(0.42, 0.45, 0.42))   # ref: iri yuvarlak taş saksı (masanın üstünde)
 	for q in 12:
 		var aq := TAU * q / 12.0
-		bx(2.5 + cos(aq) * 0.18, 2.3, dd + 0.1 + sin(aq) * 0.18, 0.1, 1.3, 0.03, Color(0.4, 0.58, 0.38), false, Vector3(cos(aq) * 28.0, -rad_to_deg(aq), sin(aq) * 28.0))
+		bx(2.5 + cos(aq) * 0.18, 2.08, dd + 0.1 + sin(aq) * 0.18, 0.1, 1.3, 0.03, Color(0.4, 0.58, 0.38), false, Vector3(cos(aq) * 28.0, -rad_to_deg(aq), sin(aq) * 28.0))
 	kage_chair(D - 2.5, 0.56, Color(0.5, 0.42, 0.34), Color(0.72, 0.6, 0.42), 1.5)   # kum rengi makam koltuğu
 	# yanlarda büyük saksı bitkileri + dosya dolapları
 	for side in [-1.0, 1.0]:
@@ -3802,7 +3967,7 @@ func _mizukage_office(vid: String) -> void:
 	_kj("影", Vector3(-0.38, 0.55, dd - 1.875), 0.4, Color(0.12, 0.2, 0.3))
 	for q in 3:
 		bx(0.22 + q * 0.16, 0.55, dd - 1.87, 0.06, 0.4, 0.02, Color(0.12, 0.2, 0.3), false, Vector3(0, 0, 18))
-	kage_chair(D - 1.7, 0.61, Color(0.2, 0.2, 0.24), purple.darkened(0.2), 1.8, 1.1)   # koyu çerçeve, mor döşeme (kürsüde)
+	kage_chair(D - 1.7, 0.79, Color(0.2, 0.2, 0.24), purple.darkened(0.2), 1.8, 1.1, 0.24)   # koyu çerçeve, mor döşeme (0,24'lük kürsünün üstünde)
 	# bekleme köşesi: mor koltuklar + alçak sehpa + dünya haritası
 	var wx := -6.0
 	var wd := 6.0
@@ -3866,12 +4031,12 @@ func _raikage_office(vid: String) -> void:
 	_kj("筋", Vector3(0, 4.0, D - 0.32), 1.4, Color(0.1, 0.1, 0.1))
 	# masa: ağır, koyu; masa üstü evrak; Raikage koltuğu
 	var dd := D - 3.6
-	bx(0, 0.55, dd, 5.0, 1.1, 1.6, Color(0.24, 0.2, 0.18), true)
-	bx(0, 1.13, dd, 5.2, 0.06, 1.75, Color(0.34, 0.28, 0.24))
-	_kj("雷", Vector3(0, 0.6, dd - 0.82), 0.7, Color(0.92, 0.78, 0.2))
+	bx(0, 0.38, dd, 5.0, 0.76, 1.6, Color(0.24, 0.2, 0.18), true)
+	bx(0, 0.78, dd, 5.2, 0.06, 1.75, Color(0.34, 0.28, 0.24))
+	_kj("雷", Vector3(0, 0.4, dd - 0.82), 0.55, Color(0.92, 0.78, 0.2))
 	for q in 4:
-		bx(-1.5 + q * 1.0, 1.2, dd, 0.5, 0.05 + 0.04 * q, 0.4, Color(0.9, 0.9, 0.88))
-	kage_chair(D - 2.0, 0.61, Color(0.22, 0.22, 0.26), Color(0.7, 0.62, 0.36), 2.0, 1.3)   # geniş koyu metal koltuk, altın döşeme
+		bx(-1.5 + q * 1.0, 0.83 + 0.02 * q, dd, 0.5, 0.05 + 0.04 * q, 0.4, Color(0.9, 0.9, 0.88))
+	kage_chair(D - 2.0, 0.56, Color(0.22, 0.22, 0.26), Color(0.7, 0.62, 0.36), 2.0, 1.3)   # geniş koyu metal koltuk, altın döşeme
 	# kırmızı kanepe + gri sehpa (sol önde)
 	var cx := -5.5
 	var cd := 7.5
@@ -3942,9 +4107,9 @@ func _tsuchikage_office(vid: String) -> void:
 			cy(side * (7.9 if side < 0.0 else 6.5), H * 0.5, c, 1.2, H, rock.darkened(0.12), 8)
 	# taş masa + 土 + kızıl sancak + kaya bonsai + kandiller
 	var dd := D - 4.0
-	bx(0, 0.55, dd, 4.6, 1.1, 1.6, rock.darkened(0.18), true)
-	bx(0, 1.13, dd, 4.8, 0.08, 1.7, rock.lightened(0.05))
-	_kj("土", Vector3(0, 0.6, dd - 0.82), 0.7, red.darkened(0.2))
+	bx(0, 0.38, dd, 4.6, 0.76, 1.6, rock.darkened(0.18), true)
+	bx(0, 0.77, dd, 4.8, 0.08, 1.7, rock.lightened(0.05))
+	_kj("土", Vector3(0, 0.4, dd - 0.82), 0.55, red.darkened(0.2))
 	kage_chair(D - 2.4, 0.56, rock.darkened(0.25), red.darkened(0.2), 1.7)   # taş taht, kızıl döşeme
 	bx(0, 4.6, D - 0.7, 1.6, 3.2, 0.05, red)
 	_kj("土\n影", Vector3(0, 4.6, D - 0.74), 0.9, Color(0.95, 0.88, 0.7))
@@ -3995,14 +4160,16 @@ func _tani_hall(vid: String) -> void:
 	for sz in [-1.0, 1.0]:
 		bx(0, 0.08, cd + sz * 0.85, W - 2.0, 0.16, 0.2, sand.darkened(0.2))
 	bx(0, 0.25, cd, 3.0, 0.18, 2.2, sand.darkened(0.1), true)
+	ramp_col(0, cd - 1.65, 0.0, cd - 1.1, 0.34, 3.0)   # köprünün iki ağzı yürünür (içeri giren kişi kenarına takılıyordu)
+	ramp_col(0, cd + 1.1, 0.34, cd + 1.65, 0.0, 3.0)
 	# kaya kürsü + oturak + 谷 oyması
 	var DY := 0.8
 	bx(0, 0.4, D - 4.0, 10.0, 0.8, 5.0, sand.darkened(0.12), true)
 	for st in 2:
 		bx(0, 0.2 + st * 0.2, D - 6.8 + st * 0.3, 4.0, 0.2 + st * 0.2, 0.8, sand.darkened(0.08))
-	bx(0, DY + 0.35, D - 2.8, 1.8, 0.7, 1.1, sand.darkened(0.2), true)
+	bx(0, DY + 0.23, D - 2.7, 1.8, 0.46, 0.6, sand.darkened(0.2), true)   # derinliği oturana göre: bacaklar önünden sarkar
 	bx(0, DY + 1.3, D - 2.3, 1.8, 2.0, 0.3, sand.darkened(0.2))
-	bx(0, DY + 0.72, D - 2.8, 1.6, 0.05, 0.9, Color(0.66, 0.4, 0.22))
+	bx(0, DY + 0.48, D - 2.7, 1.6, 0.05, 0.56, Color(0.66, 0.4, 0.22))
 	_kj("谷", Vector3(0, 6.0, D - 0.1), 2.0, Color(0.32, 0.18, 0.1))
 	var dd := D - 4.6
 	low_table(0, dd + 0.4, 2.0, 0.8)
@@ -4073,7 +4240,7 @@ func _shimo_hall(vid: String) -> void:
 	var DY := 0.4
 	bx(0, 0.2, D - 4.4, 10.0, 0.4, 3.6, tar.darkened(0.1), true)
 	bx(0, DY + 0.02, D - 4.2, 3.4, 0.04, 2.4, Color(0.86, 0.84, 0.8))
-	bx(0, DY + 0.25, D - 3.4, 1.4, 0.5, 0.9, tar.lightened(0.05), true)
+	bx(0, DY + 0.25, D - 3.28, 1.4, 0.5, 0.56, tar.lightened(0.05), true)   # derinliği oturana göre: bacaklar önünden sarkar
 	bx(0, DY + 0.9, D - 3.0, 1.4, 1.3, 0.16, tar.lightened(0.05))
 	var dd := D - 5.4
 	# uzun harita masası (ortada)
@@ -4148,7 +4315,7 @@ func _yu_hall(vid: String) -> void:
 	var DY := 0.06
 	var dd := D - 3.6
 	low_table(0, dd, 2.2, 1.0)
-	cushion(0, D - 2.4, Color(0.16, 0.22, 0.4))
+	cushion(0, D - 2.4, Color(0.16, 0.22, 0.4), DY)
 	for k in 3:
 		bx(-0.6 + k * 0.6, 0.39, dd, 0.36, 0.02, 0.48, Color(0.94, 0.92, 0.85))
 	# iç kaplıca küveti (sağ, yarım duvar arkasında)
@@ -4157,8 +4324,8 @@ func _yu_hall(vid: String) -> void:
 	bx(bxp - 3.4, 0.6, bdp, 0.2, 1.2, 6.0, tim)   # yarım duvar
 	bx(bxp, 0.4, bdp, 5.0, 0.8, 4.4, Color(0.72, 0.56, 0.36), true)    # hinoki küvet
 	bx(bxp, 0.72, bdp, 4.4, 0.04, 3.8, Color(0.5, 0.74, 0.72))
-	for q in 6:
-		gl("box", bxp + rng.randf_range(-1.6, 1.6), 1.6 + rng.randf() * 1.2, bdp + rng.randf_range(-1.2, 1.2), Vector3(0.9, 0.9, 0.04), Color(1.0, 1.0, 1.0, 0.12))
+	for q in 6:   # küvetten yükselen buhar (eskiden cam levhalardı: Blender modelinde bembeyaz karelere dönüyordu)
+		_smoke(bxp + rng.randf_range(-1.6, 1.6), 0.8 + rng.randf() * 0.2, bdp + rng.randf_range(-1.2, 1.2))
 	bx(bxp - 2.4, 0.6, bdp + 2.6, 0.5, 0.4, 0.5, Color(0.72, 0.56, 0.36))   # kova
 	# çay köşesi (sol)
 	low_table(-7.0, 12.0, 1.4, 1.0)
@@ -4182,7 +4349,7 @@ func _yu_hall(vid: String) -> void:
 		paper_lantern(c[0], H - 1.3, c[1])
 	lamp(0, H - 1.0, 8.0, Color(1.0, 0.84, 0.6), 1.3, 13.0)
 	lamp(0, H - 1.0, 19.0, Color(1.0, 0.84, 0.6), 1.2, 12.0, false)
-	_office_people(vid, {"W": W, "D": D, "y": DY, "desk_d": dd, "seat_d": D - 2.4, "anbu_x": 3.2,
+	_office_people(vid, {"W": W, "D": D, "y": DY, "desk_d": dd, "seat_d": D - 2.4, "yer": 0.12, "anbu_x": 3.2,
 		"adv": Vector2(2.4, D - 3.0), "envoy": Vector2(4.4, D - 5.2), "pet_d": 15.5, "ev_d": 14.0,
 		"sq_d": 5.0, "dept_d": 5.0, "fushin_d": 2.6, "clerk": Vector2(4.0, 3.2), "council_door": Vector2(-5.5, 1.1), "summit_door": Vector2(5.5, 1.1)})
 	counter(4.0, 2.4, 3.0, tim)
@@ -4261,7 +4428,7 @@ func _oto_lab(vid: String) -> void:
 		bx(sx * 6.0, 1.7, D - 7.0, 0.16, 0.1, 5.2, wood.lightened(0.1))
 		for k in 4:
 			bx(sx * 6.0, 1.1, D - 9.0 + k * 1.3, 0.14, 1.2, 0.14, wood)
-	cushion(0, D - 6.0, Color(0.36, 0.26, 0.48))
+	cushion(0, D - 6.0, Color(0.36, 0.26, 0.48), DY)
 	var dd := D - 7.6
 	bx(0, DY + 0.34, dd, 2.4, 0.06, 0.9, wood)
 	for k in 3:
@@ -4304,7 +4471,7 @@ func _oto_lab(vid: String) -> void:
 		gl("sphere", c[0], 2.28, c[1], Vector3(0.1, 0.16, 0.1), Color(1.0, 0.72, 0.35))
 	lamp(0, 2.6, 6.0, Color(1.0, 0.66, 0.36), 1.1, 12.0)
 	lamp(0, 2.6, 16.0, Color(1.0, 0.66, 0.36), 1.0, 12.0, false)
-	_office_people(vid, {"W": W, "D": D, "y": DY, "desk_d": dd, "seat_d": D - 6.0, "anbu_x": 3.5,
+	_office_people(vid, {"W": W, "D": D, "y": DY, "desk_d": dd, "seat_d": D - 6.0, "yer": 0.12, "anbu_x": 3.5,
 		"adv": Vector2(2.6, D - 7.4), "envoy": Vector2(4.6, D - 9.6), "pet_d": 15.0, "ev_d": 13.5,
 		"sq_d": 5.0, "dept_d": 5.0, "fushin_d": 2.6, "clerk": Vector2(4.0, 3.2), "council_door": Vector2(-5.5, 1.1), "summit_door": Vector2(5.5, 1.1)})
 	counter(4.0, 2.4, 3.0, wood)
@@ -4357,7 +4524,7 @@ func _taki_residence(vid: String) -> void:
 	bx(0, 0.15, D - 3.6, 14.0, 0.3, 7.2, post.lightened(0.05), true)
 	bx(0, 0.45, D - 3.0, 12.0, 0.3, 6.0, wood.darkened(0.1), true)
 	bx(0, DY + 0.02, D - 2.6, 4.0, 0.04, 2.6, Color(0.78, 0.74, 0.5))
-	cushion(0, D - 1.6, teal.darkened(0.2))
+	cushion(0, D - 1.6, teal.darkened(0.2), DY + 0.04)
 	var dd := D - 3.0
 	bx(0, DY + 0.34, dd, 2.6, 0.06, 0.9, post)
 	for sx in [-1.0, 1.0]:
@@ -4421,7 +4588,7 @@ func _taki_residence(vid: String) -> void:
 		paper_lantern(c[0], H - 1.4, c[1])
 	lamp(0, H - 1.2, 8.0, Color(1.0, 0.82, 0.55), 1.3, 14.0)
 	lamp(0, H - 1.2, 21.0, Color(1.0, 0.82, 0.55), 1.2, 12.0, false)
-	_office_people(vid, {"W": W, "D": D, "y": DY, "desk_d": dd, "seat_d": D - 1.6, "anbu_x": 4.0,
+	_office_people(vid, {"W": W, "D": D, "y": DY, "desk_d": dd, "seat_d": D - 1.6, "yer": 0.16, "anbu_x": 4.0,
 		"adv": Vector2(2.6, D - 2.4), "envoy": Vector2(4.8, D - 4.6), "pet_d": 17.5, "ev_d": 16.0,
 		"sq_d": 6.0, "dept_d": 6.0, "fushin_d": 2.6, "clerk": Vector2(4.0, 3.6), "council_door": Vector2(-5.5, 1.1), "summit_door": Vector2(5.5, 1.1)})
 	counter(4.0, 2.8, 3.0, post.lightened(0.1))
@@ -4476,6 +4643,8 @@ func _ame_tower(vid: String) -> void:
 	var DY := 0.6
 	bx(0, 0.15, 21.0, 16.0, 0.3, 10.0, dmet, true)
 	bx(0, 0.45, 21.5, 15.0, 0.3, 9.0, metal.darkened(0.1), true)
+	ramp_col(0, 15.5, 0.0, 16.0, 0.3, 16.0)   # iki basamak yürünür
+	ramp_col(0, 16.5, 0.3, 17.0, 0.6, 15.0)
 	bx(0, DY + 0.5, D - 1.6, 1.4, 0.14, 1.0, dmet, true)
 	bx(0, DY + 1.6, D - 1.1, 1.4, 2.4, 0.18, dmet)
 	bx(0, DY + 2.85, D - 1.1, 1.7, 0.2, 0.3, acc.darkened(0.2))
@@ -4501,8 +4670,10 @@ func _ame_tower(vid: String) -> void:
 		cy(c[0], H - 1.4, c[1], 0.5, 0.2, dmet, 10)
 		bx(c[0], H - 0.65, c[1], 0.05, 1.3, 0.05, dmet)   # tavana asma çubuğu (lamba havada uçuyordu)
 		gl("box", c[0], H - 1.52, c[1], Vector3(0.4, 0.03, 0.4), Color(0.85, 0.9, 1.0))
-	lamp(0, H - 1.0, 8.0, Color(0.82, 0.88, 1.0), 1.4, 16.0, false)
-	lamp(0, H - 1.0, 20.0, Color(0.82, 0.88, 1.0), 1.4, 14.0)
+	lamp(0, H - 1.0, 8.0, Color(0.92, 0.93, 0.95), 2.6, 18.0, false)
+	lamp(0, H - 1.0, 20.0, Color(0.92, 0.93, 0.95), 2.6, 16.0)
+	for sx in [-1.0, 1.0]:   # yan duvarlar: makam zifiri karanlıktı, boru ve pano seçilmiyordu (2026-12-25)
+		lamp(sx * 9.0, 4.2, 14.0, Color(1.0, 0.86, 0.66), 1.5, 11.0, false)
 	_office_people(vid, {"W": W, "D": D, "y": DY, "desk_d": dd, "seat_d": D - 1.6, "anbu_x": 4.5,
 		"adv": Vector2(2.8, D - 2.6), "envoy": Vector2(5.2, D - 4.4), "pet_d": 18.0, "ev_d": 16.8,
 		"sq_d": 6.0, "dept_d": 6.0, "fushin_d": 2.6, "clerk": Vector2(7.0, 3.8), "council_door": Vector2(-6.0, 1.1), "summit_door": Vector2(6.0, 1.1)})
@@ -4702,18 +4873,138 @@ func _kusa_council(vid: String) -> void:
 		"sq_d": 6.0, "dept_d": 6.0, "fushin_d": 2.6, "clerk": Vector2(9.0, 4.5), "council_door": Vector2(-6.0, 1.1), "summit_door": Vector2(6.0, 1.1)})
 
 
+## Sürme çift kanatlı salon kapısı (giriş duvarında): dikmeler, lento, iki kanat, çıta, çekme oyuğu
+func _salon_kapisi(x: float, renk: Color) -> void:
+	var ah := Color(0.34, 0.22, 0.13)
+	for s in [-1.0, 1.0]:
+		bx(x + s * 0.86, 1.28, 0.08, 0.14, 2.56, 0.14, ah)
+	bx(x, 2.63, 0.08, 1.98, 0.16, 0.16, ah)
+	bx(x, 0.03, 0.08, 1.86, 0.06, 0.12, ah.darkened(0.2))
+	for s in [-1.0, 1.0]:
+		var o: float = 0.055 if s < 0.0 else 0.095   # kanatlar iki ayrı kızakta
+		bx(x + s * 0.39, 1.3, o, 0.82, 2.48, 0.035, renk)
+		for e in [-0.385, 0.385]:
+			bx(x + s * 0.39 + e, 1.3, o + 0.005, 0.05, 2.48, 0.05, ah)
+		for yy in [0.12, 0.95, 2.5]:
+			bx(x + s * 0.39, yy, o + 0.005, 0.8, 0.05, 0.05, ah)
+		bx(x + s * 0.09 + (0.0 if s > 0.0 else -0.02), 1.18, o + 0.03, 0.07, 0.16, 0.02, Color(0.72, 0.58, 0.3))
+
+
+## İşi biten kişi (klan sözcüsü, haber getiren, yola çıkan takım lideri) makamdan yürüyerek çıkar; konuşma noktası onunla kalkar
+## (2026-12-25 oyuncu: "kişi yok ama hâlâ görüş yazıyor"). Yeri boşalınca dışarıda bekleyen sıradaki içeri girer.
+func isi_bitti(it: Dictionary) -> void:
+	for arr in [items, Interact.items]:
+		for i in range(arr.size() - 1, -1, -1):
+			if is_same(arr[i], it):
+				arr.remove_at(i)
+	var kid: int = room.get_instance_id() if room != null else 0
+	var n = it.get("npc")
+	var nid: int = n.get_instance_id() if n != null and is_instance_valid(n) else 0
+	var t := 0.0
+	while Hud.dialog_open() and t < 25.0:   # son sözünü bitirsin, sonra dönsün
+		await get_tree().create_timer(0.2).timeout
+		t += 0.2
+	if room == null or room.get_instance_id() != kid or inside == "":
+		return
+	if nid != 0 and is_instance_id_valid(nid):
+		_makamdan_cik(instance_from_id(nid))
+	if String(it["kind"]) in ["petition", "event_talk"]:
+		await get_tree().create_timer(3.0).timeout
+		if room != null and room.get_instance_id() == kid and inside != "":
+			_siradaki(it.get("orig_pos", it["pos"]))
+
+
+func _makamdan_cik(v: Node) -> void:
+	npcs.erase(v)
+	v.role = "walker"
+	v.fixed_face = false
+	v.wait = 0.0
+	v.going_home = true
+	v.goal = office_door if office_door != Vector3.INF else L(0, 0.0, 0.5)
+	LazyFx.g("NpcNav").reset(v)
+	var vid := v.get_instance_id()
+	get_tree().create_timer(_yol_sn(v.global_position, v.goal, v.speed)).timeout.connect(func():
+		if is_instance_id_valid(vid):
+			instance_from_id(vid).vanish())
+
+
+## İçeride yürünecek yolun en uzun süresi (sn): eşyanın çevresinden dolaşma payıyla
+func _yol_sn(a: Vector3, b: Vector3, hiz: float) -> float:
+	return Vector2(b.x - a.x, b.z - a.z).length() / maxf(hiz, 0.5) * 1.7 + 4.0
+
+
+## Dışarıda bekleyen sıradaki sözcü / haberci kapıdan girer, boşalan yerde durur (aynı anda en çok 3 kişi)
+func _siradaki(yer: Vector3) -> void:
+	var vid := Progress.home()
+	if not Kage.is_kage() or _door_vid() != vid:
+		return
+	var var_c := {}
+	var var_e := {}
+	for it in items:
+		match String(it["kind"]):
+			"petition": var_c[String(it["clan"])] = true
+			"event_talk": var_e[int(it["eid"])] = true
+	if var_c.size() + var_e.size() >= 3:
+		return
+	var yy: float = yer.y - origin.y
+	var x: float = yer.x - origin.x
+	var d: float = origin.z - yer.z
+	var once := npcs.size()
+	for ev in Kage.st()["events"]:   # olayın süresi var: önce onu getiren girer
+		if var_e.has(int(ev["id"])):
+			continue
+		var rp: Dictionary = LazyFx.g("KageOffice").reporter(ev)
+		act(x, d, 1.3, "event_talk", "[F] %s ile görüş" % String(rp["who"]), {"eid": int(ev["id"]), "y": yy})
+		_spawn_npc({"role": "guard", "pos": yer, "face": 180.0, "display": String(rp["who"]), "lines": [String(ev["title"])], "extra": {"look_extra": rp["look"]}})
+		break
+	for wv in (LazyFx.g("ClanIssues").waiting(vid) if npcs.size() == once else []):
+		if var_c.has(String(wv["clan"])):
+			continue
+		act(x, d, 1.4, "petition", "[F] %s ile görüş" % String(wv["who"]), {"vid": vid, "clan": wv["clan"], "iid": wv["iid"], "who": wv["who"], "y": yy})
+		_spawn_npc({"role": "guard", "pos": yer, "face": 180.0, "display": String(wv["who"]), "lines": [String(wv["title"])], "extra": {"look_extra": _whole(wv["look"])}})
+		break
+	if npcs.size() == once:
+		return
+	var v: Node3D = npcs.back()
+	var bas: Vector3 = office_door if office_door != Vector3.INF else yer + Vector3(0, 0, 2.2)
+	bas.y += 0.05
+	v.global_position = bas
+	v.role = "walker"
+	v.fixed_face = false
+	v.wait = 0.0
+	v.goal = yer + Vector3(yer.x - bas.x, 0, yer.z - bas.z).normalized() * 1.8   # yerinden geçecek gibi yürür, tam yerinde durdurulur
+	Sfx.play("step", bas, 0.7)
+	var nid := v.get_instance_id()
+	var t := 0.0
+	var son := _yol_sn(bas, yer, v.speed)
+	while t < son:
+		await get_tree().create_timer(0.1).timeout
+		t += 0.1
+		if not is_instance_id_valid(nid):
+			return
+		if Vector2(v.global_position.x - yer.x, v.global_position.z - yer.z).length() < 0.35:
+			break
+	if t >= son:
+		v.global_position = yer
+	v.goal = yer
+	v.role = "guard"
+	v.fixed_face = true
+
+
 ## Makamın insanları ve masa işleri (Kage ofisi + küçük köy meclisi aynı işleyiş): lay = yerleşim (W, D; meclis salonu kendi
 ## noktalarını verir: üst kattaki masa, alt kattaki takımlar / sorumlular). "y" = makam katının yüksekliği.
 ## Makamın gerçek masa / koltuk / kapı noktaları (dünya): Kage masasına oturma (KageOffice), takımın çıkışı. Her makam farklı
 ## yerde ve kulede üst katta (2026-12-02): sabit derinlik varsayımı yerine buradan okunur.
 var office_seat := Vector3.INF
 var office_stand := Vector3.INF
+var office_yer := 0.0   # > 0: makamda koltuk yok, lider yer minderinde bağdaş oturur (minderin döşemeden yüksekliği)
 var office_door := Vector3.INF
 func _office_people(vid: String, lay: Dictionary) -> void:
 	var W: float = float(lay["W"])
 	var D: float = float(lay["D"])
 	var y: float = float(lay.get("y", 0.0))
 	office_seat = L(0, y, float(lay.get("seat_d", D - 1.6)))
+	office_yer = float(lay.get("yer", 0.0))
 	office_stand = L(1.45, y + 0.05, float(lay.get("desk_d", D - 3.0)) - 1.1)
 	office_door = L(0, 0.0, 0.5)
 	var dk_: float = float(lay.get("desk_d", D - 3.0))   # masa merkezi
@@ -4725,7 +5016,7 @@ func _office_people(vid: String, lay: Dictionary) -> void:
 	var kn = kage_name(vid)
 	if player_is_kage:
 		var adv: Vector2 = P.call("adv", Vector2(2.4, D - 2.2))
-		person("keeper", adv.x, adv.y, -30.0, "Kıdemli Danışman", ["Masan seni bekliyor, %s-sama." % title, "Konsey raporları masanın sağında.", "Bugün üç diplomatik mektup geldi."], {"look_extra": advisor_look(vid), "y": y})
+		person("keeper", adv.x, adv.y, -30.0, "Kıdemli Danışman", LazyFx.g("KageOffice").danisman_sozleri(vid), {"look_extra": advisor_look(vid), "y": y})
 		act(adv.x, adv.y, 2.2, "clan_report", "[F] Danışmandan klanların durumunu dinle", {"vid": vid, "y": y})
 		var env: Vector2 = P.call("envoy", Vector2(4.2, D - 3.4))
 		person("guard", env.x, env.y, -60.0, "Diplomasi Elçisi", ["Mektuplar mühürlü, yol azığı hazır."], {"look_extra": envoy_look(vid), "y": y})
@@ -4734,11 +5025,11 @@ func _office_people(vid: String, lay: Dictionary) -> void:
 		# arkasında kalıyordu, önünde sorumlular duruyordu)
 		var cd_: Vector2 = P.call("council_door", Vector2(-4.5, 1.1))
 		act(cd_.x, cd_.y, 1.5, "council_door", "[F] Konsey salonuna geç", {"vid": vid})
-		bx(cd_.x, 1.25, 0.06, 1.6, 2.5, 0.08, Color(0.34, 0.22, 0.13))
-		bx(cd_.x, 1.25, 0.1, 1.4, 2.3, 0.04, OFFICE.get(vid, OFFICE["konoha"])[2])
 		# klan sözcüleri: derdi olan klanların temsilcileri masanın önünde sıra bekler (kayıttaki gerçek kişiler)
 		# makamda aynı anda en çok 3 kişi bekler (sözcü + olay habercisi); kalanlar sırayla, biri çözülünce gelir
-		var ws: Array = LazyFx.g("ClanIssues").waiting(vid).slice(0, 3)
+		# olayların süresi var: önce onları getirenler (en çok 2), kalan yerlere klan sözcüleri
+		var ws: Array = LazyFx.g("ClanIssues").waiting(vid)
+		ws = ws.slice(0, 3 - mini((Kage.st()["events"] as Array).size(), 2))
 		for wi in ws.size():
 			var wv: Dictionary = ws[wi]
 			var wx: float = (float(wi) - (ws.size() - 1) * 0.5) * 1.7
@@ -4770,7 +5061,7 @@ func _office_people(vid: String, lay: Dictionary) -> void:
 		person("guard", -W * 0.5 + 1.2, float(lay.get("fushin_d", 2.2)), 90.0, "İmar Sorumlusu", [], {"look_extra": KO._civ_look("worker", vid, false)})
 		act(-W * 0.5 + 1.2, float(lay.get("fushin_d", 2.2)), 1.0, "fushin", "[F] İmar Sorumlusu ile görüş (köy yatırımları)", {"vid": vid})
 	else:
-		person("sitter", 0, float(lay.get("seat_d", D - 1.6)), 0.0, kn, KAGE_LINES.get(vid, KAGE_LINES["konoha"]), {"look_extra": LazyFx.g("KageAttire").look(vid), "kage_vid": vid, "y": y})   # koltuğunda oturur
+		person("sitter", 0, float(lay.get("seat_d", D - 1.6)), 0.0, kn, KAGE_LINES.get(vid, KAGE_LINES["konoha"]), {"look_extra": LazyFx.g("KageAttire").look(vid), "kage_vid": vid, "y": y, "floor_sit": office_yer > 0.0, "minder": office_yer})   # koltuğunda (Yu / Oto / Taki: yer minderinde) oturur
 		if Kage.is_kage() and Progress.home() != vid and vid in LazyFx.g("WorldRelations").GREAT:   # başka köyün Kage'si olarak ziyaret
 			act(1.9, dk_ - 1.3, 1.3, "kage_audience", "[F] %s ile diplomatik görüşme" % kn, {"vid": vid, "y": y})
 	var masks = ["anbu_kedi", "anbu_kurt", "anbu_kus", "anbu_ayi"]
@@ -4780,7 +5071,11 @@ func _office_people(vid: String, lay: Dictionary) -> void:
 			act(sx * float(lay.get("anbu_x", 4.6)), float(lay.get("seat_d", D - 1.6)) + 0.4, 2.0, "anbu_report", "[F] ANBU komutanıyla konuş", {"vid": vid, "y": y})
 		person("guard", sx * float(lay.get("anbu_x", 4.6)), float(lay.get("seat_d", D - 1.6)) + 0.4, sx * 25.0, "ANBU Muhafız", ["...", "%s-sama'nın güvenliği bizden sorulur." % title, "Masaya fazla yaklaşma."],
 			{"look_extra": anbu_look(mk, absi(hash(vid)) + int(sx + 1.0), vid), "y": y})
-	var clerk = "Raporlar sıraya kondu, efendim." if player_is_kage else "%s seni bekliyor; görevleri bizzat dağıtır." % kn
+	# iki salonun kapısı hep yerinde durur (içeri girilecek zaman konuşma noktası açılır): duruma göre çizilince odanın bitmiş modelinde
+	# hiç görünmüyordu, küçük köylerde de modelin tutmamasına yol açıyordu (2026-12-25)
+	for sk in [["council_door", Vector2(-4.5, 1.1), OFFICE.get(vid, OFFICE["konoha"])[2]], ["summit_door", Vector2(4.5, 1.1), Color(0.95, 0.94, 0.9)]]:
+		_salon_kapisi((P.call(sk[0], sk[1]) as Vector2).x, sk[2])
+	var clerk = LazyFx.g("KageOffice").memur_sozu() if player_is_kage else "%s seni bekliyor; görevleri bizzat dağıtır." % kn
 	# görev masasında köyün üniformalı chūnin'i oturur (kanon: Iruka / Izumo / Kotetsu); 2026-11-30 kullanıcı: "neden köylü?"
 	var clk: Vector2 = P.call("clerk", Vector2(5.6, 4.3))
 	person("keeper", clk.x, clk.y, 0.0, "Görev Kayıt Memuru", [clerk, "Raporunu teslim etmeyi unutma.", "Bugün D-rank çok, kediler yine kaçmış..."],
@@ -4789,8 +5084,6 @@ func _office_people(vid: String, lay: Dictionary) -> void:
 		# zirve salonunun kapısı: giriş duvarında, ana kapının sağında
 		var sdr: Vector2 = P.call("summit_door", Vector2(4.5, 1.1))
 		act(sdr.x, sdr.y, 1.5, "summit_door", "[F] Zirve salonuna geç", {"vid": vid})
-		bx(sdr.x, 1.25, 0.06, 1.6, 2.5, 0.08, Color(0.34, 0.22, 0.13))
-		bx(sdr.x, 1.25, 0.1, 1.4, 2.3, 0.04, Color(0.95, 0.94, 0.9))
 	var lbl = "[F] Kage masana geç" if player_is_kage else "[F] %s ile konuş (görevler)" % kn
 	act(0, dk_ - 2.2, 2.8, "mission_board", lbl, {"giver": kn, "vid": vid, "kage_office": true, "fixed": player_is_kage, "y": y})   # masa yerinde kalır: önündeki sözcü sırasına yapışıp masa açılmaz oluyordu
 
@@ -4862,34 +5155,9 @@ func _summit_hall(host: String) -> void:
 	var th: Array = OFFICE.get(host, OFFICE["konoha"])
 	var wall: Color = th[0]
 	var floor_c: Color = th[1]
-	var acc: Color = th[2]
 	var W = 20.0; var D = 19.0; var H = 6.4
-	var wood = Color(0.33, 0.21, 0.12)
-	var gold = Color(0.85, 0.68, 0.3)
 	shell(W, D, H, wall, floor_c)
-	var c = D * 0.55
-	cy(0, 0.03, c, 13.0, 0.02, acc.darkened(0.15), 40)   # masanın altında köy renginde yuvarlak halı
-	cy(0, 0.76, c, 7.6, 0.08, wood, 40)                  # yuvarlak masa
-	cy(0, 0.38, c, 2.2, 0.74, wood.darkened(0.25), 16)
-	cy(0, 0.81, c, 1.8, 0.01, gold, 24)                  # ortada altın mühür
-	_kj(th[3], Vector3(0, 0.82, c), 0.8, acc.darkened(0.3))
-	var KJ := {"konoha": ["火", Color(0.85, 0.3, 0.15)], "kiri": ["水", Color(0.25, 0.55, 0.85)], "kumo": ["雷", Color(0.85, 0.8, 0.25)], "iwa": ["土", Color(0.55, 0.4, 0.25)], "suna": ["風", Color(0.4, 0.75, 0.55)]}
-	var order: Array = LazyFx.g("KageSummit").SEAT_ORDER
-	for i in 5:
-		var a = TAU * i / 5.0 + PI
-		var x = sin(a) * 4.9
-		var d = c + cos(a) * 4.9
-		bx(x, 0.5, d, 0.62, 0.06, 0.62, wood, true)   # oturak (çarpışmalı)
-		bx(x + sin(a) * 0.34, 1.05, d + cos(a) * 0.34, 0.66, 1.1, 0.07, wood.darkened(0.1), false, Vector3(0, -rad_to_deg(a), 0))
-		for lx in [-0.24, 0.24]:
-			for lz in [-0.24, 0.24]:
-				bx(x + lx, 0.24, d + lz, 0.05, 0.48, 0.05, wood.darkened(0.25))
-		var fx = sin(a) * 8.2
-		var fd = c + cos(a) * 8.2
-		var kv: Array = KJ.get(order[i], ["忍", acc])
-		cy(fx, 2.0, fd, 0.1, 4.0, Color(0.3, 0.22, 0.14))
-		bx(fx, 2.9, fd, 1.1, 2.0, 0.05, kv[1], false, Vector3(0, -rad_to_deg(a), 0))
-	_kj(th[3], Vector3(0, 4.4, D - 0.13), 1.6, acc)
+	var c = D * 0.55   # masa, koltuk, sancak: plan/blender/konoha2/ic_zirve.py
 	for k in 3:
 		lamp(-5.0 + k * 5.0, H - 0.6, c, Color(1.0, 0.94, 0.85), 1.4, 12.0)
 	person("guard", -W * 0.5 + 1.6, 2.0, -40.0, "ANBU Muhafız", ["Zirve süresince salon mühürlüdür."], {"look_extra": anbu_look("anbu_kedi", absi(hash(host)), host)})
@@ -4903,12 +5171,12 @@ func _summit_hall(host: String) -> void:
 const SUMMIT_IRON_ANG := [180.0, 112.0, 248.0, 52.0, 308.0]   # Demir: ön ortada biri, yanlarda ikişer (arka Mifune)
 func _summit_people(c: float, r: float, _seat_top: float, angs := [], guards := false) -> void:
 	var KS = LazyFx.g("KageSummit")
-	var order: Array = KS.SEAT_ORDER
 	for s in KS.seated():
-		var i: int = order.find(String(s["vid"]))
-		var a = deg_to_rad(float(angs[i])) if not angs.is_empty() else TAU * i / 5.0 + PI
+		var sp := summit_seat("tetsu" if not angs.is_empty() else "", String(s["vid"]))
+		var a: float = sp[2]
+		r = sp[1]
 		if s.get("player", false):
-			act(sin(a) * r, c + cos(a) * r, 1.5, "summit_seat", "[F] Koltuğuna otur ve zirveyi aç", {"vid": s["vid"]})
+			act(sin(a) * r, c + cos(a) * r, 1.5, "summit_seat", "[F] Koltuğuna otur ve zirveyi aç", {"vid": s["vid"], "fixed": true})   # fixed: yoksa nokta yandaki korumaya bağlanıp koltuktan 3 m kayıyordu
 			continue
 		_summit_one(s, c, r, a, guards)
 
@@ -4921,7 +5189,7 @@ func _summit_one(s: Dictionary, c: float, r: float, a: float, guards: bool) -> v
 			var gx = sin(a) * (r + 1.3) + cos(a) * gs * 0.75
 			var gd = c + cos(a) * (r + 1.3) - sin(a) * gs * 0.75
 			person("guard", gx, gd, -rad_to_deg(a), Lang.t("%s Muhafız") % LazyFx.g("WorldRelations").vn(vid), ["..."], {"look_extra": _whole(_summit_guard_look(vid, gs > 0.0))})
-	person("sitter", sin(a) * r, c + cos(a) * r, -rad_to_deg(a), String(s["who"]), [], {"look_extra": _whole(s["look"]), "summit_kage": vid, "kage_vid": vid})
+	person("sitter", sin(a) * r, c + cos(a) * r, -rad_to_deg(a), String(s["who"]), KAGE_LINES.get(vid, KAGE_LINES["konoha"]), {"look_extra": _whole(s["look"]), "summit_kage": vid, "kage_vid": vid})
 
 
 static func _summit_guard_look(vid: String, f: bool) -> Dictionary:
@@ -4931,9 +5199,29 @@ static func _summit_guard_look(vid: String, f: bool) -> Dictionary:
 ## Zirve salonunda bir koltuğun yeri: [masa merkezi derinliği, yarıçap, açı]
 static func summit_seat(host: String, vid: String) -> Array:
 	var i: int = LazyFx.g("KageSummit").SEAT_ORDER.find(vid)
+	if i < 0:   # altıncı koltuk (gizli köy olmuş küçük köy): masanın arka köşesi / Demir'de ön sağ aralık; plan/blender/konoha2/ic_zirve.py alti()
+		return [24.0 * 0.52, 5.7, deg_to_rad(146.0)] if host == "tetsu" else [19.0 * 0.55, 5.6, 0.0]
 	if host == "tetsu":
 		return [24.0 * 0.52, 4.6 + 1.1, deg_to_rad(float(SUMMIT_IRON_ANG[maxi(i, 0)]))]
 	return [19.0 * 0.55, 4.9, TAU * maxi(i, 0) / 5.0 + PI]
+
+
+var _zirve_oda: Node3D = null
+
+
+## Masadaki Kage kasaları: yalnız koltuğunda oturan Kage'nin kasası önünde durur (gelince konur, kalkınca alınır)
+func _zirve_sapka() -> void:
+	if not is_instance_valid(_zirve_oda):
+		return
+	var otur := {}
+	for n in npcs:
+		if is_instance_valid(n) and n.has_meta("summit_kage"):
+			otur[String(n.get_meta("summit_kage"))] = true
+	for s in LazyFx.g("KageSummit").seated():
+		if s.get("player", false):
+			otur[String(s["vid"])] = true
+	for m in _zirve_oda.find_children("sapka_*", "MeshInstance3D", true, false):
+		m.visible = otur.has(String(m.name).trim_prefix("sapka_").split("_")[0])
 
 
 var arriving := 0   # salona yürüyerek giren Kage sayısı (zirve hepsi oturunca açılır)
@@ -4948,7 +5236,7 @@ func summit_arrive(vid: String, host: String) -> void:
 	var c: float = sp[0]
 	var r: float = sp[1]
 	var a: float = sp[2]
-	var R2 := r + 2.3   # masanın ve oturan korumaların dışından dolaş
+	var R2 := 8.0 if host == "tetsu" else 7.2   # masanın ve oturan korumaların dışından dolaş
 	var path: Array = [L(0, 0.05, 2.6)]
 	var delta := wrapf(a - PI, -PI, PI)
 	var steps := maxi(1, int(ceil(absf(delta) / 0.4)))
@@ -4959,6 +5247,70 @@ func summit_arrive(vid: String, host: String) -> void:
 	var s := {"vid": vid, "who": Kage.kage_name(vid), "look": LazyFx.g("KageAttire").look(vid)}
 	var room0 := room
 	arriving += 1
+	var ks: Array = _summit_uclu(vid, L(0, 0.05, 0.9), Vector3(0, 0, 0.9))
+	ks[0].goal = path[0]
+	Sfx.play("step", ks[0].global_position, 0.8)
+	if await _summit_yuru(ks, path, room0):
+		for v in ks:
+			if is_instance_valid(v):
+				v.queue_free()
+		if room == room0:
+			_summit_one(s, c, r, a, true)
+			_zirve_sapka()
+	arriving = maxi(0, arriving - 1)
+
+
+## Zirve bitti: Kage'ler birer birer kalkar, korumalarıyla kapıdan çıkar (2026-12-25 oyuncu: "zirve bitince öylece çıkıyor muyum?")
+func summit_leave(host: String) -> void:
+	var room0 := room
+	var KS = LazyFx.g("KageSummit")
+	for vid in KS.seats():
+		var otur: Node3D = null
+		for n in npcs:
+			if is_instance_valid(n) and n.has_meta("summit_kage") and String(n.get_meta("summit_kage")) == vid:
+				otur = n
+		if otur == null:
+			continue
+		var sp := summit_seat(host, vid)
+		_summit_kalk(vid, sp, otur, room0)
+		await get_tree().create_timer(2.4).timeout
+		if room != room0 or inside == "":
+			return
+
+
+func _summit_kalk(vid: String, sp: Array, otur: Node3D, room0: Node) -> void:
+	var c: float = sp[0]
+	var r: float = sp[1]
+	var a: float = sp[2]
+	var yer: Vector3 = L(sin(a) * r, 0.05, c + cos(a) * r)
+	for n in npcs.duplicate():   # koltuktaki Kage + arkasındaki iki koruma yürüyen hâlleriyle yer değişir
+		if is_instance_valid(n) and (n == otur or (String(n.role) == "guard" and Vector2(n.global_position.x - yer.x, n.global_position.z - yer.z).length() < 2.0)):
+			npcs.erase(n)
+			n.queue_free()
+	_zirve_sapka()
+	var R2 := 8.0 if c > 11.0 else 7.2
+	var path: Array = []
+	var delta := wrapf(a - PI, -PI, PI)
+	var steps := maxi(1, int(ceil(absf(delta) / 0.4)))
+	for k in steps + 1:
+		var t := a - delta * float(k) / float(steps)
+		path.append(L(sin(t) * R2, 0.05, c + cos(t) * R2))
+	path.append(L(0, 0.05, 2.6))
+	path.append(L(0, 0.05, 0.9))
+	var ks: Array = _summit_uclu(vid, L(sin(a) * (r + 1.0), 0.05, c + cos(a) * (r + 1.0)), Vector3.ZERO)
+	ks[0].goal = path[0]
+	ks[0].say(Lang.t(["Verilen söz verilmiştir. Yolunuz açık olsun.", "Korumalarım bekliyor. Bir dahaki zirvede görüşürüz.", "Köyüme iyi haberle dönüyorum.", "Bugün bu masada kan dökülmedi. Bu da bir şeydir.",
+		"Kararları ulaklarım bu gece köyüme taşır."][absi(hash(vid + str(int(Aging.clock())))) % 5]), 3.5)
+	if await _summit_yuru(ks, path, room0):
+		Sfx.play("step", L(0, 1.0, 0.4), 0.7)
+		for v in ks:
+			if is_instance_valid(v):
+				v.queue_free()
+
+
+## Yürüyen üçlü: Kage + iki koruması (salona giriş / çıkış)
+func _summit_uclu(vid: String, yer: Vector3, arka: Vector3) -> Array:
+	var s := {"who": Kage.kage_name(vid), "look": LazyFx.g("KageAttire").look(vid)}
 	var ks: Array = []
 	for k in 3:
 		var v := Villager.new()
@@ -4970,12 +5322,16 @@ func summit_arrive(vid: String, host: String) -> void:
 		room.add_child(v)
 		if k == 0:
 			LazyFx.g("KageAttire").hat(v.model, vid)
-		var p0: Vector3 = L((k - 1) * 0.8, 0.05, 0.9 - (0.0 if k == 0 else 0.9))
+		var p0: Vector3 = yer + Vector3((k * 2 - 3) * 0.8 if k > 0 else 0.0, 0, 0) + (arka if k > 0 else Vector3.ZERO)
 		v.global_position = p0
 		v.home = p0
-		v.goal = path[0]
+		v.goal = p0
 		ks.append(v)
-	Sfx.play("step", ks[0].global_position, 0.8)
+	return ks
+
+
+## Üçlüyü yol noktalarından yürüt; oda kapanırsa false
+func _summit_yuru(ks: Array, path: Array, room0: Node) -> bool:
 	var wi := 0
 	var t0 := 0.0
 	var best_d := INF
@@ -4984,8 +5340,7 @@ func summit_arrive(vid: String, host: String) -> void:
 		await get_tree().create_timer(0.25).timeout
 		t0 += 0.25
 		if room != room0 or not is_instance_valid(ks[0]):
-			arriving = maxi(0, arriving - 1)
-			return
+			return false
 		var kp: Vector3 = ks[0].global_position
 		var dd := Vector2(kp.x - path[wi].x, kp.z - path[wi].z).length()
 		if dd < best_d - 0.25:
@@ -5014,12 +5369,7 @@ func summit_arrive(vid: String, host: String) -> void:
 			bk = -bk.normalized() if bk.length() > 0.1 else Vector3.BACK
 			ks[k].goal = kp + bk * 1.2 + bk.cross(Vector3.UP) * (0.7 if k == 1 else -0.7)
 			ks[k].wait = 0.0
-	for v in ks:
-		if is_instance_valid(v):
-			v.queue_free()
-	if room == room0:
-		_summit_one(s, c, r, a, true)
-	arriving = maxi(0, arriving - 1)
+	return true
 
 
 ## Kıdemli danışman (kanon: Homura / Koharu gibi köy büyüğü): büyüklerin uzun cübbesi, yaşlı, beyaz saç (gerçek set)
@@ -5084,51 +5434,18 @@ func _summit() -> void:
 	# arka tarafta halkanın içinde Mifune'nin ayrı kürsüsü; masanın ortasında yerde açık renkli ışık dairesi.
 	var W = 26.0; var D = 24.0; var H = 8.0
 	var stone = Color(0.3, 0.32, 0.35)
-	var wood = Color(0.52, 0.4, 0.28)
 	shell(W, D, H, stone.lightened(0.08), stone.darkened(0.15), false)
-	var c = D * 0.52
-	cy(0, 0.02, c, 6.4, 0.02, Color(0.86, 0.86, 0.82), 40)   # ortadaki ışık dairesi
-	# halka masa: 26 dilim; arkada (Mifune'nin önü) açıklık
+	var c = D * 0.52   # salonun görünen her şeyi: plan/blender/konoha2/ic_zirve.py tetsu()
 	var R = 4.6
-	var n = 26
-	for k in n:
-		var ang = TAU * (k + 0.5) / n
-		if absf(wrapf(ang, -PI, PI)) < 0.42:
-			continue
-		var x = sin(ang) * R
-		var d = c + cos(ang) * R
-		bx(x, 0.76, d, 1.25, 0.08, R * TAU / n + 0.06, wood, true, Vector3(0, -rad_to_deg(ang), 0))   # derinlik ekseni ters (L: -d): dönüş eksi
-		bx(x, 0.4, d, 1.05, 0.72, R * TAU / n + 0.04, wood.darkened(0.3), true, Vector3(0, -rad_to_deg(ang), 0))
-	# Mifune'nin kürsüsü: halkanın içinde, arkada kavisli küçük masa
-	bx(0, 0.86, c + 2.6, 2.6, 0.08, 0.9, wood)
-	bx(0, 0.43, c + 2.6, 2.4, 0.86, 0.7, wood.darkened(0.3), true)
-	bx(0, 0.5, c + 3.5, 0.62, 0.06, 0.62, wood.darkened(0.2), true)
-	bx(0, 1.25, c + 3.84, 0.66, 1.5, 0.07, wood.darkened(0.25))
-	# Kage koltukları: halkanın dışında, yüksek arkalık
-	for ad in SUMMIT_IRON_ANG:
-		var a = deg_to_rad(ad)
-		var x = sin(a) * (R + 1.1)
-		var d = c + cos(a) * (R + 1.1)
-		bx(x, 0.5, d, 0.66, 0.07, 0.66, wood.darkened(0.15), true)
-		bx(x + sin(a) * 0.36, 1.35, d + cos(a) * 0.36, 0.72, 1.75, 0.08, wood.darkened(0.25), false, Vector3(0, -rad_to_deg(a), 0))
-		for lx in [-0.26, 0.26]:
-			for lz in [-0.26, 0.26]:
-				bx(x + lx, 0.24, d + lz, 0.06, 0.48, 0.06, wood.darkened(0.35))
-	# duvarlar: kalın taş sütunlar ve kabartma halkalar (ref: arka duvardaki girdap kabartmaları)
-	for k in 8:
-		var x = -W * 0.5 + 1.6 + (k % 4) * (W - 3.2) / 3.0
-		var d = 2.0 if k < 4 else D - 1.0
-		cy(x, H * 0.5, d, 1.5, H, stone.darkened(0.1), 14)
-	for k in 3:
-		cy(-6.0 + k * 6.0, 4.6, D - 0.12, 3.2, 0.1, stone.lightened(0.05), 24, Vector3(90, 0, 0))
-		cy(-6.0 + k * 6.0, 4.6, D - 0.16, 2.0, 0.1, stone.darkened(0.12), 24, Vector3(90, 0, 0))
 	# loş ışık: yukarıdan masaya düşen soğuk ışık, köşeler karanlık
 	lamp(0, H - 1.0, c, Color(0.92, 0.95, 1.0), 2.2, 14.0)
 	lamp(0, 3.0, c + 4.0, Color(1.0, 0.92, 0.8), 0.6, 6.0)
-	person("guard", -W * 0.5 + 2.4, D - 2.6, 120.0, "Samuray Muhafız", ["Bu salonda kılıçlar kınında kalır.", "Demir Ülkesi tarafsızdır."])
-	person("guard", W * 0.5 - 2.4, D - 2.6, -120.0, "Samuray Muhafız", ["Kage'ler buraya barış için gelir.", "Generalimiz zirveyi yönetir."])
+	for q in [[-7.9, 22.1], [7.9, 22.1], [-7.6, 2.2], [7.6, 2.2]]:   # dört mangalın kor ışığı
+		lamp(q[0], 1.6, q[1], Color(1.0, 0.62, 0.3), 0.9, 7.5, false)
+	person("guard", -W * 0.5 + 1.5, D - 5.6, 120.0, "Samuray Muhafız", ["Bu salonda kılıçlar kınında kalır.", "Demir Ülkesi tarafsızdır."])
+	person("guard", W * 0.5 - 1.5, D - 5.6, -120.0, "Samuray Muhafız", ["Kage'ler buraya barış için gelir.", "Generalimiz zirveyi yönetir."])
 	if LazyFx.g("KageSummit").here("tetsu"):   # savaş zamanı zirvesi tarafsız Demir'de
-		person("sitter", 0, c + 3.5, 180.0, "Samuray Generali Mifune", ["Zirveyi tarafsız Demir Ülkesi yönetir."])
+		person("sitter", 0, c + 3.5, 180.0, "Samuray Generali Takenouchi", ["Zirveyi tarafsız Demir Ülkesi yönetir."], {"summit_general": true})
 		_summit_people(c, R + 1.1, 0.57, SUMMIT_IRON_ANG, true)
 	else:
 		person("keeper", 0, c + 3.4, 180.0, "Samuray Generali Takenouchi", ["Demir Ülkesi'ne hoş geldin ninja.", "Zirve zamanı gelince Kage'ler bu masada buluşur.", "Görev mi arıyorsun? Samuraylar da iş verir."])
@@ -5305,75 +5622,22 @@ func _secret_hq(vid: String) -> void:
 ## tavandan asılı mühür kâğıtları, köşede parşömen sepetleri; satıcı tezgâhın arkasında
 ## Ölüm Ormanı kulesinin ön eleme salonu (referans: Chūnin Sınavı ön elemeleri): gri-yeşil karo zemin, arka duvardan çıkan
 ## pullu yeşil kollar ve Koç mührü yapan dev eller, önünde yarım daire kürsü; iki yanda korkuluklu balkonlar, üstte yüksek pencereler.
-const HALL_W := 32.0
-const HALL_D := 40.0
+const HALL_W := 44.0
+const HALL_D := 56.0
 func _chunin_hall() -> void:
-	var W = HALL_W; var D = HALL_D; var H = 15.0
-	shell(W, D, H, Color(0.62, 0.64, 0.6), Color(0.56, 0.6, 0.55), false)
-	# karo derzleri
-	var tile = Color(0.44, 0.48, 0.44)
-	for i in range(1, int(W / 4.0)):
-		bx(-W * 0.5 + i * 4.0, 0.012, D * 0.5, 0.06, 0.006, D, tile)
-	for j in range(1, int(D / 4.0)):
-		bx(0, 0.013, j * 4.0, W, 0.006, 0.06, tile)
-	# yüksek pencereler (iki yan duvar)
-	for side in [-1.0, 1.0]:
-		for k in 6:
-			bx(side * (W * 0.5 - 0.06), 11.5, 4.0 + k * 6.0, 0.05, 2.6, 3.4, Color(0.78, 0.86, 0.9))
-			bx(side * (W * 0.5 - 0.08), 11.5, 4.0 + k * 6.0, 0.05, 2.7, 0.15, Color(0.3, 0.3, 0.3))
-	# balkonlar: iki yanda 6 m yükseklikte, korkuluklu (katılımcılar buradan izler)
-	var bal = Color(0.5, 0.52, 0.5)
-	for side in [-1.0, 1.0]:
-		var x = side * (W * 0.5 - 2.0)
-		bx(x, 6.0, D * 0.45, 4.0, 0.4, D * 0.8, bal, true)
-		bx(x - side * 2.0, 7.0, D * 0.45, 0.08, 0.08, D * 0.8, Color(0.25, 0.25, 0.27))   # korkuluk
-		var rcs = CollisionShape3D.new()   # korkuluk çarpışması (yalnız çarpışma, görünmez)
-		var rsh = BoxShape3D.new()
-		rsh.size = Vector3(0.12, 1.0, D * 0.8)
-		rcs.shape = rsh
-		rcs.position = L(x - side * 2.0, 6.7, D * 0.45)
-		body.add_child(rcs)
-		for k in 20:
-			bx(x - side * 2.0, 6.6, D * 0.05 + k * (D * 0.8 / 19.0), 0.06, 0.8, 0.06, Color(0.25, 0.25, 0.27))
-		for k in 3:   # balkon altı payandalar
-			bx(x - side * 1.6, 3.0, D * 0.15 + k * D * 0.3, 0.5, 6.0, 0.5, bal.darkened(0.15), true)
-	# arka duvar: kürsü (yarım daire, iki basamak)
-	for k in 14:
-		var a = PI * k / 13.0
-		bx(cos(a) * 6.5, 0.3, D - 1.0 - sin(a) * 4.0, 2.6, 0.6, 2.6, Color(0.58, 0.6, 0.56), true, Vector3(0, rad_to_deg(a), 0))
-	bx(0, 0.3, D - 1.0, 13.0, 0.6, 2.0, Color(0.58, 0.6, 0.56), true)
-	# dev heykel: iki kol arka duvardan çıkıp ortada Koç mührü yapar (pullu yeşil kollar, ten rengi eller)
-	var sleeve = Color(0.3, 0.42, 0.34)
-	var skin = Color(0.72, 0.6, 0.46)
-	for side in [-1.0, 1.0]:
-		var sh = L(side * 13.0, 9.0, D - 0.2)
-		var el = L(side * 9.0, 6.0, D - 7.0)
-		var wr = L(side * 2.6, 7.0, D - 9.5)
-		LazyFx.g("Loft").tube(mb, [sh, el, wr], [3.2, 2.9, 2.1], sleeve, 16, 4)
-		for q in 9:   # pullu kol: halka halka koyu bantlar
-			var t = q / 8.0
-			var pp = sh.lerp(el, t * 2.0) if t < 0.5 else el.lerp(wr, (t - 0.5) * 2.0)
-			var nx = (el - sh).normalized() if t < 0.5 else (wr - el).normalized()
-			var rr = lerpf(3.25, 2.15, t)
-			LazyFx.g("Loft").tube(mb, [pp - nx * 0.18, pp + nx * 0.18], [rr, rr], sleeve.darkened(0.25), 14, 1)
-	# eller: avuçlar birbirine kenetli, işaret + orta parmaklar yukarıda (Koç mührü)
-	var hc = L(0, 9.6, D - 10.0)
-	mb.add("box", hc, Vector3(5.6, 5.0, 3.0), skin)   # kenetli avuçlar (referans: insanın birkaç katı)
-	mb.add("box", hc + Vector3(0, -2.2, 0), Vector3(5.0, 1.6, 3.3), skin.darkened(0.08))   # kenetli alt parmaklar
-	for k in 2:
-		var fx = -0.8 + k * 1.6
-		LazyFx.g("Loft").tube(mb, [hc + Vector3(fx, 2.2, 0), hc + Vector3(fx, 6.0, 0.1), hc + Vector3(fx, 8.2, 0.2)], [0.85, 0.8, 0.62], skin, 10, 2)   # iki parmak yukarı
-	for sx in [-1.0, 1.0]:
-		LazyFx.g("Loft").tube(mb, [hc + Vector3(sx * 2.6, 0.4, -1.1), hc + Vector3(sx * 1.8, 2.0, -1.6)], [0.75, 0.62], skin, 10, 1)   # başparmaklar
-	lamp(0, H - 1.0, D * 0.3, Color(0.95, 0.97, 1.0), 2.2, 26.0)
-	lamp(0, H - 1.0, D * 0.75, Color(0.95, 0.97, 1.0), 2.2, 26.0)
-	lamp(0, 6.0, D - 10.0, Color(1.0, 0.92, 0.8), 1.4, 14.0)
-	# gözetmen kürsüde, katılımcılar balkonlarda
-	person("teacher", 0, D - 2.0, 0.0, "Ön Eleme Gözetmeni", ["Bire bir. Kaybeden elenir.", "Ölüm yok — gerekirse maçı ben durdururum."])
+	# görünüş ve çarpışma Blender modelinden (int_chunin_hall: plan/blender/assets/chunin_salonu.py); burada kabuk ölçüsü, ışık ve kişiler
+	shell(HALL_W, HALL_D, 20.0, Color(0.44, 0.47, 0.45), Color(0.54, 0.58, 0.47), false)
+	for d in [14.0, 30.0]:
+		for x in [-11.0, 11.0]:
+			lamp(x, 15.5, d, Color(0.93, 0.97, 0.92), 2.0, 26.0)
+	lamp(0, 12.0, 43.0, Color(1.0, 0.95, 0.84), 2.2, 20.0)   # dev ellerin önü
+	lamp(0, 15.0, 53.0, Color(0.62, 0.62, 1.0), 1.4, 22.0)   # arka pencerelerden akşam ışığı
+	# gözetmen kürsüde, adaylar iki balkonda
+	person("teacher", 0, 38.4, 0.0, "Ön Eleme Gözetmeni", ["Bire bir. Kaybeden elenir.", "Ölüm yok — gerekirse maçı ben durdururum."], {"y": 0.82})
 	var names = ["Kenta", "Mio", "Daichi", "Aoi", "Ren", "Hana", "Sora", "Yui", "Ryō", "Emi"]
 	for k in 10:
 		var side = -1.0 if k % 2 == 0 else 1.0
-		person("teacher", side * (W * 0.5 - 2.6), 5.0 + (k / 2) * 6.5, -90.0 * side, "%s (aday)" % names[k], ["Sıradaki maç kimin?", "Rakibini iyi incele."], {"y": 6.2, "wander_r": 0.0, "stay": true})
+		person("teacher", side * (HALL_W * 0.5 - 3.4), 17.0 + (k / 2) * 6.5, -90.0 * side, "%s (aday)" % names[k], ["Sıradaki maç kimin?", "Rakibini iyi incele."], {"y": 7.25, "wander_r": 0.0, "stay": true})
 
 
 ## Sözleşme salonu: yerde mürekkeple çizilmiş dev çağırma çemberi, sözleşme parşömeni rafları, mühür kâğıtları, usta
@@ -5449,6 +5713,22 @@ func _scrolls() -> void:
 	act(0, D - 3.2, 2.2, "shop_scrolls", "[F] Parşömenciyle konuş (element jutsu parşömenleri)")
 
 
+## Berber (saç gerçek yerinde değişir: core/berber.gd). Görünen her şey plan/blender/konoha2/ic_berber.py'den, köyün kendi renginde.
+func _berber() -> void:
+	var D := 8.5
+	shell(8.0, D, 3.4)
+	var vid := _door_vid()
+	var B = LazyFx.g("Berber")
+	lamp(-0.6, 2.9, 4.0, Color(1.0, 0.9, 0.74), 1.2, 9.0)
+	for y in [2.9, 5.2]:
+		lamp(3.2, 1.9, y, Color(1.0, 0.86, 0.62), 0.7, 3.6, false)
+	person("keeper", -1.9, D - 1.2, 0.0, B.ad(vid), [B.SELAM.get(vid, B.SELAM["konoha"]), "Kesikleri süpürmeden dükkânı kapatmam."], {"serves": "berber"})
+	person("customer" if randf() < 0.7 else "sitter", 1.30, 2.9, 90.0, "", ["Kulaklarımı açıkta bırakmasın yeter.", "Kıpırdarsam makas kayıyor, sonra konuşuruz."], {"berber_koltuk": L(1.30, 0.0, 2.9)})
+	if randf() < 0.65:
+		person("sitter", -3.12, 3.3 + 0.8 * (hash(vid) % 3), 90.0, "", ["Sıra bende, sakın önüme geçme.", "Burada köyün bütün haberini öğrenirsin."])
+	act(-1.9, D - 3.0, 2.4, "berber", "[F] Berberle konuş (saç, yüz, beden)", {"vid": vid})
+
+
 func _tailor() -> void:
 	var W = 9.0; var D = 9.0; var H = 3.4
 	shell(W, D, H, Color(0.96, 0.9, 0.84), Color(0.58, 0.42, 0.3))
@@ -5465,11 +5745,8 @@ func _tailor() -> void:
 		var c: Color = cols[k * 2]
 		cy(x, 0.5, 2.6, 0.1, 1.0, Color(0.35, 0.25, 0.15), 6)
 		cy(x, 0.1, 2.6, 0.5, 0.1, Color(0.35, 0.25, 0.15), 10)
-		bx(x, 1.35, 2.6, 0.62, 0.7, 0.34, c)
-		bx(x, 0.95, 2.6, 0.55, 0.25, 0.3, c.darkened(0.3))
-		for sx in [-1.0, 1.0]:
-			bx(x + sx * 0.38, 1.3, 2.6, 0.14, 0.62, 0.16, c)
-		sp(x, 1.85, 2.6, Vector3(0.24, 0.28, 0.24), Color(0.9, 0.85, 0.75))
+		mb.add("manken", L(x, 1.1, 2.6), Vector3(1.1, 1.3, 0.42), c, Vector3.ZERO, 8)   # askıda kimono (Blender parçası)
+		sp(x, 1.88, 2.6, Vector3(0.2, 0.26, 0.22), Color(0.9, 0.85, 0.75), 16)
 	# masa: makas + kumaş
 	bx(1.5, 1.08, D - 2.5, 1.2, 0.02, 0.6, Color(0.85, 0.3, 0.3))
 	scroll(-1.5, 2.3, D - 0.05, 0.0, Color(0.95, 0.88, 0.8))
@@ -5503,11 +5780,11 @@ func _bbq() -> void:
 				c1 = false
 				c2 = false
 			if c1:
-				person("customer", x - 0.4, d - 0.95, 0.0, "", [], {"eat_mode": true})
+				person("customer", x - 0.4, d - 0.95, 180.0, "", [], {"eat_mode": true})
 			if c2:
-				person("customer", x + 0.4, d + 0.95, 180.0, "", [], {"eat_mode": true})
+				person("customer", x + 0.4, d + 0.95, 0.0, "", [], {"eat_mode": true})
 			if not c1 and not c2:   # boş masa: karşılıklı iki bank (arkadaşla yemek)
-				pair_seats.append({"a": L(x - 0.3, 0.05, d - 0.95), "fa": PI, "b": L(x + 0.3, 0.05, d + 0.95), "fb": 0.0})
+				pair_seats.append({"a": L(x - 0.3, 0.05, d - 0.95), "fa": 0.0, "b": L(x + 0.3, 0.05, d + 0.95), "fb": PI})
 	# mutfak tezgâhı + davul fenerler
 	counter(0, D - 1.0, 6.0, Color(0.4, 0.26, 0.15))
 	for k in 4:
@@ -5544,6 +5821,17 @@ func _smoke(x: float, y: float, d: float) -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.vertex_color_use_as_albedo = true
+	var yg := Gradient.new()   # kenarı eriyen ince buhar (köşeli kare görünüyordu)
+	yg.set_color(0, Color(1, 1, 1, 0.5))
+	yg.set_color(1, Color(1, 1, 1, 0))
+	var yt := GradientTexture2D.new()
+	yt.gradient = yg
+	yt.fill = GradientTexture2D.FILL_RADIAL
+	yt.fill_from = Vector2(0.5, 0.5)
+	yt.fill_to = Vector2(0.5, 0.0)
+	yt.width = 64
+	yt.height = 64
+	m.albedo_texture = yt
 	q.material = m
 	p.draw_pass_1 = q
 	room.add_child(p)
@@ -5785,8 +6073,8 @@ func _kiri_teahouse() -> void:
 	for k in 3:
 		stool(2.55, cd - 1.2 - k * 1.2, Color(0.3, 0.38, 0.46))
 	for k in [1, 4]:
-		person("customer", -3.8 + k * 1.0, cd - 0.85, 0.0, "", [], {"eat_mode": true})
-	pair_seats.append({"a": L(-1.8, 0.05, cd - 0.85), "fa": PI, "b": L(-0.8, 0.05, cd - 0.85), "fb": PI})
+		person("customer", -3.8 + k * 1.0, cd - 0.85, 180.0, "", [], {"eat_mode": true})
+	pair_seats.append({"a": L(-1.8, 0.05, cd - 0.85), "fa": 0.0, "b": L(-0.8, 0.05, cd - 0.85), "fb": 0.0})
 	# canlı balık teknesi + kasalar
 	bx(-W * 0.5 + 1.6, 0.4, 2.6, 2.2, 0.8, 1.4, wood.darkened(0.2), true)
 	gl("box", -W * 0.5 + 1.6, 0.81, 2.6, Vector3(2.0, 0.02, 1.2), Color(0.3, 0.55, 0.72))
@@ -5850,9 +6138,9 @@ func _kumo_teahouse() -> void:
 		for a in 3:
 			var ang := TAU * a / 3.0
 			cy(t[0] + cos(ang) * 0.9, ty + 0.22, t[1] + sin(ang) * 0.9, 0.42, 0.44, stone, 8)
-	person("customer", -2.6, 2.6, 0.0, "", [], {"eat_mode": true})
+	person("customer", -2.6, 2.6, -90.0, "", [], {"eat_mode": true})
 	person("sitter", 3.05, 10.28, 180.0, "Kumo Ninjası", ["Buradan bulutların üstü görünür; ilk kez gelen hep cama yapışır.", "Sabah antrenmanından sonra burada sıcak süt içilir."], {"y": 0.5})
-	pair_seats.append({"a": L(0.9, 0.05, 3.8), "fa": -PI * 0.5, "b": L(-0.9, 0.05, 3.8), "fb": PI * 0.5})
+	pair_seats.append({"a": L(0.9, 0.05, 3.8), "fa": PI * 0.5, "b": L(-0.9, 0.05, 3.8), "fb": -PI * 0.5})
 	# sağ duvar tezgâh + sol köşede sıcak taş ısıtıcı
 	bx(W * 0.5 - 0.7, 0.5, 3.8, 1.0, 1.0, 4.0, stone.darkened(0.15), true)
 	bx(W * 0.5 - 0.7, 1.03, 3.8, 1.1, 0.06, 4.2, Color(0.3, 0.32, 0.36))
@@ -5918,8 +6206,8 @@ func _iwa_teahouse() -> void:
 		for sx in [-0.6, 0.6]:
 			for sz in [-0.8, 0.8]:
 				cy(t[0] + sx, 0.22, t[1] + sz, 0.45, 0.44, beam.lightened(0.1), 10)
-	person("customer", -3.0, 1.8, 0.0, "", [], {"eat_mode": true})
-	person("sitter", 4.2, 8.2, 180.0, "Madenci", ["Kayayı delmekten kollarım koptu; bir kâse çorba, bir kupa sıcak çay.", "Iwa'da laf az, iş çok."])
+	person("customer", -3.0, 1.8, 180.0, "", [], {"eat_mode": true})
+	person("sitter", 4.2, 8.2, 0.0, "Madenci", ["Kayayı delmekten kollarım koptu; bir kâse çorba, bir kupa sıcak çay.", "Iwa'da laf az, iş çok."])
 	pair_seats.append({"a": L(-4.2, 0.05, 6.6), "fa": 0.0, "b": L(-3.0, 0.05, 6.6), "fb": 0.0})
 	# arka: kaya tezgâh + raflarda kupalar
 	bx(0, 0.5, D - 1.3, 5.0, 1.0, 0.8, rock.darkened(0.15), true)
@@ -7025,21 +7313,26 @@ func _hospital_full(vid: String) -> void:
 	var w_lines := ["Cepheden getirdiler... yarım bıraktık savaşı.", "Hekim yetişemiyor, herkes bekliyor.", "Yatak yok, koridorda yatanlar var."]
 	var p_lines := ["Görevde bileğimi burktum.", "Tıbbi ninjalar iyi bakıyor.", "Yarın taburcu olurum herhalde."]
 	var pi := 0
+	var yakin: int = LazyFx.g("KinDrama").yatanlar().size() if vid == Progress.home() else 0
+	ward_beds = []
 	for bi in beds.size():
 		var bp: Vector2 = beds[bi]
+		if bi in [5, 6, 7] and ward_beds.size() < yakin:   # sağ sıra, koridora yakın: yaralı yakınların yatağı
+			ward_beds.append(Vector3(bp.x, bp.y, -1.0))
+			continue
 		if bi < 4:
 			var sick: Dictionary = WorldDay.patient(vid, bi)
 			if not sick.is_empty():
-				person("patient", bp.x - 0.15, bp.y, -90.0, String(sick["name"]), WorldDay.lines(sick, "hasta"), {"look_extra": WorldDay.dress(sick, "hasta")["look_extra"]})
+				person("patient", bp.x - 0.15, bp.y, -90.0, String(sick["name"]), WorldDay.lines(sick, "hasta"), {"look_extra": WorldDay.dress(sick, "hasta")["look_extra"], "yatak": Vector3(bp.x, bp.y, -1.0)})
 				continue
 		if (war and bi % 3 != 2) or (not war and bi % 4 == 1):
-			person("patient", bp.x - 0.15, bp.y, -90.0, "Yaralı Ninja" if war else "Hasta", w_lines if war else p_lines)
+			person("patient", bp.x - 0.15, bp.y, -90.0, "Yaralı Ninja" if war else "Hasta", w_lines if war else p_lines, {"yatak": Vector3(bp.x, bp.y, -1.0)})
 			pi += 1
 	for k in (3 if war else 0):   # yer yatakları: savaşta koğuş taşar
 		var mx := -11.2 + k * 2.6
 		bx(mx, 0.05, 20.3, 1.9, 0.1, 0.8, Color(0.75, 0.74, 0.7))
 		if k != 1:
-			person("patient", mx - 0.15, 20.3, -90.0, "Yaralı Ninja", ["Yatak yok... burası da olur."])
+			person("patient", mx - 0.15, 20.3, -90.0, "Yaralı Ninja", ["Yatak yok... burası da olur."], {"yatak": Vector3(mx, 20.3, -1.0), "yatak_y": -0.54})
 	person("nurse", -7.6, 14.0, 90.0, "Hemşire", ["Yatak kalmadı, yere serin!", "Sargı bezi bitmek üzere."] if war else ["Ziyaret saati akşama kadar.", "Ateşi düştü, iyiye gidiyor."], {"wander_r": 3.0, "look_extra": _whole(LazyFx.g("KageOffice")._civ_look("medic", vid, true))})
 	# --- İLAÇ DEPOSU (x -13..-2, d 21..34): raflar, şişeler
 	shelf(-W * 0.5 + 0.3, 24.5, 4.0, 2.2, 1.0, [Color(0.95, 0.95, 0.95), Color(0.5, 0.75, 0.55), Color(0.8, 0.4, 0.35), Color(0.55, 0.62, 0.8)])
@@ -7110,7 +7403,7 @@ func _hospital_full(vid: String) -> void:
 		bx(-8.25, FH + 0.69, yd2, 0.4, 0.12, 0.6, Color(1, 1, 1))
 		cy(-9.2, FH + 1.0, yd2 + 0.5, 0.05, 2.0, metal, 6)
 		if k % 2 == 0 and (war or k == 0):
-			person("patient", -7.65, yd2, -90.0, "Ağır Yaralı" if war else "Hasta", ["..."], {"y": FH})
+			person("patient", -7.65, yd2, -90.0, "Ağır Yaralı" if war else "Hasta", ["..."], {"y": FH, "yatak": Vector3(-7.5, yd2, -1.0), "yatak_y": FH})
 	# PERSONEL ODASI (x 2..9.6, d 8..23): uzun masa
 	bx(5.8, FH + 0.4, 15.0, 1.4, 0.8, 6.0, wood, true)
 	for k in 4:
@@ -7133,6 +7426,8 @@ func _hospital() -> void:
 	counter(-3.5, 2.8, 3.0, Color(0.85, 0.85, 0.82))
 	bx(-3.5, 2.6, 2.8 + 0.42, 3.0, 0.4, 0.04, Color(0.75, 0.25, 0.22))
 	# yataklar + perdeler
+	var yakin: int = LazyFx.g("KinDrama").yatanlar().size()
+	ward_beds = []
 	for k in 4:
 		var d = 4.5 + k * 2.1
 		var x = 3.6
@@ -7144,11 +7439,14 @@ func _hospital() -> void:
 				bx(x + sx * 0.92, 0.22, d + sz * 0.42, 0.05, 0.44, 0.05, Color(0.6, 0.6, 0.65))
 		bx(x - 1.3, 1.6, d + 0.9, 0.04, 2.6, 0.04, Color(0.7, 0.7, 0.72))
 		bx(x - 1.3, 1.5, d + 0.6, 0.02, 1.8, 0.65, Color(0.78, 0.88, 0.9))
+		if k >= 1 and ward_beds.size() < yakin:
+			ward_beds.append(Vector3(x, d, 1.0))
+			continue
 		var sick: Dictionary = WorldDay.patient(String(door.get("vid", WorldDay.village_of(origin))), k)
 		if not sick.is_empty():
-			person("patient", x - 1.15, d, -90.0, String(sick["name"]), WorldDay.lines(sick, "hasta"), {"look_extra": WorldDay.dress(sick, "hasta")["look_extra"]})
+			person("patient", x - 1.15, d, -90.0, String(sick["name"]), WorldDay.lines(sick, "hasta"), {"look_extra": WorldDay.dress(sick, "hasta")["look_extra"], "yatak": Vector3(x, d, 1.0)})
 		elif k % 2 == 0:
-			person("patient", x - 1.15, d, -90.0, "Hasta", ["Bir görevde kolumu kırdım...", "Tıbbi ninjalar mucize yaratıyor."])
+			person("patient", x - 1.15, d, -90.0, "Hasta", ["Bir görevde kolumu kırdım...", "Tıbbi ninjalar mucize yaratıyor."], {"yatak": Vector3(x, d, 1.0)})
 	shelf(-W * 0.5 + 0.3, 8.5, 4.0, 1.6, 1.0, [Color(0.95, 0.95, 0.95), Color(0.5, 0.75, 0.55), Color(0.8, 0.4, 0.35)])
 	for k in 3:
 		plant(-W * 0.5 + 0.6 + k * 0.0, 4.5 + k * 0.0)
@@ -7163,6 +7461,10 @@ func _hospital() -> void:
 
 func _home(player_home: bool) -> void:
 	var W = 8.0 + rng.randf_range(-1.0, 1.0); var D = 8.0 + rng.randf_range(-1.0, 1.5); var H = 3.0
+	if _bl_room_ad("home_player" if player_home else "home") != "":   # Blender evleri 8 x 8 m kurulu (plan/blender/assets/_vint.py); rastgele boy sofrayı, yatağı
+		W = 8.0; D = 8.0                                             # ve oturanları modelin masasından kaydırıyordu (2026-12-31 twqre.png)
+	if player_home and _k2_ev():   # Konoha ve Suna'daki oyuncu evi: Blender odasının ölçüsü (plan/blender/konoha2/ic_ev.py)
+		W = 11.0; D = 11.0; H = 3.6
 	var walls = [Color(0.94, 0.9, 0.8), Color(0.9, 0.86, 0.74), Color(0.96, 0.93, 0.86)]
 	var kusa_home := _door_vid() == "kusa"
 	if kusa_home:   # ref ep 431 (Karin'in evi): eski, koyu, yeşilimsi ahşap tahta duvar ve zemin
@@ -7229,14 +7531,21 @@ func _home_rest(player_home: bool, W: float, D: float, H: float) -> void:
 		var ki = 0
 		for kid in Game.profile.get("children", []):
 			if kid.get("grad", false) or LazyFx.g("KidLife").stage(kid) == "bebek" or LazyFx.g("KidLife").at_school(kid):
-				continue   # bebek beşikte; akademi öğrencisi gündüz okulda
+				continue   # bebek beşikte; akademi öğrencisi ders saatinde okulda (dönünce HomeLife._donenler getirir)
 			var fem = String(kid.get("gender", "m")) == "f"
 			person("kid", -1.4 + ki * 1.1, 3.2 + (ki % 2) * 0.8, 0.0, String(kid["name"]),
-				["%s! Bugün ne yaptın? Bana da shuriken atmayı öğret!" % ("Anne" if String(Game.profile.get("gender", "m")) == "f" else "Baba"),
+				["%s! Bugün ne yaptın? Bana da shuriken atmayı öğret!" % LazyFx.g("KidLife").parent_word(kid),
 				"Büyüyünce senin gibi ninja olacağım!", "Akademiye ne zaman başlayacağım?" if not fem else "Saçımı senin gibi yapar mısın?"], {"wander_r": 1.2, "look_extra": LazyFx.g("KidLife").look(kid, "child")})
 			ki += 1
 	else:
 		var fam = rng.randi_range(1, 3)
+		if _bl_room_ad("home") == "int_home":   # odalı ev (plan/blender/assets/int_home.py): sofra sol ön odada, banyo ve yatak arkada; kişiler sofranın iki minderinde
+			person("sitter", -2.51, 2.84, 0.0, "Ev Sahibi", ["Hoş geldin! Çay ister misin?", "Ninjalar köyü koruduğu için huzurluyuz.", "Oğlum da akademiye gidiyor."], {"floor_sit": true})
+			if fam > 1:
+				person("sitter", -2.51, 0.86, 180.0, "", [], {"floor_sit": true})
+			if fam > 2:
+				person("kid", 0.2, 3.4, 0.0, "", [], {"wander_r": 0.7})
+			return
 		person("sitter", 0.95, D * 0.5 + 0.5, 90.0, "Ev Sahibi", ["Hoş geldin! Çay ister misin?", "Ninjalar köyü koruduğu için huzurluyuz.", "Oğlum da akademiye gidiyor."], {"floor_sit": true})
 		if fam > 1:
 			person("sitter", -0.95, D * 0.5 + 0.5, -90.0, "", [], {"floor_sit": true})
@@ -7249,11 +7558,17 @@ func goto_local(x: float, d: float, yaw_deg: float, title := "") -> void:
 	if busy or inside == "":
 		return
 	busy = true
+	var g := _gen
 	await _fade(1.0)
+	if g != _gen:
+		_fade(0.0)
+		return
 	_teleport(L(x, 0.05, d), yaw_deg)
 	_safe.clear()
 	_room_for_cam.call_deferred()
 	await _fade(0.0)
+	if g != _gen:
+		return
 	if title != "":
 		title_lbl.text = title
 		var tw = create_tween()
@@ -7282,352 +7597,73 @@ func _uchiwa(x: float, y: float, d: float, r: float, face_side := 0.0) -> void:
 		bx(x, y - r - r * 0.35, d, 0.05, r * 0.7, r * 0.22, Color(0.35, 0.22, 0.14))
 
 
-## Yılan Ustasının yer altı laboratuvarı (Yılan Yolu): mum ışıklı taş dehliz -> deney salonu. Yeşil parlayan numune
-## tüpleri (içinde karanlık siluetler), taş ameliyat masası, parşömen ve kavanoz rafları, tavandan sarkan deri değiştirmiş
-## yılan kabukları, dipte çöreklenmiş taş yılan sunağı; usta masasının başında.
-func _snake_lab() -> void:
-	var W = 14.0; var D = 30.0; var H = 5.5
-	var stone = Color(0.24, 0.22, 0.27)
-	bx(0, -0.1, D * 0.5, W + 1.0, 0.2, D + 1.0, Color(0.2, 0.19, 0.22), true)
-	for i in 7:
-		for j in 15:
-			bx(-W * 0.5 + (i + 0.5) * W / 7.0, 0.005, (j + 0.5) * D / 15.0, W / 7.0 - 0.05, 0.01, D / 15.0 - 0.05, Color(0.22, 0.21, 0.24).darkened(rng.randf_range(0.0, 0.15)))
-	bx(-W * 0.5 - 0.3, H * 0.5, D * 0.5, 0.6, H, D + 0.6, stone, true)
-	bx(W * 0.5 + 0.3, H * 0.5, D * 0.5, 0.6, H, D + 0.6, stone, true)
-	bx(0, H * 0.5, D + 0.3, W + 1.2, H, 0.6, stone, true)
-	bx(0, H * 0.5, -0.3, W + 1.2, H, 0.6, stone, true)
-	bx(0, H + 0.2, D * 0.5, W + 1.2, 0.4, D + 1.2, stone.darkened(0.3), true)
-	for k in 10:   # kemer kaburgaları
-		var d = 1.5 + k * 3.0
-		for sx in [-1.0, 1.0]:
-			bx(sx * (W * 0.5 - 0.25), H * 0.5, d, 0.5, H, 0.6, stone.lightened(0.05))
-		bx(0, H - 0.25, d, W, 0.5, 0.6, stone.lightened(0.05))
-	act(0, 0.9, 1.8, "exit", "[F] Yukarı çık")
-	# mumlu duvar rafları
-	for k in 8:
-		var d = 3.0 + k * 3.2
-		for sx in [-1.0, 1.0]:
-			bx(sx * (W * 0.5 - 0.5), 1.2, d, 0.4, 0.08, 0.9, Color(0.3, 0.22, 0.15))
-			cy(sx * (W * 0.5 - 0.5), 1.38, d, 0.08, 0.28, Color(0.92, 0.9, 0.82))
-			gl("sphere", sx * (W * 0.5 - 0.5), 1.6, d, Vector3(0.07, 0.12, 0.07), Color(1.0, 0.75, 0.35))
-		if k % 2 == 0:
-			lamp(0, 3.2, d, Color(0.85, 0.65, 0.4), 0.9, 8.0)
-	# numune tüpleri (iki sıra), içinde karanlık siluetler
-	for k in 5:
-		var d = 11.0 + k * 3.0
-		for sx in [-1.0, 1.0]:
-			var x = sx * 4.3
-			cy(x, 0.15, d, 1.5, 0.3, Color(0.25, 0.25, 0.28))
-			cy(x, 3.3, d, 1.5, 0.3, Color(0.25, 0.25, 0.28))
-			gl("cyl", x, 1.75, d, Vector3(1.25, 2.9, 1.25), Color(0.22, 0.62, 0.4))
-			# içteki karanlık silüet camın koridora bakan yüzünde (cam opak parlak: içine konunca görünmüyordu)
-			var fx = x - sx * 0.64
-			gl("box", fx, 1.5, d, Vector3(0.02, 1.2, 0.34), Color(0.06, 0.16, 0.1))
-			gl("sphere", fx, 2.3, d, Vector3(0.02, 0.34, 0.3), Color(0.06, 0.16, 0.1))
-			gl("box", fx, 1.7, d, Vector3(0.02, 0.12, 0.7), Color(0.06, 0.16, 0.1))
-			for q in 3:   # kabarcıklar
-				gl("sphere", fx - sx * 0.01, 0.9 + q * 0.7, d + 0.35 - q * 0.2, Vector3(0.02, 0.08, 0.08), Color(0.6, 1.0, 0.75))
-		lamp(0, 2.0, d, Color(0.4, 1.0, 0.6), 0.7, 6.0)
-	# taş ameliyat masası + aletler
-	bx(0, 0.85, 8.0, 2.4, 0.18, 1.1, Color(0.5, 0.5, 0.52), true)
-	for sx in [-1.0, 1.0]:
-		bx(sx * 1.0, 0.42, 8.0, 0.25, 0.84, 0.9, Color(0.38, 0.38, 0.4))
-	for k in 4:
-		bx(-0.6 + k * 0.4, 0.96, 7.5, 0.06, 0.02, 0.3, Color(0.8, 0.82, 0.85))
-	# parşömen/kavanoz rafları
-	shelf(-W * 0.5 + 0.4, 25.0, 4.0, 2.4, 1.0, [Color(0.75, 0.68, 0.5), Color(0.55, 0.75, 0.5), Color(0.6, 0.4, 0.55)])
-	shelf(W * 0.5 - 0.4, 25.0, 4.0, 2.4, -1.0, [Color(0.4, 0.7, 0.45), Color(0.75, 0.68, 0.5), Color(0.45, 0.4, 0.5)])
-	# tavandan sarkan yılan kabukları
-	for k in 4:   # ince, soluk, kıvrık deri şeritleri
-		var x = -3.0 + k * 2.0
-		for q in 7:
-			bx(x + sin(q * 0.8 + k) * 0.12, H - 0.35 - q * 0.32, 4.5 + k * 0.5, 0.09, 0.34, 0.015, Color(0.78, 0.76, 0.66).darkened(q * 0.03), false, Vector3(0, 0, sin(q * 1.3) * 10.0))
-	# dipte çöreklenmiş taş yılan sunağı + mor ışık
-	for k in 4:
-		cy(0, 0.3 + k * 0.45, D - 2.2, 3.8 - k * 0.7, 0.45, Color(0.42, 0.38, 0.48))
-	sp(0, 2.4, D - 2.6, Vector3(0.9, 0.7, 1.3), Color(0.45, 0.41, 0.5))
-	for sx in [-1.0, 1.0]:
-		gl("sphere", sx * 0.35, 2.55, D - 3.2, Vector3(0.18, 0.1, 0.1), Color(1.0, 0.82, 0.12))
-	lamp(0, 3.5, D - 3.0, Color(0.7, 0.35, 1.0), 1.4, 10.0)
-	# usta masasının başında
-	bx(0, 0.8, D - 6.0, 3.0, 0.12, 1.3, Color(0.3, 0.2, 0.13), true)
-	bx(0, 0.87, D - 6.0, 2.2, 0.02, 0.9, Color(0.86, 0.8, 0.64))
-	var pid = String(door.get("path", "yilan"))
-	var M: Dictionary = LegendPaths.PATHS.get(pid, {}).get("mentor", {})
-	person("keeper", 0, D - 4.8, 180.0, "%s\n%s" % [M.get("name", "Usta"), M.get("title", "")], ["Merak... ne güzel bir koku.", "Yılanlar bedelini ödeyene sırrını açar."], {"look_extra": M.get("look", {})})
-	act(0, D - 7.6, 2.4, "path_mentor", "[F] %s ile konuş" % String(M.get("title", "Usta")), {"path": pid})
-
-
-## Kaçak sığınağı (mağara): ortada ateş çukuru ve yer yatakları; duvar oyuklarında kara pazar tezgâhları (fenerli),
-## dipte simsarın masası (harita, Bingo Kitabı sayfaları); çalıntı sandıklar, kurutulan av, su küpü. Kaçaklar ateş başında.
-## Kaçak Sığınağı (büyük mağara): dar giriş tüneli -> geniş kaya salonu (doğal sütunlar, sarkıtlar, iplerle sarkan fenerler),
-## ortada gerçek alevli kamp ateşi + kütük banklar, sol duvarda tenteli kara pazar tezgâhları, sağda yatakhane + erzak,
-## dipte yükseltilmiş kürsüde Yeraltı Simsarı (bacaklı masa, Bingo panosu). Kaya süsleri duvarın DIŞINA konur (en çok ~1.7 m taşar),
-## NPC/tezgâhlar duvardan en az 3 m içeride: kimse kayanın içinde durmaz.
-const CAVE_W := 30.0
-const CAVE_D := 52.0
-const CAVE_H := 13.0
+## Kaçak sığınağı (2026-12-23 kullanıcı: "hâlâ kodla üretiliyor, kötü görünüyor, dıştan ve içten tasarla"): mağara, tezgâhlar, ranzalar,
+## taş yüz ve bütün eşya tek Blender modeli (plan/blender/siginak). Burada yalnız ışık, alev, insanlar ve etkileşim noktaları var.
+## Tünel (ilk 8 m) -> salon: solda oyuklarda kara pazar, sağda ranzalar ve erzak, ortada ateş, dipte taş yüzün önünde Yeraltı Simsarı.
+const SG_IC := "res://assets/world_bl/siginak/sg_ic.glb"
 func _rogue_hideout() -> void:
-	var W = CAVE_W; var D = CAVE_D; var H = CAVE_H
-	var rock = Color(0.33, 0.31, 0.3)
-	var rock_d = Color(0.24, 0.22, 0.22)
-	var wood = Color(0.42, 0.29, 0.18)
-	var wood_d = Color(0.3, 0.2, 0.12)
-	var cloth = [Color(0.45, 0.16, 0.16), Color(0.2, 0.25, 0.35), Color(0.32, 0.3, 0.22), Color(0.3, 0.18, 0.32)]
-	# ---- zemin, duvar ve tavan çarpışması
-	bx(0, -0.1, D * 0.5, W + 4.0, 0.2, D + 4.0, Color(0.27, 0.25, 0.23), true)
-	for i in 70:   # zeminde açık/koyu toprak lekeleri
-		bx(rng.randf_range(-W * 0.45, W * 0.45), 0.003, rng.randf_range(1.0, D - 1.0), rng.randf_range(1.5, 4.0), 0.006, rng.randf_range(1.5, 4.0),
-			Color(0.27, 0.25, 0.23).lightened(rng.randf_range(-0.05, 0.04)), false, Vector3(0, rng.randf_range(0, 90), 0))
-	bx(-W * 0.5 - 0.5, H * 0.5, D * 0.5, 1.0, H, D + 2.0, rock, true)
-	bx(W * 0.5 + 0.5, H * 0.5, D * 0.5, 1.0, H, D + 2.0, rock, true)
-	bx(0, H * 0.5, D + 0.5, W + 2.0, H, 1.0, rock, true)
-	bx(0, H * 0.5, -0.6, W + 2.0, H, 1.0, rock, true)
-	bx(0, H + 0.5, D * 0.5, W + 2.0, 1.0, D + 2.0, rock_d, true)
-	# ---- giriş tüneli: ilk 8 m yalnız 8 m genişlik (iki yanda kaya kütlesi, çarpışmalı)
-	for side in [-1.0, 1.0]:
-		bx(side * (4.0 + (W * 0.5 - 4.0) * 0.5), H * 0.5, 4.0, W * 0.5 - 4.0, H, 8.0, rock, true)
-		for k in 26:   # tünel duvarı kaya yumrularıyla kaplı (düz kutu görünmesin)
-			var ts = rng.randf_range(1.8, 3.2)
-			sp(side * (4.0 + ts * 0.5 - rng.randf_range(0.5, 0.9)), rng.randf_range(0.4, 5.6), rng.randf_range(0.0, 8.0), Vector3(ts, ts * rng.randf_range(0.8, 1.3), ts), rock.darkened(rng.randf() * 0.25), 7)
-		sp(side * 9.0, 4.0, 8.3, Vector3(9.0, 9.0, 1.4), rock.darkened(0.1), 7)   # tünel ağzının salon tarafı
-	bx(0, 5.8, 4.0, 8.0, 0.6, 8.0, rock_d, true)   # tünel tavanı (salon tavanından alçak)
-	for k in 6:
-		sp(rng.randf_range(-3.5, 3.5), 5.4, rng.randf_range(0.5, 7.5), Vector3(rng.randf_range(1.2, 2.2), 0.8, rng.randf_range(1.2, 2.2)), rock_d, 6)
-	gl("box", 0, 1.8, -0.05, Vector3(4.2, 3.6, 0.05), Color(0.95, 0.9, 0.75))   # dışarıdan gün ışığı
+	var n: Node3D = (load(SG_IC) as PackedScene).instantiate()
+	room.add_child(n)
+	n.global_position = origin
 	act(0, 0.9, 1.8, "exit", "[F] Dışarı çık")
-	# örgüt masası salonun ortasında, görünür masa + harita (eskiden giriş tünelinde görünmez bir noktaydı: kullanıcı "yönetim kısmı yok")
-	bx(0, 0.75, 13.5, 2.4, 0.1, 1.2, wood, true)
-	for tx in [-1.05, 1.05]:
-		for tz in [-0.5, 0.5]:
-			bx(tx, 0.35, 13.5 + tz, 0.1, 0.7, 0.1, wood_d)
-	bx(0, 0.81, 13.5, 1.6, 0.012, 0.9, Color(0.86, 0.8, 0.62))
-	bx(0.3, 0.83, 13.4, 0.08, 0.04, 0.08, Color(0.6, 0.15, 0.12))
 	act(0, 12.6, 1.8, "org_table", "[F] Örgüt masası (yönetim)")
 	# kendi örgütün varsa üyeleri sığınakta (kayıttaki gerçek kişiler)
 	var PO = LazyFx.g("PlayerOrg")
 	if PO.exists():
-		var oms: Array = PO.members().slice(0, 6)
-		for oi in oms.size():
-			var op: Dictionary = oms[oi]
-			var olk: Dictionary = WorldPeople.look_of(op).duplicate()
-			olk["whole"] = true
-			person("guard", -3.0 + (oi % 3) * 3.0, 9.0 + int(oi / 3) * 2.2, 180.0, String(op["name"]), ["..."], {"look_extra": olk})
-	# ---- salon duvarları: kaya yumruları duvarın dışında merkezli (içeri en çok ~1.7 m taşar)
-	for i in 150:
-		var side = -1.0 if i % 2 == 0 else 1.0
-		var s = rng.randf_range(2.4, 4.4)
-		sp(side * (W * 0.5 + s * 0.5 - rng.randf_range(0.6, 1.7)), rng.randf_range(0.6, H - 0.5), rng.randf_range(8.0, D), Vector3(s, s * rng.randf_range(0.8, 1.4), s), rock.darkened(rng.randf() * 0.3), 7)
-	for i in 50:   # arka duvar
-		var s2 = rng.randf_range(2.4, 4.2)
-		sp(rng.randf_range(-W * 0.5, W * 0.5), rng.randf_range(0.6, H - 0.5), D + s2 * 0.5 - rng.randf_range(0.6, 1.4), Vector3.ONE * s2, rock.darkened(rng.randf() * 0.3), 7)
-	# ---- tavan: kubbe kayaları + sarkıtlar
-	for i in 40:
-		sp(rng.randf_range(-W * 0.5, W * 0.5), H - rng.randf_range(0.0, 0.8), rng.randf_range(8.0, D), Vector3(rng.randf_range(3.0, 6.0), 2.0, rng.randf_range(3.0, 6.0)), rock_d.darkened(rng.randf() * 0.2), 7)
-	for i in 34:
-		var tx = rng.randf_range(-W * 0.45, W * 0.45)
-		var tz = rng.randf_range(10.0, D - 2.0)
-		var tl = rng.randf_range(1.2, 3.4)
-		sp(tx, H - 0.4 - tl * 0.5, tz, Vector3(rng.randf_range(0.35, 0.7), tl, rng.randf_range(0.35, 0.7)), rock.darkened(0.15), 5)   # sarkıt
-		sp(tx, H - 0.5 - tl, tz, Vector3(0.15, 0.4, 0.15), rock.lightened(0.05), 4)   # sivri uç
-	# ---- doğal taş sütunlar (çarpışmalı)
-	for c in [[-4.6, 16.0], [6.2, 19.0], [-4.6, 37.0], [6.6, 39.5]]:   # pazar koridorunu (x<-7) ve ateş çemberini kapatmasın
-		var px: float = c[0]; var pz: float = c[1]
-		for k in 6:
-			var yy = k * H / 5.0
-			var w2 = 1.6 + absf(k - 2.5) * 0.45   # ortası ince, tavana ve zemine doğru genişler
-			sp(px + rng.randf_range(-0.2, 0.2), yy, pz + rng.randf_range(-0.2, 0.2), Vector3(w2, H / 4.0, w2), rock.darkened(rng.randf() * 0.2), 7)
-		var cc = CollisionShape3D.new()
-		var csh = CylinderShape3D.new()
-		csh.radius = 0.95
-		csh.height = H
-		cc.shape = csh
-		cc.position = L(px, H * 0.5, pz)
-		body.add_child(cc)
-	# ---- iplerle sarkan kâğıt fenerler (koridor boyunca)
-	for k in 7:
-		for sx in [-1.0, 1.0]:
-			var fx = sx * 3.2
-			var fz = 10.0 + k * 5.5
-			var fy = rng.randf_range(4.0, 5.0)
-			bx(fx, (fy + H) * 0.5 + 0.3, fz, 0.03, H - fy - 0.6, 0.03, Color(0.25, 0.2, 0.15))
-			paper_lantern(fx, fy, fz, Color(1.0, 0.6, 0.28) if (k + int(sx)) % 3 else Color(1.0, 0.35, 0.25))
-	# ---- kamp ateşi (salonun ortası)
-	var FZ = 23.0
-	for k in 10:
-		var a = TAU * k / 10.0
-		sp(cos(a) * 1.25, 0.18, FZ + sin(a) * 1.25, Vector3(0.6, 0.38, 0.55), Color(0.42, 0.4, 0.38).darkened(rng.randf() * 0.2), 6)
-	bx(0, 0.03, FZ, 1.9, 0.05, 1.9, Color(0.12, 0.1, 0.09))   # kül
-	for k in 4:   # çapraz yığılmış kütükler
-		cy(0, 0.28 + k * 0.05, FZ, 0.24, 1.7, Color(0.36, 0.24, 0.14).darkened(k * 0.05), 7, Vector3(0, k * 45.0, 75.0 + k * 8.0))
-	gl("sphere", 0, 0.2, FZ, Vector3(1.2, 0.25, 1.2), Color(1.0, 0.42, 0.1))   # kor yatağı
-	_cave_fire(0, 0.3, FZ, 1.0)
-	lamp(0, 1.6, FZ, Color(1.0, 0.55, 0.22), 2.6, 16.0)
-	for k in 4:   # banklar: ateşin çevresinde teğet duran yontma kalas + iki kütük ayak
-		var a2 = TAU * k / 4.0 + 0.4
-		var lx = cos(a2) * 3.4
-		var lz = FZ + sin(a2) * 3.4
-		var yaw = rad_to_deg(a2) + 180.0   # kalasın uzun ekseni (yerel z) çembere teğet
-		bx(lx, 0.42, lz, 0.5, 0.12, 2.2, wood, false, Vector3(0, yaw, 0))   # çarpışmasız: oturan kişiyi tepesine itip havada oturtuyordu
-		for e in [-0.75, 0.75]:
-			cy(lx - sin(a2) * e, 0.18, lz + cos(a2) * e, 0.36, 0.36, wood_d, 8)
-	# kazan (2026-12-14: kaçağın yemek yeri): ateşin üstünde üç ayaklı sehpaya asılı demir kazan, boş bankta oturup çorba içilir
-	for k in 3:
-		var at3 = TAU * k / 3.0
-		cy(cos(at3) * 0.55, 0.85, FZ + sin(at3) * 0.55, 0.05, 1.8, wood_d, 5, Vector3(-sin(at3) * 17.0, 0, cos(at3) * 17.0))   # ayaklar tepede kazanın üstünde birleşir
-	cy(0, 0.95, FZ, 0.34, 0.36, Color(0.16, 0.15, 0.15), 12)
-	cy(0, 1.135, FZ, 0.3, 0.02, Color(0.52, 0.38, 0.22), 12)   # çorbanın yüzü
-	cy(0, 1.45, FZ, 0.025, 0.62, Color(0.2, 0.19, 0.18), 5)   # sehpanın tepesinden inen asma zinciri
-	var sa = TAU * 2 / 4.0 + 0.4   # boş bank (iki kaçak 0. ve 1. bankta)
-	act(cos(sa) * 2.2, FZ + sin(sa) * 2.2, 1.6, "rogue_stew", "[F] Kazandan bir kâse çorba (20 Ryō)",
+		LazyFx.g("OrgHayat").oda_kur(self)   # herkes işinin başında; [F] ile konuşulur
+		LazyFx.g("OrgHayat").salon_esya(self)
+		get_tree().create_timer(1.6).timeout.connect(func():
+			if inside == "rogue_hideout" and not Hud.dialog_open():
+				LazyFx.g("OrgHayat").karsila())
+	const FZ := 23.0
+	_siginak_isik(FZ)
+	# ateş başı: kazandan çorba (boş bank), iki kaçak bankta
+	var sa := TAU * 2 / 4.0 + 0.4
+	act(0, FZ, 3.8, "rogue_stew", "[F] Kazandan bir kâse çorba (20 Ryō)",
 		{"seats": [L(cos(sa) * 3.4, 0.0, FZ + sin(sa) * 3.4)], "seat_face": atan2(cos(sa), -sin(sa))})
-	for k in 2:   # iki kaçak banka oturmuş, ateşe bakıyor
-		var a3 = TAU * k / 4.0 + 0.4
+	for k in 2:
+		var a3 := TAU * k / 4.0 + 0.4
 		person("sitter", cos(a3) * 3.1, FZ + sin(a3) * 3.1, rad_to_deg(a3) - 90.0, "Kaçak", ["Burada kimse geçmişini sormaz.", "Sığınakta ateş küçük yanar; duman ele verir.", "Av ninjaları bu mağarayı hâlâ bulamadı."])
-	# ---- kara pazar: sol duvarda tenteli tezgâhlar (Orgs.ROGUE_STALLS)
+	# kara pazar: satıcı tezgâhın arkasında, mal ve raflar modelde (Orgs.ROGUE_STALLS sırasıyla)
 	var stalls: Array = Orgs.ROGUE_STALLS
 	for i in stalls.size():
 		var st: Array = stalls[i]
-		var sz = 12.5 + i * 7.0
-		var cx = -W * 0.5 + 5.6         # tezgâh (duvardan 5.6 m)
-		var kx = cx - 1.0               # satıcı tezgâhın hemen arkasında: etkileşim satıcıya bağlanır, önden (≈1.9 m) konuşulabilsin
-		var tone: Color = cloth[i % cloth.size()]
-		# bacaklı tezgâh: üst tabla + ön pano + 4 bacak
-		bx(cx, 1.0, sz, 1.1, 0.08, 3.4, wood, true)
-		bx(cx + 0.5, 0.55, sz, 0.06, 0.8, 3.3, wood_d)
-		for q in 4:
-			cy(cx + (0.45 if q % 2 else -0.45), 0.48, sz + (1.55 if q < 2 else -1.55), 0.1, 0.96, wood_d, 6)
-		# tente: arka iki direk + öne eğik kumaş çatı + noren şeritleri
-		for q in 2:
-			cy(kx - 1.0, 1.5, sz + (1.7 if q else -1.7), 0.14, 3.0, wood_d, 6)
-			cy(cx + 0.9, 1.25, sz + (1.7 if q else -1.7), 0.1, 2.5, wood_d, 6)
-		bx((kx - 1.0 + cx + 0.9) * 0.5, 2.85, sz, 3.4, 0.06, 3.8, tone, false, Vector3(0, 0, -12))
-		for q in 5:
-			bx(cx + 1.0, 2.25, sz - 1.4 + q * 0.7, 0.03, 0.75, 0.55, tone.lightened(0.15) if q % 2 else tone)
-		paper_lantern(cx + 1.0, 2.0, sz + 1.95, Color(1.0, 0.62, 0.3))
-		lamp(cx + 0.5, 2.2, sz, Color(1.0, 0.65, 0.35), 1.0, 7.0)
-		_stall_goods(String(st[0]), cx, sz)
-		# satıcının arkasında mal sandıkları
-		for q in 3:
-			bx(kx - 1.3, 0.35 + (q % 2) * 0.7, sz - 1.0 + q * 0.9, 0.7, 0.7, 0.8, wood.darkened(0.1 * q), true)
-		person("keeper", kx, sz, 90.0, ["Kara Terzi", "Kara Silahçı", "Kara Parşömenci", "Sözleşme Ustası", "Kara Cerrah"][i % 5],
+		var sz := 12.5 + i * 7.0
+		lamp(-8.6, 2.3, sz, Color(1.0, 0.65, 0.35), 1.1, 6.5, false)
+		person("keeper", -10.4, sz, 90.0, ["Kara Terzi", "Kara Silahçı", "Kara Parşömenci", "Sözleşme Ustası", "Kara Cerrah"][i % 5],
 			["Para peşin, soru yok.", "Ne arıyorsan bende var... fiyatı da var.", "Av-ninjası görürsen bilmiyorum de."])
-		act(cx + 1.4, sz, 2.6, String(st[0]), String(st[1]))
-	# ---- yatakhane (sağ duvar): palet üstünde şilte + yastık + battaniye, aralarında perde bölmeler
-	for k in 5:
-		var bz = 12.0 + k * 3.0
-		var bxx = W * 0.5 - 3.6
-		bx(bxx, 0.12, bz, 2.4, 0.24, 1.3, wood_d, true)                       # palet
-		bx(bxx, 0.3, bz, 2.2, 0.14, 1.1, Color(0.86, 0.82, 0.72))           # şilte
-		bx(bxx + 0.85, 0.42, bz, 0.4, 0.12, 0.8, Color(0.92, 0.9, 0.85))    # yastık
-		bx(bxx - 0.35, 0.39, bz, 1.4, 0.06, 1.12, cloth[(k + 1) % cloth.size()])   # battaniye
-		if k < 4:
-			bx(bxx, 1.0, bz + 1.5, 2.6, 2.0, 0.04, Color(0.5, 0.42, 0.32))   # perde bölme
-			cy(bxx - 1.3, 1.1, bz + 1.5, 0.08, 2.2, wood_d, 5)
-	lamp(W * 0.5 - 4.0, 2.4, 18.0, Color(1.0, 0.6, 0.3), 0.8, 7.0)
-	# ---- erzak: sandık + fıçı yığınları, silah askısı
-	for k in 7:
-		var ez = 30.0 + (k % 4) * 1.1
-		bx(W * 0.5 - 3.2 - (k / 4) * 1.1, 0.45, ez, 0.95, 0.9, 0.95, wood.darkened(rng.randf() * 0.2), true, Vector3(0, rng.randf_range(-8, 8), 0))
-	for k in 3:
-		cy(W * 0.5 - 5.6, 0.55, 30.5 + k * 1.2, 0.9, 1.1, Color(0.4, 0.27, 0.16), 10)
-		cy(W * 0.5 - 5.6, 0.85, 30.5 + k * 1.2, 0.95, 0.06, Color(0.2, 0.2, 0.22), 10)
-	bx(W * 0.5 - 3.4, 1.2, 37.5, 0.2, 2.4, 2.6, wood_d)   # silah askısı
-	for k in 4:
-		bx(W * 0.5 - 3.25, 1.3, 36.6 + k * 0.6, 0.04, 1.9, 0.06, Color(0.75, 0.76, 0.8), false, Vector3(0, 0, 8))
-	# ---- Yeraltı Simsarı: dipte yükseltilmiş kürsü
-	var BZ = 46.0
-	bx(0, 0.25, BZ + 1.5, 11.0, 0.5, 8.0, wood_d, true)
-	# kürsüye rampa (oyuncu basamak çıkamaz): 14° eğimli ahşap rampa, üstünde basamak çizgileri
-	bx(0, 0.14, BZ - 3.5, 4.0, 0.2, 2.15, wood, true, Vector3(14, 0, 0))
-	for k in 3:
-		bx(0, 0.1 + k * 0.125 + 0.13, BZ - 4.2 + k * 0.6, 4.02, 0.02, 0.06, wood_d, false, Vector3(14, 0, 0))
-	# masa (bacaklı) + üstünde harita, mum, Bingo kâğıtları
-	bx(0, 1.28, BZ, 3.0, 0.1, 1.4, wood, true)
-	for q in 4:
-		cy((1.35 if q % 2 else -1.35), 0.89, BZ + (0.6 if q < 2 else -0.6), 0.12, 0.78, wood_d, 6)
-	bx(0, 1.34, BZ, 1.8, 0.02, 1.0, Color(0.86, 0.8, 0.64))
-	for k in 3:
-		bx(-1.1 + k * 0.5, 1.345, BZ - 0.35, 0.36, 0.01, 0.28, Color(0.95, 0.92, 0.82))
-	cy(1.2, 1.45, BZ + 0.4, 0.08, 0.2, Color(0.95, 0.93, 0.85), 6)
-	gl("sphere", 1.2, 1.6, BZ + 0.4, Vector3(0.05, 0.09, 0.05), Color(1.0, 0.75, 0.3))
-	# sandalye
-	bx(0, 0.95, BZ + 1.4, 0.8, 0.08, 0.7, wood)
-	bx(0, 1.45, BZ + 1.72, 0.8, 1.0, 0.07, wood)
-	for q in 4:
-		cy((0.33 if q % 2 else -0.33), 0.72, BZ + 1.4 + (0.28 if q < 2 else -0.28), 0.07, 0.45, wood_d, 5)
-	# arkada Bingo panosu: çerçeve + iğnelenmiş aranan kâğıtları (bazılarının üstü kırmızı çarpı)
-	var PZ = D - 0.9
-	bx(0, 3.0, PZ, 5.6, 3.2, 0.12, wood_d)
-	bx(0, 3.0, PZ - 0.07, 5.2, 2.8, 0.02, Color(0.55, 0.45, 0.32))
-	for r in 2:
-		for c2 in 5:
-			var px2 = -2.0 + c2 * 1.0
-			var py2 = 3.7 - r * 1.35
-			bx(px2, py2, PZ - 0.09, 0.8, 1.05, 0.01, Color(0.93, 0.9, 0.8))
-			bx(px2, py2 + 0.15, PZ - 0.1, 0.5, 0.45, 0.01, Color(0.35, 0.3, 0.28))   # yüz resmi
-			if (r * 5 + c2) % 3 == 0:
-				bx(px2, py2, PZ - 0.11, 0.9, 0.06, 0.01, Color(0.8, 0.1, 0.1), false, Vector3(0, 0, 45))
-				bx(px2, py2, PZ - 0.11, 0.9, 0.06, 0.01, Color(0.8, 0.1, 0.1), false, Vector3(0, 0, -45))
-	for sx in [-1.0, 1.0]:
-		paper_lantern(sx * 3.6, 3.2, BZ + 2.5, Color(1.0, 0.55, 0.25))
-		bx(sx * 4.6, 2.2, BZ + 3.8, 1.0, 3.6, 0.04, Color(0.4, 0.12, 0.12))   # sancak
-	lamp(0, 2.6, BZ, Color(1.0, 0.6, 0.3), 1.4, 9.0)
-	person("keeper", 0, BZ + 1.3, 0.0, "Yeraltı Simsarı", ["Kaçaklar için iş hep vardır.", "Ödülü yüksek olanın riski de yüksek.", "Bandını çizdiysen, geri dönüş yok."], {"y": 0.5})
-	act(0, BZ - 1.2, 4.2, "rogue_broker", "[F] Yeraltı Simsarı (kaçak işleri, rütbe, dinlen)")
-	# iş panosu: simsarın solunda, ayaklı tahta pano; üstünde iğneli iş kâğıtları
-	var JX = -7.5
-	var JZ = BZ - 1.0
-	for sx in [-1.25, 1.25]:
-		bx(JX + sx, 1.3, JZ, 0.14, 2.6, 0.14, wood_d, true)
-	bx(JX, 1.75, JZ, 2.7, 1.6, 0.08, wood, true)
-	bx(JX, 2.6, JZ, 2.9, 0.1, 0.16, wood_d)
-	for k in 6:
-		var jx = JX - 0.85 + (k % 3) * 0.85
-		var jy = 2.15 - (k / 3) * 0.75
-		bx(jx, jy, JZ - 0.05, 0.6, 0.62, 0.01, Color(0.9, 0.86, 0.72).darkened((k % 2) * 0.08), false, Vector3(0, 0, (k % 3 - 1) * 4.0))
-		bx(jx, jy + 0.12, JZ - 0.056, 0.4, 0.04, 0.005, Color(0.2, 0.15, 0.12))
-		bx(jx, jy - 0.02, JZ - 0.056, 0.44, 0.03, 0.005, Color(0.3, 0.25, 0.2))
-		bx(jx, jy - 0.14, JZ - 0.056, 0.3, 0.03, 0.005, Color(0.3, 0.25, 0.2))
-		sp(jx, jy + 0.27, JZ - 0.07, Vector3(0.06, 0.06, 0.06), Color(0.7, 0.12, 0.1), 6)
-	lamp(JX, 3.1, JZ - 1.2, Color(1.0, 0.65, 0.35), 0.8, 6.0)
-	act(JX, JZ - 1.3, 2.6, "rogue_board", "[F] İş panosu")
-	lamp(0, 6.0, 12.0, Color(0.9, 0.6, 0.4), 0.7, 14.0)   # giriş tarafı genel ışık
+		act(-8.0, sz, 2.6, String(st[0]), String(st[1]))
+	person("keeper", 0, 47.3, 0.0, "Yeraltı Simsarı", ["Kaçaklar için iş hep vardır.", "Ödülü yüksek olanın riski de yüksek.", "Bandını çizdiysen, geri dönüş yok."], {"y": 0.5})
+	act(0, 44.8, 4.2, "rogue_broker", "[F] Yeraltı Simsarı (kaçak işleri, rütbe, dinlen)")
+	act(-7.5, 43.7, 2.6, "rogue_board", "[F] İş panosu")
 
 
-## Tezgâhın malı (işine göre)
-func _stall_goods(kind: String, cx: float, sz: float) -> void:
-	match kind:
-		"rogue_tailor":   # katlanmış kumaş yığınları + askıda yelek
-			for q in 4:
-				for h in 3:
-					bx(cx, 1.1 + h * 0.09, sz - 1.2 + q * 0.75, 0.6, 0.08, 0.5, [Color(0.2, 0.2, 0.25), Color(0.5, 0.15, 0.15), Color(0.3, 0.35, 0.28), Color(0.6, 0.55, 0.45)][(q + h) % 4])
-			bx(cx - 1.4, 2.0, sz + 1.2, 0.08, 0.9, 0.6, Color(0.38, 0.45, 0.32))
-		"rogue_weapons":   # kunai tablası + duvara dayalı kılıçlar
-			bx(cx, 1.07, sz - 0.6, 0.7, 0.04, 1.2, Color(0.2, 0.15, 0.1))
-			for q in 6:
-				bx(cx - 0.15 + (q % 2) * 0.3, 1.1, sz - 1.05 + (q / 2) * 0.4, 0.06, 0.02, 0.3, Color(0.7, 0.72, 0.76))
-			for q in 3:
-				bx(cx - 0.2, 1.4, sz + 0.5 + q * 0.35, 0.05, 0.8, 0.05, Color(0.78, 0.8, 0.84), false, Vector3(0, 0, 15))
-				bx(cx - 0.2, 1.02 + 0.06, sz + 0.5 + q * 0.35, 0.08, 0.2, 0.08, Color(0.15, 0.12, 0.12))
-		"rogue_scrolls":   # dikey parşömen rafı + tablada açık parşömenler
-			for q in 3:
-				for h in 3:
-					cy(cx - 0.1, 1.12 + h * 0.13, sz - 1.0 + q * 0.4, 0.12, 0.55, [Color(0.9, 0.85, 0.7), Color(0.75, 0.6, 0.4), Color(0.85, 0.3, 0.25)][(q + h) % 3], 8, Vector3(0, 0, 90))
-			bx(cx, 1.05, sz + 0.9, 0.7, 0.01, 0.9, Color(0.93, 0.9, 0.78))
-		"rogue_summoner":   # sözleşme parşömenleri: yatay rulolar + açık büyük parşömen
-			for q in 4:
-				cy(cx, 1.12, sz - 1.2 + q * 0.32, 0.14, 0.7, Color(0.85, 0.8, 0.65), 8, Vector3(0, 0, 90))
-			bx(cx, 1.05, sz + 0.8, 0.8, 0.01, 1.0, Color(0.92, 0.88, 0.75))
-			bx(cx, 1.06, sz + 0.8, 0.4, 0.01, 0.4, Color(0.6, 0.1, 0.1))
-		"rogue_surgeon":   # kavanozlar + alet tablası
-			for q in 5:
-				gl("cyl", cx - 0.1, 1.2, sz - 1.2 + q * 0.4, Vector3(0.22, 0.3, 0.22), Color(0.45, 0.8, 0.6, 0.85))
-				cy(cx - 0.1, 1.37, sz - 1.2 + q * 0.4, 0.24, 0.04, Color(0.3, 0.25, 0.2), 8)
-			bx(cx + 0.1, 1.06, sz + 0.9, 0.6, 0.02, 0.8, Color(0.85, 0.85, 0.82))
-		_:
-			for q in 4:
-				bx(cx, 1.18, sz - 0.9 + q * 0.6, 0.4, 0.26, 0.4, Color(0.6, 0.55, 0.45))
+## ışık: gölge yalnız ateşte; fenerler sıcak ve kısa menzilli
+func _siginak_isik(fz: float) -> void:
+	_cave_fire(0, 0.3, fz, 1.0)
+	lamp(0, 1.7, fz, Color(1.0, 0.55, 0.22), 3.0, 18.0)
+	lamp(0, 3.2, 4.4, Color(1.0, 0.7, 0.42), 1.0, 9.0, false)
+	for z in [12.0, 21.0, 32.0, 41.0]:
+		for sx in [-1.0, 1.0]:
+			lamp(sx * 3.2, 4.2, z, Color(1.0, 0.66, 0.36), 1.1, 11.0, false)
+	lamp(9.0, 2.8, 17.0, Color(1.0, 0.66, 0.36), 0.9, 9.0, false)    # ranzalar
+	lamp(9.0, 2.8, 33.0, Color(1.0, 0.66, 0.36), 0.9, 9.0, false)    # erzak
+	lamp(0, 3.4, 46.4, Color(1.0, 0.62, 0.32), 1.5, 10.0, false)     # simsar
+	lamp(-6.4, 2.8, 43.6, Color(1.0, 0.66, 0.36), 0.8, 6.0, false)   # iş panosu
+	lamp(6.6, 2.8, 44.0, Color(1.0, 0.66, 0.36), 0.8, 6.0, false)    # aranan ilanları
+	for sx in [-1.0, 1.0]:   # taş yüzün göz çukurlarındaki mumlar
+		lamp(sx * 2.5, 6.2, 49.7, Color(1.0, 0.42, 0.1), 1.6, 3.6, false)
+
+
+## Gizli örgütün yuvası (Tokumu): aynı mağara, satıcısız; örgütün adamları Missions.lair_room ile dipte bekler
+func _yuva() -> void:
+	var n: Node3D = (load(SG_IC) as PackedScene).instantiate()
+	room.add_child(n)
+	n.global_position = origin
+	act(0, 0.9, 1.8, "exit", "[F] Dışarı çık")
+	_siginak_isik(23.0)
+	for i in 5:   # tezgâh lambaları
+		lamp(-8.6, 2.3, 12.5 + i * 7.0, Color(1.0, 0.65, 0.35), 1.1, 6.5, false)
 
 
 ## Sürekli yanan kamp ateşi: alev dilleri (eklemeli, sarı->turuncu->kırmızı, yukarı süzülür) + kıvılcımlar. Odaya bağlı (çıkınca silinir)
@@ -7760,10 +7796,11 @@ func _teahouse() -> void:
 		cushion(-3.7, d)
 		cushion(-1.9, d)
 		bench(2.8, d, 1.8)
+		var tabure := _bl_room_ad("teahouse") == "int_teahouse"   # modelde bank değil iki ayrı tabure var: ortası boşluk
 		if rng.randf() < 0.6 and (k < 2 or not pair_seats.is_empty()):   # son bank: hiç boş bank kalmadıysa boş kalır (arkadaşla yemekte oturacak yer hep olsun)
-			person("customer", 2.8, d - 0.35, 0.0, "", [], {"eat_mode": true})
+			person("customer", 2.4 if tabure else 2.8, d - (0.1 if tabure else 0.35), 0.0, "", [], {"eat_mode": true})
 		else:   # boş bank: yan yana iki yer (arkadaşla çay)
-			pair_seats.append({"a": L(2.4, 0.05, d - 0.35), "fa": PI, "b": L(3.2, 0.05, d - 0.35), "fb": PI})
+			pair_seats.append({"a": L(2.4, 0.05, d - (0.1 if tabure else 0.35)), "fa": PI, "b": L(3.2, 0.05, d - (0.1 if tabure else 0.35)), "fb": PI})
 	paper_lantern(-2.8, H - 0.6, 3.0, Color(1.0, 0.75, 0.5))
 	paper_lantern(2.8, H - 0.6, 5.0, Color(1.0, 0.75, 0.5))
 	scroll(-3.5, 1.8, D - 0.05, 0.0, Color(0.95, 0.9, 0.8))
@@ -7800,7 +7837,7 @@ func _inn() -> void:
 		paper_lantern(-4.5 + k * 4.5, H - 0.6, D * 0.5)
 	lamp(-2, H - 0.6, 4.0, Color(1.0, 0.82, 0.58), 1.3, 11.0)
 	lamp(3, H - 0.6, 7.0, Color(1.0, 0.82, 0.58), 1.1, 10.0)
-	person("keeper", -3.0, 3.8, 0.0, "Han Sahibi", ["Yorgun yolcuya sıcak oda!", "Kaplıcamız yok ama futonlarımız yumuşak.", "Bir gece 30 Ryō."])
+	person("keeper", -3.0, 3.61, 0.0, "Han Sahibi", ["Yorgun yolcuya sıcak oda!", "Kaplıcamız yok ama futonlarımız yumuşak.", "Bir gece 30 Ryō."])
 	person("sitter", -3.9, 7.5, 90.0, "Yolcu", ["Suna'dan geldim, yol çok uzundu.", "Bu köyde yemekler harika."], {"floor_sit": true})
 	act(-3.0, 2.1, 2.2, "inn_sleep", "[F] Han sahibiyle konuş (yemek, oda)")
 
@@ -7827,91 +7864,11 @@ func hide_room() -> void:
 		door = {}
 
 
-func _creator_room(vid: String) -> void:
-	var th: Dictionary = ACADEMY.get(vid, ACADEMY["konoha"])
-	var W = 10.0; var D = 9.0; var H = 3.4
-	var wood = Color(0.36, 0.24, 0.15)
-	var acc: Color = th["acc"]
-	shell(W, D, H, th["wall"], th["floor"])
-	tatami(-W * 0.5 + 0.55, 2.6, 10, 3)
-	# tokonoma: yükseltilmiş niş, köy kanjili büyük parşömen, kılıç sehpası
-	bx(0, 0.1, D - 0.45, 2.8, 0.2, 0.8, wood)
-	bx(0, 1.75, D - 0.04, 3.0, 3.1, 0.02, th["wall"].darkened(0.08))
-	for sx in [-1.0, 1.0]:
-		bx(sx * 1.5, H * 0.5, D - 0.1, 0.14, H, 0.14, wood)
-	bx(0, 3.15, D - 0.1, 3.14, 0.14, 0.14, wood)
-	bx(0, 1.95, D - 0.07, 1.0, 1.9, 0.02, Color(0.95, 0.92, 0.84))
-	bx(0, 2.93, D - 0.09, 1.12, 0.06, 0.06, Color(0.25, 0.16, 0.1))
-	bx(0, 0.98, D - 0.09, 1.12, 0.06, 0.06, Color(0.25, 0.16, 0.1))
-	_kj(String(th["kanji"]), Vector3(0, 2.05, D - 0.1), 0.85, Color(0.08, 0.07, 0.08))
-	# kılıç sehpası + katana
-	for sx in [-1.0, 1.0]:
-		bx(sx * 0.45, 0.42, D - 0.45, 0.06, 0.45, 0.22, Color(0.12, 0.1, 0.1))
-		bx(sx * 0.45, 0.66, D - 0.45, 0.08, 0.04, 0.24, Color(0.12, 0.1, 0.1))
-	var km = MeshInstance3D.new()
-	km.mesh = CharacterModel.weapon_mesh("katana")
-	room.add_child(km)
-	km.global_position = L(-0.3, 0.68, D - 0.45)
-	km.rotation = Vector3(0, PI * 0.5, 0)   # silahlar +Z boyunca: yatay, yassı yüzü kameraya
-	sp(-0.95, 0.35, D - 0.4, Vector3(0.18, 0.3, 0.18), Color(0.3, 0.38, 0.6))   # vazo
-	sp(-0.95, 0.62, D - 0.4, Vector3(0.32, 0.28, 0.32), Color(0.85, 0.45, 0.55))
-	# köy sancakları (tokonomanın iki yanında)
-	var sym = StandardMaterial3D.new()
-	sym.albedo_texture = CharacterModel.symbol_texture(vid, false)
-	sym.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	sym.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for sx in [-1.0, 1.0]:
-		var x = sx * 2.25
-		bx(x, 3.0, D - 0.08, 0.95, 0.05, 0.05, Color(0.2, 0.14, 0.1))
-		bx(x, 2.0, D - 0.06, 0.8, 1.9, 0.02, acc)
-		bx(x, 1.02, D - 0.06, 0.8, 0.08, 0.025, acc.darkened(0.35))
-		var q = QuadMesh.new()
-		q.size = Vector2(0.55, 0.55 * 0.4)
-		q.material = sym
-		var qi = MeshInstance3D.new()
-		qi.mesh = q
-		room.add_child(qi)
-		qi.global_position = L(x, 2.35, D - 0.08)
-	# sol arka: silah duvarı (gerçek silah modelleri)
-	bx(-3.75, 1.65, D - 0.06, 1.9, 1.7, 0.04, wood.darkened(0.25))
-	var wl = ["katana", "kunai", "tanto", "kunai"]
-	for k in wl.size():
-		var wm = MeshInstance3D.new()
-		wm.mesh = CharacterModel.weapon_mesh(wl[k])
-		room.add_child(wm)
-		wm.global_position = L(-3.75 - (0.3 if wl[k] == "katana" else 0.0), 2.25 - k * 0.36, D - 0.12)
-		wm.rotation = Vector3(0, PI * 0.5, 0)
-		bx(-4.5, 2.25 - k * 0.36, D - 0.1, 0.06, 0.06, 0.06, Color(0.15, 0.12, 0.1))
-		bx(-3.0, 2.25 - k * 0.36, D - 0.1, 0.06, 0.06, 0.06, Color(0.15, 0.12, 0.1))
-	for k in 3:   # shuriken
-		cy(-4.3 + k * 0.5, 1.02, D - 0.1, 0.22, 0.02, Color(0.6, 0.62, 0.66), 4, Vector3(90, 0, 45))
-	# sağ arka: parşömen rafı
-	shelf(3.75, D - 0.35, 1.9, 2.1, 0.0, [Color(0.9, 0.85, 0.7), Color(0.75, 0.25, 0.2), Color(0.3, 0.4, 0.6), Color(0.85, 0.8, 0.6)])
-	for k in 4:
-		cy(3.3 + k * 0.3, 2.45, D - 0.35, 0.12, 0.5, [Color(0.92, 0.88, 0.75), Color(0.7, 0.2, 0.18)][k % 2], 8, Vector3(90, 0, 0))
-	# sağ: yelek mankeni
-	var mx = 3.6; var md = 6.2
-	cy(mx, 0.03, md, 0.5, 0.06, wood, 10)
-	cy(mx, 0.75, md, 0.06, 1.4, wood, 6)
-	bx(mx, 1.25, md, 0.5, 0.6, 0.3, Color(0.38, 0.48, 0.28))
-	bx(mx, 1.62, md, 0.56, 0.12, 0.32, Color(0.32, 0.4, 0.24))
-	sp(mx, 1.8, md, Vector3(0.2, 0.24, 0.2), Color(0.85, 0.78, 0.65))
-	bx(mx, 1.84, md + 0.0, 0.22, 0.05, 0.22, acc.darkened(0.2))
-	# sol: alçak masa, parşömen, mürekkep, mum + minderler
-	low_table(-3.0, 5.6, 1.3, 0.8)
-	bx(-3.05, 0.39, 5.6, 0.6, 0.012, 0.3, Color(0.95, 0.92, 0.82))
-	cy(-3.4, 0.4, 5.55, 0.07, 0.05, Color(0.1, 0.1, 0.12))
-	cy(-2.6, 0.44, 5.7, 0.06, 0.12, Color(0.95, 0.93, 0.85))
-	gl("sphere", -2.6, 0.53, 5.7, Vector3(0.04, 0.07, 0.04), Color(1.0, 0.75, 0.35))
-	lamp(-2.6, 0.7, 5.7, Color(1.0, 0.7, 0.4), 0.8, 3.5)
-	cushion(-3.0, 4.9, acc.darkened(0.2))
-	plant(-4.4, D - 1.4)
-	# ışıklar: tavan fenerleri + tokonoma
-	paper_lantern(-2.2, H - 0.65, 4.6)
-	paper_lantern(2.2, H - 0.65, 4.6)
-	lamp(0, H - 0.6, 4.6, Color(1.0, 0.82, 0.58), 0.9, 10.0)
-	lamp(0, 2.6, D - 1.6, Color(1.0, 0.86, 0.66), 0.7, 6.0)
-	lamp(0, 1.8, 2.0, Color(0.95, 0.9, 0.85), 0.5, 6.0)
+func _creator_room(vid: String) -> void:   # yaratma ekranı: seçilen köyün canlı sokağı (yaratici_sahne.gd)
+	var sahne: Node3D = load("res://scripts/world/yaratici_sahne.gd").new()
+	sahne.vid = vid
+	room.add_child(sahne)
+	sahne.global_position = L(0, 0, 4.6)
 
 
 ## 2026-12-13 Discord (coz.png): akademide Henge görevinden sonra oyuncu gökteki bej bir düzlükte kaldı — oda kaydı boşalmış
@@ -7934,3 +7891,173 @@ func _strand_check(dt: float) -> void:
 	q.y += 0.05
 	_teleport(q, entry_yaw + 180.0)
 	_rain(true)
+
+
+## YENİ DÜNYA (2026-12-16): Blender iç mekânı (assets/world_bl/interiors/int). Modeller oyunun bu odalarının ölçüsü ve etkileşim
+## noktalarıyla (L(x, y, d) = origin + (x, y, -d)) birebir kuruldu: oda kurucusu noktaları / ışıkları / kişileri koyar, görünüş ve
+## çarpışma Blender modelinden gelir (yordamsal kutu duvar ve eşya çizilmez). Yalnız modelin kurulduğu düzen kullanılıyorsa.
+const BL_INT := "res://assets/world_bl/interiors/int/"
+const K2_EV := "res://assets/world_bl/konoha2/k2_int_ev.glb"
+
+
+const S2_EV := "res://assets/world_bl/suna2/s2_int_ev.glb"   # Sunagakure'deki ev: aynı ölçü ve aynı noktalar, kerpiç oda
+
+
+func _k2_ev_yol() -> String:
+	return {"konoha": K2_EV, "suna": S2_EV}.get(_door_vid(), "")
+
+
+func _k2_ev() -> bool:
+	return _k2_ev_yol() != "" and OS.get_environment("OLD_INTERIOR") == "" and ResourceLoader.exists(_k2_ev_yol())
+
+
+## oyuncu evi: eş futonu + düğün resmi yalnız evliyken, çocuk futonları çocuk sayısınca; tavan feneri hafif sallanır
+func _k2_ev_state(n: Node3D) -> void:
+	var fr = LazyFx.g("Friends")
+	var kids := 0
+	for kid in Game.profile.get("children", []):
+		if not kid.get("grad", false) and LazyFx.g("KidLife").stage(kid) != "bebek":
+			kids += 1
+	var bed: Array = LazyFx.g("Kin").beds()
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var nm := String(mi.name)
+		if nm.begins_with("aile_"):
+			mi.visible = int(nm.trim_prefix("aile_")) in bed
+		elif nm == "evli":
+			mi.visible = fr.spouse_id() != "" and fr.all().has(fr.spouse_id())
+		elif nm.begins_with("cocuk_"):
+			mi.visible = int(nm.trim_prefix("cocuk_")) < kids
+		elif nm == "lamba":
+			var tw = Game.safe_loops(mi.create_tween())
+			for a in [0.035, -0.035]:
+				tw.tween_property(mi, "rotation:x", a, 1.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	for q in [Vector3(4.6, 1.3, 4.2), Vector3(-4.2, 2.4, 3.4), Vector3(2.4, 2.6, 9.0), Vector3(-3.8, 2.4, 8.2)]:   # baş ucu, mutfak, tokonoma, yazı köşesi
+		lamp(q.x, q.y, q.z, Color(1.0, 0.82, 0.55), 0.6, 5.0)
+
+## Blender'da yeniden kurulmuş oda (kaydeden: tests/dbg_oda_kayit.gd, kuran: plan/blender/oda/oda.py): kişiler, işlevler ve çarpışma
+## buradaki koddan gelir, görünen her şey modelden. Oda kodu değişip kayıt eskirse imza tutmaz, oda koddan kurulur (boş kalmaz).
+const BL_ODA := "res://assets/world_bl/interiors/oda/"
+static var _oda_tab := {}
+
+
+func oda_ad(kind: String) -> String:
+	var v := _door_vid()
+	var s := int(door.get("seed", 0))
+	return "oda_%s_%s%s" % [v if v != "" else "x", kind, "" if s == 0 else "_%d" % s]
+
+
+func oda_imza() -> String:
+	var t := 0
+	for i in range(0, mb.verts.size(), 41):
+		var p := mb.verts[i] - origin
+		t += roundi(p.x * 8.0) * 3 + roundi(p.y * 8.0) * 5 + roundi(p.z * 8.0) * 7 + roundi(mb.colors[i].r * 60.0) + roundi(mb.colors[i].g * 60.0)
+	return "%d_%d_%d_%d" % [mb.verts.size(), mb.idx.size(), glow_mb.verts.size(), t]
+
+
+## Kayıt ile bugünkü oda aynı mı: rastgele raf / tomar sayısı ve ondalık yuvarlaması binde üçe kadar oynar, oda kodu değişince fark büyür
+func _oda_yakin(a: String, b: String) -> bool:
+	var x := a.split("_")
+	var y := b.split("_")
+	if x.size() != 4 or y.size() != 4:
+		return false
+	for i in 4:
+		if absf(float(x[i]) - float(y[i])) > maxf(16.0 if i == 3 else 0.0, absf(float(x[i])) * 0.003):
+			return false
+	return true
+
+
+func _bl_oda(kind: String) -> bool:
+	if OS.get_environment("OLD_INTERIOR") != "":
+		return false
+	if _oda_tab.is_empty() and FileAccess.file_exists("res://data/world/oda_imza.json"):
+		var j = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/oda_imza.json"))
+		if j is Dictionary:
+			_oda_tab = j
+	var ad := oda_ad(kind)
+	if not _oda_tab.has(ad) or not ResourceLoader.exists(BL_ODA + ad + ".glb"):
+		return false
+	if not _oda_yakin(String(_oda_tab[ad]), oda_imza()):
+		print("ODA imza tutmadı %s: %s / %s" % [ad, _oda_tab[ad], oda_imza()])
+		return false
+	var n: Node3D = (load(BL_ODA + ad + ".glb") as PackedScene).instantiate()
+	room.add_child(n)
+	n.global_position = origin
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		if String(mi.name).begins_with("isik"):
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.vertex_color_use_as_albedo = true
+			m.vertex_color_is_srgb = true
+			mi.material_override = m
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			mi.material_override = MB.yer_mat()
+	return true
+
+
+func _bl_room_ad(kind: String) -> String:
+	if OS.get_environment("OLD_INTERIOR") != "":
+		return ""
+	var vid := _door_vid()
+	var big := vid in ["suna", "kiri", "kumo", "iwa", "kusa"]
+	var nm := ""
+	match kind:
+		"home_player": nm = "int_home_player"
+		"home": nm = "int_home"
+		"teahouse": nm = "" if big or not _room_theme.is_empty() else "int_teahouse"
+		"inn": nm = "" if big or not _room_theme.is_empty() else "int_inn_room"
+		"pharmacy": nm = "" if big or not _room_theme.is_empty() else "int_pharmacy"
+		"weapon_shop": nm = "" if big or not _room_theme.is_empty() else "int_weapon_shop"
+		"bbq": nm = "" if not _room_theme.is_empty() else "int_izakaya"
+		"scrolls": nm = "int_library"
+		"academy": nm = "int_academy" if String(door.get("vid", "konoha")) == "konoha" or ResourceLoader.exists(BL_INT + "int_%s_academy.glb" % vid) else ""   # 2026-12-21: köyün kendi dersliği (plan/blender/assets/int_academy.py INT_KOY)
+		"chunin_hall": nm = "int_chunin_hall"
+		"contract_hall": nm = "int_contract_hall" if String(door.get("vid", "konoha")) == "konoha" else ""
+	# köyün kendi modeli varsa (int_<köy>_<oda>) o
+	var own := "int_%s_%s" % [vid, "player_home" if kind == "home_player" else kind]
+	if nm != "" and ResourceLoader.exists(BL_INT + own + ".glb"):
+		nm = own
+	return nm if nm != "" and ResourceLoader.exists(BL_INT + nm + ".glb") else ""
+
+
+func _bl_room(kind: String) -> bool:
+	var nm := kind if kind in ["berber", "zirve", "summit"] else _bl_room_ad(kind)
+	if nm == "":
+		return false
+	var path := BL_INT + nm + ".glb"
+	if kind == "home_player" and _k2_ev():
+		path = _k2_ev_yol()
+	elif kind == "berber":
+		path = "res://assets/world_bl/konoha2/k2_int_berber_%s.glb" % _door_vid()
+		if not ResourceLoader.exists(path):
+			path = "res://assets/world_bl/konoha2/k2_int_berber_konoha.glb"
+	elif kind in ["zirve", "summit"]:
+		path = "res://assets/world_bl/konoha2/k2_int_zirve_%s.glb" % ("tetsu" if kind == "summit" else String(door.get("vid", "konoha")))
+		if not ResourceLoader.exists(path):
+			path = "res://assets/world_bl/konoha2/k2_int_zirve_konoha.glb"
+	var n: Node3D = (load(path) as PackedScene).instantiate()
+	room.add_child(n)
+	if path in [K2_EV, S2_EV]:
+		_k2_ev_state(n)
+	n.global_position = origin
+	_zirve_oda = n if kind in ["zirve", "summit"] else null
+	if _zirve_oda != null:
+		var alti: String = LazyFx.g("KageSummit").sixth()
+		if alti != "" and not LazyFx.g("KageSummit").cur().is_empty():   # altıncı Kage'nin koltuğu, sancağı ve kasası
+			var ek: Node3D = (load("res://assets/world_bl/konoha2/k2_int_zirve_alti_%s.glb" % ("tetsu" if kind == "summit" else "koy")) as PackedScene).instantiate()
+			n.add_child(ek)
+			for sn in ek.find_children("sancak_*", "MeshInstance3D", true, false):
+				sn.visible = String(sn.name).trim_prefix("sancak_").split("_")[0] == alti
+		_zirve_sapka()
+	load("res://scripts/world/villages_bl.gd").vcol_fix(n)
+	# yordamsal çarpışma kutuları kalkar (görünmez duvar / eşya olmasın), modelin kendi çarpışması kalır
+	for c in body.get_children():
+		body.remove_child(c)
+		c.queue_free()
+	for ap in n.find_children("*", "AnimationPlayer", true, false):
+		for an in ap.get_animation_list():
+			if an.to_lower().contains("loop"):
+				ap.get_animation(an).loop_mode = Animation.LOOP_LINEAR
+				ap.play(an)
+				break
+	return true

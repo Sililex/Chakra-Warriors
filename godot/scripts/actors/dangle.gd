@@ -20,6 +20,7 @@ var _live := false
 var _t := 0.0
 var ext_root := -1                 # >= 0: dış iskelet modu (kemikler karakter iskeletine eklendi, kök bu kemiği izler)
 var ext_rest_inv := Transform3D.IDENTITY
+var ext_son = null                  # kök kemiğin ekrana giden son duruşu (duruş katmanları işledikten sonra); yoksa ham duruş
 var _nbr: Array = []
 ## C++ hızlandırma (native/, CwNative): iç döngü + kemik çıkışı. Eklenti yoksa (Android) betik yolu. CW_NONATIVE=1: betik yolu zorla
 static var _nat = ClassDB.instantiate("CwNative") if ClassDB.class_exists("CwNative") and OS.get_environment("CW_NONATIVE") == "" else null
@@ -108,6 +109,7 @@ static func build(mesh: ArrayMesh, chain_defs: Array, assign: Callable, arrays: 
 		for c in 4:
 			cmask |= Mesh.ARRAY_FORMAT_CUSTOM_MASK << (Mesh.ARRAY_FORMAT_CUSTOM_BASE + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fmt & cmask)
+		MeshArr.ilistir(am, si, arr, true)
 		if arrays.is_empty():
 			am.surface_set_material(si, mesh.surface_get_material(si))
 	out["mesh"] = am
@@ -161,6 +163,17 @@ static func make_ext(sk: Skeleton3D, root_bone: int, defs: Array) -> Dangle:
 	d.skel = sk
 	d.ext_root = root_bone
 	d.ext_rest_inv = sk.get_bone_global_rest(root_bone).affine_inverse()
+	# Zincir kemikleri kök kemiğin ÇOCUĞU: duruş katmanları (koşu yatması, dönüş, kombo) kalçayı bu hesaptan sonra oynatıyor, bağsız kemikler
+	# o hareketi almıyordu -> etek belden 25 cm kopup yanda kalıyordu (kullanıcı 2026-12-27 "vücut gidiyor, alt tarafı orada kalıyor").
+	# Ara kemik kökün dinlenme duruşunu geri alır: zincir noktaları yine iskeletin dinlenme uzayında yazılır
+	var ara := sk.get_bone_count()
+	sk.add_bone("dynk%d" % ara)
+	sk.set_bone_parent(ara, root_bone)
+	sk.set_bone_rest(ara, d.ext_rest_inv)
+	sk.set_bone_pose(ara, d.ext_rest_inv)
+	for ch in defs:
+		for k in (ch["pts"] as PackedVector3Array).size():
+			sk.set_bone_parent(int(ch["b0"]) + k, ara)
 	for ch in defs:
 		var pts: PackedVector3Array = ch["pts"]
 		var lens = PackedFloat32Array()
@@ -225,7 +238,8 @@ func step(dt: float, cols: Array) -> void:
 	var xf = skel.global_transform
 	var inv = xf.affine_inverse()
 	if ext_root >= 0:
-		xf = xf * skel.get_bone_global_pose(ext_root) * ext_rest_inv
+		xf = xf * (ext_son if ext_son != null else skel.get_bone_global_pose(ext_root)) * ext_rest_inv
+		inv = xf.affine_inverse()
 	if off:   # sabit görünüm: noktalar dinlenme yerinde, kemikler bir kez (dış iskelet: kalçayı izleyerek her kare) yazılır
 		_p.clear(); _o.clear()
 		for ch in chains:
@@ -240,8 +254,19 @@ func step(dt: float, cols: Array) -> void:
 		_rigid_done = true
 		return
 	_rigid_done = false
+	# tek bir geçersiz sayı (NaN) zincirde sonsuza dek kalıyor, o parçanın bütün ağı çizilmiyordu: alt-tab sonrası saç ve kıyafet kayboluyordu
+	# (Discord 2026-12-29). Geçersiz girdi hesaba girmez, bozulan zincir dinlenme duruşundan yeniden başlar
+	if not xf.is_finite() or not inv.is_finite():
+		return
+	if not wind.is_finite():
+		wind = Vector3.ZERO
+	for c in cols:
+		if not (c[0] as Vector3).is_finite():
+			cols = []
+			break
 	if _nat_full and _nat != null and ext_root < 0:   # dış iskelet modu (pelerin / etek kumaşı) C++ yolunda tüm iskeleti donduruyordu (2026-12-06): betik yolu
 		_step_native(xf, inv, dt, cols)
+		_onar()
 		return
 	var h = clampf(dt, 0.001, 0.033)
 	_t += h
@@ -286,7 +311,7 @@ func step(dt: float, cols: Array) -> void:
 		var air = float(ch.get("air", 0.6))
 		var follow = float(ch.get("follow", 0.65))
 		var flut = 0.75 + 0.25 * sin(_t * 4.3 + ci * 1.7)
-		var col_from = int(ch.get("col_from", 2))
+		var col_from = 99 if ch.has("dis") else int(ch.get("col_from", 2))   # etek dilimi: çarpma en sonda, dışa doğru (_disa_it)
 		var cr = float(ch.get("col_r", 0.015))
 		var prev_root: Vector3 = p[0]
 		p[0] = xf * rest[0]
@@ -418,6 +443,7 @@ func step(dt: float, cols: Array) -> void:
 			var cpl = float(ch.get("couple", 0.5))
 			var cr = float(ch.get("col_r", 0.015))
 			var p: PackedVector3Array = _p[ci]
+			var etek := ch.has("dis")   # etek dilimini yalnız _disa_it iter: kalça küresi kumaşı kuşağın altından balon gibi kabartıyordu
 			for k in range(1, rest.size()):
 				var avg = Vector3.ZERO
 				var cnt = 0
@@ -429,7 +455,7 @@ func step(dt: float, cols: Array) -> void:
 					continue
 				var cur = xf * rest[k] + offs[ci][k].lerp(avg / cnt, cpl)
 				for c in ch["_near"]:
-					if c[2]:
+					if etek or c[2]:
 						continue
 					var cc: Vector3 = c[0]
 					var rr = float(c[1]) + cr
@@ -439,7 +465,173 @@ func step(dt: float, cols: Array) -> void:
 						cur = cc + dc * (rr / dl)
 				p[k] = cur
 			_p[ci] = p
+	_disa_it(xf, cols)
 	_write_bones(inv)
+	_onar()
+
+
+## Bozulan zincir (uç kemikte geçersiz sayı): kemikler dinlenme yerine döner, fizik sıfırdan başlar
+func _onar() -> void:
+	for ch in chains:
+		var n: int = (ch["rest"] as PackedVector3Array).size()
+		var bi: int = int(ch["b0"]) + n - 1
+		if skel.get_bone_pose_position(bi).is_finite() and skel.get_bone_pose_rotation(bi).is_finite():
+			continue
+		for c2 in chains:
+			var r2: PackedVector3Array = c2["rest"]
+			for k in r2.size():
+				skel.set_bone_pose_position(int(c2["b0"]) + k, r2[k])
+				skel.set_bone_pose_rotation(int(c2["b0"]) + k, Quaternion.IDENTITY)
+			c2.erase("_lq")
+			c2.erase("_rv")
+			c2.erase("_ra")
+		_sim = null   # C++ durumu da yeniden kurulur
+		_live = false
+		return
+
+
+## Pelerin / palto eteği ("dis" yönlü dilimler): bacağa giren nokta küre merkezinden değil dilimin kendi yönünde dışa çıkar.
+## Merkezden itince arkaya giden bacağın iki yanındaki dilimler yana açılıyor, bacak aradan çıkıyordu. Bacak küreleri seyrek
+## (kalça, uyluk ortası, diz, baldır ortası): aralarına boru gerilir, bileğe kadar uzatılır.
+var pay := 0.0   # seyrek hesaplanan (uzak / NPC) karakterde bacağa ek aralık: iki hesap arasında bacak kumaşı geçmesin
+var rest_cols: Array = []   # bacak küreleri dinlenme duruşunda (iskelet uzayı): [merkez, yarıçap, yumuşak, bacak]
+
+
+## Kumaşın dinlenmede itme borusunun ne kadar içinde kaldığı (nokta başına). Boru gerçek bacaktan / kalçadan kalın; bu pay düşülmezse
+## ayakta duran karakterin eteği arkadan 3-8 cm havada duruyordu. Bacak kumaşı yalnız dinlenmeye göre fazladan girdiği kadar iter.
+func _dinlenme_payi(ch: Dictionary) -> PackedFloat32Array:
+	var rest: PackedVector3Array = ch["rest"]
+	var out := PackedFloat32Array()
+	out.resize(rest.size())
+	var yon: Vector3 = (ch["dis"] as Vector3).normalized()
+	var cr := float(ch.get("col_r", 0.015))
+	for sd in [1, 2]:
+		var on = null
+		var fark := Vector3.ZERO
+		var bor := []
+		for c in rest_cols:
+			if c[3] == sd:
+				if on != null:
+					fark = (c[0] as Vector3) - (on[0] as Vector3)
+					bor.append(_boru(on[0], fark, on[1], c[1]))
+				on = c
+		if on != null:
+			bor.append(_boru(on[0], fark, on[1], on[1]))
+		for b in bor:
+			var ab: Vector3 = b[1]
+			var e: float = b[2]
+			var bb := yon.dot(ab)
+			var dn := e - bb * bb
+			for k in range(1, rest.size()):
+				var ro: Vector3 = rest[k] - (b[0] as Vector3)
+				var f := ab.dot(ro)
+				var s := (bb * f - yon.dot(ro) * e) / dn if dn > e * 0.05 else 0.0
+				var u := clampf((bb * s + f) / e, 0.0, 1.0)
+				var dc := ro - ab * u
+				var rr := float(b[3]) + float(b[4]) * u + cr
+				var t := dc.dot(yon)
+				var ka := t * t - dc.length_squared() + rr * rr
+				if ka > 0.0:
+					out[k] = clampf(sqrt(ka) - t, out[k], 0.09)
+	return out
+
+
+func _disa_it(xf: Transform3D, cols: Array) -> void:
+	# borular bir kez hazırlanır: [baş, uç - baş, boy², yarıçap baş, yarıçap farkı, alt y, üst y, orta, yarı boy]
+	var bac := []
+	for ci in chains.size():
+		var ch: Dictionary = chains[ci]
+		if not ch.has("dis"):
+			continue
+		if bac.is_empty():
+			for sd in [1, 2]:
+				var on = null
+				var fark := Vector3.ZERO
+				var ilk := bac.size()
+				for c in cols:
+					if c.size() > 3 and c[3] == sd:
+						if on != null:
+							fark = (c[0] as Vector3) - (on[0] as Vector3)
+							bac.append(_boru(on[0], fark, on[1], c[1]))
+						on = c
+				if on != null:
+					bac.append(_boru(on[0], fark, on[1], on[1]))
+				# dinlenme payı uyluğun açısıyla kalkar: ayakta kumaş kalçaya oturur, koşarken geriye açılan bacak eteği tam iter
+				var pk := 0.0
+				if bac.size() > ilk:
+					var r0 = null
+					for c in rest_cols:
+						if c[3] == sd:
+							if r0 != null:
+								var ry: Vector3 = xf.basis * ((c[0] as Vector3) - (r0 as Vector3))
+								pk = 1.0 - smoothstep(0.24, 0.45, ry.angle_to(bac[ilk][1]))
+								break
+							r0 = c[0]
+				for bi in range(ilk, bac.size()):
+					bac[bi].append(pk)
+			if bac.is_empty():
+				return
+		var yon := (xf.basis * (ch["dis"] as Vector3)).normalized()
+		var cr := float(ch.get("col_r", 0.015)) + pay
+		if not ch.has("_dp") and not rest_cols.is_empty():
+			ch["_dp"] = _dinlenme_payi(ch)
+		var dp: PackedFloat32Array = ch.get("_dp", PackedFloat32Array())
+		var p: PackedVector3Array = _p[ci]
+		var n := p.size()
+		var uc: Vector3 = p[n - 1]
+		var alt := minf(p[1].y, uc.y)
+		var ust := maxf(p[1].y, uc.y)
+		var orta := (p[1] + uc) * 0.5
+		var yari := p[1].distance_to(uc) * 0.5
+		var degisti := false
+		for b in bac:
+			# ucuz eleme: başka yükseklikteki ya da dilimin yönünde olmayan bacak
+			if b[5] - cr > ust or b[6] + cr < alt:
+				continue
+			var ad: Vector3 = (b[7] as Vector3) - orta
+			var yc := yon.x * ad.z - yon.z * ad.x
+			if absf(yc) > float(b[8]) + yari + cr + 0.1:
+				continue
+			var a: Vector3 = b[0]
+			var ab: Vector3 = b[1]
+			var e: float = b[2]
+			var bb := yon.dot(ab)
+			var dn := e - bb * bb
+			for k in range(1, n):
+				# bacak her zaman kumaşın içinde: dilimin yönündeki doğru bacağı kesiyorsa nokta bacağın dış yüzüne taşınır
+				# (bacak kumaşı bir karede aşıp öbür yana geçmiş olsa da)
+				var q: Vector3 = p[k]
+				if q.y > float(b[6]) + cr or q.y < float(b[5]) - cr:
+					continue
+				var ro := q - a
+				var f := ab.dot(ro)
+				var s := (bb * f - yon.dot(ro) * e) / dn if dn > e * 0.05 else 0.0
+				var u := clampf((bb * s + f) / e, 0.0, 1.0)
+				var dc := ro - ab * u
+				var rr := float(b[3]) + float(b[4]) * u + cr
+				var t := dc.dot(yon)
+				var d2 := dc.length_squared()
+				var ka := t * t - d2 + rr * rr
+				if ka <= 0.0:
+					continue
+				ka = sqrt(ka)
+				if ka > t:
+					var it := ka - t
+					if d2 > rr * rr:
+						it *= clampf(ka / (rr * 0.6), 0.0, 1.0)   # kenardan sıyıran bacak kumaşı bir anda sıçratmasın
+					if not dp.is_empty():
+						it -= dp[k] * float(b[9])
+						if it <= 0.0:
+							continue
+					p[k] = q + yon * minf(it, 0.35)
+					degisti = true
+		if degisti:
+			_p[ci] = p
+
+
+static func _boru(a: Vector3, ab: Vector3, r0: float, r1: float) -> Array:
+	var r := maxf(r0, r1)
+	return [a, ab, maxf(ab.length_squared(), 0.0001), r0, r1 - r0, minf(a.y, a.y + ab.y) - r, maxf(a.y, a.y + ab.y) + r, a + ab * 0.5, ab.length() * 0.5 + r]
 
 
 func _write_bones(inv: Transform3D) -> void:

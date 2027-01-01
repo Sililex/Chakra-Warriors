@@ -23,12 +23,19 @@ const INK_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 instance uniform float reveal = 1.0;
 instance uniform float fade = 1.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
-	if (UV.x > reveal) discard;
+	float ke_k = 1.0;
+	ke_k *= ke_ad(UV.x, reveal); if (ke_k <= 0.004) { discard; }
 	float e = 1.0 - abs(UV.y * 2.0 - 1.0);
 	float dry = 0.5 + 0.5 * sin(UV.x * 90.0 + UV.y * 7.0);
 	ALBEDO = mix(vec3(0.27, 0.16, 0.36), vec3(0.03, 0.02, 0.05), smoothstep(0.1, 0.55, e));
 	ALPHA = smoothstep(0.0, 0.18 + 0.14 * dry, e) * fade;
+	ALPHA *= ke_k;
 }
 """
 
@@ -65,11 +72,14 @@ void vertex() {
 	lp = VERTEX;
 	VERTEX += NORMAL * lump(VERTEX) * 0.05;
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
-	if (lump(lp * 3.0) * 0.5 + 0.5 < erode * 1.15) discard;
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	{ hd_k *= (hd_ken((lump(lp * 3.0) * 0.5 + 0.5) - (erode * 1.15))); }
 	float v = vein(lp);
 	ALBEDO = mix(mix(vec3(0.2, 0.38, 0.07), vec3(0.36, 0.55, 0.12), lump(lp * 1.6) * 0.5 + 0.5), vec3(0.2, 0.33, 0.08), v * 0.85);
 	ROUGHNESS = 0.7;
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -86,13 +96,15 @@ void fragment() {
 const GASH_SH := """shader_type spatial;
 render_mode cull_disabled, diffuse_toon, specular_disabled, depth_prepass_alpha;
 instance uniform float fade = 1.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float d = abs(UV.y * 2.0 - 1.0);
 	float grain = 0.5 + 0.5 * sin(UV.x * 150.0 + sin(UV.y * 25.0) * 3.0) * sin(UV.y * 60.0);
 	vec3 floor_c = mix(vec3(0.17, 0.05, 0.04), vec3(0.3, 0.09, 0.06), grain);
 	vec3 bank_c = mix(vec3(0.58, 0.2, 0.13), vec3(0.42, 0.26, 0.16), smoothstep(0.62, 1.0, d));
-	ALBEDO = mix(floor_c, bank_c * (0.85 + 0.2 * grain), smoothstep(0.3, 0.42, d));
-	ALPHA = (1.0 - smoothstep(0.9, 1.0, d)) * fade;
+	ALBEDO = mix(floor_c, bank_c * (0.85 + 0.2 * grain), hd_sm(0.3, 0.42, d));
+	ALPHA = (1.0 - hd_sm(0.9, 1.0, d)) * fade;
 }
 """
 
@@ -111,12 +123,15 @@ void vertex() {
 	vec3 d = normalize(VERTEX);
 	VERTEX += NORMAL * length(VERTEX) * (bulge(d) * 0.34 + spike(d) * 1.5);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	// ref: düz iki tonlu bej-gri duman, üstü açık kıvrımlı
 	float n = sin(lp.x * 23.0 + TIME * 0.6) * sin(lp.y * 19.0 - TIME * 0.5) * sin(lp.z * 21.0) * 0.5 + 0.5;
-	if (n > fade * 1.05) discard;
+	{ hd_k *= (hd_ken((fade * 1.05) - (n))); }
 	float top = lp.y + 0.07 * sin(lp.x * 13.0 + lp.z * 9.0);
-	ALBEDO = top > 0.08 ? vec3(0.72, 0.72, 0.63) : vec3(0.47, 0.47, 0.4);
+	ALBEDO = mix(vec3(0.47, 0.47, 0.4), vec3(0.72, 0.72, 0.63), hd_ken((top) - (0.08)));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -136,7 +151,7 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 	var k = "m:" + key
 	if not _c.has(k):
 		var s = Shader.new()
-		s.code = code
+		s.code = Game.sh(code)
 		var m = ShaderMaterial.new()
 		m.shader = s
 		_c[k] = m
@@ -182,9 +197,11 @@ static func _draw_cam(p, im: ImmediateMesh, pts: Array, w0: float, w1: float) ->
 
 
 static func _fade_out(mi: MeshInstance3D, t: float) -> void:
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var fn = func(v: float) -> void:
-		if is_instance_valid(mi):
-			mi.set_instance_shader_parameter("fade", v)
+		var mi_can = VFX.canli(mi_kutu)
+		if is_instance_valid(mi_can):
+			mi_can.set_instance_shader_parameter("fade", v)
 	var tw = mi.create_tween()
 	tw.tween_method(fn, 1.0, 0.0, t)
 	tw.tween_callback(mi.queue_free)
@@ -230,8 +247,10 @@ static func _bits(p, at: Vector3, dir: Vector3, n: int, spread: float, size: flo
 	mi.material_override = _mat("bit", BIT_SH)
 	mi.custom_aabb = AABB(at - Vector3.ONE * 14.0, Vector3.ONE * 28.0)
 	p.scene_add(mi, Vector3.ZERO)
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var step = func(t: float) -> void:
-		if not is_instance_valid(mi):
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can):
 			return
 		var sc = 1.0 - smoothstep(life * 0.65, life, t)
 		for i in n:
@@ -311,15 +330,21 @@ static func jibakujutsu(p, c: Node3D, t: Node3D) -> void:
 	Sfx.play("seal", c.global_position, 1.25, 0.6)
 	var total = 0.56 + 0.2 + (CONTROL_T if not marked else 0.1)
 	var team0 = tt.get("team") if p.live(tt) else null
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var tick = func(_i, _k: float) -> void:
-		if not is_instance_valid(mi):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var mi_can = VFX.canli(mi_kutu)
+		var tt_can = VFX.canli(tt_kutu)
+		if not is_instance_valid(mi_can):
 			return
 		s["t"] += STEP
 		var now: float = s["t"]
 		if int(s["phase"]) == 0:
-			var at = p.hand_pos(c, true) + d * 0.55 + Vector3.UP * 0.12 if p.live(c) else mi.global_position
-			mi.global_transform = Transform3D(Basis(-side, Vector3.UP, -d).scaled(Vector3.ONE * 0.85), at)
-			mi.set_instance_shader_parameter("reveal", clampf(now / 0.54, 0.0, 1.0) * 1.02)
+			var at = p.hand_pos(c_can, true) + d * 0.55 + Vector3.UP * 0.12 if p.live(c_can) else mi_can.global_position
+			mi_can.global_transform = Transform3D(Basis(-side, Vector3.UP, -d).scaled(Vector3.ONE * 0.85), at)
+			mi_can.set_instance_shader_parameter("reveal", clampf(now / 0.54, 0.0, 1.0) * 1.02)
 			if now >= 0.56:
 				s["phase"] = 1
 				s["t"] = 0.0
@@ -327,27 +352,29 @@ static func jibakujutsu(p, c: Node3D, t: Node3D) -> void:
 				Sfx.play("whoosh", at, 1.6, 0.5)
 		elif int(s["phase"]) == 1:
 			var k = clampf(now / 0.2, 0.0, 1.0)
-			var to: Vector3 = _chest(tt) if p.live(tt) else (s["from"] as Vector3) + d * 12.0
-			mi.global_position = (s["from"] as Vector3).lerp(to, k * k)
+			var to: Vector3 = _chest(tt_can) if p.live(tt_can) else (s["from"] as Vector3) + d * 12.0
+			mi_can.global_position = (s["from"] as Vector3).lerp(to, k * k)
 			if k >= 1.0:
 				s["phase"] = 2
 				s["t"] = 0.0
-				if p.live(tt) and p.live(c):
-					_kanji_lands(p, c, tt, id, marked, team0, mi)
-				if marked or not p.live(tt) or not tt.has_meta("jibaku_until"):
-					_fade_out(mi, 0.3)
+				if p.live(tt_can) and p.live(c_can):
+					_kanji_lands(p, c_can, tt_can, id, marked, team0, mi_can)
+				if marked or not p.live(tt_can) or not tt_can.has_meta("jibaku_until"):
+					_fade_out(mi_can, 0.3)
 					s["phase"] = 3
 		elif int(s["phase"]) == 2:
-			if not p.live(tt) or not tt.has_meta("jibaku_until"):
+			if not p.live(tt_can) or not tt_can.has_meta("jibaku_until"):
 				s["phase"] = 3
-				_fade_out(mi, 0.3)
+				_fade_out(mi_can, 0.3)
 				return
-			var f: Vector3 = tt.face_dir() if tt.has_method("face_dir") else Vector3.BACK
+			var f: Vector3 = tt_can.face_dir() if tt_can.has_method("face_dir") else Vector3.BACK
 			var x = Vector3.UP.cross(f).normalized()
-			mi.global_transform = Transform3D(Basis(x, Vector3.UP, f).scaled(Vector3.ONE * 0.42), _chest(tt) + f * (float(tt.get("radius")) + 0.05 if tt.get("radius") != null else 0.45))
+			mi_can.global_transform = Transform3D(Basis(x, Vector3.UP, f).scaled(Vector3.ONE * 0.42), _chest(tt_can) + f * (float(tt_can.get("radius")) + 0.05 if tt_can.get("radius") != null else 0.45))
+	var mi_kutu2 := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var done = func() -> void:
-		if is_instance_valid(mi) and int(s["phase"]) != 3:
-			_free(mi)
+		var mi_can = VFX.canli(mi_kutu2)
+		if is_instance_valid(mi_can) and int(s["phase"]) != 3:
+			_free(mi_can)
 	p.every(total, STEP, tick, done)
 
 
@@ -421,11 +448,13 @@ static func bunshin_kakato(p, c: Node3D, t: Node3D) -> void:
 		info.append({"n": jumpers[j], "from": jumpers[j].global_position, "off": Vector3(cos(a), 0, sin(a)) * 0.42, "done": false, "trail": [], "rib": st, "out": Vector3(cos(a), 0, sin(a)) * 1.7})
 	Sfx.play("whoosh", c.global_position, 0.9, 0.8)
 	var T = 1.15
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var tick = func(_i, k: float) -> void:
+		var tt_can = VFX.canli(tt_kutu)
 		var now = k * T
-		var live_t = p.live(tt)
-		var base: Vector3 = tt.global_position if live_t else ground
-		var top = base.y + (_h(tt) if live_t else 1.0)
+		var live_t = p.live(tt_can)
+		var base: Vector3 = tt_can.global_position if live_t else ground
+		var top = base.y + (_h(tt_can) if live_t else 1.0)
 		for j in info.size():
 			var e: Dictionary = info[j]
 			var n = e["n"]
@@ -445,7 +474,7 @@ static func bunshin_kakato(p, c: Node3D, t: Node3D) -> void:
 			else:
 				if not bool(e["done"]):
 					e["done"] = true
-					_heel(p, c, tt, land, id, j == info.size() - 1, d)
+					_heel(p, c, tt_can, land, id, j == info.size() - 1, d)
 				var u = clampf((tau - 0.5) / 0.32, 0.0, 1.0)
 				var g: Vector3 = p.gp(base + (e["out"] as Vector3))
 				q = _bez(land, land.lerp(g, 0.5) + Vector3.UP * 0.9, g, u)
@@ -562,17 +591,19 @@ static func kokun(p, c: Node3D, _t: Node3D) -> void:
 			var sh = c.get_meta("shields", {})
 			if sh is Dictionary:
 				sh.erase("kokun")
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var tick = func(_i, _k: float) -> void:
+		var c_can: Node3D = VFX.canli(c_kutu)
 		s["t"] += STEP
 		var now: float = s["t"]
-		if not bool(s["end"]) and (not p.live(c) or (now > 0.2 and not _shield_left(c)) or now >= T - 0.05):
+		if not bool(s["end"]) and (not p.live(c_can) or (now > 0.2 and not _shield_left(c_can)) or now >= T - 0.05):
 			release.call()
 		var gr = smoothstep(0.0, 0.42, now)
 		var er = 0.0
 		if bool(s["end"]):
 			er = clampf((now - float(s["t_end"])) / 0.5, 0.0, 1.0)
 		for l in lobes:
-			var mi: MeshInstance3D = l[0]
+			var mi: MeshInstance3D = l[0] if is_instance_valid(l[0]) else null
 			if is_instance_valid(mi):
 				mi.scale = Vector3.ONE * float(l[1]) * maxf(gr, 0.01)
 				mi.set_instance_shader_parameter("erode", er)
@@ -675,14 +706,18 @@ static func tsuchi_kurenai(p, c: Node3D, t: Node3D) -> void:
 	var soil = [Color(0.55, 0.19, 0.12), Color(0.36, 0.14, 0.1), Color(0.5, 0.33, 0.2)]
 	Sfx.play("hit_heavy_weapon", start, 0.7, 0.9)
 	var T = 0.62
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var drill_kutu := [drill]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var tick = func(_i, k: float) -> void:
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var drill_can = VFX.canli(drill_kutu)
 		var run = smoothstep(0.08, 1.0, k) * L
 		var head: Vector3 = p.gp(o + d * run)
 		var fly = clampf(k / 0.12, 0.0, 1.0)
 		var at = start.lerp(head + Vector3.UP * 0.25, fly)
-		if is_instance_valid(drill):
-			drill.global_position = at
-			drill.rotate_object_local(Vector3.BACK, 1.1)
+		if is_instance_valid(drill_can):
+			drill_can.global_position = at
+			drill_can.rotate_object_local(Vector3.BACK, 1.1)
 		if fly < 1.0:
 			return
 		while float(s["next"]) <= run:
@@ -693,8 +728,8 @@ static func tsuchi_kurenai(p, c: Node3D, t: Node3D) -> void:
 		if int(s["dust"]) % 2 == 0:
 			_bits(p, head + Vector3.UP * 0.3, Vector3.UP * 4.0 - d * 2.0, 7, 3.0, 0.2, soil, 0.65, 12.0)
 			Sfx.play("earth", head, randf_range(0.7, 1.0), 0.35)
-		if p.live(c):
-			var hits = p.hit(c, head + Vector3.UP * 0.8, 1.9, p.inf(c, id, 1.0, {"knock": 7.0, "launch": 5.0, "kind": "heavy", "hitstop": 0.09, "dir": d}), hitlist)
+		if p.live(c_can):
+			var hits = p.hit(c_can, head + Vector3.UP * 0.8, 1.9, p.inf(c_can, id, 1.0, {"knock": 7.0, "launch": 5.0, "kind": "heavy", "hitstop": 0.09, "dir": d}), hitlist)
 			hitlist.append_array(hits)
 	var done = func() -> void:
 		var end: Vector3 = p.gp(o + d * L)
@@ -710,15 +745,19 @@ static func tsuchi_kurenai(p, c: Node3D, t: Node3D) -> void:
 static func _gash_zone(p, c: Node3D, a: Vector3, b: Vector3, mi: MeshInstance3D) -> void:
 	var mid = (a + b) * 0.5
 	var r = a.distance_to(b) * 0.5 + 2.0
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var tick = func(_i, _k: float) -> void:
-		if not p.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not p.live(c_can):
 			return
-		for e in p.enemies_near(c, mid, r):
+		for e in p.enemies_near(c_can, mid, r):
 			if _dist_seg(e.global_position, a, b) < 1.3:
 				p.st(e, "slow", 0.9)
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var done = func() -> void:
-		if is_instance_valid(mi):
-			_fade_out(mi, 1.0)
+		var mi_can = VFX.canli(mi_kutu)
+		if is_instance_valid(mi_can):
+			_fade_out(mi_can, 1.0)
 	p.every(7.0, 0.35, tick, done)
 
 
@@ -822,18 +861,20 @@ static func _cloud(p, c: Node3D, at: Vector3) -> void:
 		if f.has_method("lose_target") and Combat.hostile(c, f) and not f.is_dead() and f.global_position.distance_to(at) < CLOUD_R + 1.0:
 			f.lose_target(2.5)
 	var s = {"t": 0.0, "end": CLOUD_T}
+	var root_kutu := [root]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var tick = func(_i, _k: float) -> void:
-		if not is_instance_valid(root):
+		var root_can = VFX.canli(root_kutu)
+		if not is_instance_valid(root_can):
 			return
 		s["t"] += STEP
 		var now: float = s["t"]
-		if root.get_meta("wind", false):   # rüzgâr dumanı dağıtır
+		if root_can.get_meta("wind", false):   # rüzgâr dumanı dağıtır
 			s["end"] = minf(float(s["end"]), now + 0.8)
-			root.remove_meta("wind")
+			root_can.remove_meta("wind")
 		var end_t: float = s["end"]
 		var gr = 1.0 - exp(-now * 3.4)
 		var fd = 1.0 - smoothstep(end_t - 1.3, end_t, now)
-		root.set_meta("r", CLOUD_R * 0.92 * gr * fd)
+		root_can.set_meta("r", CLOUD_R * 0.92 * gr * fd)
 		mi.set_instance_shader_parameter("fade", fd)
 		for i in n:
 			var e: Array = data[i]
@@ -841,11 +882,13 @@ static func _cloud(p, c: Node3D, at: Vector3) -> void:
 			var b = Basis(Vector3.UP, float(e[2]) + now * 0.08 * float(e[3])).scaled(Vector3.ONE * float(e[1]) * gr)
 			mm.set_instance_transform(i, Transform3D(b, q))
 		if now >= end_t:
-			root.remove_from_group("kemuri_bulut")
-			_free(root)
+			root_can.remove_from_group("kemuri_bulut")
+			_free(root_can)
+	var root_kutu2 := [root]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var done = func() -> void:
-		if is_instance_valid(root):
-			root.remove_from_group("kemuri_bulut")
-			_free(root)
+		var root_can = VFX.canli(root_kutu2)
+		if is_instance_valid(root_can):
+			root_can.remove_from_group("kemuri_bulut")
+			_free(root_can)
 	Sfx.play("wind", at, 0.7, 0.8)
 	p.every(CLOUD_T + 0.2, STEP, tick, done)

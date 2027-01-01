@@ -147,7 +147,7 @@ static func veg(b: Builder, x: float, n: float, yaw: float, wd: float, dp: float
 	var hv = dp * 0.5
 	_sheet(soil, b, x, n, yaw, -hu, hu, -hv, hv, INF, 0.035, SOIL_D, SOIL_D.lerp(SOIL, 0.6), rng)
 	var kinds = ["lahana", "yesillik", "fasulye", "havuc", "balkabagi", "yesillik", "pirasa"]
-	Builder.mix(kinds, rng)
+	kinds.shuffle()
 	var rows = maxi(3, int(wd / 2.2))
 	for r in rows:
 		var u = lerpf(-hu + 1.1, hu - 1.1, float(r) / (rows - 1))

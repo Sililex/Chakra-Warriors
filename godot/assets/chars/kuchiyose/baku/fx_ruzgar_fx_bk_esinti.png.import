@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://v4132lms8r1y"
-path="res://.godot/imported/fx_ruzgar_fx_bk_esinti.png-2d230d41a15a23d7dee05c9d10607180.ctex"
+path.bptc="res://.godot/imported/fx_ruzgar_fx_bk_esinti.png-2d230d41a15a23d7dee05c9d10607180.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c2c513985199ee8760a87c970cf4d74f"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/baku/fx_ruzgar_fx_bk_esinti.png"
-dest_files=["res://.godot/imported/fx_ruzgar_fx_bk_esinti.png-2d230d41a15a23d7dee05c9d10607180.ctex"]
+dest_files=["res://.godot/imported/fx_ruzgar_fx_bk_esinti.png-2d230d41a15a23d7dee05c9d10607180.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7lxiscimxea6"
-path="res://.godot/imported/fx_dappi_fx_deri.png-ceefcc9ec7c1239cd48324546a92e042.ctex"
+path.bptc="res://.godot/imported/fx_dappi_fx_deri.png-ceefcc9ec7c1239cd48324546a92e042.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e78257c7f3cf1e9416c4d63ac316db0a"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/manda/fx_dappi_fx_deri.png"
-dest_files=["res://.godot/imported/fx_dappi_fx_deri.png-ceefcc9ec7c1239cd48324546a92e042.ctex"]
+dest_files=["res://.godot/imported/fx_dappi_fx_deri.png-ceefcc9ec7c1239cd48324546a92e042.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

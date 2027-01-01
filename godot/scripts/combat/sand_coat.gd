@@ -33,6 +33,8 @@ static func apply(target: Node3D, top_frac: float, rise: float, inflate := 0.03,
 	var tw = target.create_tween()
 	tw.tween_method(func(v): mat.set_shader_parameter("reveal_h", v), 0.0, h * top_frac + 0.1, maxf(0.05, rise)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	target.set_meta("sand_coat", st)
+	mat.set_shader_parameter("ayak_y", target.global_position.y)
+	target.create_tween().tween_method(func(_v: float): mat.set_shader_parameter("ayak_y", target.global_position.y), 0.0, 1.0, max_t + 1.0)
 	# güvenlik: kaldırma çağrısı atanın zamanlayıcısına bağlı; atan ölür / silinirse çağrı hiç gelmez ve kum bedende kalıyordu.
 	# kaplanan kişiye bağlı üst süre (Suna no Yoroi 20 sn + pay): hâlâ duruyorsa dökülerek çözülür
 	if target.is_inside_tree():
@@ -49,7 +51,7 @@ static func remove(st: Dictionary, fall := 0.45) -> void:
 	if st.is_empty():
 		return
 	var mat: ShaderMaterial = st["mat"]
-	var t: Node3D = st["target"]
+	var t: Node3D = st["target"] if is_instance_valid(st["target"]) else null   # hedef ölüp silinmiş olabilir
 	var restore = func():
 		for pair in st["meshes"]:
 			if is_instance_valid(pair[0]) and pair[0].material_overlay == mat:
@@ -72,3 +74,28 @@ static func squeeze(st: Dictionary, dur := 0.35) -> void:
 	var tw = (st["target"] as Node3D).create_tween()
 	tw.tween_method(func(v): mat.set_shader_parameter("inflate", v), 0.03, 0.09, dur * 0.6).set_trans(Tween.TRANS_SINE)
 	tw.tween_method(func(v): mat.set_shader_parameter("inflate", v), 0.09, -0.005, dur * 0.4).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+
+
+## Vurulan bölgede çokgen çatlaklar açılır, bir süre sonra kum yeniden kapanır (Suna no Yoroi)
+static func isabet(st: Dictionary, p: Vector3, r: float) -> void:
+	if st.is_empty() or not is_instance_valid(st["target"]):
+		return
+	var t: Node3D = st["target"]
+	var mat: ShaderMaterial = st["mat"]
+	var L: Array = st.get("isabet", [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
+	st["isabet"] = L
+	var k = int(st.get("isabet_no", -1) + 1) % 4
+	st["isabet_no"] = k
+	var yerel = t.global_transform.affine_inverse() * p
+	var tw = t.create_tween()
+	tw.tween_method(func(u: float):
+		var q = t.global_transform * yerel
+		var a = r * smoothstep(0.0, 0.05, u) * (1.0 - smoothstep(0.65, 1.0, u))
+		L[k] = Vector4(q.x, q.y, q.z, a)
+		mat.set_shader_parameter("isabet", PackedVector4Array(L)), 0.0, 1.0, 1.8)
+
+
+## Kum klonu: rüzgâr alan yüz kalın kumla silinir
+static func ruzgar(st: Dictionary, d: Vector3) -> void:
+	if not st.is_empty():
+		(st["mat"] as ShaderMaterial).set_shader_parameter("ruzgar", Vector4(d.x, d.y, d.z, 1.0))

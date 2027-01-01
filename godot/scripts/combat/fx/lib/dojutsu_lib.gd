@@ -28,11 +28,7 @@ const ROCK := [Color(0.5, 0.43, 0.35), Color(0.45, 0.4, 0.36), Color(0.56, 0.48,
 
 # ================================================================== shader kodları
 const NOISE := """
-float dh(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
+float dh(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float dn(vec2 p) {
 	vec2 i = floor(p);
@@ -72,14 +68,17 @@ instance uniform float seed = 0.0;
 
 NOISE
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float dist = -VERTEX.z;
-	if (dist < near_fade && dh(floor(FRAGCOORD.xy) + vec2(seed)) > dist / near_fade) {
-		discard;
-	}
-	if (fade > 0.001 && dh(floor(FRAGCOORD.xy * 0.25) + vec2(seed, 3.0)) < fade) {
-		discard;
-	}
+	{ hd_k *= ((dist < near_fade) ? clamp(dist / near_fade, 0.0, 1.0) : 1.0); }
+	{ hd_k *= ((fade > 0.001) ? clamp(1.0 - (fade), 0.0, 1.0) : 1.0); }
 	vec3 vc = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	vec3 base = tint * mix(vec3(1.0), vc, use_vcol);
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -89,8 +88,9 @@ void fragment() {
 		col *= shade_mul;
 	}
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	col = mix(col, rim_col, step(0.64, fr) * rim_amt);
+	col = mix(col, rim_col, ke_ad(0.64, fr) * rim_amt);
 	ALBEDO = col * (1.0 + glow);
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -112,15 +112,14 @@ void vertex() {
 	VERTEX += NORMAL * width / max(sc, vec3(0.001));
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float dist = -VERTEX.z;
-	if (dist < near_fade && dh(floor(FRAGCOORD.xy) + vec2(seed)) > dist / near_fade) {
-		discard;
-	}
-	if (fade > 0.001 && dh(floor(FRAGCOORD.xy * 0.25) + vec2(seed, 3.0)) < fade) {
-		discard;
-	}
+	{ hd_k *= ((dist < near_fade) ? clamp(dist / near_fade, 0.0, 1.0) : 1.0); }
+	{ hd_k *= ((fade > 0.001) ? clamp(1.0 - (fade), 0.0, 1.0) : 1.0); }
 	ALBEDO = col;
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -147,6 +146,11 @@ void vertex() {
 	lp = VERTEX;
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float dist = -VERTEX.z;
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
@@ -157,13 +161,13 @@ void fragment() {
 		vec2 uv = UV * vec2(56.0, 28.0) + vec2(TIME * flow, 0.0);
 		float w1 = abs(sin(uv.x + uv.y + sin(uv.y * 0.31) * 2.0));
 		float w2 = abs(sin(uv.x - uv.y + cos(uv.x * 0.27) * 2.0));
-		float net = step(0.94, max(w1, w2));
+		float net = ke_ad(0.94, max(w1, w2));
 		c = mix(c, vec3(1.0), net * 0.7);
 		a += net * 0.3;
 	} else if (pattern > 1.5 && pattern < 2.5) {
 		float n = dfbm(vec2(lp.x * 4.0 + lp.z * 3.0, lp.y * 2.5 - TIME * flow));
 		a *= 0.45 + n * 0.9;
-		c = mix(c, edge, step(0.62, n) * 0.5);
+		c = mix(c, edge, ke_ad(0.62, n) * 0.5);
 	} else if (pattern > 2.5) {
 		float s = fract(UV.y * 6.0 - TIME * flow * 4.0 + dh(floor(UV.xx * 5.0)) * 0.5);
 		float band = smoothstep(0.0, 0.25, s) * (1.0 - smoothstep(0.55, 0.9, s));
@@ -225,17 +229,23 @@ void vertex() {
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float ke_k = 1.0;
 	vec2 q = (UV - 0.5) * 2.0;
 	float r = length(q);
 	float d = (r - prog) / width;
 	float w = exp(-d * d * 2.5);
 	float d2 = (r - prog * 0.62) / (width * 0.6);
 	float w2 = exp(-d2 * d2 * 2.5) * 0.5;
-	float ww = max(w, w2) * (1.0 - smoothstep(0.92, 1.0, r));
-	if (ww < 0.01) {
-		discard;
-	}
+	float ww = max(w, w2) * (1.0 - hd_sm(0.92, 1.0, r));
+	ke_k *= ke_ad(0.01, ww); if (ke_k <= 0.004) { discard; }
 	float dist = -VERTEX.z;
 	float near = clamp((dist - 1.0) / 3.0, 0.0, 1.0);
 	vec2 dir = q / max(r, 0.0001);
@@ -244,6 +254,7 @@ void fragment() {
 	float ln = smoothstep(0.82, 1.0, w) * line_amt;
 	ALBEDO = mix(bg, line_col, ln);
 	ALPHA = clamp(smoothstep(0.0, 0.25, ww) * (1.0 - fade) * near, 0.0, 1.0);
+	ALPHA *= ke_k;
 }
 """
 
@@ -296,7 +307,15 @@ float tomoe(vec2 q, float ang0) {
 	return max(head, tl);
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float dist = -VERTEX.z;
 	vec2 q = (UV - 0.5) * 2.0;
 	float r = length(q);
@@ -305,19 +324,19 @@ void fragment() {
 	float a = 0.0;
 	if (mode == 0) {
 		float rr = r / max(prog, 0.001);
-		if (rr > 1.0) { discard; }
+		{ hd_k *= (hd_ken((1.0) - (rr))); }
 		float wave = fract(rr * count - TIME * speed);
-		float ln = step(0.8, wave);
+		float ln = ke_ad(0.8, wave);
 		col = mix(c1, c2, ln);
-		col = mix(col, c2, 1.0 - step(0.12, rr));
-		col = mix(col, c3, step(0.92, rr));
-		a = alpha * (1.0 - smoothstep(0.97, 1.0, rr));
+		col = mix(col, c2, 1.0 - ke_ad(0.12, rr));
+		col = mix(col, c3, ke_ad(0.92, rr));
+		a = alpha * (1.0 - hd_sm(0.97, 1.0, rr));
 	} else if (mode == 1) {
 		vec2 p = rot(r * 2.2 + TIME * 0.22 * speed + spin) * q;
 		float n = dfbm(p * 2.6 + vec2(seed));
-		float v = 1.0 - smoothstep(0.0, 0.045, abs(n - 0.5));
+		float v = 1.0 - hd_sm(0.0, 0.045, abs(n - 0.5));
 		float n2 = dfbm(p * 6.0 + vec2(seed + 11.0, 3.0));
-		v = max(v, 1.0 - smoothstep(0.0, 0.03, abs(n2 - 0.5)));
+		v = max(v, 1.0 - hd_sm(0.0, 0.03, abs(n2 - 0.5)));
 		col = mix(c1, c2, v);
 		col = mix(col, c3, (1.0 - smoothstep(0.0, 0.35, r)) * 0.5);
 		a = alpha * mix(0.4, 0.95, v) * (1.0 - smoothstep(prog * 0.65, prog, r));
@@ -327,73 +346,73 @@ void fragment() {
 		col = mix(col, c3, (1.0 - smoothstep(0.0, 0.3, r)) * 0.6);
 		a = alpha * (1.0 - smoothstep(prog * 0.6, prog, r));
 	} else if (mode == 3) {
-		if (r > prog || r > 1.0) { discard; }
+		{ hd_k *= (hd_ken((prog) - (r))); hd_k *= (hd_ken((1.0) - (r))); }
 		float k = floor((ang + spin) / 6.2832 * count + 0.5);
 		float sa = abs(fract((ang + spin) / 6.2832 * count + 0.5) - 0.5);
 		float arc = sa * (6.2832 / count) * r;
-		float dash = step(0.3, fract(r * 9.0 + dh(vec2(k, seed)) * 3.0));
-		float spoke = (1.0 - step(0.022, arc)) * dash * step(0.26, r);
-		float glyph = (1.0 - step(0.05, abs(arc - 0.05))) * step(0.5, fract(r * 13.0 + dh(vec2(k, 7.0)))) * step(0.3, r) * step(r, 0.9);
-		float ring = (1.0 - step(0.018, abs(r - 0.22))) + (1.0 - step(0.012, abs(r - 0.27)));
+		float dash = hd_ken((fract(r * 9.0 + dh(vec2(k, seed)) * 3.0)) - (0.3));
+		float spoke = (1.0 - ke_ad(0.022, arc)) * dash * ke_ad(0.26, r);
+		float glyph = (1.0 - ke_ad(0.05, abs(arc - 0.05))) * hd_ken((fract(r * 13.0 + dh(vec2(k, 7.0)))) - (0.5)) * ke_ad(0.3, r) * ke_ad(r, 0.9);
+		float ring = (1.0 - ke_ad(0.018, abs(r - 0.22))) + (1.0 - ke_ad(0.012, abs(r - 0.27)));
 		float m = clamp(spoke + glyph * 0.9 + ring, 0.0, 1.0);
 		col = c1;
 		a = alpha * m * (1.0 - smoothstep(prog - 0.04, prog, r));
 	} else if (mode == 4) {
-		if (r > prog || r > 1.0) { discard; }
+		{ hd_k *= (hd_ken((prog) - (r))); hd_k *= (hd_ken((1.0) - (r))); }
 		float j = dn(vec2(ang * 3.0 + seed, r * 4.0)) - 0.5;
 		float aa = ang + j * 0.35;
 		float sa = abs(fract(aa / 6.2832 * count + dh(vec2(seed, 1.0))) - 0.5);
 		float arc = sa * (6.2832 / count) * r;
-		float crk = 1.0 - step(0.012 + 0.03 * (1.0 - r), arc);
-		crk *= step(0.12, r) * step(dn(vec2(ang * 9.0, r * 7.0 + seed)), 0.78);
+		float crk = 1.0 - ke_ad(0.012 + 0.03 * (1.0 - r), arc);
+		crk *= ke_ad(0.12, r) * hd_ken((0.78) - (dn(vec2(ang * 9.0, r * 7.0 + seed))));
 		float pit = (1.0 - smoothstep(0.0, 0.55, r)) * 0.55;
 		col = mix(c2, c1, crk);
 		a = alpha * max(crk, pit) * (1.0 - smoothstep(prog * 0.8, prog, r));
 	} else if (mode == 5) {
-		if (r > 1.0) { discard; }
+		{ hd_k *= (hd_ken((1.0) - (r))); }
 		vec2 p = rot(spin + TIME * speed) * q;
 		col = c1;
-		col = mix(col, c3, 1.0 - step(0.012, abs(r - 0.55)));
+		col = mix(col, c3, 1.0 - ke_ad(0.012, abs(r - 0.55)));
 		float tm = max(tomoe(p, 0.0), max(tomoe(p, 2.0944), tomoe(p, 4.1888)));
 		col = mix(col, c2, tm);
-		col = mix(col, c2, 1.0 - step(0.16, r));
-		col = mix(col, c2, step(0.9, r));
-		a = alpha * (1.0 - smoothstep(0.97, 1.0, r)) * step(r, prog);
+		col = mix(col, c2, 1.0 - ke_ad(0.16, r));
+		col = mix(col, c2, ke_ad(0.9, r));
+		a = alpha * (1.0 - hd_sm(0.97, 1.0, r)) * ke_ad(r, prog);
 	} else if (mode == 6) {
-		if (r > 1.0) { discard; }
+		{ hd_k *= (hd_ken((1.0) - (r))); }
 		vec2 p = rot(spin + TIME * speed) * q;
 		float pa = atan(p.y, p.x) + r * 1.6;
 		float s = fract(pa / 6.2832 * 4.0);
-		float blade = step(s, 0.42 * (1.0 - r * 0.45)) * step(0.12, r) * step(r, 0.9);
+		float blade = ke_ad(s, 0.42 * (1.0 - r * 0.45)) * ke_ad(0.12, r) * ke_ad(r, 0.9);
 		col = mix(c1, c2, blade);
-		col = mix(col, c2, step(0.9, r));
-		col = mix(col, c3, 1.0 - step(0.1, r));
-		a = alpha * (1.0 - smoothstep(0.97, 1.0, r)) * step(r, prog);
+		col = mix(col, c2, ke_ad(0.9, r));
+		col = mix(col, c3, 1.0 - ke_ad(0.1, r));
+		a = alpha * (1.0 - hd_sm(0.97, 1.0, r)) * ke_ad(r, prog);
 	} else if (mode == 7) {
 		float rq = (r - 0.4) / 0.05;
 		float ring = exp(-rq * rq);
-		float gl = clamp(1.0 - (r - 0.4) / 0.55, 0.0, 1.0) * 0.55 * step(0.38, r);
+		float gl = clamp(1.0 - (r - 0.4) / 0.55, 0.0, 1.0) * 0.55 * ke_ad(0.38, r);
 		float ray = 0.0;
 		float sa = abs(fract((ang + spin) / 6.2832 * count) - 0.5) * 2.0;
 		float rl = 0.5 + dh(vec2(floor((ang + spin) / 6.2832 * count), seed)) * 0.5;
-		ray = (1.0 - smoothstep(0.0, 0.18, sa)) * (1.0 - smoothstep(0.4, 0.4 + rl * 0.6, r)) * step(0.38, r);
+		ray = (1.0 - smoothstep(0.0, 0.18, sa)) * (1.0 - smoothstep(0.4, 0.4 + rl * 0.6, r)) * ke_ad(0.38, r);
 		col = c1;
 		a = alpha * clamp(ring + gl * gl + ray * 0.7, 0.0, 1.0);
 	} else if (mode == 8) {
 		float sp = fract((ang + spin) / 6.2832 * count + dn(vec2(ang * 2.0, seed)) * 0.4);
 		float spike = pow(max(1.0 - abs(sp - 0.5) * 2.0, 0.0), 3.0);
 		float R = mix(0.42, 1.0, spike) * prog;
-		if (r > R) { discard; }
+		{ hd_k *= (hd_ken((R) - (r))); }
 		float u = r / max(R, 0.001);
 		col = mix(c2, c1, smoothstep(0.25, 0.7, u));
-		col = mix(col, c3, step(0.9, u));
+		col = mix(col, c3, ke_ad(0.9, u));
 		a = alpha;
 	} else {
 		float R = 0.5 + 0.3 * (dn(vec2(ang * 1.6 + seed, seed)) - 0.5) * 2.0;
 		vec2 cell = floor(q * 6.0);
-		float drop = step(dh(cell + vec2(seed)), 0.12) * (1.0 - step(0.3, length(fract(q * 6.0) - 0.5))) * step(R, r) * step(r, 1.0);
-		float m = max(1.0 - step(R * prog, r), drop * step(0.5, prog));
-		if (m < 0.5) { discard; }
+		float drop = hd_ken((0.12) - (dh(cell + vec2(seed)))) * (1.0 - hd_ken((length(fract(q * 6.0) - 0.5)) - (0.3))) * ke_ad(R, r) * ke_ad(r, 1.0);
+		float m = max(1.0 - ke_ad(R * prog, r), drop * ke_ad(0.5, prog));
+		{ hd_k *= (hd_ken((m) - (0.5))); }
 		col = c1;
 		a = alpha;
 	}
@@ -402,6 +421,8 @@ void fragment() {
 	}
 	ALBEDO = col;
 	ALPHA = clamp(a, 0.0, 1.0);
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -411,7 +432,7 @@ static func _shader(key: String, code: String) -> Shader:
 	var k = "sh_" + key
 	if not _cache.has(k):
 		var s = Shader.new()
-		s.code = code.replace("NOISE", NOISE)
+		s.code = Game.sh(code.replace("NOISE", NOISE))
 		_cache[k] = s
 	return _cache[k]
 
@@ -636,8 +657,10 @@ static func beam(host: Node, a_fn: Callable, b_fn: Callable, width: float, life:
 	var mi = gi(cm, mat)
 	put(host, mi, a_fn.call())
 	var tw = mi.create_tween()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(u: float):
-		if not is_instance_valid(mi):
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can):
 			return
 		var a: Vector3 = a_fn.call()
 		var b: Vector3 = b_fn.call()
@@ -648,7 +671,7 @@ static func beam(host: Node, a_fn: Callable, b_fn: Callable, width: float, life:
 		var x = ref.cross(y).normalized()
 		var z = x.cross(y).normalized()
 		var w = width * sin(clampf(u * 6.0, 0.0, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.75, 1.0, u))
-		mi.global_transform = Transform3D(Basis(x * w, y * L, z * w), a + d * 0.5), 0.0, 1.0, life)
+		mi_can.global_transform = Transform3D(Basis(x * w, y * L, z * w), a + d * 0.5), 0.0, 1.0, life)
 	tw.tween_callback(mi.queue_free)
 	return mi
 

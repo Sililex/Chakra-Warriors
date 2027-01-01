@@ -195,6 +195,18 @@ static func tick(dt: float) -> void:
 		if bool(r["done"]) and String(r["kind"]) != "devriye":
 			continue
 		if pos_of(r).distance_to(pp) < 110.0:
+			if not bool(r.get("seen", false)):
+				# yer köy yüklenmeden seçilmiş olabilir: yaklaşınca bir kez daha denetlenir
+				r["seen"] = true
+				var p0 := pos_of(r)
+				if Missions.site_score(p0, 10.0) > 1.2:
+					var p1: Vector3 = Missions.ceremony_site(p0, 10.0, 200.0)
+					var m1 := Game.to_map(p1)
+					r["mp"] = [m1.x, m1.y]
+					var wp = Game.profile.get("waypoint")
+					if wp is Array and wp.size() > 3 and Vector2(float(wp[0]) - p0.x, float(wp[2]) - p0.z).length() < 2.0:
+						Game.profile["waypoint"] = [p1.x, p1.y, p1.z, wp[3]]
+					return
 			var s = load("res://scripts/core/clan_scene.gd").new()
 			s.rec = r
 			s.c = pos_of(r)
@@ -265,8 +277,13 @@ func _look_of(p: Dictionary, rank := "") -> Dictionary:
 	return lk
 
 
-func _person(nm: String, lk: Dictionary, at: Vector3, face_to: Vector3) -> Villager:
+func _person(nm: String, lk: Dictionary, at: Vector3, face_to: Vector3, p := {}) -> Villager:
 	var v = Villager.new()
+	if not p.is_empty():   # klanın kayıttaki gerçek üyesi: tanışınca da o kişidir
+		v.set_meta("clan_folk", [String(rec["vid"]), String(rec["c"]), String(p["id"])])
+		var fid: String = LazyFx.g("Friends").folk_friend(v.get_meta("clan_folk"))
+		if fid != "":
+			v.set_meta("friend_id", fid)
 	v.role = "guard"
 	v.display_override = nm
 	v.look_extra = lk
@@ -287,7 +304,7 @@ func _person(nm: String, lk: Dictionary, at: Vector3, face_to: Vector3) -> Villa
 
 
 func _folk_person(p: Dictionary, at: Vector3, face_to: Vector3, rank := "") -> Villager:
-	return _person(CF().pname(p, String(rec["c"])), _look_of(p, rank), at, face_to)
+	return _person(CF().pname(p, String(rec["c"])), _look_of(p, rank), at, face_to, p)
 
 
 func _shout(n, t: String, col := Color(1.0, 0.92, 0.75)) -> void:
@@ -520,7 +537,7 @@ func _run_toren() -> void:
 				if not is_instance_valid(n) or k == 0:
 					continue
 				if k % 2 == 0:
-					n.model.play("dance", 0.3)
+					_oyna(n, "dance", 0.3)
 				else:
 					_pose(n, "clap")
 			await get_tree().create_timer(7.0).timeout
@@ -582,7 +599,7 @@ func _run_toren() -> void:
 		if is_instance_valid(n):
 			_clear_pose(n)
 			if n.model:
-				n.model.play("talk" if randf() < 0.4 else "idle", 0.3)
+				_oyna(n, "talk" if randf() < 0.4 else "idle", 0.3)
 
 
 # ------------------------------------------------------------------ takım yola çıkar
@@ -638,6 +655,7 @@ func _build_devriye() -> void:
 	for k in 3:
 		var lk: Dictionary
 		var nm: String
+		var kisi := {}
 		if sub == "anbu":
 			lk = Interiors.anbu_look(["anbu_kedi", "anbu_kurt", "anbu_kus"][k], absi(int(rec["id"])) + k, vid)
 			nm = L().t("ANBU Muhafız")
@@ -650,7 +668,8 @@ func _build_devriye() -> void:
 			var f: Array = _folk(3)
 			lk = _look_of(f[k % maxi(1, f.size())], "jonin") if not f.is_empty() else Interiors.envoy_look(vid)
 			nm = CF().pname(f[k % f.size()], String(rec["c"])) if not f.is_empty() else L().t("Muhafız")
-		var v := _person(nm, lk, P(-6.0 + k * 6.0, 0.0), P(0, 5.0))
+			kisi = f[k % f.size()] if not f.is_empty() else {}
+		var v := _person(nm, lk, P(-6.0 + k * 6.0, 0.0), P(0, 5.0), kisi)
 		v.lines_override = [L().t("Mahalle Kage-sama'nın emriyle korunuyor."), L().t("Her şey yolunda.")]
 
 
@@ -767,7 +786,7 @@ func _build_kutlama() -> void:
 		var a := TAU * k / maxf(1.0, folk.size())
 		var v := _folk_person(folk[k], P(cos(a) * 2.6, -3.0 + sin(a) * 2.0), P(0, -3.0))
 		if k % 3 == 0:
-			v.model.play("dance", 0.3)
+			_oyna(v, "dance", 0.3)
 		else:
 			_pose(v, "cheer" if k % 2 == 0 else "clap")
 
@@ -776,7 +795,7 @@ func _build_protesto() -> void:
 	var folk := _folk(7)
 	for k in folk.size():
 		var v := _folk_person(folk[k], P(-3.6 + k * 1.2, -1.0 - (k % 2) * 0.9), P(0, 6.0))
-		v.model.play("fold" if k % 2 == 0 else "no", 0.3)
+		_oyna(v, "fold" if k % 2 == 0 else "no", 0.3)
 	_banner(-4.6, -2.0, Color(0.9, 0.88, 0.8), 2.8)
 	_banner(4.6, -2.0, Color(0.9, 0.88, 0.8), 2.8)
 	rec["done"] = true

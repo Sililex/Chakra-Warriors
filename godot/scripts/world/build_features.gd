@@ -29,6 +29,7 @@ static func _build(b: Builder, f: Dictionary, rng: RandomNumberGenerator) -> voi
 	var n: float = f["y"]
 	var g: float = f["g"]
 	var yaw: float = f["yaw"]
+	var RB = load("res://scripts/world/rural_bl.gd")
 	match f["t"]:
 		"pillar":
 			_pillar(b, x, n, g, f["h"], f["r"], rng, Color(0.58, 0.48, 0.38))
@@ -48,41 +49,16 @@ static func _build(b: Builder, f: Dictionary, rng: RandomNumberGenerator) -> voi
 		"lantern":  # yol kenarı feneri: bölgenin tasarımı (Builder.lantern_region)
 			b.lantern(x, n, g + 3.2)
 		"shrine":  # küçük yol tapınağı
-			var wood = Color(0.55, 0.38, 0.24)
-			b.box(Vector3(x, g + 0.4, n), Vector3(3.2, 0.8, 3.0), Color(0.6, 0.58, 0.54), yaw)
-			b.box(Vector3(x, g + 1.6, n), Vector3(2.2, 1.6, 1.8), wood, yaw)
-			b.roof(Vector3(x, g + 2.4, n), Vector3(3.0, 1.2, 2.6), Color(0.25, 0.25, 0.3), yaw)
-			var fo = Builder.rot(0, -1.0, yaw)
-			b.box(Vector3(x + fo.x, g + 1.5, n + fo.y), Vector3(0.8, 0.9, 0.05), Color(0.85, 0.15, 0.12), yaw, false)
-			var t1 = Builder.rot(0, -3.0, yaw)
-			_torii(b, x + t1.x, n + t1.y, g, yaw, 0.55)
+			RB.put(b, "konoha:konoha_small_shrine", x, n, yaw)
 		"torii":
 			_torii(b, x, n, g, yaw, 1.0)
 		"jizo":  # taş heykelcik + kırmızı önlük
-			var c = Color(0.6, 0.58, 0.55)
-			b.box(Vector3(x, g + 0.2, n), Vector3(1.0, 0.4, 1.0), c, yaw)
-			b.cyl(Vector3(x, g + 0.85, n), 0.6, 0.9, c, false, 8)
-			b.sphere(Vector3(x, g + 1.5, n), Vector3(0.5, 0.5, 0.5), c, 8)
-			b.box(Vector3(x, g + 1.05, n), Vector3(0.65, 0.3, 0.65), Color(0.85, 0.15, 0.12), yaw, false)
+			RB.put(b, "common:stone_toro", x, n, yaw)
 		"sign":  # yön tabelası
-			var wood = Color(0.55, 0.4, 0.26)
-			b.box(Vector3(x, g + 1.4, n), Vector3(0.2, 2.8, 0.2), wood, yaw, false)
-			b.box(Vector3(x, g + 2.4, n), Vector3(1.8, 0.4, 0.08), wood.lightened(0.1), yaw + 20, false)
-			b.box(Vector3(x, g + 1.9, n), Vector3(1.6, 0.35, 0.08), wood.lightened(0.05), yaw - 30, false)
+			RB.put(b, "konoha:konoha_life_signpost", x, n, yaw)
 		"teahouse":  # çay evi / mola yeri
-			var wood = Color(0.58, 0.42, 0.28)
-			b.box(Vector3(x, g + 2.0, n), Vector3(9, 4, 7), Color(0.92, 0.88, 0.78), yaw)
-			b.roof(Vector3(x, g + 4.0, n), Vector3(11, 3.0, 9), Color(0.3, 0.32, 0.38), yaw)
 			var fo = Builder.rot(0, -4.6, yaw)
-			b.box(Vector3(x + fo.x, g + 3.4, n + fo.y), Vector3(9.5, 0.2, 2.5), Color(0.8, 0.25, 0.2), yaw, false, Vector3(-15, 0, 0))
-			for k in 3:
-				var bo = Builder.rot(-3 + k * 3, -6.0, yaw)
-				b.box(Vector3(x + bo.x, g + 0.5, n + bo.y), Vector3(2.0, 0.15, 0.7), Color(0.85, 0.2, 0.18), yaw)
-				b.box(Vector3(x + bo.x, g + 0.25, n + bo.y), Vector3(0.15, 0.5, 0.15), wood, yaw, false)
-			# kırmızı şemsiye (nodate gasa)
-			var uo = Builder.rot(4.0, -6.5, yaw)
-			b.cyl(Vector3(x + uo.x, g + 1.4, n + uo.y), 0.08, 2.8, wood, false, 4)
-			b.cone(Vector3(x + uo.x, g + 2.9, n + uo.y), 3.4, 0.7, Color(0.85, 0.18, 0.15), 12)
+			RB.put(b, "konoha:konoha_teahouse", x, n, yaw)
 			b.interact(Vector3(x + fo.x, g, n + fo.y), 5, "teahouse", "[F] Çay evi: mola ver (20 Ryō, can + chakra dolar)")
 		"bridge":  # nehir üstü ahşap kemer köprü
 			var wood = Color(0.55, 0.38, 0.24)
@@ -101,14 +77,15 @@ static func _build(b: Builder, f: Dictionary, rng: RandomNumberGenerator) -> voi
 				b.box(Vector3(x + po.x, water_y - 2.0, n + po.y), Vector3(4.0, 7.0, 1.0), wood.darkened(0.2), yaw, false)
 		"paddy":  # su dolu pirinç tarlası (basamak)
 			var r: float = f["r"]
-			load("res://scripts/world/farm_kit.gd").paddy(b, x, n, yaw, r, r * 0.8, rng)
+			RB.tarla(b, x, n, yaw, r, r * 0.8)
 			_paddy_farm(b, x, n, g, yaw, r)
 
 
 ## Dünya akışında pirinç tarlası: kurulum karelere yayılır (bkz. FarmKit.paddy can_yield)
 static func paddy_async(b: Builder, f: Dictionary, rng: RandomNumberGenerator) -> void:
 	var r: float = f["r"]
-	await load("res://scripts/world/farm_kit.gd").paddy(b, f["x"], f["y"], f["yaw"], r, r * 0.8, rng, true)
+	b.bl = true
+	load("res://scripts/world/rural_bl.gd").tarla(b, f["x"], f["y"], f["yaw"], r, r * 0.8)
 	if is_instance_valid(b.root):
 		_paddy_farm(b, f["x"], f["y"], f["g"], f["yaw"], r)
 

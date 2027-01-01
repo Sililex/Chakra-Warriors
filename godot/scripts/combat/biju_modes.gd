@@ -7,11 +7,15 @@ extends RefCounted
 ##   Kademe 3 Baryon    : tam güven; ikisinin yaşam gücü yanar (can erir), 3 dk; bitince canavar bitkin (Modes.baryon_rest).
 ## On Kuyruk: güven / zihin dünyası yok — On Kuyruk'un jinchūriki'si olmak yeter.
 ## AI eşitliği: kontrollü NPC taşıyıcı savaşta Chakra / Bağ Modu'nu açar (npc_start), vuruş mekaniği aynı (on_melee).
+const BijuBag := preload("res://scripts/core/biju_bag.gd")   # canavarla bağ
 
 const ROMAJI := {"shukaku": "Ichibi", "matatabi": "Nibi", "isobu": "Sanbi", "son_goku": "Yonbi", "kokuo": "Gobi", "saiken": "Rokubi",
 	"chomei": "Nanabi", "gyuki": "Hachibi", "jubi": "Jūbi"}
 const TIER_FMT := ["", "%s Chakura Mōdo", "%s Rinku Mōdo", "%s Baryon Mōdo"]
-const MODS := [{}, {"melee": 1.3, "speed": 1.2, "jutsu": 1.15}, {"melee": 1.45, "speed": 1.3, "jutsu": 1.3}, {"melee": 1.7, "speed": 1.25, "jutsu": 1.25}]
+## BARYON = oyundaki en güçlü mod (2026-12-25 oyuncu önerisi, kullanıcı onayladı): kanonda 8. Kapı'nın da üstünde; bedeli can + canavarın uykusu.
+## "vurus" yumruk / tekme / silah hızı. Kurama'nın Baryon'u (barion_modo) ve düşman da aynı tabloyu kullanır.
+const BARYON := {"melee": 5.0, "speed": 2.8, "vurus": 1.35, "jutsu": 2.0}
+const MODS := [{}, {"melee": 1.6, "speed": 1.35, "jutsu": 1.4}, {"melee": 2.2, "speed": 1.5, "jutsu": 1.8}, BARYON]   # 2026-12-25: Bağ Modu Bilge Modu ile 6. kapının üstünde
 const DRAIN := [0.0, 2.0, 1.2, 0.0]   # chakra / sn (Baryon: can yanar)
 const BARYON_S := 180.0   # kanon: dövüş boyu (Modes.MODE_S["barion"] ile aynı); bedel can
 ## canavarın vuruş mekaniği (kademe 2'de x1.4, Baryon'da x2):
@@ -19,20 +23,20 @@ const BARYON_S := 180.0   # kanon: dövüş boyu (Modes.MODE_S["barion"] ile ayn
 ##   Son Gokū lav (yanık + itiş) • Kokuō buhar itişi (sert itiş, ek hız) • Saiken asit (yavaşlatır + aşındırıp sonradan yakar) •
 ##   Chōmei pul tozu (yavaşlatır, ek hız) • Gyūki dokunaç (uzun erişim, yavaşlatır) • On Kuyruk her 4. vuruşta sersemletir + yavaşlatır
 const PERK := {
-	"shukaku": {"slow": 1.2, "desc": "kum bağlar: vurduğun yavaşlar"},
+	"shukaku": {"slow": 1.2, "desc": "kum bağlar: vurduğun yavaşlar. Saldırıyı basılı tut: kuyruk vuruşu"},
 	"matatabi": {"burn": 2.5, "desc": "mavi alev: vurduğun yanar"},
-	"isobu": {"stun": 0.7, "every": 3, "desc": "mercan hapsi: her üçüncü vuruş sersemletir"},
-	"son_goku": {"burn": 1.5, "knock": 3.0, "desc": "lav yumruk: yakar ve iter"},
-	"kokuo": {"knock": 6.0, "speed": 0.12, "desc": "buhar itişi: sert savurur, daha hızlısın"},
-	"saiken": {"slow": 1.5, "acid": 3, "desc": "asit: yavaşlatır, sonradan aşındırıp yakar"},
-	"chomei": {"slow": 0.8, "speed": 0.12, "desc": "pul tozu: yavaşlatır, kanatlarla daha hızlısın"},
-	"gyuki": {"slow": 1.0, "reach": 1.35, "desc": "dokunaç: uzağa erişir, yakalar"},
-	"jubi": {"stun": 0.6, "every": 4, "slow": 1.0, "desc": "On Kuyruk'un ağırlığı: yavaşlatır, her dördüncü vuruş sersemletir"},
+	"isobu": {"stun": 0.7, "every": 3, "desc": "mercan hapsi: her üçüncü vuruş sersemletir. Saldırıyı basılı tut: kabuk"},
+	"son_goku": {"burn": 1.5, "knock": 3.0, "desc": "lav yumruk: yakar ve iter. Saldırıyı basılı tut: hedefin altından lav"},
+	"kokuo": {"knock": 6.0, "speed": 0.12, "desc": "buhar itişi: sert savurur, daha hızlısın. Saldırıyı basılı tut: buharla atılan tekme"},
+	"saiken": {"slow": 1.5, "acid": 3, "desc": "asit: yavaşlatır, sonradan aşındırıp yakar. Saldırıyı basılı tut: köpük hapsi"},
+	"chomei": {"slow": 0.8, "speed": 0.12, "desc": "pul tozu: yavaşlatır, kanatlarla daha hızlısın. Saldırıyı basılı tut: kanat fırtınası"},
+	"gyuki": {"slow": 1.0, "reach": 1.35, "desc": "dokunaç: uzağa erişir, yakalar. Saldırıyı basılı tut: yakala ve yere çal"},
+	"jubi": {"stun": 0.6, "every": 4, "slow": 1.0, "desc": "On Kuyruk'un ağırlığı: yavaşlatır, her dördüncü vuruş sersemletir. Saldırıyı basılı tut: kök kafesi ve Gudōdama"},
 }
 
 ## canavar gözleri (göz bebeği biçimi = canavarın kendi gözü; anime ref refs/eyes_modes): 1 dikey yarık 2 yatay çubuk 3 yuvarlak
 ## 4 Shukaku yıldızı 5 böcek peteği 6 On Kuyruk halkaları 7 Baryon (Kurama: koyu kızıl yarık)
-const EYES := {"kurama": [1, Color(1.0, 0.5, 0.08)], "shukaku": [4, Color(0.95, 0.85, 0.35)], "matatabi": [1, Color(0.75, 0.9, 0.25)],
+const EYES := {"kurama": [1, Color(1.0, 0.5, 0.08), 1], "shukaku": [4, Color(0.95, 0.85, 0.35)], "matatabi": [1, Color(0.75, 0.9, 0.25)],
 	"isobu": [3, Color(0.95, 0.25, 0.15)], "son_goku": [3, Color(0.4, 0.85, 0.3)], "kokuo": [2, Color(0.55, 0.8, 1.0)],
 	"saiken": [3, Color(0.95, 0.9, 0.4)], "chomei": [5, Color(1.0, 0.6, 0.15)], "gyuki": [2, Color(0.95, 0.75, 0.2)],
 	"jubi": [6, Color(0.85, 0.1, 0.12)], "raiju": [1, Color(0.55, 0.85, 1.0)]}
@@ -71,6 +75,9 @@ static func lock_reason(t: int) -> String:
 		return ""
 	if not TailedBeasts.bound(b):
 		return "Önce canavarının chakrasını zihin dünyasında savaşarak al."
+	var gerek: float = [0.0, 0.0, BijuBag.LINK, BijuBag.TAM][clampi(t, 0, 3)]
+	if TailedBeasts.trust(b) < gerek:
+		return LazyFx.g("Lang").t("Canavarınla bağın bu moda yetmiyor: güven %d / %d.") % [int(TailedBeasts.trust(b)), int(gerek)]
 	return ""
 
 
@@ -104,7 +111,7 @@ static func start(t: int) -> void:
 		if tier > 0:
 			LazyFx.g("CloakLook").apply_mode(nm, look, bid, tier))
 	var col: Color = Color(LazyFx.g("CloakLook").DEF.get(b, [0, "", "", Color(1, 0.6, 0.2)])[3]) if b != "jubi" else Color(0.95, 0.95, 0.92)
-	LazyFx.g("BeastFX").mode_erupt_hit(p, [0.0, 12.0, 18.0, 26.0][clampi(t, 0, 3)], col)   # Chakra / Bağ / Baryon açılışı
+	LazyFx.g("BeastFX").mode_erupt_hit(p, [0.0, 12.0, 18.0, 26.0][clampi(t, 0, 3)], col, false)   # Chakra / Bağ / Baryon açılışı: bina yıkmaz (2026-12-25: Kurama modu açınca Kage kulesi yıkılıyordu)
 	Sfx.play("roar", p.global_position, 1.25 - t * 0.1, 0.6)
 	Hud.banner(tier_name(t, b).to_upper(), L().t(String(pk.get("desc", ""))), col)
 
@@ -168,6 +175,12 @@ static func eye_want(bid: String, cloak_lvl: int, t: int, kcm: bool, baryon: boo
 		return [7, Color(0.95, 0.25, 0.08), 2] if bid == "kurama" or bid == "" else [int(EYES.get(bid, [1])[0]), Color(EYES.get(bid, [0, Color(1, 0.5, 0.1)])[1]).lerp(Color(0.9, 0.1, 0.05), 0.55), 2]
 	if kcm:
 		return EYES["kurama"]
+	if bid == "shukaku" and t > 0:   # Suna-Garasu: yuvarlak kehribar göz
+		return [3, Color(1.0, 0.62, 0.16), 0, Color(1.0, 0.62, 0.16)]
+	if bid == "matatabi" and t > 0:   # Sōen: Matatabi gibi sağ göz yeşil, sol göz sarı
+		return [1, Color(0.25, 0.95, 0.40), 0, Color(1.0, 0.80, 0.18)]
+	if bid == "isobu" and t > 0:   # Sangokō: sağ göz hep kapalı (kanon), sol göz kızıl
+		return [3, Color(1.0, 0.22, 0.08), 0, Color(1.0, 0.22, 0.08), true]
 	if t > 0 or (cloak_lvl >= 1 and cloak_lvl <= 4):
 		return EYES.get(bid, EYES["kurama"])
 	return [0, Color.BLACK]
@@ -176,15 +189,17 @@ static func eye_want(bid: String, cloak_lvl: int, t: int, kcm: bool, baryon: boo
 static func eyes_apply(model, want: Array) -> void:
 	if model == null or not is_instance_valid(model) or not model.has_method("set_beast_eyes"):
 		return
-	var face: int = int(want[2]) if want.size() > 2 else (1 if int(want[0]) > 0 else 0)
-	var key := "%d/%s/%d" % [int(want[0]), Color(want[1]).to_html(), face]
+	var face: int = int(want[2]) if want.size() > 2 else 0   # bıyık çizgisi yalnız Kurama'nın jinchūrikisinde
+	var sol: Color = want[3] if want.size() > 3 else Color(0, 0, 0, 0)   # chakra modu: sol göz rengi ayrı verilir ve gözler ışır
+	var kapali: bool = want.size() > 4 and bool(want[4])
+	var key := "%d/%s/%d/%s/%s" % [int(want[0]), Color(want[1]).to_html(), face, sol.to_html(), kapali]
 	if String(model.get_meta("beast_eye", "0/")) == key or (int(want[0]) == 0 and not model.has_meta("beast_eye")):
 		return
 	if int(want[0]) == 0:
 		model.remove_meta("beast_eye")
 	else:
 		model.set_meta("beast_eye", key)
-	model.set_beast_eyes(int(want[0]), Color(want[1]), face)
+	model.set_beast_eyes(int(want[0]), Color(want[1]), face, sol, kapali)
 
 
 static func eyes_tick_player() -> void:
@@ -201,7 +216,7 @@ static func eyes_tick_player() -> void:
 		cl = 1   # Bağ Modu yüzü açık: göz görünür
 	var rk: bool = Buffs.has("rikudo_sennin") and (tier > 0 or kcm or cl >= 1)
 	var hm = p.model.get_meta("haori_mat") if p.model.has_meta("haori_mat") else null
-	if hm is ShaderMaterial and is_instance_valid(hm):
+	if is_instance_valid(hm) and hm is ShaderMaterial:
 		hm.set_shader_parameter("rikudo", 1.0 if rk else 0.0)
 	if rk and not bary:
 		eyes_apply(p.model, [8, Color(1.0, 0.8, 0.2)])   # canavar modu + Altı Yol Bilge Modu: altın iris, artı bebek
@@ -240,21 +255,23 @@ static func on_melee(attacker: Node3D, f: Node) -> void:
 
 
 ## NPC: kontrollü taşıyıcı savaşta modunu açar (Chakra Modu; güçlüyse Bağ Modu), 30 sn
-static func npc_start(e, b: String) -> void:
-	var t := 2 if int(e.get("level") if e.get("level") != null else 100) >= int(LazyFx.g("Modes").POWER_NEED["biju_link"]) else 1
+static func npc_start(e, b: String, zor := 0) -> void:
+	var t := zor if zor > 0 else 2 if int(e.get("level") if e.get("level") != null else 100) >= int(LazyFx.g("Modes").POWER_NEED["biju_link"]) \
+			and TailedBeasts.host_bond(b, TailedBeasts.host_of(b)) >= BijuBag.LINK else 1   # Bağ Modu güven ister (oyuncuyla aynı)
+	LazyFx.g("Modes").npc_kapat(e, ["biju_chakra", "biju_link", "biju_baryon"][t - 1])
 	var mods: Dictionary = (MODS[t] as Dictionary).duplicate()
 	var pk: Dictionary = PERK.get(b, {})
 	if pk.has("speed"):
 		mods["speed"] = float(mods["speed"]) + float(pk["speed"])
 	if pk.has("reach"):
 		mods["reach"] = float(pk["reach"])
-	e.add_buff("biju_mode", 30.0, mods)
+	e.add_buff("biju_mode", 60.0 if t == 3 else 30.0, mods)
 	e.set_meta("biju_mode", [b, t])
 	e.set_meta("biju_mode_used", true)
 	var st := {}
 	e.set_meta("biju_look", st)
 	LazyFx.g("CloakLook").apply_mode(e.model, st, b, t)
-	LazyFx.g("BeastFX").mode_erupt_hit(e, [0.0, 12.0, 18.0, 26.0][clampi(t, 0, 3)], Color(LazyFx.g("CloakLook").DEF.get(b, [0, "", "", Color(1, 0.6, 0.2)])[3]))   # oyuncuyla aynı açılış
+	LazyFx.g("BeastFX").mode_erupt_hit(e, [0.0, 12.0, 18.0, 26.0][clampi(t, 0, 3)], Color(LazyFx.g("CloakLook").DEF.get(b, [0, "", "", Color(1, 0.6, 0.2)])[3]), false)   # oyuncuyla aynı açılış
 	Combat.popup_text(e.global_position + Vector3.UP * (float(e.height) + 1.2), tier_name(t, b), Color(1, 0.8, 0.4))
 
 

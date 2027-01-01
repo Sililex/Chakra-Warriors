@@ -175,26 +175,13 @@ func next_gate() -> void:
 		exclusive("gates")
 	Buffs.add("gates", 9999.0, {"speed": 1.0 + gates * 0.08 * (1.0 + gm), "melee": 1.0 + gates * 0.18 * (1.0 + gm)})
 	_gate_look(gates)
-	_gate_burst(gates)
-	# 2026-12-09 kullanıcı: "animedeki gibi Lee tarzı elle açılış": kollar yüzün önünde çaprazlanır, çökülür, yumruklar sıkılıp
-	# kollar yana açılırken bağırılır (Sekiz Kapı jutsusunun koreografisi, CastAnim)
-	if p.get("model") and p.combat and p.combat.action in ["", "guard"]:
-		CastAnim.play(p, "hachimon_tonko_no_jin")
-	# kapı aurası + açılış şok dalgası/halka/moloz (kullanıcının sevdiği asıl kapı efektleri)
-	_set_aura("gates", [Color(0.3, 1.0, 0.5), Color(0.4, 0.9, 1.0), Color(0.2, 0.6, 1.0), Color(0.35, 1.0, 0.45), Color(0.3, 0.95, 0.4),
-		Color(0.25, 0.9, 0.35), Color(0.4, 0.85, 1.0)][gates - 1], 0.9 + gates * 0.3)
-	if gates >= 4:
-		VFX.shockwave(p.global_position + Vector3.UP * 0.2, Color(0.4, 1.0, 0.5), 8.0 + gates * 2.0, 0.5, true)
-		VFX.debris(p.global_position, Color(0.55, 0.45, 0.35), 10 + gates * 4, 8.0)
-		VFX.cracks(p.global_position, 2.0 + gates * 0.6)
-	FX.ring(p.global_position + Vector3.UP * 0.2, Color(0.4, 1.0, 0.6), 6.0 + gates * 2.0, 0.4)
+	_gate_burst(gates)   # kollar yüzün önünde çaprazlanıp yana açılır (Lee), beden buhar atar, yer çatlar
 	Hud.banner("HACHIMON", names[gates], Color(0.4, 1.0, 0.6))
 	if Game.world:
 		Game.world.env.add_shake(0.3 * gates)
 
 
 const DEATH_GATE_TIME := 45.0
-var _red_steam: Node3D = null
 var _red_t := 0.0
 
 
@@ -204,20 +191,12 @@ func _open_death_gate() -> void:
 	var gm = LazyFx.g("Stats").skill(Game.profile, "gates")
 	Buffs.add("gates", 9999.0, {"speed": 2.0 * (1.0 + gm * 0.5), "melee": 3.2 * (1.0 + gm * 0.5), "armor": 0.55})
 	_gate_look(8)
-	_gate_burst(7)
-	_set_aura("gates", Color(1.0, 0.22, 0.15), 3.6)
+	_gate_burst(8)
 	p.set_meta("death_gate_until", Time.get_ticks_msec() + int(DEATH_GATE_TIME * 1000.0))
-	VFX.shockwave(p.global_position + Vector3.UP * 0.2, Color(1.0, 0.3, 0.2), 26.0, 0.6, true)
-	VFX.debris(p.global_position, Color(0.55, 0.45, 0.35), 40, 12.0)
-	VFX.cracks(p.global_position, 9.0)
 	Hud.banner("HACHIMON", "8. Kapı: Ölüm Kapısı!  — Sekizō ve Yagai açıldı (%d sn)" % int(DEATH_GATE_TIME), Color(1.0, 0.25, 0.2))
 	if Game.world:
 		Game.world.env.add_shake(2.5)
 		Game.world.env.screen_flash(0.4)
-	# kızıl buhar (kanon): bedeni saran kırmızı chakra katmanı (duman bulutu DEĞİL — kullanıcı: duman efekti her şeye konmasın)
-	if is_instance_valid(_red_steam):
-		FX.stop_aura(_red_steam)
-	_red_steam = FX.chakra_aura(p, Color(1.0, 0.22, 0.16), 1.0, Color(1.0, 0.62, 0.52))
 	var st = {"t": 0.0}
 	var tm = Timer.new()
 	tm.wait_time = 0.12
@@ -239,9 +218,6 @@ func _death_gate_end() -> void:
 	_set_aura("gates", null)
 	_gate_look(0)
 	p.remove_meta("death_gate_until")
-	if is_instance_valid(_red_steam):
-		FX.stop_aura(_red_steam)
-	_red_steam = null
 	if not is_instance_valid(p) or p.hp <= 0.0 or Cheats.on("nomodecost") or Cheats.on("god"):
 		return
 	Hud.banner("ÖLÜM KAPISI", "Bedenin dayanamadı; kül olup dağıldın...", Color(0.7, 0.2, 0.2))
@@ -249,10 +225,6 @@ func _death_gate_end() -> void:
 	p.hp = 0.0
 	if not LazyFx.g("ClanMech").try_extra_life():
 		Progress.on_player_died()
-
-
-## Kapı şartı olan teknikler (kanon): Asakujaku 6., Hirudora 7., Sekizō/Yagai 8. kapı açıkken
-const GATE_NEED := {"asakujaku": 6, "hirudora": 7, "sekizo": 8, "yagai": 8}
 
 
 # ------------------------------------------------------------------ Sennin Modu (Z): sözleşmeye özel
@@ -303,25 +275,31 @@ func exclusive(_keep: String) -> void:
 	pass
 
 
-## Açık güç modu sayısı: sennin, göz/dōjutsu, Sekiz Kapı, kuyruklu canavar/örtü, mod jutsuları (Buffs.MODE_GROUP)
+## Açık güç modu sayısı: Modes tablosundaki modlar + göz / dōjutsu + tablo dışı güç teknikleri (Buffs.MODE_GROUP)
 func active_modes() -> int:
-	var n = 0
-	if sage:
-		n += 1
+	var MD = LazyFx.g("Modes")
+	var n: int = MD.acik().size()
 	if (eyes and eyes.active) or dojutsu:
 		n += 1
-	if gates > 0:
+	if beast and (cloak == null or cloak.level <= 0):
 		n += 1
-	if beast or (cloak != null and cloak.level > 0):
-		n += 1
+	var tablo: Array = MD.BUFF_OF.values()
 	for k in Buffs.active.keys():
-		if k in Buffs.MODE_GROUP:
+		if k in Buffs.MODE_GROUP and not k in tablo:
 			n += 1
 	return n
 
 
+var _yuk_t := 0.0
+
+
 ## Üst üste binen modların bedeli: fazladan her mod saniyede 3 + azami chakranın %1.5'i; chakra biterse hepsi kapanır
 func _stack_tick(dt: float) -> void:
+	_yuk_t += dt
+	if _yuk_t < 0.2:
+		return
+	dt = _yuk_t
+	_yuk_t = 0.0
 	var n = active_modes()
 	if n < 2 or Cheats.on("nomodecost"):
 		return
@@ -334,6 +312,11 @@ func _stack_tick(dt: float) -> void:
 
 ## Bütün güç modlarını kapat (keep hariç)
 func close_all(keep: String) -> void:
+	if keep == "":
+		var MD = LazyFx.g("Modes")
+		for o in MD.acik():
+			if MD.kapanir(o):
+				MD._close(o)
 	if keep != "jutsu":
 		Buffs.clear_modes()
 	if keep != "sage" and sage:
@@ -459,7 +442,7 @@ func _train(dt: float) -> void:
 					Progress.learn("sennin_modo", false)
 				Hud.banner(LazyFx.g("Contracts").DEFS[train_contract]["sage_name"].to_upper() + " AÇILDI", "Tab > Modlar'dan seç, [B] ile doğa enerjisini kullan. Bilgeden sennin sanatlarını öğren.", Color(1, 0.75, 0.3))
 				Sfx.play("levelup")
-				Game.save_game()
+				Game.save_soon()
 		else:
 			Hud.msg("Yetersiz doğa enerjisi (%d%%). Tekrar dene." % int(train_energy * 100.0), Color(0.9, 0.8, 0.6))
 		train_energy = 0.0
@@ -468,20 +451,7 @@ func _train(dt: float) -> void:
 
 
 func _stone_visual(on: bool) -> void:
-	var m = StandardMaterial3D.new()
-	m.albedo_color = Color(0.55, 0.55, 0.52)
-	m.roughness = 1.0
-	for mi in p.model.find_children("*", "MeshInstance3D", true, false):
-		if on:
-			mi.set_meta("pre_stone", mi.material_override)
-			mi.material_override = m
-		elif mi.has_meta("pre_stone"):
-			mi.material_override = mi.get_meta("pre_stone")
-			mi.remove_meta("pre_stone")
-	if on:
-		p.model.anim.pause()
-	else:
-		p.model.anim.play()
+	LazyFx.g("SageOgret").tas_yap(p.model, on)
 
 
 var _sense_t := 0.0
@@ -601,6 +571,7 @@ func on_player_hit(info: Dictionary) -> bool:
 		info["pierce_guard"] = true
 		Combat.popup_text(p.global_position + Vector3.UP * 2.4, "Rüzgâr dumanı dağıttı!", Color(0.85, 0.9, 1.0))
 	elif Buffs.has("kemuri_tai") and (info.get("melee", false) or info.get("blade", false) or info.get("weapon", false)):   # duman: fiziksel darbe içinden geçer
+		LazyFx.g("IburiV2").oyuk(p)
 		return true
 	if Jutsu.preta_absorbs(p, info):   # Gakidō: Fūjutsu Kyūin bariyeri ninjutsuyu emer
 		return true
@@ -617,8 +588,7 @@ func on_player_hit(info: Dictionary) -> bool:
 		var pr = Game.profile
 		if hel == "" and float(pr.get("su", LazyFx.g("ClanMech").SU_MAX)) >= LazyFx.g("ClanMech").SUIKA_HIT_COST and not info.get("sealed", false):
 			pr["su"] = float(pr.get("su", LazyFx.g("ClanMech").SU_MAX)) - LazyFx.g("ClanMech").SUIKA_HIT_COST
-			VFX.splash(p.global_position + Vector3.UP * 1.1, 1.2)
-			Jutsu.water_body(p, 0.45, false)   # darbe yeri suya döner (anime)
+			LazyFx.g("YangV2").delik(p)   # darbe yeri delinir, iki su dudağına ayrılır
 			Combat.popup_text(p.global_position + Vector3.UP * 2.2, "Suika", Color(0.5, 0.8, 1))
 			Sfx.play("water", p.global_position, 1.5, 0.5)
 			return true
@@ -642,8 +612,7 @@ func on_player_hit(info: Dictionary) -> bool:
 			p.chakra -= cost
 			return false
 		p.chakra -= cost
-		FX.burst(p.global_position + Vector3.UP, {"amount": 20, "life": 0.6, "tex": FX.tex_smoke, "add": false, "size": 0.8, "vmin": 2, "vmax": 6, "gravity": Vector3(0, -10, 0),
-			"colors": [Color(0.85, 0.95, 1, 1), Color(0.3, 0.6, 1, 0)]})
+		LazyFx.g("YangV2").delik(p)
 		Combat.popup_text(p.global_position + Vector3.UP * 2.2, "Su beden!", Color(0.5, 0.8, 1))
 		Sfx.play("water", p.global_position, 1.5, 0.6)
 		c.invuln = 0.25
@@ -665,8 +634,6 @@ func on_player_hit(info: Dictionary) -> bool:
 
 
 # ------------------------------------------------------------------ aura yardımcı
-## Sekiz Kapı görünümü (anime): 1-2 hafif mavi-beyaz aura; 3+ ten kızarır; 4 mavi damarlar; 6-7 yeşil alev aurası
-var _gate_fx: Array = []
 ## Kanon (Lee / Guy): Yaşam Kapısı'ndan (3) itibaren bütün ten kızarır, kapı yükseldikçe koyulaşır. 2026-12-09 kullanıcı:
 ## "kızarıklık geçmesin, her yere yayılmıyor" — oran yükseldi; kapılar açık kaldıkça _process yeniden uygular (model yeniden kurulsa da).
 const GATE_RED := Color(0.85, 0.25, 0.2)
@@ -675,50 +642,20 @@ static func gate_red_k(g: int) -> float:
 
 
 func _gate_look(g: int) -> void:
-	for n in _gate_fx:
-		if is_instance_valid(n):
-			if n is GPUParticles3D:
-				n.emitting = false
-				get_tree().create_timer(1.0).timeout.connect(n.queue_free)
-			else:
-				n.queue_free()
-	_gate_fx.clear()
-	_set_aura("gates", null)
 	var m = p.get("model")
 	if m and m.has_method("set_skin_tint"):
 		m.set_skin_tint(GATE_RED, gate_red_k(g))
 	if g <= 0:
 		return
-	if g >= 4 and m:   # kabaran mavi damarlar: kol ve gövdede titreyen ince mavi çizgiler
-		for bone in ["LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm", "UpperChest", "Neck"]:
-			var arc = Arcs.new()
-			arc.color = Color(0.45, 0.65, 1.0)
-			arc.glow = 1.5
-			arc.radius = 0.18
-			arc.count = 3
-			arc.segs = 4
-			arc.width = 0.012
-			var holder = LazyFx.g("PathJutsu").get_pinst().bone_attach(p, bone)
-			if holder:
-				holder.add_child(arc)
-				_gate_fx.append(holder)
+	LazyFx.g("KapiGorunum").kur(p)   # buhar, damar, göz, saç: KapiGorunum açık kapıyı kendisi izler
 
 
-## Kapı açılış patlaması (anime): 5 hava sütunu, 6 yerde dönen kaya krateri, 7 hava kubbesi
+## Kapı açılışı: Hachimon Tonkō tekniğiyle aynı açılış (kapi_v2)
 func _gate_burst(g: int) -> void:
-	var at = p.global_position
-	var gp_ = Game.jutsu_floor_at(at)
-	LazyFx.g("WindFX").blast(at + Vector3.UP * 1.5, 1.5 + g * 0.5, 6 + g * 2, LazyFx.g("WindFX").LINE, false)
-	if g >= 5:
-		LazyFx.g("WindFX").swirl(gp_, 1.6, 10.0 + g, 0.6, 10, Color(0.85, 0.95, 1.0, 0.9), false)   # yukarı patlayan hava/su sütunu
-	if g >= 6:
-		LazyFx.g("WindFX").swirl(gp_, 5.0, 2.0, 1.2, 12, Color(0.75, 0.62, 0.45, 0.9), false)   # yerde dönen kaya krateri
-		VFX.debris(gp_, Color(0.55, 0.45, 0.35), 12 + g * 3, 8.0)
-		VFX.cracks(gp_, 2.0 + g * 0.7)
-	if g >= 7:
-		LazyFx.g("WindFX").blast(at + Vector3.UP * 1.5, 7.0, 24, Color(0.8, 1.0, 0.85, 0.9), false)
-		if Game.world:
-			Game.world.env.screen_flash(0.15)
+	preload("res://scripts/combat/fx/kapi_v2.gd")._ac(LazyFx.g("PathJutsu").get_pinst(), p, g, false)
+	if g >= 7 and Game.world:
+		Game.world.env.screen_flash(0.15 if g == 7 else 0.4)
+		Game.world.env.add_shake(0.8 if g == 7 else 2.0)
 
 
 func _set_aura(key: String, col, s := 1.0) -> void:

@@ -15,15 +15,22 @@ instance uniform float prog = 0.0;
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	vec2 p = UV * 2.0 - 1.0;
 	float c = cos(0.7);
 	float s = sin(0.7);
 	vec2 q = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
 	float w = 0.05 * (1.0 - abs(q.x)) * (1.0 - prog);
-	if (abs(q.y) > w) discard;
+	ke_k *= ke_ad(abs(q.y), w); if (ke_k <= 0.004) { discard; }
 	ALBEDO = vec3(0.9, 0.97, 1.0) * 2.0;
 	ALPHA = 1.0 - prog;
+	ALPHA *= ke_k;
 }
 """
 

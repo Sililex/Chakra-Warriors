@@ -1,0 +1,75 @@
+{
+ "effect": "kumo_cloud_drift",
+ "desc": "Kumo: kaya iğnelerinin belini saran yatay bulut kuşağı (K1-K2), rüzgârla 2 m/sn kayar, iğnelerin arasında yırtık şeritler; uzakta şimşek (yalnız ışık + ses).",
+ "meshes": [],
+ "fog": {
+  "layers": [
+   {
+    "name": "bulut kuşağı",
+    "h0_m": 18.0,
+    "h1_m": 30.0,
+    "soft_m": 3.5,
+    "density": 0.04,
+    "emission": "#ccdbf2",
+    "emission_energy": 0.15,
+    "noise_scale_m": [
+     40,
+     40,
+     9
+    ],
+    "contrast": [
+     0.45,
+     0.68
+    ],
+    "wind_ms": [
+     2.0,
+     0.4
+    ]
+   }
+  ],
+  "heights": "köy tabanına (taban 40) göre",
+  "albedo": "#f2f5fa",
+  "anisotropy": 0.35,
+  "godot_fogvolume": {
+   "shape": "BOX",
+   "size": "köy çapı x 14 m",
+   "material": "kiri_mist fog_shader ile aynı yapı, h0/h1/wind farklı",
+   "requires": "volumetric fog; yedek: mevcut kumo mist_points yerine env.fog_height"
+  },
+  "lightning": {
+   "where": "köyden 600-1500 m uzak bulut kümesi içinde",
+   "interval_s": [
+    8,
+    25
+   ],
+   "flash": "OmniLight3D 2-3 vuruş (60 ms açık, 80 ms kapalı), enerji 8-16, renk #dce6ff, menzil 400 m",
+   "sound_delay": "mesafe / 340 sn",
+   "weather": "bulutlu / yağmur; açık havada yok"
+  }
+ },
+ "where_when": {
+  "villages": [
+   "kumo"
+  ],
+  "time": "her saat; sabah yoğun",
+  "weather": "her zaman kuşak; şimşek yalnız bulutlu/yağmur"
+ },
+ "lod": {
+  "fog": "froxel 80 m; uzak kuşak mevcut üstel pus"
+ },
+ "fps_budget": {
+  "typical_on_screen": 0,
+  "fog_cost": "kiri ile aynı"
+ },
+ "logic": "Bulut iğnelerin belinde (soğuk hava yükselir, kaya iğnesinin rüzgâraltında birikir); Raikage tepesi kuşağın üstünde kalır.",
+ "godot": {
+  "file": "godot/scripts/world/kumo_b/village.gd + village_styles.gd",
+  "node": "mist_points(b, mist_pts, 46.0...)",
+  "replaces": "QuadMesh bulut kartları -> FogVolume"
+ },
+ "preview": {
+  "video": "Ekran görüntüleri/2026-12-14/assets/atm_kumo_cloud_drift.mp4",
+  "sheet": "Ekran görüntüleri/2026-12-14/assets/atm_kumo_cloud_drift.png",
+  "builder": "plan/blender/atm_effects.py"
+ }
+}

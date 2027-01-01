@@ -297,10 +297,12 @@ static func moguragakure_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	_burst_zone(c.global_position, 0.8)
 	_dig_hole(pj, p0, pl, -DotonLib.flat(c.face_dir()), 4.4)
 	var last = {"p": p0}
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(4.0, 0.18, func(_i, _k):
-		if not pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not pj.live(c_can):
 			return
-		var q = pj.gp(c.global_position)
+		var q = pj.gp(c_can.global_position)
 		if q.distance_to(last["p"]) < 0.7:
 			return
 		last["p"] = q
@@ -336,10 +338,12 @@ static func dochu_eigyo_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	_burst_zone(c.global_position, 0.8)
 	_soil_splash(pj, p0, pl, 1.0)
 	var last = {"p": p0}
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(4.0, 0.15, func(i, _k):
-		if not pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not pj.live(c_can):
 			return
-		var q = pj.gp(c.global_position)
+		var q = pj.gp(c_can.global_position)
 		if i % 2 == 0:
 			DotonLib.ripple(pj, q, 1.7, 0.85)
 		var mv = q - last["p"]
@@ -381,10 +385,12 @@ static func retsudo_tensho(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		var gr = DotonLib.chunk(randf_range(0.06, 0.11), randi() % 2, pl["body"], {"ow": 0.015})
 		DotonLib.put(pj, gr, at)
 		var tw = gr.create_tween()
+		var gr_kutu := [gr]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(k: float) -> void:
-			if is_instance_valid(gr):
+			var gr_can = VFX.canli(gr_kutu)
+			if is_instance_valid(gr_can):
 				var a = a0 + k * 2.4
-				gr.global_position = DotonLib.floor_at(at + Vector3(cos(a), 0, sin(a)) * r0 * (1.0 - k)) + Vector3.UP * (0.08 + 0.25 * k), 0.0, 1.0, 0.2)
+				gr_can.global_position = DotonLib.floor_at(at + Vector3(cos(a), 0, sin(a)) * r0 * (1.0 - k)) + Vector3.UP * (0.08 + 0.25 * k), 0.0, 1.0, 0.2)
 		tw.tween_callback(gr.queue_free)
 	pj.after(0.2, func():
 		_crack_zone(at, 10.0, 8.0)
@@ -457,7 +463,7 @@ static func tobi_tsubute(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	Sfx.play("earth", c.global_position, 1.2)
 	pj.after(0.6, func():
 		for k in rocks.size():
-			var r: Node3D = rocks[k]
+			var r: Node3D = rocks[k] if is_instance_valid(rocks[k]) else null
 			if not is_instance_valid(r):
 				continue
 			var from = r.global_position
@@ -581,11 +587,15 @@ static func dosekiryu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		rkk.position = Vector3(randf_range(-1.8, 1.8), randf_range(0.9, 1.4), randf_range(0.2, 1.0))
 		wave.add_child(rkk)
 	var tw = sm.create_tween()
+	var sm_kutu := [sm]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var wave_kutu := [wave]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(h: float) -> void:
-		if is_instance_valid(sm):
-			sm.set_instance_shader_parameter("head", h)
-		if is_instance_valid(wave):
-			wave.global_position = DotonLib.floor_at(p0 + d * (0.6 + h - 0.35)), 0.3, L + 0.4, 0.62)
+		var sm_can = VFX.canli(sm_kutu)
+		var wave_can = VFX.canli(wave_kutu)
+		if is_instance_valid(sm_can):
+			sm_can.set_instance_shader_parameter("head", h)
+		if is_instance_valid(wave_can):
+			wave_can.global_position = DotonLib.floor_at(p0 + d * (0.6 + h - 0.35)), 0.3, L + 0.4, 0.62)
 	tw.tween_interval(2.4)
 	tw.tween_method(DotonLib.pf(sm, "fade"), 0.0, 1.0, 1.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(sm, "position:y", -0.9, 1.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -621,15 +631,17 @@ static func dosekiryu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		var tl = lump.create_tween()
 		tl.tween_interval(dl)
 		tl.tween_callback(func(): lump.visible = true)
+		var lump_kutu := [lump]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tl.tween_method(func(z: float) -> void:
-			if not is_instance_valid(lump):
+			var lump_can = VFX.canli(lump_kutu)
+			if not is_instance_valid(lump_can):
 				return
 			var kz = clampf(z / L, 0.0, 1.0)
 			var hh = lerpf(0.4, 1.0, clampf(kz * 3.0, 0.0, 1.0)) * pow(maxf(1.0 - xo * xo, 0.0), 0.6)
 			var w = lerpf(2.0, 4.8, clampf(kz * 4.0, 0.0, 1.0)) * 0.5
 			var q = p0 + d * (0.6 + z) + sd * xo * w
-			lump.global_position = DotonLib.floor_at(q) + Vector3.UP * (0.05 + hh + r * 0.6)
-			lump.rotation = Vector3(-z / maxf(r, 0.1), 0.0, 0.0).rotated(Vector3.UP, 0.0), z0, L - 0.5, life)
+			lump_can.global_position = DotonLib.floor_at(q) + Vector3.UP * (0.05 + hh + r * 0.6)
+			lump_can.rotation = Vector3(-z / maxf(r, 0.1), 0.0, 0.0).rotated(Vector3.UP, 0.0), z0, L - 0.5, life)
 		tl.tween_property(lump, "scale", Vector3(r * 1.5, r * 0.2, r * 1.5), 0.4)
 		tl.tween_callback(lump.queue_free)
 	for k in 10:
@@ -755,11 +767,13 @@ static func doriku_gaeshi(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			DotonLib.toss(pj, cl, q, (-d * randf_range(0.5, 1.5) + Vector3.UP * 0.5) * 2.0, 1.0)
 		for i in 5:
 			DotonLib.dust(pj, g + sd * (i - 2) * 0.8 + Vector3.UP * 0.4, 1.4, 0.9, (-d + Vector3.UP * 0.4) * 1.2, pl["dust"]))
+	var root_kutu := [root]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(4.3, 0.1, func(_i, _k):
-		if not is_instance_valid(root):
+		var root_can = VFX.canli(root_kutu)
+		if not is_instance_valid(root_can):
 			return
 		for pr in c.get_tree().get_nodes_in_group("projectiles"):
-			if is_instance_valid(pr) and pr.get("shooter") != c and pr.global_position.distance_to(root.global_position + Vector3.UP * 1.5) < 2.4:
+			if is_instance_valid(pr) and pr.get("shooter") != c and pr.global_position.distance_to(root_can.global_position + Vector3.UP * 1.5) < 2.4:
 				DotonLib.grit(pj, pr.global_position, 8, pl["body"], {"vmin": 2.0, "vmax": 5.0, "spread": 140.0, "life": 0.6})
 				DotonLib.dust(pj, pr.global_position, 0.7, 0.5, Vector3.ZERO, pl["dust"])
 				pr.queue_free(), Callable())

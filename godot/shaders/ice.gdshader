@@ -15,6 +15,8 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
@@ -26,7 +28,7 @@ void fragment() {
 	// çapraz beyaz parlama çizgileri (anime buz aynası / buz kristali)
 	float s = (wpos.x * 0.8 + wpos.y * 1.4 + wpos.z * 0.6) * 1.6;
 	float f = fract(s);
-	float st = (smoothstep(0.0, 0.04, f) - smoothstep(0.08, 0.12, f)) + (smoothstep(0.2, 0.22, f) - smoothstep(0.24, 0.26, f)) * 0.6;
+	float st = (hd_sm(0.0, 0.04, f) - hd_sm(0.08, 0.12, f)) + (hd_sm(0.2, 0.22, f) - hd_sm(0.24, 0.26, f)) * 0.6;
 	st *= streak * (0.4 + 0.6 * band);
 	col = mix(col, vec3(1.0), clamp(fres * 0.9 + st * 0.8, 0.0, 1.0));
 	ALBEDO = col * (1.0 - glow);

@@ -81,6 +81,7 @@ static func order_special(owner: Node3D) -> void:
 				s.tgt = Combat.nearest_enemy(s, 40.0 + s.height * 2.0)
 			if s.tgt:
 				s.special_cd = 0.0
+				s.order_t = 6.0
 				s.say("Anlaşıldı!", 1.2)
 
 
@@ -119,7 +120,9 @@ func _ready() -> void:
 		var plv = float(Game.profile.get("level", 1))
 		max_hp = def.get("hp", 200.0) * 0.25 * (1.0 + plv * 0.03)
 	hp = max_hp
-	life = LazyFx.g("Contracts").TIER_LIFE[tier] * (1.0 + clampf(LazyFx.g("Contracts").mastery(contract) / 300.0, 0.0, 0.5))
+	# kanon (kullanıcı 2026-12-21: "kuchiyoseler süreli olmasın chakra yesin"): sözleşme çağrısı sayaçla gitmez; kaldığı sürece
+	# çağıranın chakrasını yer (aşağıda TIER_UPKEEP), chakra bitince / ağır yara alınca / çağıran geri yollayınca gider
+	life = INF
 	add_to_group("fighters")
 	add_to_group("summons")
 	collision_layer = 4
@@ -127,8 +130,10 @@ func _ready() -> void:
 	if h >= 1.0:
 		var cs = CollisionShape3D.new()
 		var cap = CapsuleShape3D.new()
-		cap.radius = radius
-		cap.height = maxf(h, radius * 2.0 + 0.1)
+		# yürüme gövdesi dev hayvanda ayak bastığı orta kısım kadar: gövde genişliğindeki silindir kayaların arasına sıkışıyor,
+		# hayvan hedefe yaklaşamıyordu. İsabet alanı (radius / hit_test) ve katı gövde parçaları aynı kalır.
+		cap.radius = minf(radius, h * 0.45) if h < 6.0 else minf(radius, maxf(2.5, h * 0.2))
+		cap.height = maxf(h, cap.radius * 2.0 + 0.1)
 		cs.shape = cap
 		cs.position.y = cap.height * 0.5
 		add_child(cs)
@@ -231,7 +236,8 @@ func take_hit(info: Dictionary) -> void:
 			cl.life = life
 			cl.hp = maxf(hp, cl.max_hp * 0.5)
 			Combat.popup_text(global_position + Vector3.UP * (height + 1.0), "Bölündü!", Color(0.8, 0.7, 1.0))
-			FX.smoke_puff(cl.global_position + Vector3.UP * height * 0.5, maxf(1.0, height * 0.3), 14)
+			var hd: Vector3 = info.get("dir", Vector3.ZERO)
+			load("res://scripts/combat/fx/rin_kopek_fx.gd").bolun(self, cl, hd if hd.length() > 0.1 else -face_dir())   # yaradan et kopar, yeni köpek ondan büyür (ortak duman yok)
 	if bl != null:
 		if dmg > max_hp * 0.02:
 			bl.hurt()
@@ -285,8 +291,14 @@ func _physics_process(dt: float) -> void:
 		owner_f.chakra = maxf(0.0, owner_f.chakra - up)
 		var cs: Dictionary = Game.profile.get("contracts", {}).get(contract, {})
 		cs["mastery"] = float(cs.get("mastery", 0.0)) + dt
+		LazyFx.g("Mastery").gain(Game.profile, "kuchiyose", dt * 0.12)   # çağrıyı yanında tutmak da geliştirir (~dakikada 1 ustalık)
 		if owner_f.chakra <= 0.0 and up > 0.0:
 			say("Chakran bitti, gidiyorum!", 2.0)
+			life = minf(life, 0.5)
+	elif owner_f is Enemy:   # yapay zekâ aynı bedeli öder (AI eşitliği)
+		var up2 = LazyFx.g("Contracts").TIER_UPKEEP[tier] * dt
+		owner_f.chakra = maxf(0.0, owner_f.chakra - up2)
+		if owner_f.chakra <= 0.0 and up2 > 0.0:
 			life = minf(life, 0.5)
 	# çağıran ölünce sözleşme hayvanı da duman olup gider
 	if life <= 0.0 or (owner_f != null and (not is_instance_valid(owner_f) or (owner_f.has_method("is_dead") and owner_f.is_dead()))):
@@ -461,8 +473,10 @@ func _ai(dt: float) -> void:
 	# komut: hedef seçimi sahibin emrine göre
 	var cmd = command_of(owner_f) if owner_f is Player else "saldir"
 	var lt = owner_f.combat.lock_target if owner_f is Player and owner_f.combat else null
+	order_t = maxf(0.0, order_t - dt)
 	if cmd == "takip":
-		tgt = null
+		if order_t <= 0.0 or not is_instance_valid(tgt) or tgt.is_dead():   # [U] emri takipte de işler: teknik bitene kadar hedefini tutar
+			tgt = null
 	elif cmd == "koru" and owner_f:
 		if tgt == null or not is_instance_valid(tgt) or tgt.is_dead() or tgt.global_position.distance_to(owner_f.global_position) > 10.0:
 			tgt = Combat.nearest_enemy(owner_f, 8.0)   # sahibine yaklaşan
@@ -487,7 +501,11 @@ func _ai(dt: float) -> void:
 	var wish = Vector3.ZERO
 	var spd: float = def.get("speed", 9.0)
 	var keep = 5.0 + height * 0.5
-	if role in ["scout", "tracker", "healer", "genjutsu", "tank"] and owner_f:
+	# küçük çağrılar da dövüşür: hedefleri varken yalnız sahibinin yanında dolaşıyorlardı (hasarsız şifacı yanında kalır)
+	var fights: bool = tgt != null and is_instance_valid(tgt) and role != "healer" and float(def.get("dmg", 0.0)) > 0.0
+	if fights and role in ["scout", "tracker", "genjutsu", "tank"]:
+		_support(role, dt, true)
+	if role in ["scout", "tracker", "healer", "genjutsu", "tank"] and owner_f and not fights:
 		# yanında dur, görevini yap
 		var v = owner_f.global_position + owner_f.face_dir() * -2.0 + Vector3(2, 0, 0) - global_position
 		v.y = 0
@@ -503,7 +521,7 @@ func _ai(dt: float) -> void:
 		elif cd <= 0.0:
 			cd = _attack_cd()
 			_attack()
-		if special_cd <= 0.0 and v.length() < 30.0 + height:
+		if special_cd <= 0.0 and v.length() < (30.0 + height if bl == null else bl.art_reach()):
 			special_cd = _special_cd()
 			_special()
 	elif cmd == "bekle" and hold_pos != Vector3.INF:
@@ -554,7 +572,22 @@ func _ground() -> void:
 
 
 ## Destek rolleri: işaretle, iyileştir, iz sür, genjutsu
-func _support(role: String, dt: float) -> void:
+var sup_cd := 0.0   # destek işi (işaretleme, iz) kendi süresinde: ısırığın bekleme süresini yemesin
+var order_t := 0.0
+func _support(role: String, dt: float, fighting := false) -> void:
+	sup_cd = maxf(0.0, sup_cd - dt)
+	if fighting:   # dövüşürken yalnız işaretler / korur; vuruş ve teknik ortak dövüş kolunda
+		if role == "tank" and owner_f:
+			Buffs.add("summon_tank", 1.5, {"armor": 0.75})
+		elif role == "scout" and sup_cd <= 0.0:
+			sup_cd = 1.0
+			for f in get_tree().get_nodes_in_group("fighters"):
+				if Combat.hostile(owner_f, f) and not f.is_dead() and f.global_position.distance_to(global_position) < 70.0:
+					_mark(f, Color(1.0, 0.85, 0.3))
+		elif role == "tracker" and sup_cd <= 0.0:
+			sup_cd = 2.0
+			_mark(tgt, Color(1.0, 0.6, 0.3))
+		return
 	match role:
 		"scout":
 			if cd <= 0.0:
@@ -708,7 +741,9 @@ const SIG_NAME := {"hozuki_hound": "Sōtō Kaen", "toad_small": "Suiton: Kurbağ
 
 
 func _special() -> void:
-	if bl != null:
+	if bl != null and String(def.get("model", "")).begins_with("rin_"):   # Chikushōdō: Blender bedeni kendi tekniğini oynatır, işleyiş aşağıdaki kanon kodu
+		bl._play("sk_ozel", [])
+	elif bl != null:
 		if not bl.special(float(def.get("dmg", 20.0)) * 0.6):
 			special_cd = 0.4   # süren hareket bitince yeniden dener
 		return
@@ -733,7 +768,7 @@ func _special() -> void:
 				get_tree().create_timer(0.1 * k).timeout.connect(func():
 					if not dead:
 						Combat.hit_sphere(self, global_position + dir * height * 0.6 + Vector3.UP * height * 0.4, height * 0.6, {"dmg": dmg * 0.5, "knock": 22.0, "launch": 5.0, "kind": "heavy", "dir": dir})
-						FX.dust(global_position, 1.2))
+						LazyFx.g("KuchiFX").topak(get_parent(), "kabarti", 3, global_position, -dir, Vector2(1.5, 4.0), Vector2(1.5, 3.5), height * 0.1, 0.8))   # toynak altından zemin renginde topak
 		"rin_crab":   # Suiton: Haran Banshō — ağızdan dalga dalga köpük kabarcıkları, yolundakileri savurur
 			var dir = face_dir()
 			var mo = global_position + Vector3.UP * height * 0.5 + dir * height * 0.8
@@ -741,20 +776,20 @@ func _special() -> void:
 				get_tree().create_timer(0.08 * k).timeout.connect(func():
 					if dead:
 						return
-					VFX.puffs(mo + dir * k * 1.5, {"amount": 22, "life": 0.9, "size": 0.9, "radius": 1.2, "vmin": 6, "vmax": 12, "dir": dir, "spread": 25.0, "add": false,
-						"colors": [Color(0.95, 0.98, 1, 0.9), Color(0.7, 0.85, 1, 0.6), Color(0.7, 0.85, 1, 0)]})
 					Combat.hit_sphere(self, mo + dir * (2.0 + k * 2.0), 2.4, {"dmg": dmg * 0.25, "knock": 12.0, "launch": 2.0, "kind": "heavy", "element": "suiton", "dir": dir}))
 		"rin_centipede":   # yere dalıp hedefin altından fırlar
 			if tgt:
 				var at = tgt.global_position
-				FX.dust(global_position, 2.0)
+				var KU = LazyFx.g("KuchiFX")
+				KU.sahne(get_parent(), "kabarti", "toz", Game.jutsu_floor_at(global_position), face_dir(), 0.5, true, {"boy": Vector3(1.0, 1.0, 0.3)})   # yere dalar
 				global_position = at - face_dir() * 2.0
-				FX.dust(global_position, 2.5)
-				VFX.debris(at, Color(0.5, 0.42, 0.32), 14, 8.0, 0.4)
+				KU.sahne(get_parent(), "kapi_yarik", "toz", Game.jutsu_floor_at(at), face_dir(), 0.45, true)   # hedefin altından toprak yarılarak fırlar
+				KU.topak(get_parent(), "kapi_yarik", 8, Game.jutsu_floor_at(at), face_dir(), Vector2(2.0, 5.0), Vector2(4.0, 8.0), 0.6, PI)
 				Combat.hit_sphere(self, at + Vector3.UP, height * 0.9, {"dmg": dmg, "knock": 10.0, "launch": 9.0, "kind": "heavy"})
 		"rin_panda":   # iki pençeyle yere vurur
 			Combat.hit_sphere(self, _front(height * 0.3), height * 0.7, {"dmg": dmg, "knock": 14.0, "launch": 6.0, "kind": "heavy"})
-			VFX.cracks(_front(0.0), height * 0.8)
+			LazyFx.g("KuchiFX").yer_izi(get_parent(), "kapi_yarik", _front(0.0), Vector2(height * 1.6, height * 1.4), 7.0, face_dir())   # iki pençe toprağı yarar
+			LazyFx.g("KuchiFX").topak(get_parent(), "kapi_yarik", 6, _front(0.0), face_dir(), Vector2(2.0, 4.0), Vector2(3.0, 6.0), height * 0.12, PI)
 		"toad_mid":
 			if tgt:  # dil ile yakala ve çek
 				var from = global_position + Vector3.UP * height * 0.5
@@ -803,8 +838,6 @@ func _special() -> void:
 			_gust()
 		"baku":
 			_baku_inhale()
-		"hozuki_hound":
-			LazyFx.g("TenroClanFX").hound_breath(self, tgt, dmg)   # iki ağızdan ateş (kanon)
 		"dog_small":
 			if tgt:   # izini sürüp topuğundan ısırır
 				_mark(tgt, Color(1.0, 0.6, 0.3))
@@ -847,10 +880,10 @@ func _special() -> void:
 		"cat_small":
 			if tgt:   # üç pençe izi
 				for k in 3:
-					get_tree().create_timer(k * 0.12).timeout.connect(func():
+					get_tree().create_timer(k * 0.12).timeout.connect(Combat.if_alive([tgt], func():
 						if is_instance_valid(tgt) and is_instance_valid(self):
 							Combat.hit_sphere(self, tgt.global_position + Vector3.UP, 1.2, {"dmg": dmg * 0.45, "knock": 2.0, "kind": "light"})
-							FX.hit_spark(tgt.global_position + Vector3.UP, Color(1, 0.9, 0.7), 0.8))
+							FX.hit_spark(tgt.global_position + Vector3.UP, Color(1, 0.9, 0.7), 0.8)))
 		"cat_giant":
 			if tgt:
 				Combat.hit_sphere(self, tgt.global_position + Vector3.UP, 4.0, {"dmg": dmg * 0.8, "knock": 10.0, "kind": "heavy", "element": "katon"})
@@ -1206,7 +1239,7 @@ func _dismount() -> void:
 	if not mounted:
 		return
 	mounted = false
-	if owner_f is Player and is_instance_valid(owner_f):
+	if is_instance_valid(owner_f) and owner_f is Player:
 		_ride_cam(owner_f, false)
 		owner_f.remove_meta("riding")
 		owner_f.global_position = global_position + face_dir().rotated(Vector3.UP, PI * 0.5) * (radius + 1.5)
@@ -1670,8 +1703,6 @@ func _animate(dt: float) -> void:
 				n.position.y = (1.5 + sin(anim_t * 2.0 + i) * 0.6) if def.get("fly", false) else 0.0
 				n.rotation.y = sin(anim_t * 1.5 + i * 1.3) * 0.8 * (1.0 - maxf(strike, 0.0))   # teknikte hepsi hedefe dönüp dalar
 				n.rotation.x = lerpf(n.rotation.x, -maxf(strike, 0.0) * 0.6, 0.4)
-		"hound":   # Hōzuki bekçi köpeği (SummonModels.hound_anim)
-			LazyFx.g("SummonModels").hound_anim(self, parts, dt, anim_t, moving, strike, air, skill_anim_t)
 		"spider":
 			for i in parts["legs"].size():
 				var rx = sin(anim_t * (12.0 if moving else 1.3) + i * 0.8) * (0.25 if moving else 0.07)

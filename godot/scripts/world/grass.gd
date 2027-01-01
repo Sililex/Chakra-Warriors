@@ -1,5 +1,7 @@
-extends MultiMeshInstance3D
+extends Node3D
 ## Oyuncuyu takip eden çimen halısı. Izgara oyuncuya kenetlenir, her tutam kendi kök konumundan araziyi okur.
+## Halı 14.4 m'lik parçalara bölünür (2026-12-23): tek parça iken kameranın arkasındaki tutamlar da her karede hesaplanıyordu
+## (2560x1440'ta karttan 12 ms). Parçanın kutusu altındaki arazinin yüksekliğine oturur ki görüş dışında kalan elensin.
 
 const SPACING := 0.6
 const RADIUS := 58.0
@@ -7,43 +9,35 @@ const RADIUS := 58.0
 var mat: ShaderMaterial
 var snap := SPACING * 4.0
 var _road_ver := -1
-# çimen ayarına göre çizilen tutam sayısı (MultiMesh öneki): Az / Orta yarıçap dışını hiç göndermez (ChatGPT GRAPHICS 3/4 A)
-var _draw_counts: Array[int] = [0, 0, 0, 0]
+const PARCA := SPACING * 24.0
+const YUK_ARA := 4.8         # parça kutusu için yükseklik yoklama aralığı
+# parça: {mi, x0, z0, x1, z1 (yerel), n: [0, az, orta, çok]}; tutamlar yakından uzağa sıralı, ayar önekten çizer
+var _parca: Array = []
+var _yuk := {}               # Vector2i (YUK_ARA ızgarası) -> arazi yüksekliği
+var _yer := Vector2(INF, INF)
+var _tazele := 0
 const GRASS_RADII := [0.0, 30.0, 42.0, 58.0]
 
 
 func _ready() -> void:
 	var n = int(RADIUS * 2.0 / SPACING)
-	var mm = MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = _tuft_mesh()
-	var xf: Array = []
-	var rng = RandomNumberGenerator.new()
-	rng.seed = 7
 	# düz ızgara: kayma/dönüş/boy gölgelendiricide DÜNYA konumundan gelir (ızgara oyuncuyla kayınca tutamlar zıplamasın)
-	# yakından uzağa üç kova (Az / Orta / Çok): visible_instance_count önekten çizer. Pay: ızgara kenetlenmesi (< snap) + hücre kayması (yarım aralık)
-	var buckets: Array = [[], [], []]
+	# her parçada yakından uzağa üç kova (Az / Orta / Çok): visible_instance_count önekten çizer. Pay: ızgara kenetlenmesi (< snap) + hücre kayması (yarım aralık)
 	var pad := (snap + SPACING * 0.5) * sqrt(2.0)
 	var low_sq := pow(float(GRASS_RADII[1]) + pad, 2.0)
 	var med_sq := pow(float(GRASS_RADII[2]) + pad, 2.0)
 	var h = n / 2
+	var kova := {}   # Vector2i -> [az, orta, çok]
 	for z in n:
 		for x in n:
 			var p = Vector3((x - h) * SPACING, 0, (z - h) * SPACING)
 			var rr: float = p.length_squared()
 			if rr > RADIUS * RADIUS:
 				continue
-			var bucket := 0 if rr <= low_sq else (1 if rr <= med_sq else 2)
-			buckets[bucket].append(Transform3D(Basis.IDENTITY, p))
-	for bucket in buckets:
-		xf.append_array(bucket)
-	_draw_counts[1] = buckets[0].size()
-	_draw_counts[2] = _draw_counts[1] + buckets[1].size()
-	_draw_counts[3] = xf.size()
-	mm.instance_count = xf.size()
-	for i in xf.size():
-		mm.set_instance_transform(i, xf[i])
-	multimesh = mm
+			var k := Vector2i(floori(p.x / PARCA), floori(p.z / PARCA))
+			if not kova.has(k):
+				kova[k] = [[], [], []]
+			kova[k][0 if rr <= low_sq else (1 if rr <= med_sq else 2)].append(Transform3D(Basis.IDENTITY, p))
 	mat = ShaderMaterial.new()
 	mat.shader = load("res://shaders/grass.gdshader")
 	Game.setup_height_material(mat)
@@ -55,9 +49,31 @@ func _ready() -> void:
 	mat.set_shader_parameter("villages", vill)
 	mat.set_shader_parameter("village_count", vill.size())
 	mat.set_shader_parameter("radius", RADIUS)
-	material_override = mat
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # gür çimende gölge pahalı; dipteki koyulaşma oturtuyor
-	custom_aabb = AABB(Vector3(-RADIUS - 5, -500, -RADIUS - 5), Vector3(RADIUS * 2 + 10, 1500, RADIUS * 2 + 10))
+	var tutam := _tuft_mesh()
+	for k in kova:
+		var xf: Array = kova[k][0] + kova[k][1] + kova[k][2]
+		var mm = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = tutam
+		mm.instance_count = xf.size()
+		var x0 := INF
+		var z0 := INF
+		var x1 := -INF
+		var z1 := -INF
+		for i in xf.size():
+			var o: Vector3 = xf[i].origin
+			mm.set_instance_transform(i, xf[i])
+			x0 = minf(x0, o.x)
+			z0 = minf(z0, o.z)
+			x1 = maxf(x1, o.x)
+			z1 = maxf(z1, o.z)
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # gür çimende gölge pahalı; dipteki koyulaşma oturtuyor
+		add_child(mi)
+		var az: int = kova[k][0].size()
+		_parca.append({"mi": mi, "x0": x0 - 2.0, "z0": z0 - 2.0, "x1": x1 + 2.0, "z1": z1 + 2.0, "n": [0, az, az + kova[k][1].size(), xf.size()]})
 	set_grass_level(int(Game.settings.get("grass", 3)))
 
 
@@ -65,11 +81,35 @@ func _ready() -> void:
 func set_grass_level(level: int) -> void:
 	var g := clampi(level, 0, 3)
 	visible = g > 0
-	if multimesh == null or mat == null:
+	if mat == null:
 		return
-	multimesh.visible_instance_count = _draw_counts[g]
+	for p in _parca:
+		var say: int = p["n"][g]
+		p["mi"].visible = say > 0
+		p["mi"].multimesh.visible_instance_count = say
 	if g > 0:
 		mat.set_shader_parameter("radius", GRASS_RADII[g])
+
+
+func _yukseklik(c: Vector2i) -> float:
+	if not _yuk.has(c):
+		_yuk[c] = Game.terrain_height(c.x * YUK_ARA, c.y * YUK_ARA)
+	return _yuk[c]
+
+
+## parçaların kutusu: altındaki arazinin en alçak / en yüksek yeri + pay
+func _kutula() -> void:
+	if _yuk.size() > 4000:
+		_yuk.clear()
+	for p in _parca:
+		var lo := INF
+		var hi := -INF
+		for z in range(floori((_yer.y + p["z0"]) / YUK_ARA), ceili((_yer.y + p["z1"]) / YUK_ARA) + 1):
+			for x in range(floori((_yer.x + p["x0"]) / YUK_ARA), ceili((_yer.x + p["x1"]) / YUK_ARA) + 1):
+				var y := _yukseklik(Vector2i(x, z))
+				lo = minf(lo, y)
+				hi = maxf(hi, y)
+		p["mi"].custom_aabb = AABB(Vector3(p["x0"], lo - 6.0, p["z0"]), Vector3(p["x1"] - p["x0"], hi - lo + 14.0, p["z1"] - p["z0"]))
 
 
 func _tuft_mesh() -> ArrayMesh:
@@ -96,6 +136,7 @@ func _tuft_mesh() -> ArrayMesh:
 				st.set_normal((d * 0.6 + Vector3.UP * 0.8).normalized())   # yaprak yüzü dışa-yukarı: ışık yaprak yönüne göre
 				st.set_uv(q[vi][1])   # UV.x: yaprak enine (orta damar 0.5)
 				st.add_vertex(q[vi][0])
+	st.index()   # ortak köşeler bir kez hesaplansın (yaprak başına 9 yerine 5)
 	return st.commit()
 
 
@@ -132,7 +173,16 @@ func _process(_dt: float) -> void:
 		return
 	visible = true
 	var p = Game.player.global_position
-	global_position = Vector3(floor(p.x / snap) * snap, 0, floor(p.z / snap) * snap)
+	var yer := Vector2(floor(p.x / snap) * snap, floor(p.z / snap) * snap)
+	_tazele += 1
+	if _tazele >= 90:   # arazi sonradan değişebilir (krater, yeni açılan kare): kutular yenilenir
+		_tazele = 0
+		_yuk.clear()
+		_yer = Vector2(INF, INF)
+	if yer != _yer:
+		_yer = yer
+		global_position = Vector3(yer.x, 0, yer.y)
+		_kutula()
 	mat.set_shader_parameter("player_pos", p)
 	_update_pushers(p)
 	var rm = Game.world.get("road_map") if Game.world else null

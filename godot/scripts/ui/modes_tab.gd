@@ -50,6 +50,22 @@ static func build(main: Node, body: Control) -> void:
 		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		dl.custom_minimum_size = Vector2(720, 0)
 		cv.add_child(dl)
+		var bir: String = M.birlikte_yazi(id)
+		var bl = U.label(Lang.t("Birlikte açılabilir: %s") % bir if bir != "" else Lang.t("Başka hiçbir modla birlikte açılmaz."), 15, Color(0.75, 0.85, 1.0))
+		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bl.custom_minimum_size = Vector2(720, 0)
+		cv.add_child(bl)
+		if id == "gates":   # hangi kapıya kadar yorulmadığı görünsün
+			var kl = U.label(M.kapi_bilgi(), 16, Color(0.6, 1, 0.6))
+			kl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			kl.custom_minimum_size = Vector2(720, 0)
+			cv.add_child(kl)
+		if id == "juin_ni_no_dankai":   # biçim bir kez seçilir, buradan değiştirilir
+			var JG = LazyFx.g("JuinGorunum")
+			var F: Dictionary = LazyFx.g("PathJutsu").JUIN_FORMS
+			cv.add_child(Menus._arrow_row("Biçim", (JG.BICIM as Array).map(func(b): return LazyFx.g("Lang").t(String(F[b]["name"]))), (JG.BICIM as Array).find(JG.oyuncu_bicimi()), func(k: int):
+				JG.oyuncu_sec(String(JG.BICIM[k]))
+				dl.text = LazyFx.g("Lang").t(String(Data.jutsu.get(id, {}).get("desc", "")))))
 		var cost: String = String(M.COST.get(id, ""))
 		if Data.jutsu.has(id):
 			var j: Dictionary = Data.jutsu[id]

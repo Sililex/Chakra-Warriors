@@ -70,6 +70,8 @@ static func _bounds(root: Node3D) -> AABB:
 static func weapon_node(id: String, defs := WEAPONS) -> Node3D:
 	if not USE_FAN or not defs.has(id):
 		return null
+	if defs == WEAPONS and ResourceLoader.exists("res://assets/weapons_bl/%s.glb" % id):
+		return null   # Blender modeli var (2026-12-15): hayran modeli yerine o (weapon_mesh)
 	var d: Dictionary = defs[id]
 	var p = _path(d["file"])
 	if p == "":

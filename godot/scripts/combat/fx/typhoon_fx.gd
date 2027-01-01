@@ -12,12 +12,12 @@ extends RefCounted
 
 const RAIN := Color(0.9, 0.94, 0.98)
 const BAND_HI := Color(1.0, 1.0, 1.0)
-const BAND_MID := Color(0.86, 0.9, 0.96)
-const BAND_LO := Color(0.7, 0.76, 0.86)
-const BAND_DEEP := Color(0.52, 0.58, 0.7)
+const BAND_MID := Color(0.80, 0.94, 0.90)
+const BAND_LO := Color(0.60, 0.80, 0.76)
+const BAND_DEEP := Color(0.42, 0.62, 0.58)
 const CLOUD_TOP := Color(0.88, 0.91, 0.95)
 const CLOUD_BOT := Color(0.46, 0.53, 0.64)
-const CHAKRA := Color(0.62, 0.88, 1.0)
+const CHAKRA := Color(0.70, 1.0, 0.90)
 const GRASS := Color(0.42, 0.58, 0.3)
 const LEAF_RAMP := [Color(0.34, 0.58, 0.22), Color(0.56, 0.7, 0.26), Color(0.62, 0.48, 0.24), Color(0.6, 0.58, 0.54), Color(0.28, 0.44, 0.18)]
 const CHIP_RAMP := [Color(0.5, 0.4, 0.3), Color(0.38, 0.31, 0.25), Color(0.62, 0.57, 0.5), Color(0.44, 0.36, 0.27)]
@@ -27,25 +27,23 @@ const CHIP_RAMP := [Color(0.5, 0.4, 0.3), Color(0.38, 0.31, 0.25), Color(0.62, 0
 const BAND_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
-uniform vec3 c_hi = vec3(0.97, 0.96, 0.91);
-uniform vec3 c_mid = vec3(0.68, 0.74, 0.83);
-uniform vec3 c_lo = vec3(0.36, 0.43, 0.55);
+uniform vec3 c_hi = vec3(0.76, 1.0, 0.90);
+uniform vec3 c_mid = vec3(0.32, 0.61, 0.54);
+uniform vec3 c_lo = vec3(0.085, 0.21, 0.19);
 uniform float bands = 5.0;
 instance uniform float fade = 1.0;
 instance uniform float seed = 0.0;
 instance uniform float flow = 1.0;
 instance uniform float flick = 0.0;
-float h21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
+float h21(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float u = UV.x;
 	float v = UV.y;
@@ -53,26 +51,20 @@ void fragment() {
 	float across = 1.0 - abs(v * 2.0 - 1.0);
 	float n1 = vn(vec2(u * 6.0 - t * 2.1 + seed * 7.1, v * 2.6 + seed));
 	float n2 = vn(vec2(u * 2.2 - t * 0.8 + seed * 3.3, v * 1.4 + 4.0));
-	float edge = 0.1 + n1 * 0.48;
-	if (across < edge) { discard; }
-	if (length(VERTEX) < 1.4 + n1 * 2.2) { discard; }   // kameraya çok yakın bant açılır: içerideki kişi okunur
-	if (COLOR.a < n2 * 0.75 + 0.06) { discard; }
-	if (fade < n1 * 0.9 + 0.08) { discard; }
-	float core = step(edge + 0.26 + n2 * 0.16, across);
-	float stripe = step(0.6, fract(u * bands - t * 1.4 + v * 0.45 + n2 * 0.6));
-	vec3 col = mix(c_mid, c_hi, core);
-	col = mix(col, c_lo, stripe * (0.5 + 0.5 * (1.0 - core)));
-	// ince hız taraması: şerit boyunca akan kesik çizgiler (satır satır, her satır kendi hızında)
-	float row = floor(v * 11.0);
-	float rh = h21(vec2(row, seed));
-	float hatch = step(0.8, fract(v * 11.0)) * step(0.45, fract(u * (2.0 + rh * 3.0) - t * (2.2 + rh * 1.6) + rh * 5.0));
-	col = mix(col, c_lo * 0.85, hatch * 0.7);
-	// koyu iç kenar (şeridin iç / alt yüzü)
-	col = mix(col, c_lo * 0.8, step(v, 0.2 + n1 * 0.08) * 0.75);
-	float fl = flick * step(0.86, h21(vec2(floor(TIME * 6.0), seed)));
-	col *= 1.0 - fl * 0.38;
-	ALBEDO = col * COLOR.rgb;
-	ALPHA = clamp(0.58 + 0.34 * core, 0.0, 1.0) * clamp(fade * 1.6, 0.0, 1.0);
+	// akış boyunca uzun boya lifleri; ön (üst) kenar ışıklı, arka kenar yırtılıp erir
+	float lif = vn(vec2(u * 3.2 - t * 1.6 + seed * 5.0, v * 8.0 + n2 * 1.2));
+	float lif2 = vn(vec2(u * 6.5 - t * 2.6 + seed, v * 19.0));
+	float ok = clamp(across * 1.25 - n1 * 0.35, 0.0, 1.0);
+	float on = smoothstep(0.55, 0.92, v) * (1.0 - hd_sm(0.95, 1.0, v));
+	float ton = lif * 0.55 + lif2 * 0.25 + v * 0.42 - 0.18;
+	vec3 col = mix(c_lo, c_mid, smoothstep(0.10, 0.42, ton));
+	col = mix(col, c_hi, smoothstep(0.50, 0.85, ton + on * 0.35));
+	float a = smoothstep(0.02, 0.42, ok) * (0.16 + 0.84 * smoothstep(0.28, 0.72, lif * 0.75 + lif2 * 0.25 + on * 0.55));
+	a *= smoothstep(1.2, 4.0, length(VERTEX));      // kameraya yakın bant açılır: içerideki kişi okunur
+	a *= smoothstep(n2 * 0.55 - 0.02, n2 * 0.55 + 0.25, COLOR.a);
+	a *= smoothstep(n1 * 0.7, n1 * 0.7 + 0.28, fade);
+	ALBEDO = col * mix(vec3(1.0), COLOR.rgb, 0.35) * (1.0 + on * 0.35);
+	ALPHA = clamp(a, 0.0, 1.0) * 0.86;
 }
 """
 
@@ -80,44 +72,44 @@ void fragment() {
 const RAIN_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
-uniform vec3 c_rain = vec3(0.82, 0.88, 0.95);
+uniform vec3 c_rain = vec3(0.76, 1.0, 0.90);
 uniform float rows = 14.0;
 instance uniform float fade = 1.0;
 instance uniform float seed = 0.0;
 instance uniform float flow = 1.0;
 instance uniform float flick = 0.0;
 float h11(float x, float sd) { return fract(sin(x * 91.7 + sd * 13.3) * 43758.5453); }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float row = floor(UV.y * rows);
 	float fy = fract(UV.y * rows);
 	float r = h11(row, seed);
 	float s = fract(UV.x * (3.0 + r * 3.0) - TIME * flow * (2.5 + r * 2.0) + r * 7.0);
-	float streak = step(0.8 - r * 0.08, s) * step(abs(fy - 0.5), 0.07 + r * 0.04) * step(0.45, h11(row + 31.0, seed));
+	float streak = smoothstep(0.62, 0.95, s) * (1.0 - smoothstep(0.03, 0.14 + r * 0.05, abs(fy - 0.5))) * hd_ken((h11(row + 31.0, seed)) - (0.55));
 	float across = 1.0 - abs(UV.y * 2.0 - 1.0);
-	if (streak < 0.5 || across < 0.06 || COLOR.a < r * 0.6 + 0.04 || length(VERTEX) < 1.6 + r * 2.0) { discard; }
+	{ hd_k *= (hd_ken((streak) - (0.02))); hd_k *= (hd_ken((across) - (0.06))); hd_k *= (hd_ken((COLOR.a) - (r * 0.6 + 0.04))); hd_k *= (hd_ken((length(VERTEX)) - (1.6 + r * 2.0))); }
 	ALBEDO = c_rain * COLOR.rgb * mix(0.82, 1.08, r) * (1.0 - flick * 0.2);
-	ALPHA = (0.2 + 0.24 * r) * fade;
+	ALPHA = (0.2 + 0.24 * r) * fade * streak;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
 ## Bulut topakları: opak cel (üç ton), söndürme dünya-uzayı gürültüsüyle kenardan eriyerek
 const CLOUD_SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_back;
-uniform vec3 c_lit = vec3(0.97, 0.97, 0.98);
-uniform vec3 c_shade = vec3(0.8, 0.84, 0.9);
-uniform vec3 c_deep = vec3(0.62, 0.67, 0.76);
+render_mode unshaded, cull_back, depth_draw_never, blend_mix;
+uniform vec3 c_lit = vec3(0.80, 0.95, 0.86);
+uniform vec3 c_shade = vec3(0.40, 0.60, 0.53);
+uniform vec3 c_deep = vec3(0.16, 0.29, 0.26);
 instance uniform float fade = 1.0;
 instance uniform float seed = 0.0;
 instance uniform float flow = 1.0;
 instance uniform float flick = 0.0;
 varying vec3 wn;
 varying vec3 wp;
-float h21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
+float h21(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -130,10 +122,11 @@ void vertex() {
 }
 void fragment() {
 	float n = vn(wp.xz * 1.3 + vec2(seed, TIME * flow * 0.3)) * 0.6 + vn(wp.xy * 1.7 + seed) * 0.4;
-	if (n > fade * 1.05 || length(VERTEX) < 1.5 + n * 2.0) { discard; }
-	float l = dot(normalize(wn), normalize(vec3(0.3, 0.9, 0.25))) + (n - 0.5) * 0.3;
-	vec3 col = l > 0.32 ? c_lit : (l > -0.22 ? c_shade : c_deep);
-	col *= 1.0 - flick * step(0.88, h21(vec2(floor(TIME * 6.0), seed))) * 0.3;
+	float fv = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
+	float l = wn.y * 0.45 + 0.45 + (n - 0.5) * 0.9;
+	vec3 col = mix(c_deep, c_shade, smoothstep(0.10, 0.48, l));
+	col = mix(col, c_lit, smoothstep(0.52, 0.92, l));
+	ALPHA = smoothstep(0.10, 0.75, fv + (n - 0.5) * 0.6) * smoothstep(n - 0.25, n + 0.05, fade * 1.1) * smoothstep(1.2, 3.0, length(VERTEX)) * 0.72;
 	ALBEDO = col * COLOR.rgb;
 }
 """
@@ -157,7 +150,7 @@ static var _g_chakra: Gradient
 # ================================================================== malzemeler / hazır parçalar (kendi)
 static func _shader_mat(code: String) -> ShaderMaterial:
 	var sh = Shader.new()
-	sh.code = code
+	sh.code = Game.sh(code)
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	return m
@@ -1116,6 +1109,7 @@ static func tenku_rasen_otoshi(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	_scale_to(col, Vector3.ONE * 0.4, Vector3.ONE, 0.25)
 	_life(col, 0.1, 0.85, 0.2, 0.6)
 	var colw = weakref(col)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(0.9, 1.0 / 60.0, func(i, k):
 		var cc = cw.get_ref()
 		if cc == null or not pj.live(cc):
@@ -1138,12 +1132,13 @@ static func tenku_rasen_otoshi(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			cl.global_position = p - Vector3.UP * 1.0
 			if k >= 0.55:   # dalışta sütun aşağı uzar: arkada yükselen kuyruk
 				cl.set_scale(Vector3(1.0 - (k - 0.55) * 0.5, 1.0 + (k - 0.55) * 1.6, 1.0 - (k - 0.55) * 0.5)), func():
+		var tt_can = VFX.canli(tt_kutu)
 		var cc = cw.get_ref()
 		if cc == null or not is_instance_valid(cc):
 			return
 		if not pj.live(cc):
 			return
-		pj._face(cc, tt if tt != null and is_instance_valid(tt) else null)
+		pj._face(cc, tt_can if tt_can != null and is_instance_valid(tt_can) else null)
 		pj._kick_pose(cc, 0.3)
 		pj.shake(0.6)
 		_slam(pj, at, 7.0)

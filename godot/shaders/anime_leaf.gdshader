@@ -2,7 +2,10 @@ shader_type spatial;
 // Anime ağaç yaprak kartları (AnimeTree): yaprak öbeği atlası (R = yaprak parlaklığı, A = kesme), köşe rengi = öbeğin tonu
 // (taç üstü açık, altı koyu; MultiMesh örnek rengi de çarpılır: yanık/kararmış ağaç). Normal taç merkezinden dışa: kütle gölgesi.
 // Rüzgâr: toon.gdshader "sway" ile AYNI formül (gövde ve yapraklar birlikte salınır) + yaprak titreşimi.
-render_mode cull_disabled, diffuse_toon, specular_disabled;
+render_mode cull_disabled, diffuse_toon, specular_disabled, shadows_disabled;   // kendi tacının gölgesini almaz: rüzgârla kayan öz-gölge titriyordu (taç kütle gölgesi light() bantlarından)
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+stencil_mode write, compare_always, 1;   // DirectX 11: çizgi katmanı bu pikselleri atlar (outline_lines_dx11)
+#endif
 
 global uniform float g_shade;   // güneş gölgesinin koyuluğu: gündüz < 1 (gölge tabanı kısılır), akşam / gece 1
 uniform sampler2D leaf_tex : source_color, filter_linear_mipmap, repeat_disable;
@@ -38,11 +41,19 @@ void vertex() {
 }
 
 void fragment() {
+	// çift yüzlü kartta motor arka yüzün normalini ters çevirir: kart dönüp arkası kameraya gelince taç normali (dışa) içe
+	// dönüp yaprak aydınlıktan karanlığa atlıyordu (yanıp sönme). Taç normali iki yüzde de aynı kalsın
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
 	vec4 t = texture(leaf_tex, UV);
 	// discard yerine alfa-kesme: Godot görünürlük aralığı geçişini (dither fade) uygulayabilsin; yoksa uzak/yakın
 	// model değişimi ve uzakta kayboluş sert "pop" oluyordu
 	ALPHA = t.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
+	// MSAA varsa kesme kenarı örneklerle yumuşar (kamera dönünce yaprak kenarı titremesin)
+	ALPHA_ANTIALIASING_EDGE = 0.35;
+	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(leaf_tex, 0));
 	// yaprak parlaklığı tona çarpılır: açık yapraklar canlı sarı-yeşile, koyular derin yeşile kayar
 	float b = t.r;
 	vec3 vc = clamp(COLOR.rgb, vec3(0.0), vec3(1.0));   // taşan (eksi) değerin kuvveti geçersiz sayı üretir (siyah kare)
@@ -57,7 +68,7 @@ void light() {
 	float ndl = dot(NORMAL, LIGHT);
 	// iki keskin bant: güneşli yüz / yarı gölge / öbek altı (anime boyama)
 	float t = smoothstep(-0.25, -0.15, ndl) * 0.45 + smoothstep(0.25, 0.35, ndl) * 0.55;
-	float lit = t * clamp(ATTENUATION, 0.0, 1.0);   // gölgedeki yaprak gerçekten gölgede (eskiden ışığın %55'i kalıyordu)
+	float lit = t;   // 2026-12-21: yapraga golge haritasi uygulanmaz; sallanan kart kendi tacinin keskin golgesine girip cikip tam karanlik ac-kapa yanip sonuyordu. Tac golgesi iki banttan
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 shade = mix(shadow_tint * mix(1.0, g_shade, 0.6), vec3(1.0), lit);
 		DIFFUSE_LIGHT += LIGHT_COLOR * shade / PI;

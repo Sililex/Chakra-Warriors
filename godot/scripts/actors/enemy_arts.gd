@@ -12,6 +12,7 @@ static func wants(e: Enemy) -> bool:
 static func tick(e: Enemy, dt: float) -> void:
 	if e.dead:
 		return
+	_susanoo_drain(e, dt)
 	var cd = float(e.get_meta("ea_cd", 4.0)) - dt
 	e.set_meta("ea_cd", cd)
 	var t = e.target
@@ -70,7 +71,11 @@ static func tick(e: Enemy, dt: float) -> void:
 			e.set_meta("ea_sus_cd", randf_range(2.5, 4.0))
 			var dir = (t.global_position - e.global_position)
 			dir.y = 0
-			sn.swipe(e, dir.normalized())
+			if sn.tier >= 3 and randf() < 0.25 and float(e.get_meta("ea_sus_sp", 0.0)) < Time.get_ticks_msec() / 1000.0:   # silahın kendi tekniği (oyuncunun sağ tıkı)
+				e.set_meta("ea_sus_sp", Time.get_ticks_msec() / 1000.0 + 6.0 + sn.tier * 1.5)
+				sn.special(e, dir.normalized())
+			else:
+				sn.swipe(e, dir.normalized())
 	if cd > 0.0:
 		return
 	match kind:
@@ -282,10 +287,10 @@ static func kamui_phase(e: Enemy) -> bool:
 	if e.model:
 		for g in e.model.find_children("*", "GeometryInstance3D", true, false):
 			(g as GeometryInstance3D).transparency = 0.55
-		e.get_tree().create_timer(2.5).timeout.connect(func():
+		e.get_tree().create_timer(2.5).timeout.connect(Combat.if_alive([e], func():
 			if is_instance_valid(e) and e.model:
 				for g in e.model.find_children("*", "GeometryInstance3D", true, false):
-					(g as GeometryInstance3D).transparency = 0.0)
+					(g as GeometryInstance3D).transparency = 0.0))
 	return true
 
 
@@ -312,6 +317,15 @@ static func _amaterasu(e: Enemy, t: Node3D) -> void:
 ## Düşman Susanoo'su: İnsansı kademe; her düşmanda rengi ve yapısı farklı (renk, zırh, yüz, silah, yoğunluk rastgele;
 ## NPC başına bir kez zar, jutsularındaki Susanoo da aynı). Hasarı azaltır, aralıklarla dev savuruş yapar.
 static func _susanoo(e: Enemy) -> void:
+	# kanon: Susanoo yalnız uyanmış Mangekyō'dan (ya da ondan doğan Rinnegan'dan) gelir. Kage modu göze bakmadan açıyordu; gözü de
+	# Mangekyō'ya dönmeden açılınca 3 tomoe ile Susanoo görünüyordu (2026-12-30 oyuncu)
+	var ey: Dictionary = e.get_meta("eyes", {})
+	var kn := int(ey.get("kind", 0))
+	if not (kn in [4, 5] or (kn == 6 and bool(ey.get("ems", false)))):
+		return
+	if e.chakra < e.max_chakra * 0.25 or Game.now() < float(e.get_meta("ea_sus_next", 0.0)):
+		return
+	ms_open(e)
 	var pr = random_susanoo(e)
 	var col: Array = pr["susanoo"]["color"]
 	var sn = Susanoo.new()
@@ -319,6 +333,25 @@ static func _susanoo(e: Enemy) -> void:
 	e.add_child(sn)
 	sn.build(pr, int(e.get_meta("sus_tier", 3)), e.model)
 	_susanoo_after(e, sn, col)
+
+
+## Açık Susanoo düşmanın da chakrasını yer (oyuncuyla aynı oran, Eyes): chakra bitince dağılır. Eskiden bedelsizdi,
+## bir kez açan Uchiha sonsuza dek Susanoo'da kalıyordu
+static func _susanoo_drain(e: Enemy, dt: float) -> void:
+	if not e.has_meta("ea_susanoo"):
+		return
+	var sn = e.get_meta("ea_susanoo")
+	if not is_instance_valid(sn):
+		return
+	e.chakra = maxf(0.0, e.chakra - e.max_chakra * (0.012 + 0.004 * sn.tier) * dt)
+	if e.chakra > 0.0:
+		return
+	sn.queue_free()
+	e.remove_meta("ea_susanoo")
+	e.buffs.erase("susanoo")
+	e.arch["guard"] = e.get_meta("ea_guard0", 0.15)
+	e.set_meta("ea_sus_next", Game.now() + 30.0)
+	Combat.popup_text(e.global_position + Vector3.UP * (e.height + 0.6), "Susanoo dağıldı", Color(0.8, 0.8, 1.0))
 
 
 ## NPC'nin rastgele Susanoo'su (renk, kenar, zırh, yüz, silah, yoğunluk): ilk istekte zar atılır, NPC'de saklanır
@@ -344,6 +377,7 @@ static func random_susanoo(n: Node) -> Dictionary:
 
 static func _susanoo_after(e: Enemy, sn: Susanoo, col: Array) -> void:
 	e.set_meta("ea_susanoo", sn)
+	e.set_meta("ea_guard0", e.arch.get("guard", 0.15))
 	e.arch["guard"] = 0.7   # Susanoo içinde darbeleri çoğunlukla tutar
 	# oyuncunun Susanoo'suyla aynı kalkan (kademeye göre canın %50-140'ı, darbe almadan 3 sn sonra yeniden şekillenir)
 	e.add_buff("susanoo", 9999.0, {})

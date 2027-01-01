@@ -38,7 +38,7 @@ static func use(who: Node3D) -> void:
 	if m == null or m.get("body_mesh") == null:
 		return
 	T.pose(who, "bijugan", {"LeftUpperArm": Vector3(0.28, -0.55, 0.78), "LeftLowerArm": Vector3(-0.5, 0.82, 0.25)}, 0.55)
-	who.get_tree().create_timer(0.4).timeout.connect(func():
+	who.get_tree().create_timer(0.4).timeout.connect(Combat.if_alive([who, m], func():
 		if not is_instance_valid(who) or who.is_dead() or not is_instance_valid(m):
 			return
 		var mx = float(who.get("max_chakra")) if who.get("max_chakra") != null else 100.0
@@ -55,11 +55,13 @@ static func use(who: Node3D) -> void:
 		Combat.popup_text(who.global_position + Vector3.UP * 2.3, "%d kuyruk" % n, COL)
 		Sfx.play("roar", who.global_position, 1.3, 0.5)
 		var s = {"t": 0.0}
+		var who_w = weakref(who)   # yakalanan düğüm silinince motor her karede uyarı basıyordu
 		var fn = func(dt: float) -> bool:
+			var who_ = who_w.get_ref()
 			s["t"] += dt
-			var out = not is_instance_valid(who) or who.is_dead() or float(s["t"]) >= DUR or who.has_status("stun")   # kanon: bilinç kaybında söner
+			var out = not is_instance_valid(who_) or who_.is_dead() or float(s["t"]) >= DUR or who_.has_status("stun")   # kanon: bilinç kaybında söner
 			if out:
-				_end(who, d)
+				_end(who_, d)
 				return true
 			for i in tails.size():   # kuyruklar kökten uca dalgalanır
 				var segs: Array = tails[i]
@@ -68,7 +70,7 @@ static func use(who: Node3D) -> void:
 						var w = float(s["t"]) * 2.4 - k * 0.65 + i * 1.7
 						segs[k].rotation = Vector3(sin(w) * 0.17, cos(w * 0.8) * 0.15, 0.0)
 			return false
-		Kit.ticker(who.global_position, fn))
+		Kit.ticker(who.global_position, fn)))
 
 
 static func launch(who: Node3D, _start: Vector3, _dir: Vector3, _target: Node3D) -> Projectile:

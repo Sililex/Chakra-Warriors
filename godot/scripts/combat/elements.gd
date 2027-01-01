@@ -287,8 +287,10 @@ static func on_hit(target: Node, info: Dictionary) -> float:
 	var m = 1.0
 	var pos: Vector3 = target.global_position + Vector3.UP * target.height * 0.7
 	var wet = target.has_status("wet")
+	if has_part(el, "fuuton") and target.is_inside_tree():   # rüzgâr savaş sisini dağıtır (Kirigakure)
+		SavasSisi.ruzgar(target.get_tree(), target.global_position, 5.0, info.get("dir", Vector3.ZERO), 1.0)
 	if has_part(el, "suiton") or el == "ranton":
-		if target.has_status("burn") and not _black_flame(target):
+		if el != "futton" and target.has_status("burn") and not _black_flame(target):   # kaynar buhar haşlar; kendi yanığını söndürmez
 			target.statuses.erase("burn")
 			FX.burst(pos, {"amount": 20, "life": 1.2, "tex": FX.tex_smoke, "add": false, "size": 1.6, "vmin": 1, "vmax": 3,
 				"gravity": Vector3(0, 2, 0), "colors": [Color(1, 1, 1, 0), Color(0.95, 0.97, 1, 0.7), Color(1, 1, 1, 0)]})
@@ -398,6 +400,9 @@ static func env_tick(f: Node, dt: float) -> void:
 		return
 	var p: Vector3 = f.global_position
 	var in_water = Game.terrain_height(p.x, p.z) < -0.3 and p.y < 0.4
+	if not in_water and not SavasSuyu.hepsi.is_empty():   # Suiton'un bastırdığı su da ıslatır (CLAUDE.md 26)
+		var wl: float = Game.water_level(p.x, p.z)
+		in_water = wl > -INF and p.y < wl + 0.25
 	var raining = String(Game.world.env.weather) == "yağmur"
 	if in_water or raining:
 		f.apply_status("wet", 2.0)
@@ -410,6 +415,8 @@ static func env_tick(f: Node, dt: float) -> void:
 ## Yanık izi (yere düşen ateş jutsuları): koyu yarıçaplı çıkartma, yavaşça kaybolur
 static var _scorch_tex: ImageTexture
 static func scorch(pos: Vector3, r := 2.5) -> void:
+	if not SavasSuyu.hepsi.is_empty() and SavasSuyu.buharlastir(pos, r, r * r * 1.5) > 0.2:
+		return   # suya düşen ateş yakmaz, buharlaştırır
 	if _scorch_tex == null:
 		var n = 64
 		var img = Image.create(n, n, false, Image.FORMAT_RGBA8)

@@ -29,6 +29,10 @@ func _ready() -> void:
 			lk["hair_style"] = hs
 			lk["hair"] = Color(0.05, 0.05, 0.06)
 			lk["own_hair"] = true
+			if OS.get_environment("BW_VIL") != "":
+				var vv: PackedStringArray = OS.get_environment("BW_VIL").split(",")
+				lk["village"] = vv[k % vv.size()].trim_suffix("_k")
+				lk["band_style"] = "slashed" if vv[k % vv.size()].ends_with("_k") else "head"
 			if w.begins_with("hs:"):
 				lk["band"] = null
 				lk["band_style"] = "none"
@@ -39,24 +43,28 @@ func _ready() -> void:
 				lk["band_style"] = "none"
 			else:
 				lk["band"] = Color(0.6, 0.12, 0.1) if w == "sakura" else Color(0.15, 0.2, 0.45)
-				lk["band_style"] = "head"
+				if OS.get_environment("BW_VIL") == "":
+					lk["band_style"] = "head"
 				lk["band_wear"] = w
+				if w in ["kol", "kusak", "boyun"]:
+					lk["sleeves"] = false   # kolu / göğsü örten üst giysi bandı saklamasın
 			var cm = CharacterModel.new()
 			get_tree().current_scene.add_child(cm)
 			cm.setup(lk)
-			var at = base + Vector3(k * 3.0, 0, 0)
+			var at = base + Vector3((k % 6) * 3.0, 0, 0)   # sıra uzayınca kamera binanın içine giriyordu
 			at.y = Game.ground_height(at.x, at.z)
 			cm.global_position = at
-			for f in 4:
+			for f in 30:   # gölgelendirici derlemesi bitmeden çekilen kareler siyah / gri çıkıyordu
 				await get_tree().process_frame
 			var v = 0
-			for d in ([Vector3(0, 0, -1)] if OS.get_environment("BW_V") == "1" else [Vector3(0, 0, -1), Vector3(0.7, 0, -0.7)]):
-				var tg = at + Vector3(0, 1.62, 0)
+			for d in ([Vector3(0, 0, -1)] if OS.get_environment("BW_V") == "1" else ([Vector3(0, 0, -1), Vector3(0.7, 0, -0.7), Vector3(0, 0, 1)] if OS.get_environment("BW_V") == "3" else [Vector3(0, 0, -1), Vector3(0.7, 0, -0.7)])):
+				var tg = at + Vector3(0, {"bel": 1.05, "kol": 1.3, "kusak": 1.3, "boyun": 1.45}.get(w, 1.62), 0)
+				var far: float = 1.3 if not w in ["bel", "kol", "kusak"] else 1.9
 				var dd = (cm.global_transform.basis * d).normalized()
-				cam.global_position = tg + dd * 1.3 + Vector3(0, 0.08, 0)
+				cam.global_position = tg + dd * far + Vector3(0, 0.08, 0)
 				cam.look_at(tg)
-				await get_tree().process_frame
-				await get_tree().process_frame
+				for f2 in 8:
+					await get_tree().process_frame
 				var img = get_viewport().get_texture().get_image()
 				img.resize(img.get_width() / 3, img.get_height() / 3)
 				img.save_png(OUT + "%s_%s_%d.png" % [hs, w.replace(":", "_"), v])

@@ -4,6 +4,7 @@ extends RefCounted
 ## dövüşte canı azaldıkça Sürüm 1 (canavarın kuyruk sayısı kadar, en çok 4) -> Sürüm 2 -> tam Kuyruklu Canavar dönüşümü.
 ## Tam dönüşümde gerçek TailedBeast (jinchūriki'nin gücüne ölçekli) onun yerinde doğar; bastırılınca form dağılır,
 ## jinchūriki bitkin hâlde geri gelir (anime). Seviye eşikleri can oranıyla: 1:0.85 2:0.72 3:0.6 4:0.5 5:0.36 6:0.2
+const BijuBag := preload("res://scripts/core/biju_bag.gd")   # canavarla bağ
 
 const STEP_HP := [1.0, 0.85, 0.72, 0.6, 0.5, 0.36, 0.2]
 
@@ -27,17 +28,21 @@ static func tick(e: Enemy) -> void:
 	var bm = e.get_meta("biju_mode") if e.has_meta("biju_mode") else null
 	LazyFx.g("BijuModes").eyes_apply(e.model, LazyFx.g("BijuModes").eye_want(bid, lvl, int(bm[1]) if bm is Array else 0,
 		e.buffs.has("kyubi_chakura"), e.buffs.has("barion") or (bm is Array and int(bm[1]) == 3)))   # canavar gözü (oyuncuyla aynı)
+	_kriz(e, bid, lvl)
 	var r = e.hp / maxf(1.0, e.max_hp)
 	if e.has_meta("amb"):
 		r -= 0.4   # güce takmış kişi canavarın gücüne erken sarılır (tam dönüşüm can %60'ta)
 	var maxl = 2 if bid == "raiju" else 6
+	if maxl == 6 and (e.has_meta("mac_takim") or Combat.friendly_bout(e)):
+		maxl = 5   # köy turnuvası / dostça idman: dev beden maçın dışında kalıyor, kimseye vurulamıyor, maç bitmiyordu (2026-12-27 oyuncu: Shukaku)
 	if maxl == 6 and beast_live(bid):
 		maxl = 5   # bu canavarın dev hâli dünyada zaten var (başka kopya / taşıyıcı): ikinci tam dönüşüm yok, Sürüm 2'de kalır
 	# kusursuz jinchūriki (oyuncuyla aynı: BeastCloak.perfect): kontrollü taşıyıcıya canavar zor anda bir kez chakrasını verir
 	# ve tam dönüşüme kademe atlamadan geçer
+	var bag: float = TailedBeasts.host_bond(bid, TailedBeasts.host_of(bid))   # canavarıyla bağı (oyuncuyla aynı ölçek)
 	var perf := controlled(e) and bid != "raiju" and e.target != null and is_instance_valid(e.target)
 	var pw: int = int(e.get("level")) if e.get("level") != null else 100   # Güç: modların şartı oyuncuyla aynı (Modes.POWER_NEED)
-	if perf and r < 0.3 and not e.has_meta("jin_aid"):
+	if perf and bag >= BijuBag.LINK and r < 0.3 and not e.has_meta("jin_aid"):
 		e.set_meta("jin_aid", true)
 		e.hp = minf(e.max_hp, e.hp + e.max_hp * 0.2)
 		Combat.popup_text(e.global_position + Vector3.UP * (e.height + 1.2), "%s chakrasını veriyor" % String(BeastModels.INFO.get(bid, {}).get("name", "")).split(" — ")[0], BeastModels.INFO.get(bid, BeastModels.INFO["kurama"])["chakra"])
@@ -45,9 +50,18 @@ static func tick(e: Enemy) -> void:
 	if perf and lvl == 0 and r < 0.9 and bid != "kurama" and pw >= int(LazyFx.g("Modes").POWER_NEED["biju_chakra"]) and LazyFx.g("BijuModes").ROMAJI.has(bid) and not e.has_meta("biju_mode_used"):
 		LazyFx.g("BijuModes").npc_start(e, bid)
 		return
+	# BARYON: canavarıyla bağı tam olan çok güçlü taşıyıcı can %60'a inince bir kez canını yakarak açar (Güç 130+, bağ 95+: köy taşıyıcılarının Gücü 100-140, bağı sabit)
+	if e.has_meta("biju_mode") and int(e.get_meta("biju_mode")[1]) == 3:
+		return
+	if perf and lvl == 0 and r <= 0.6 and bag >= 95.0 and bid != "kurama" and LazyFx.g("BijuModes").ROMAJI.has(bid) and pw >= 130 and not e.has_meta("bary_used"):
+		e.set_meta("bary_used", true)
+		if e.has_meta("biju_mode"):
+			LazyFx.g("BijuModes").npc_end(e)
+		LazyFx.g("BijuModes").npc_start(e, bid, 3)
+		return
 	if e.has_meta("biju_mode") and r > 0.6:
 		return   # mod açıkken pelerine geçmez; can %60'a inince tam dönüşüm
-	if perf and lvl < 6 and maxl == 6 and r <= 0.6 and pw >= int(LazyFx.g("Modes").POWER_NEED["biju"]):
+	if perf and bag >= BijuBag.DOST and lvl < 6 and maxl == 6 and r <= 0.6 and pw >= int(LazyFx.g("Modes").POWER_NEED["biju"]):
 		if e.has_meta("biju_mode"):
 			LazyFx.g("BijuModes").npc_end(e)
 		set_level(e, 6)
@@ -73,6 +87,42 @@ static func tick(e: Enemy) -> void:
 	set_level(e, nxt)
 
 
+## Öfke krizi (oyuncuyla aynı: BeastCloak._rampage): canavarına hâkim olmayan taşıyıcı 4. kuyruktan sonra bir süre yanındaki herkese dalar
+static func _kriz(e: Enemy, bid: String, lvl: int) -> void:
+	var now := Game.now()
+	if e.has_meta("berserk"):
+		if now > float(e.get_meta("kriz_bitis", 0.0)):
+			e.remove_meta("berserk")
+			e.set_meta("kriz_son", now)
+			e.set_meta("kriz_bek", now + BeastCloak.KRIZ_ARA)
+			e.target = null
+			e.chakra = minf(e.chakra, e.max_chakra * 0.35)
+			e.apply_status("slow", 5.0)
+		elif now > float(e.get_meta("kriz_av", 0.0)):
+			e.set_meta("kriz_av", now + randf_range(1.6, 3.0))
+			var y := []
+			for f in e.get_tree().get_nodes_in_group("fighters") + [Game.player]:
+				if f != e and is_instance_valid(f) and f is Node3D and not f is Prey and not f is Villager and f.get("hp") != null and not f.is_dead() \
+						and f.global_position.distance_to(e.global_position) < 40.0 and now > float(f.get_meta("kriz_yerde", -1.0)):
+					y.append(f)
+			y.sort_custom(func(a, b): return a.global_position.distance_squared_to(e.global_position) < b.global_position.distance_squared_to(e.global_position))
+			if not y.is_empty():
+				e.target = y[randi() % mini(3, y.size())]
+				if e.state == "idle":
+					e.state = "chase"
+		return
+	if lvl < 4 or lvl >= 6 or now < float(e.get_meta("kriz_bek", 0.0)) or controlled(e) or Combat.friendly_bout(e) or e.has_meta("mac_takim"):
+		return
+	if TailedBeasts.host_bond(bid, TailedBeasts.host_of(bid)) >= float(BeastCloak.SAFE_TRUST[lvl]):
+		return
+	e.set_meta("berserk", true)
+	e.set_meta("kriz_bitis", now + 6.0 + lvl * 1.5)
+	e.set_meta("kriz_av", 0.0)
+	Sfx.play("roar", e.global_position, 0.8)
+	Combat.popup_text(e.global_position + Vector3.UP * (e.height + 1.4), "Kontrolünü kaybetti!", Color(1.0, 0.25, 0.15))
+	Combat.hit_sphere(e, e.global_position + Vector3.UP, 5.0 + lvl * 1.2, {"dmg": 8.0 * float(e.power), "knock": 16.0, "launch": 5.0, "kind": "heavy"})
+
+
 ## Taşıyıcı canavarını tam kontrol ediyor mu (TailedBeasts host kaydı; oyuncunun güven eşiğiyle aynı fikir)
 static func controlled(e: Enemy) -> bool:
 	if not e.arch.has("beast"):
@@ -83,14 +133,17 @@ static func controlled(e: Enemy) -> bool:
 
 static func set_level(e: Enemy, lvl: int) -> void:
 	var bid = String(e.arch["beast"])
+	if lvl > 0:
+		LazyFx.g("Modes").npc_kapat(e, "biju" if lvl >= 6 else "cloak")
 	var col: Color = BeastModels.INFO.get(bid, BeastModels.INFO["kurama"])["chakra"]
-	if bid == "kurama" and lvl >= 5 and controlled(e):
+	var altin: bool = bid == "kurama" and lvl >= 5 and controlled(e) and TailedBeasts.host_bond(bid, TailedBeasts.host_of(bid)) >= BijuBag.LINK
+	if altin:
 		col = Color(1.0, 0.82, 0.28)   # oyuncuyla aynı: Kurama ile tam bağ = altın "Kurama Bağı" pelerini
 	e.set_meta("jin_lvl", lvl)
 	# oyuncuyla aynı güç artışı (BeastCloak.set_level)
-	e.add_buff("beast", 9999.0, {"melee": 1.1 + lvl * 0.08, "speed": 1.05 + lvl * 0.04, "armor": maxf(0.6, 1.0 - lvl * 0.06), "jutsu": 1.05 + lvl * 0.06})
+	e.add_buff("beast", 9999.0, BeastCloak.guc(lvl, lvl >= 5 and controlled(e) and TailedBeasts.host_bond(bid, TailedBeasts.host_of(bid)) >= BijuBag.LINK))   # bağı tam taşıyıcı: oyuncunun Bağ Modu gücü
 	if lvl > int(e.get_meta("jin_lvl_prev", 0)):   # oyuncuyla aynı açılış patlaması
-		LazyFx.g("BeastFX").mode_erupt_hit(e, BeastCloak.ERUPT_R[clampi(lvl, 0, 6)], col)
+		LazyFx.g("BeastFX").mode_erupt_hit(e, BeastCloak.ERUPT_R[clampi(lvl, 0, 6)], col, true, bid if lvl <= 5 else "")
 	e.set_meta("jin_lvl_prev", lvl)
 	Sfx.play("roar", e.global_position, 1.3 - lvl * 0.08, 0.7)
 	Combat.popup_text(e.global_position + Vector3.UP * (e.height + 1.4), BeastCloak.level_name(lvl), col.lightened(0.3))
@@ -102,7 +155,7 @@ static func set_level(e: Enemy, lvl: int) -> void:
 		return
 	# canavara özgü pelerin (oyuncuyla ortak CloakLook): Kurama kabarcık + tilki, Matatabi mavi alev, Gyūki mürekkep + ahtapot kolları...
 	var st: Dictionary = e.get_meta("jin_look", {})
-	LazyFx.g("CloakLook").apply(m, st, bid, lvl, bid == "kurama" and lvl >= 5 and controlled(e))
+	LazyFx.g("CloakLook").apply(m, st, bid, lvl, altin)
 	e.set_meta("jin_look", st)
 
 

@@ -53,7 +53,7 @@ static var _cache := {}
 # ═════════════════════════════════════════ gölgelendiriciler ═════════════════════════════════════════
 
 const SH_NOISE := """
-float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float h2(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float n2(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -301,7 +301,7 @@ static func _shader(body: String, add := false, xray := false) -> Shader:
 		"ghost":
 			code = SH_GHOST
 	var s = Shader.new()
-	s.code = "shader_type spatial;\nrender_mode " + rm + ";\n" + SH_NOISE + "\n" + code
+	s.code = Game.sh("shader_type spatial;\nrender_mode " + rm + ";\n" + SH_NOISE + "\n" + code)
 	_shaders[key] = s
 	return s
 
@@ -884,7 +884,7 @@ static func _beads(pj: PathJutsu, path: Callable, n: int, span: float, travel: f
 	mmi.multimesh = mm
 	mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.custom_aabb = AABB(Vector3(-2000, -500, -2000), Vector3(4000, 1000, 4000))
+	mmi.custom_aabb = Game.yol_kutusu()
 	var hid = Transform3D(Basis.from_scale(Vector3(0.0001, 0.0001, 0.0001)), Vector3(0, -500, 0))
 	var tk = _tick(pj, Vector3.ZERO, func(node, _dt, age) -> bool:
 		var cam = _cam(node)
@@ -1103,53 +1103,26 @@ static func _fade_ghost(pj: PathJutsu, holder: Node3D, mat: ShaderMaterial, hold
 
 ## Kanon: ilk kapı (Kaimon) zorla açılır — bedel can (yalnız kapı kapalıyken). Görsel: bedenden ince sıcak buhar.
 static func _gate_open(pj: PathJutsu, c: Node3D, frac: float) -> void:
-	if PathJutsu.gate_level(c) < 1:
-		if c is Player:
-			c.hp = maxf(1.0, c.hp - c.max_hp * frac)
-		c.set_meta("gates", 1)
-		c.set_meta("gates_until", Game.now() + 8.0)
-	_spray(pj, c.global_position + Vector3.UP * 1.0, 10, {"mat": _soft(false, false, 0.0, INK, 0.3, 0.45), "radius": 0.35,
-		"spd": Vector2(0.6, 1.4), "dir": Vector3.UP, "spread": 25.0, "life": Vector2(0.6, 0.9), "size": Vector2(0.25, 0.4), "grow": 2.2,
-		"cols": [Color(1, 1, 1, 0.0), Color(0.95, 1.0, 0.95, 0.35), Color(1, 1, 1, 0.0)]})
+	LazyFx.g("KapiV2")._ode(pj, c, frac)
+
 
 
 ## Atılış hız çizgileri: başlangıçtan varışa uzanan ince soluk çizgiler
-static func _dash_lines(pj: PathJutsu, a: Vector3, b: Vector3) -> void:
-	var mat = _stripm(Color(1, 1, 1, 0.95), Color(0.75, 0.78, 0.8, 0.6), 0.5)
-	var d = b - a
-	var sd = d.cross(Vector3.UP).normalized() if d.cross(Vector3.UP).length() > 0.01 else Vector3.RIGHT
-	for k in 7:
-		var off = sd * randf_range(-0.55, 0.55) + Vector3.UP * randf_range(0.35, 1.7)
-		var pa = a + off
-		var pb = b + off - d.normalized() * 0.6
-		_ribbon(pj, func(u, _age): return pa.lerp(pb, u), 0.32, randf_range(0.018, 0.035), mat, 4, {"reveal": 0.1, "tail": 0.55, "taper": 2})
-	_dust(pj, a, 6, {"flat": true, "radial": true, "radius": 0.4, "spd": Vector2(1.5, 3.0), "size": Vector2(0.3, 0.55), "life": Vector2(0.5, 0.8)})
-
-
-## Çeneden fırlatış: ayak dibinde yayılan toz + hedefle yükselen hava çizgileri
 static func _launch_kick(pj: PathJutsu, tt: Node3D) -> void:
-	var g = pj.gp(tt.global_position)
-	_dust(pj, g, 12, {"flat": true, "radial": true, "radius": 0.5, "spd": Vector2(3.0, 5.5), "size": Vector2(0.4, 0.75), "life": Vector2(0.6, 0.95)})
-	_spray(pj, g + Vector3.UP * 0.6, 10, {"mat": _streak(), "mode": "stretch", "stretch": 0.12, "radius": 0.6, "flat": true,
-		"spd": Vector2(10.0, 15.0), "dir": Vector3.UP, "spread": 6.0, "life": Vector2(0.18, 0.3), "size": Vector2(0.35, 0.5),
-		"cols": [Color(1, 1, 1, 0.9), Color(0.9, 0.92, 0.95, 0.0)]})
+	LazyFx.g("KapiV2").omote_tekme(pj, tt)
+
 
 
 ## Gölge gibi arkada beliriş: soluk kalıntı kopya
 static func _afterimage(pj: PathJutsu, c: Node3D) -> void:
-	var m = _ghost_mat(Color(0.82, 0.9, 0.84, 0.32), Color(1, 1, 1, 0.9))
-	var g = _ghost(pj, c, m, Vector3.ZERO)
-	_fade_ghost(pj, g, m, 0.05, 0.3)
+	LazyFx.g("KapiV2").omote_golge(pj, c)
+
 
 
 ## Krater: çatlak, moloz, yayılan toz halkası, toz şok halkası, kalıcı çukur izi
 static func _crater(pj: PathJutsu, p: Vector3, s := 1.0) -> void:
-	_cracks(pj, p, 3.4 * s, 9, 6.5)
-	_debris(pj, p, int(18 * s), EARTH, 9.0 * s, 0.3 * s)
-	_dust(pj, p, int(22 * s), {"flat": true, "radial": true, "radius": 0.8 * s, "spd": Vector2(4.0, 7.5), "size": Vector2(0.8, 1.5) * s,
-		"life": Vector2(0.9, 1.5), "drag": 2.2, "dir": Vector3.UP})
-	_ground(pj, p, 6.5 * s, 0.45, {"mode": 0, "tint": Color(0.86, 0.8, 0.68, 0.85), "rings": 2.0, "width": 0.035})
-	_ground(pj, p, 2.4 * s, 7.0, {"mode": 1, "tint": Color(0.22, 0.18, 0.15, 0.55), "tint2": Color(0.12, 0.1, 0.08, 0.7), "seed": randf() * 10.0}, 0.12)
+	LazyFx.g("KapiV2").omote_yer(pj, p, s)
+
 
 
 ## Sargı bandı malzemesi: kirli beyaz pamuk bant — kenarda ince koyu çizgi, enine kırışık izleri, ince dokuma, toon ışık.
@@ -1157,13 +1130,13 @@ static func _crater(pj: PathJutsu, p: Vector3, s := 1.0) -> void:
 static func _band_mat() -> ShaderMaterial:
 	if not _cache.has("omote_band"):
 		var sh = Shader.new()
-		sh.code = """
+		sh.code = Game.sh("""
 shader_type spatial;
 render_mode cull_disabled, unshaded;
 uniform vec3 base_col = vec3(0.93, 0.91, 0.85);
 uniform vec3 edge_col = vec3(0.5, 0.48, 0.46);
 varying vec3 wn;
-float hb(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float hb(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 void vertex() { wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); }
 void fragment() {
 	if (COLOR.a < 0.999 && hb(floor(FRAGCOORD.xy)) > COLOR.a) { discard; }
@@ -1179,7 +1152,7 @@ void fragment() {
 	if (!FRONT_FACING) { col *= 0.9; }
 	ALBEDO = col;
 }
-"""
+""")
 		var m = ShaderMaterial.new()
 		m.shader = sh
 		_cache["omote_band"] = m
@@ -1235,17 +1208,8 @@ static func _bz(a: Vector3, b: Vector3, c: Vector3, d: Vector3, u: float) -> Vec
 
 ## Matkap dalışı: dönerek inen bedenin çevresinde, arkasında (yukarıda) kalan sarmal hız çizgileri (anime: hortum izi)
 static func _drill_lines(pj: PathJutsu, S: Dictionary, dur: float) -> void:
-	var mat = _stripm(Color(1, 1, 1, 0.85), Color(0.78, 0.82, 0.8, 0.5), 0.5)
-	var hs: float = S["hs"]
-	for k in 4:
-		var ph = TAU * k / 4.0
-		_ribbon(pj, func(u, age):
-			if not S.has("ct") or S["slam"]:
-				return null
-			var cen: Vector3 = S["ct"]
-			var a = ph + u * TAU * 1.6 - age * 18.0
-			var r = (0.7 + 0.6 * u) * hs
-			return cen + Vector3(cos(a) * r, -0.6 * hs + u * 4.5, sin(a) * r), dur, 0.045, mat, 24, {"taper": 1, "fin": 0.15})
+	LazyFx.g("KapiV2").omote_burgu(pj, S, dur)
+
 
 
 # Ön Lotus zamanlaması (sn; anime sırası: çeneden tekme → arkada beliriş → sargı → arkadan kavrayış → başaşağı dönüş → çakılış)
@@ -1293,22 +1257,13 @@ static func omote_renge(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	_gate_open(pj, c, 0.05)
 	if tt == null or not pj._lotus_open(c, tt):
 		pj.busy(c, 1.4)
-		pj.anim(c, "hook", 1.5)
-		# ıska: boşa savrulan tekmenin yay çizen hava kesiği
-		var fd0 = _flat_dir(c)
-		var base = c.global_position + Vector3.UP * 0.5
-		var sd = fd0.cross(Vector3.UP).normalized()
-		var mat = _stripm(Color(1, 1, 1, 0.9), Color(0.8, 0.82, 0.85, 0.5), 0.5)
-		for k in 3:
-			var r = 1.1 + k * 0.18
-			_ribbon(pj, func(u, _age): return base + fd0 * cos(lerpf(-0.4, 1.9, u)) * r + Vector3.UP * sin(lerpf(-0.4, 1.9, u)) * r + sd * (k - 1) * 0.12,
-				0.28, 0.05, mat, 14, {"reveal": 0.1, "tail": 0.7, "taper": 1})
+		LazyFx.g("KapiV2").omote_bos(pj, c)
 		return
 	pj.busy(c, LT_LET + 0.5)
 	var fd = pj.fwd(c, tt)
 	var start = c.global_position
 	c.global_position = pj.gp(tt.global_position - fd * 1.0)
-	_dash_lines(pj, start, c.global_position)
+	LazyFx.g("KapiV2").omote_kalkis(pj, c, start, c.global_position)
 	Sfx.play("hit_heavy", c.global_position, 1.1)
 	tt.take_hit(pj.inf(c, "omote_renge", 0.3, {"launch": 14.0, "knock": 0.0, "kind": "heavy"}))
 	_launch_kick(pj, tt)
@@ -1731,7 +1686,7 @@ static func _loop_stage(pj: PathJutsu, anchor: Vector3, dur: float) -> Dictionar
 					cr.queue_free()
 			return false
 		for k in crows.size():
-			var cr: Node3D = crows[k]
+			var cr: Node3D = crows[k] if is_instance_valid(crows[k]) else null
 			if not is_instance_valid(cr):
 				continue
 			var ph = age * (1.1 + k * 0.25) * (1.0 if k != 1 else -1.0) + k * 2.1
@@ -1898,10 +1853,9 @@ static func izanami(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			"size": Vector2(0.8, 1.3), "cols": [Color.WHITE]})
 		if not pj.live(tt):
 			return
-		if not (tt is Player) and not tt.has_meta("boss") and "team" in tt:
-			# kaderini kabul etti: savaşmayı bırakır
-			tt.team = "neutral"
-			tt.set("target", null)
+		if Combat.can_give_up(tt):
+			# kaderini kabul etti: savaşmayı bırakır (görev ve olaylar yenilmiş sayar)
+			Combat.give_up(tt, c if is_instance_valid(c) else null)
 			if tt.get("model"):
 				tt.model.play("idle", 0.2)
 			Combat.popup_text(tt.global_position + Vector3.UP * 2.6, "Kaderini kabul etti...", Color(0.95, 0.85, 0.85))
@@ -2238,7 +2192,7 @@ static func _burrow_bulge(pj: PathJutsu, a: Vector3, b: Vector3, dur: float) -> 
 			return false
 		var u = age / dur
 		var p = a.lerp(b, u)
-		p.y = Game.ground_height(p.x, p.z) - 0.05
+		p.y = Game.ayak_yeri(p) - 0.05
 		var d = b - a
 		d.y = 0.0
 		mi.global_transform = Transform3D(_look_basis(d, 1.0).scaled(Vector3(1.0, 0.6 + 0.4 * sin(age * 18.0), 1.0)), p)
@@ -2317,24 +2271,28 @@ static func chakura_kyuin_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	# avuçta emme girdabı
 	_orbit(pj, palm, 10, Vector2(0.12, 0.28), 1.15, {"mat": _soft(true, false, 0.0, INK, 0.85, 0.2), "size": 0.08, "col": Color(0.6, 0.85, 1.0, 0.9),
 		"speed": 9.0, "bob": 0.04, "tilt": 0.6, "shrink": 0.3})
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(1.0, 0.1, func(_i, _k):
-		if pj.live(c) and pj.live(tt):
-			var a = tt.global_position + Vector3.UP * 1.2
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var tt_can = VFX.canli(tt_kutu)
+		if pj.live(c_can) and pj.live(tt_can):
+			var a = tt_can.global_position + Vector3.UP * 1.2
 			# hedefin bedeninden kopan mavi chakra alev dilleri avuca çekilir
 			_spray(pj, a, 5, {"mat": flame, "radius": 0.45, "spd": Vector2(0.5, 1.5), "dir": Vector3.UP, "spread": 50.0,
 				"life": Vector2(0.45, 0.6), "size": Vector2(0.22, 0.38), "grow": 0.4, "pull": palm, "pull_k": 26.0,
 				"cols": [Color(0.5, 0.75, 1.0, 0.0), Color(0.42, 0.7, 1.0, 0.85), Color(0.7, 0.88, 1.0, 0.7), Color(0.9, 0.97, 1.0, 0.0)]})
 			if _i % 3 == 0:
-				var tw2 = weakref(tt)
+				var tw2 = weakref(tt_can)
 				var src = func():
 					var y = tw2.get_ref()
 					return (y as Node3D).global_position + Vector3.UP * 1.2 if y != null and is_instance_valid(y) else null
 				for j in 3:   # ref: hedeften ele akan üç kollu dalgalı chakra akışı
 					_ribbon(pj, _arc_path(src, palm, 0.35 + j * 0.15, 0.18, 4.0 + j), 0.4, 0.07, flow_m, 14, {"reveal": 0.18, "tail": 0.7, "taper": 3, "delay": j * 0.04})
-			tt.take_hit(pj.inf(c, "chakura_kyuin_jutsu", 0.15, {"knock": 0.0, "kind": "light"}))
-			if c is Player:
-				c.chakra = minf(c.max_chakra, c.chakra + c.max_chakra * 0.04)
-			pj.st(tt, "slow", 0.3))
+			tt_can.take_hit(pj.inf(c_can, "chakura_kyuin_jutsu", 0.15, {"knock": 0.0, "kind": "light"}))
+			if c_can is Player:
+				c_can.chakra = minf(c_can.max_chakra, c_can.chakra + c_can.max_chakra * 0.04)
+			pj.st(tt_can, "slow", 0.3))
 	Sfx.play("absorb", c.global_position, 0.8)
 
 
@@ -2632,6 +2590,8 @@ static func sanbo_kyukai(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	pj.after(0.4, func():
 		_suction(pj, cen, units, dur)
 		pj.every(dur, 0.1, func(_i, _k):
+			if not pj.live(c):
+				return
 			for e in pj.enemies_near(c, cen, 9.0):
 				var dd = cen - e.global_position
 				dd.y = 0
@@ -2640,6 +2600,8 @@ static func sanbo_kyukai(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				if dd.length() < 1.6 and randf() < 0.25:
 					e.take_hit(pj.inf(c, "sanbo_kyukai", 0.12, {"knock": 0.0, "kind": "crush", "pierce_guard": true})), func():
 			# ezilen her şey arkadan fırlatılır
+			if not pj.live(c):
+				return
 			var back = (cen - c.global_position)
 			back.y = 0
 			back = back.normalized()
@@ -2707,7 +2669,7 @@ static func sensa_kaibyo(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	for i in n:
 		var q: Vector2 = pat[i]
 		var wp = ctr + right * q.x + fd * q.y
-		wp.y = Game.ground_height(wp.x, wp.z) + 0.04
+		wp.y = Game.ayak_yeri(wp) + 0.04
 		T.append(wp - ctr)
 		D.append(0.55 + q.length() / 3.8 * 0.45 + randf() * 0.05)
 		W.append(Vector3(randf_range(-0.5, 0.5), randf_range(0.6, 1.6), randf_range(-0.5, 0.5)) + fd * randf_range(1.0, 2.5))
@@ -2839,42 +2801,7 @@ static func _mind_orb(pj: PathJutsu, f: Node3D, dur: float, size: float) -> void
 ## Kanchi Suikyū: yerden sarmal su damlaları avuca toplanır, avuçta içinde halkalar akan su küresi; zeminde dışa yayılan
 ## su dalgası; sonunda küre damlalara çözülür, yerde ıslak iz. Rakiplerin ayağında tekrar eden su halkası.
 static func kanchi_suikyu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
-	var rd = _sense_rd("kanchi_suikyu")
-	Combat.start_sensing(c, rd.x, rd.y)
-	var cw = weakref(c)
-	var above = func():
-		var x = cw.get_ref()
-		return pj.hand_pos(x, true) + Vector3.UP * 0.3 if x != null and is_instance_valid(x) else null
-	var drop = _soft(false, false, 0.5, Color(0.9, 0.97, 1.0), 0.9, 0.1)
-	_spray(pj, pj.gp(c.global_position), 26, {"mat": drop, "flat": true, "radius": 2.4, "spd": Vector2(0.5, 1.5), "dir": Vector3.UP, "spread": 10.0,
-		"pull": above, "pull_k": 22.0, "swirl": 6.0, "life": Vector2(0.45, 0.6), "size": Vector2(0.06, 0.1),
-		"cols": [Color(WATER, 0.0), Color(WATER, 0.95), Color(0.85, 0.95, 1.0, 0.9)]})
-	var bm = _mat("bubble", {"tint": Color(0.45, 0.72, 0.95, 0.35), "rim_col": Color(0.85, 0.95, 1.0, 0.9), "rings_amt": 1.0, "swirl_amt": 0.4})
-	var sph = _mi(_sphere(), bm)
-	_scene(pj).add_child(sph)
-	var dur = 2.8
-	_tick(pj, Vector3.ZERO, func(_n, _dt, age) -> bool:
-		if not is_instance_valid(sph):
-			return false
-		var pv = above.call()
-		if age >= dur or pv == null:
-			var last = sph.global_position
-			sph.queue_free()
-			_spray(pj, last, 18, {"mat": drop, "radius": 0.2, "spd": Vector2(0.5, 2.0), "dir": Vector3.UP, "spread": 120.0, "grav": 14.0, "ground": true,
-				"life": Vector2(0.5, 0.8), "size": Vector2(0.05, 0.09), "cols": [Color(WATER, 0.95), Color(WATER, 0.0)]})
-			_ground(pj, pj.gp(last), 0.9, 4.0, {"mode": 1, "tint": Color(0.18, 0.26, 0.34, 0.45), "tint2": Color(0.12, 0.18, 0.26, 0.55), "seed": randf() * 9.0}, 0.2)
-			return false
-		var g = clampf((age - 0.3) / 0.35, 0.0, 1.0)
-		var s = maxf(0.001, 0.55 * (1.0 - pow(1.0 - g, 3.0)) * (1.0 + 0.04 * sin(age * 11.0)))
-		sph.global_transform = Transform3D(Basis.from_scale(Vector3(s, s * (1.0 + 0.05 * sin(age * 7.0)), s)), pv)
-		return true)
-	pj.after(0.6, func():
-		var x = cw.get_ref()
-		if x != null and is_instance_valid(x):
-			_ground(pj, pj.gp((x as Node3D).global_position), 16.0, 1.8, {"mode": 0, "tint": Color(0.8, 0.92, 1.0, 0.85), "rings": 3.0, "width": 0.008}))
-	if c is Player:
-		for f in _targets(c, rd.x):
-			_ground(pj, Vector3.ZERO, 1.1, rd.y, {"mode": 0, "tint": Color(0.75, 0.9, 1.0, 0.9), "rings": 2.0, "width": 0.05}, 0.3, true, f, 1.6)
+	preload("res://scripts/combat/fx/suiton_g9.gd").kanchi_suikyu(pj, c, t)
 
 
 # ═════════════════════════════════════════ 12) Algılama — Teleskop ═════════════════════════════════════════
@@ -3228,7 +3155,7 @@ static func _critter_walk(pj: PathJutsu, kind: int, from: Vector3, to: Vector3, 
 			s *= 1.0 - u2
 		var sd = d.cross(Vector3.UP).normalized() if d.cross(Vector3.UP).length() > 0.001 else Vector3.RIGHT
 		p += sd * sin(age * 14.0 + ph) * 0.04
-		p.y = Game.ground_height(p.x, p.z) + 0.01
+		p.y = Game.ayak_yeri(p) + 0.01
 		mi.global_transform = Transform3D(_look_basis(Vector3(d.x, 0.0, d.z), maxf(0.01, s)), p)
 		return true)
 

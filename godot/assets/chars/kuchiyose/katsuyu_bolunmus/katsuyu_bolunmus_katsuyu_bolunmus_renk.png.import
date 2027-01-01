@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1geivwoxakqa"
-path="res://.godot/imported/katsuyu_bolunmus_katsuyu_bolunmus_renk.png-9bcaf66b19950bac1918daaa671c4ce6.ctex"
+path.bptc="res://.godot/imported/katsuyu_bolunmus_katsuyu_bolunmus_renk.png-9bcaf66b19950bac1918daaa671c4ce6.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ede2f2dc6f1bbc2669e989a524bd90fc"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/katsuyu_bolunmus/katsuyu_bolunmus_katsuyu_bolunmus_renk.png"
-dest_files=["res://.godot/imported/katsuyu_bolunmus_katsuyu_bolunmus_renk.png-9bcaf66b19950bac1918daaa671c4ce6.ctex"]
+dest_files=["res://.godot/imported/katsuyu_bolunmus_katsuyu_bolunmus_renk.png-9bcaf66b19950bac1918daaa671c4ce6.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

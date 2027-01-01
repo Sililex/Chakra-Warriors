@@ -2,6 +2,8 @@
 shader_type spatial;
 render_mode cull_back, diffuse_toon, specular_disabled;
 #include "res://shaders/hair_mask.gdshaderinc"
+#include "res://shaders/yuz_sekil.gdshaderinc"
+#include "res://shaders/yara.gdshaderinc"
 
 global uniform float g_night;
 global uniform float g_dark_night;
@@ -9,6 +11,11 @@ global uniform float g_shade;   // güneş gölgesinin koyuluğu: gündüz < 1 (
 uniform sampler2D tex : source_color, filter_linear_mipmap, hint_default_white;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform int mode = 0;            // 0 doku x tint, 1 parlaklık x tint (saç), 2 düz doku (yüz çizgileri)
+// iki renkli saç: desen 0 yok, 1 uçlar, 2 dipler, 3 röfle, 4 kâkül, 5 yarım yarım, 6 tek tutam; miktar 0..1; keskin = sert sınır
+uniform int sac2_d = 0;
+uniform vec4 sac2_c : source_color = vec4(1.0);
+uniform float sac2_n = 0.5;
+uniform bool sac2_keskin = false;
 uniform float alpha_cut = 0.5;
 uniform bool use_alpha = false;  // gerçek saydamlık yerine kesme
 uniform float rim_amount = 0.35;
@@ -34,10 +41,20 @@ uniform sampler2D ov_nose : source_color, hint_default_transparent, filter_linea
 uniform sampler2D ov_mline : source_color, hint_default_transparent, filter_linear_mipmap;
 uniform vec4 ov_k = vec4(0.0);   // yanak, dudak, burun ışığı, ağız çizgisi güçleri
 varying vec3 lp;
+// çizilmiş yüz gölgesi (tools/yuz/yuz_golge.py): ışığın yüze göre yatay açısı bu değeri geçince nokta gölgeye girer (R sol, G sağ ışık)
+uniform sampler2D yuz_golge : filter_linear_mipmap, repeat_disable, hint_default_black;
+uniform float yuz_cizim = 0.0;
+varying vec3 bas_x;
+varying vec3 bas_z;
+varying vec2 yg;
 
 void vertex() {
 	lp = VERTEX;
+	bas_x = (MODELVIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz;
+	bas_z = (MODELVIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz;
+	VERTEX = hm_vertex(VERTEX);
 	hm_p = (hm_xf * vec4(VERTEX, 1.0)).xyz;
+	VERTEX += yuz_kayma(VERTEX.x, CUSTOM0, CUSTOM1, CUSTOM2, CUSTOM3);   // yüz ifadesi (saçta sıfır)
 }
 
 float vein_mask(vec3 p, vec3 c, float ir, float side) {
@@ -54,8 +71,23 @@ float vein_mask(vec3 p, vec3 c, float ir, float side) {
 	return m * side_k * smoothstep(4.2, 3.2, d);
 }
 
+float sac2_oran(vec2 uv) {
+	float kim = floor(uv.x);
+	float zar = mod(kim, 8.0);
+	float yon = (floor(kim / 8.0) + 0.5) / 32.0 * TAU - PI;   // 0 = ön, + = sol yan
+	float g = sac2_keskin ? 0.025 : 0.16;
+	if (sac2_d == 1) { float e = 0.95 - sac2_n * 0.8 + (zar - 3.5) * 0.02; return smoothstep(e - g, e + g, uv.y); }
+	if (sac2_d == 2) { float e = 0.05 + sac2_n * 0.75 + (zar - 3.5) * 0.02; return 1.0 - smoothstep(e - g, e + g, uv.y); }
+	if (sac2_d == 3) return step(zar + 0.5, sac2_n * 6.0 + 0.6);
+	if (sac2_d == 4) return step(abs(yon), 0.25 + sac2_n * 0.95);
+	if (sac2_d == 5) return step(0.0, yon + (sac2_n - 0.5) * 1.6);
+	if (sac2_d == 6) return step(abs(yon - 0.42), 0.10 + sac2_n * 0.45);
+	return 0.0;
+}
+
 void fragment() {
 	vec4 tx = texture(tex, UV);
+	yg = yuz_cizim > 0.5 ? texture(yuz_golge, UV).rg : vec2(0.0);
 	if (eye_flat.w > 0.5) {
 		float em = min(length((lp - eye_c_r).xy * vec2(1.0, 1.35)), length((lp - eye_c_l).xy * vec2(1.0, 1.35)));
 		tx.rgb = mix(tx.rgb, texture(tex, eye_flat.xy).rgb, 1.0 - smoothstep(eye_flat.z * 0.72, eye_flat.z, em));
@@ -65,7 +97,7 @@ void fragment() {
 	if (mode == 1) {
 		float l = dot(tx.rgb, vec3(0.3, 0.59, 0.11));
 		// saç: dokunun ışık/gölge detayı korunur, renk oyuncunun saç rengi
-		c = tint.rgb * (0.45 + l * 1.15);
+		c = (sac2_d > 0 ? mix(tint.rgb, sac2_c.rgb, sac2_oran(UV)) : tint.rgb) * (0.45 + l * 1.15);
 	} else if (mode == 2) {
 		c = tx.rgb;
 	}
@@ -195,6 +227,7 @@ void fragment() {
 			if (abs(w2) < 0.2) c = mix(c, vec3(0.08, 0.04, 0.1), 0.85 * seal_marks);
 		}
 	}
+	if (yr_n > 0) c = yara_ten(c, lp);
 	ALBEDO = mix(c, vec3(1.0), hit_flash);
 	ROUGHNESS = 1.0;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
@@ -208,6 +241,14 @@ void fragment() {
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
 	float t = smoothstep(-0.02, 0.06, ndl);
+	if (yuz_cizim > 0.5) {
+		float lx = dot(LIGHT, normalize(bas_x));
+		float lz = dot(LIGHT, normalize(bas_z));
+		float yat = length(vec2(lx, lz));
+		float ac = acos(clamp(lz / max(yat, 0.0001), -1.0, 1.0)) / PI;
+		ac = mix(0.2, ac, smoothstep(0.1, 0.4, yat));   // ışık tam tepedeyken yön belirsiz: yüz aydınlık kalır
+		t = smoothstep(-0.012, 0.012, (lx > 0.0 ? yg.x : yg.y) - ac);
+	}
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 shade = mix(vec3(shade_floor, shade_floor * 1.02, shade_floor * 1.18) * mix(1.0, g_shade, 0.6), vec3(1.0), t * ATTENUATION);
 		DIFFUSE_LIGHT += LIGHT_COLOR * shade / PI;

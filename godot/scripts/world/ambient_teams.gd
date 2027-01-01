@@ -143,7 +143,7 @@ func _spawn(pp: Vector3) -> void:
 	var people: Array = team["people"]
 	for pi in people.size():
 		var person: Dictionary = people[pi]
-		var fid = String(person.get("fid", ""))
+		var fid = _fid(person)
 		var f: Dictionary = LazyFx.g("Friends").all().get(fid, {})
 		if not f.is_empty() and (String(f.get("status", "")) != "" or f.get("party", false)):
 			continue   # ölmüş / kaçmış / senin takımında: bu yürüyüşte yok
@@ -257,6 +257,26 @@ static func roster(vid: String) -> Array:
 	return out
 
 
+## Üyenin tanıdık kaydı; köyde başka yoldan tanışılmışsa da odur (aynı kişiye ikinci kayıt açılmasın)
+static func _fid(person: Dictionary) -> String:
+	var fid := String(person.get("fid", ""))
+	if fid == "" or not LazyFx.g("Friends").all().has(fid):
+		fid = WorldDay.friend_of(String(person.get("wid", "")))
+		person["fid"] = fid
+	return fid
+
+
+## Yeni tanıdık dünyadaki gerçek kişiye bağlanır (takım unvanı kalır)
+static func _link(fid: String, person: Dictionary) -> void:
+	var wp = WorldPeople.get_p(String(person.get("wid", "")))
+	var f: Dictionary = LazyFx.g("Friends").all().get(fid, {})
+	if wp.is_empty() or f.is_empty():
+		return
+	var title = f.get("title", "")
+	WorldDay.fill_from(f, wp)
+	f["title"] = title
+
+
 ## Gezen takım üyesiyle konuşma: tanışmadıysan tanış (kalıcı dost kaydı), tanıştıysan dostluk seçenekleri
 func _talk(n: Node) -> void:
 	var vt: Array = n.get_meta("vt", [])
@@ -265,7 +285,7 @@ func _talk(n: Node) -> void:
 		return
 	var ros: Array = roster(String(vt[0]))
 	var person: Dictionary = ros[int(vt[1])]["people"][int(vt[2])]
-	var fid = String(person.get("fid", ""))
+	var fid = _fid(person)
 	if fid != "" and LazyFx.g("Friends").all().has(fid):
 		var f: Dictionary = LazyFx.g("Friends").all()[fid]
 		var opts = LazyFx.g("Friends")._friend_opts(fid, null)
@@ -301,6 +321,7 @@ func _talk(n: Node) -> void:
 			var hvp: Vector3 = Game.from_map(Vector2(float(Game.village(hv).get("x", 0)), float(Game.village(hv).get("y", 0))))
 			hvp.y = Game.ground_height(hvp.x, hvp.z)
 			var id = LazyFx.g("Friends").add_person(nm, lk, int(person["rank"]), "patrol", hv, hvp, "%s takımı" % String(ros[int(vt[1])]["people"][0]["name"]))
+			_link(id, person)
 			LazyFx.g("Friends").all()[id]["away"] = Time.get_unix_time_from_system() + 600.0   # görevde: yolda
 			person["fid"] = id
 			Hud.dialog(nm, "Ben %s, %s. Takımımla göreve gidiyoruz — köyde görürsen selam ver!" % [nm, LazyFx.g("Friends").RANKS[clampi(int(person["rank"]), 0, 3)]], [])},
@@ -390,11 +411,7 @@ func _spar(n: Node, person: Dictionary, vid: String) -> void:
 	e.set_meta("faction", "duel")
 	e.target = Game.player
 	e.state = "chase"
-	var t := ClanTrait.new()   # teslim olma mekanizması (can %25 altı): klansız düello rakibi
-	t.name = "ClanTrait"
-	t.clan = ""
-	t.duel = true
-	e.add_child(t)
+	var t := ClanTrait.duello(e)   # teslim olma mekanizması (can %25 altı)
 	t.on_yield = func(won: bool):
 		if is_instance_valid(n):
 			n.visible = true
@@ -404,11 +421,12 @@ func _spar(n: Node, person: Dictionary, vid: String) -> void:
 			n.global_position = e.global_position if is_instance_valid(e) else at
 		if won:
 			Progress.add_xp(20 + int(a["level"]) * 6)
-			var fid = String(person.get("fid", ""))
+			var fid = _fid(person)
 			if fid == "" or not LazyFx.g("Friends").all().has(fid):
 				var lk = LazyFx.g("Friends").look_of({"look": person["look"], "rank": person["rank"]})
 				fid = LazyFx.g("Friends").add_person(String(person["name"]), lk, rank, "patrol", vid, at, "")
 				person["fid"] = fid
+				_link(fid, person)
 			LazyFx.g("Friends").add_bond(fid, 6)
 			Hud.dialog(String(person["name"]), "İyi dövüştün! Bir dahaki sefere ben kazanacağım. Yolun açık olsun.", [])
 	Hud.banner("DOSTÇA DÜELLO", String(person["name"]), Color(0.9, 0.85, 0.55))

@@ -42,6 +42,8 @@ static func _card(main: Node, pid: String) -> Control:
 	v.add_child(UI.label("Usta: %s (%s)   •   Yer: %s" % [M["name"] if s >= LegendPaths.FOUND else "???", M["title"], P["site"]["place"] if s >= LegendPaths.FOUND else "???"], 15, UI.TEXT))
 	if s >= LegendPaths.JOINED:
 		v.add_child(UI.label("Yol bonusu: " + P["passive_desc"], 14, UI.GOOD))
+		if pid in LegendPaths.GUVENLI:
+			v.add_child(UI.label(LazyFx.g("Lang").t("Ustanın güveni: %d / 100") % LegendPaths.guven(pid), 14, UI.GOLD))
 	var nx = UI.label("Sıradaki adım: " + LegendPaths.next_step(pid), 15, UI.GOLD)
 	nx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	nx.custom_minimum_size = Vector2(1000, 0)
@@ -73,7 +75,7 @@ static func _card(main: Node, pid: String) -> Control:
 		var nm = LazyFx.g("JutsuNames").of(jid, j).split(" (")[0]
 		var have = jid in learned
 		var dark = int(P["dark"].get(jid, 0)) > 0
-		var tx = "%s  Güç %d%s%s" % [nm, int(j.get("level", 1)), "  ⚠" if dark else "", "  ✦" if P["quest"].has(jid) else ""]
+		var tx = "%s  %s%s%s" % [nm, Mastery.sart_yazi(j), "  ⚠" if dark else "", "  ✦" if P["quest"].has(jid) else ""]
 		var l = UI.label(("✓ " if have else "· ") + tx, 13, UI.GOOD if have else (Color(0.85, 0.6, 0.95) if dark else UI.MUTED))
 		l.tooltip_text = String(j.get("desc", ""))
 		l.mouse_filter = Control.MOUSE_FILTER_PASS

@@ -83,6 +83,10 @@ static func build_arrays(keys: Array, width_k := 1.0, length_k := 1.0) -> Array:
 			var n := c.size()
 			var w := float(s["w"]) * WK * width_k
 			var base := V.size()
+			# tutam kimliği UV.x'in tam sayısında (doku tekrarlar): 8 x yön dilimi (0..31, 16 = ön) + röfle zarı (0..7); iki renkli saç bunu okur
+			var orta := c[n / 2]
+			var yon := clampi(int((atan2(orta.x, orta.z) + PI) / TAU * 32.0), 0, 31)
+			var kim := float(yon * 8 + (absi(hash(Vector3i((root * 1000.0).round()))) % 8))
 			for k in n:
 				var tg := (c[mini(k + 1, n - 1)] - c[maxi(k - 1, 0)]).normalized()
 				var rad := r[k] - tg * r[k].dot(tg)
@@ -93,7 +97,7 @@ static func build_arrays(keys: Array, width_k := 1.0, length_k := 1.0) -> Array:
 				var pc := c[k] * SCALE + ORIGIN
 				var ps := [pc - side * ww, pc + rad * ww * 0.3, pc + side * ww]
 				for e in 3:
-					V.append(ps[e]); N.append(rad); UV.append(Vector2(UV_U[e], u))
+					V.append(ps[e]); N.append(rad); UV.append(Vector2(kim + UV_U[e], u))
 			for k in n - 1:
 				var a := base + 3 * k
 				for e in 2:

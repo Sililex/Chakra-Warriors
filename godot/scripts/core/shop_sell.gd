@@ -35,7 +35,7 @@ static func _gear_cat(id: String) -> String:
 
 
 static func _item_cat(it: Dictionary) -> String:
-	return {"throw": "weapon", "use": "general", "scroll": "scroll"}.get(String(it.get("kind", "")), "misc")
+	return {"throw": "weapon", "wear": "weapon", "use": "general", "scroll": "scroll"}.get(String(it.get("kind", "")), "misc")
 
 
 ## Ekipmanın satılamama nedeni (kopya sayısından bağımsız); satılabilirse ""
@@ -58,6 +58,8 @@ static func item_block(id: String, buyer: String) -> String:
 	var k = String(it.get("kind", ""))
 	if k == "quest":
 		return "Görev eşyası: satılmaz."
+	if id == "omori" and bool(Game.profile.get("omori_takili", false)):
+		return "Ayağında takılı: önce Envanter'den çıkar."
 	if k == "clan":
 		return "Klan sırrı: dışarıya satılmaz."
 	if LazyFx.g("Stats").unlimited(id):
@@ -114,7 +116,7 @@ static func entries(pr: Dictionary, buyer: String) -> Array:
 		var why = item_block(String(id), buyer)
 		out.append({"type": "item", "id": String(id), "name": String(it.get("name", id)), "desc": String(it.get("desc", "")),
 			"count": n if why == "" else 0, "owned": n, "equipped": 0, "unlimited": LazyFx.g("Stats").unlimited(String(id)),
-			"price": unit_price(int(it.get("price", 0)), 0, buyer), "reason": why, "rarity": 1 if String(it.get("kind", "")) == "scroll" else 0})
+			"price": unit_price(int(it.get("price", 0)) / LazyFx.g("Stats").paket(String(id)), 0, buyer) if int(it.get("price", 0)) >= LazyFx.g("Stats").paket(String(id)) else 0, "reason": why, "rarity": 1 if String(it.get("kind", "")) == "scroll" else 0})
 	# satılabilenler önce, sonra ada göre
 	out.sort_custom(func(a, b):
 		if (a["reason"] == "") != (b["reason"] == ""):

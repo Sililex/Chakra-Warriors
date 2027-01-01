@@ -22,7 +22,7 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 
 varying vec3 lp;
 
-float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float hash(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec3 p) {
 	vec3 i = floor(p), f = fract(p);
 	vec3 u = f * f * (3.0 - 2.0 * f);
@@ -38,6 +38,8 @@ void vertex() {
 	VERTEX += NORMAL * w * wobble * 3.2;
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	// NARUTO STORM SUYU (ref: Storm 4 Suiton videosu, su duvarı 0:32, ejder 5:28): açık camgöbeği, yarı saydam, hafif ışıyan;
 	// yüzeyde yumuşak, iri koyu camgöbeği lekeler (akışla kayar), siluete doğru yumuşakça beyaza dönen kenar, üstte parlak vurgu.
@@ -49,13 +51,13 @@ void fragment() {
 	float big = fbm(lp * scale * 0.45 + fl);          // iri lekeler
 	float big2 = fbm(lp * scale * 0.9 - fl * 1.3 + 4.0);
 	vec3 col = c_light.rgb;
-	col = mix(col, c_mid.rgb, smoothstep(0.5, 0.56, big));                    // orta camgöbeği leke (yumuşak sınır)
-	col = mix(col, c_deep.rgb, smoothstep(0.66, 0.7, big) * 0.8);             // koyu leke çekirdeği
+	col = mix(col, c_mid.rgb, hd_sm(0.5, 0.56, big));                    // orta camgöbeği leke (yumuşak sınır)
+	col = mix(col, c_deep.rgb, hd_sm(0.66, 0.7, big) * 0.8);             // koyu leke çekirdeği
 	float lit = dot(wn, normalize(vec3(-0.3, 1.0, 0.35))) * 0.5 + 0.5;
-	col = mix(col, c_foam.rgb, smoothstep(0.82, 0.92, lit) * hi_amt);         // ışığa bakan üst parlak
+	col = mix(col, c_foam.rgb, hd_sm(0.82, 0.92, lit) * hi_amt);         // ışığa bakan üst parlak
 	col = mix(col, c_foam.rgb, smoothstep(0.55, 0.95, fres));                 // kenar yumuşakça beyaz
 	// akış boyunca kayan beyaz köpük izleri (iri, yumuşak — ince çizgi değil)
-	float foamp = smoothstep(0.62, 0.7, big2) * foam;
+	float foamp = hd_sm(0.62, 0.7, big2) * foam;
 	col = mix(col, c_foam.rgb, foamp * 0.85);
 	ALBEDO = col;
 	EMISSION = col * 0.18;   // hafif içten ışıma

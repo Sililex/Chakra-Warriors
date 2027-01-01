@@ -10,7 +10,7 @@ const C = preload("res://scripts/combat/style_common.gd")
 const F = preload("res://scripts/combat/style_legs.gd")
 
 static var _cache := {}
-const STYLE_BRANCH := {"style_kapi": preload("res://scripts/combat/style_kapi_anim.gd")}
+const STYLE_BRANCH := {"style_kapi": preload("res://scripts/combat/style_kapi_anim.gd"), "style_kapi_a": preload("res://scripts/combat/style_kapi_anim.gd"), "style_kapi_b": preload("res://scripts/combat/style_kapi_anim.gd"), "style_kapi_c": preload("res://scripts/combat/style_kapi_anim.gd"), "style_kapi_d": preload("res://scripts/combat/style_kapi_anim.gd")}
 
 
 ## Sağ-sol ayna: kemik adlarında Left/Right yer değiştirir, yönlerin x'i ters döner
@@ -153,6 +153,38 @@ static func _armed(branch: String) -> Array:
 ## Kombo dalı adımları: anahtarlar + dövüş değerleri (dmg yumruk kombosu ölçeğinde; oyuncu silah / ustalık çarpanını ekler)
 ##  launch : rakibi havaya kaldırır   float : havadaki rakibi asılı tutar   spike : rakibi yere çakar   down : yere serer
 static func moves(branch: String, armed := false, style := "") -> Array:
+	var m := _moves(branch, armed, style)
+	if branch != "air" and not armed:   # yerdeki dallar (aparkat, gövdeye kroşe, balta tekmesi) komboyla aynı tempoda
+		var tr := "kapi" if style.begins_with("style_kapi") else TAI.temel(style)
+		if tr == "":
+			tr = "gures"
+		var ct := "%s_%s_%s" % [branch, style if STYLE_BRANCH.has(style) else "", tr]
+		if not _cache.has(ct):
+			_cache[ct] = m.map(func(x):
+				var y: Dictionary = TemelT.yay(x, tr)
+				if y.has("dmg") and y.has("tk"):
+					y["dmg"] = float(y["dmg"]) * TemelT.agirlik(y)
+				return y)
+		return _cache[ct]
+	if branch != "air" or armed or m.size() < 3:
+		return m
+	# havada sürdürme tarza göre 1-5 vuruş + yere çakma (tekmeci en uzun, ağır tek vuruş)
+	var tm := TAI.temel(style)
+	if tm == "":
+		return m
+	var ck := "air_" + tm
+	if not _cache.has(ck):
+		var out: Array = []
+		for k in int(TAI.HAVA[tm]):
+			out.append(m[k % (m.size() - 1)])
+		out.append(m[m.size() - 1])
+		_cache[ck] = out
+	return _cache[ck]
+
+
+const TAI := preload("res://scripts/combat/tai_styles.gd")
+const TemelT := preload("res://scripts/combat/temel_bm.gd")
+static func _moves(branch: String, armed := false, style := "") -> Array:
 	# tarzın kendi dalı (Sekiz Kapı: Shōfū ile kaldır, havada Gōken tekmeleri, Reppū ile ser): yoksa ortak dal
 	if not armed and STYLE_BRANCH.has(style):
 		var sm: Array = STYLE_BRANCH[style].branch_moves(branch)

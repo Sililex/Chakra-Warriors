@@ -9,6 +9,7 @@ extends RefCounted
 ##   diğer  : yırtık kenarlı şerit (rüzgâr / su / tel / şimşek), cel bulut (toz, buhar, sis, kar), zemin izi (kavruk / kırağı / yağ)
 ## Oynanış (hasar, durum, süre, menzil) eski işleyicilerden satır satır taşındı.
 
+const INL := preload("res://scripts/combat/fx/lib/inton_lib.gd")
 static var _cache := {}
 
 const PINK := Color(0.96, 0.62, 0.9)
@@ -18,13 +19,9 @@ const EMBER_COLS := [Color(1.0, 0.95, 0.65, 1.0), Color(1.0, 0.6, 0.12, 1.0), Co
 
 # ================================================================== shader'lar
 const NOISE_FN := """
-float h21(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
+float h21(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
-vec2 h22(vec2 p) {
-	return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
-}
+vec2 h22(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; uint krm_i = (krm_h ^ 2654435769u) * 2246822519u; krm_i ^= krm_i >> 15u; return vec2(float(krm_h >> 8u) / 16777216.0, float(krm_i >> 8u) / 16777216.0); }
 
 float vnoise(vec2 p) {
 	vec2 i = floor(p);
@@ -102,7 +99,13 @@ void vertex() {
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	float tm = TIME;
 	float e = -1.0;
 	float tipfade = 1.0;
@@ -143,9 +146,7 @@ void fragment() {
 		tipfade = 1.0 - smoothstep(0.3, 1.0, p.y);
 	}
 	e *= heat;
-	if (e < 0.04) {
-		discard;
-	}
+	ke_k *= ke_ad(0.04, e); if (ke_k <= 0.004) { discard; }
 	vec3 c0 = vec3(1.0, 0.98, 0.84);
 	vec3 c1 = vec3(1.0, 0.84, 0.25);
 	vec3 c2 = vec3(1.0, 0.5, 0.08);
@@ -177,6 +178,7 @@ void fragment() {
 	a *= mix(0.45, 1.0, tipfade);
 	ALBEDO = pow(col, vec3(2.2)) * 1.25;
 	ALPHA = a * fade;
+	ALPHA *= ke_k;
 }
 """
 
@@ -196,14 +198,14 @@ varying vec3 lp;
 
 NOISE_FN
 
-float h31(vec3 p) {
-	return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-}
+float h31(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 void vertex() {
 	lp = VERTEX;
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (dot(fn, VIEW) < 0.0) {
@@ -213,29 +215,36 @@ void fragment() {
 	float fv = clamp(dot(fn, VIEW), 0.0, 1.0);
 	float fr = 1.0 - fv;
 	float fh = h31(floor(fn * 5.0 + 0.5));
+	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(fn, 0.0)).xyz);
 	vec3 base = pow(tint, vec3(2.2));
-	vec3 deep = base * base * vec3(0.75, 0.6, 0.95);
-	vec3 col = mix(deep, base, 0.3 + 0.55 * fh);
-	float band = step(0.82, fract(lp.y * 2.3 + lp.x * 1.3 - lp.z * 0.7 + fh * 3.0));
-	col = mix(col, base * 1.35 + vec3(0.12), band * 0.5);
+	vec3 deep = pow(tint * tint * vec3(0.42, 0.44, 0.62), vec3(2.2));   // gölgede renk doyar, griye düşmez
+	// boyalı kristal: yüz yüz ton + boyuna yumuşak fırça bandı + üstten ışık
+	float br = vnoise(vec2(lp.x * 5.0 + lp.z * 4.0 + fh * 7.0, lp.y * 1.3));
+	float ton = 0.30 + 0.34 * wn.y + 0.34 * fh + (br - 0.5) * 0.5;
+	vec3 col = mix(deep, base, smoothstep(0.08, 0.52, ton));
+	col = mix(col, min(base * 1.25 + vec3(0.22), vec3(1.0)), smoothstep(0.62, 0.95, ton));
+	float band = hd_sm(0.80, 0.90, fract(lp.y * 1.4 + lp.x * 1.3 - lp.z * 0.7 + fh * 3.0)) * smoothstep(0.35, 0.65, br);
+	col = mix(col, min(base * 1.3 + vec3(0.15), vec3(1.0)), band * 0.45);
 	float fz = vnoise(lp.xy * 6.0 + lp.zz * 3.0);
-	float cr = step(0.9, fract(vnoise(lp.xz * 3.0 + lp.yy * 2.0) * 6.0));
-	col = mix(col, vec3(0.9, 0.96, 1.0), clamp(frost * (smoothstep(0.45, 0.75, fz) * 0.7 + cr * 0.6), 0.0, 1.0));
+	col = mix(col, vec3(0.62, 0.86, 0.94), clamp(frost * smoothstep(0.40, 0.85, fz) * 0.6, 0.0, 1.0));
 	if (mirror > 0.5) {
-		vec3 rv = reflect(-VIEW, fn);
-		vec3 wr = (INV_VIEW_MATRIX * vec4(rv, 0.0)).xyz;
-		float sk = wr.y;
-		vec3 sky = mix(vec3(0.55, 0.76, 0.9), vec3(0.94, 0.98, 1.0), smoothstep(-0.2, 0.3, sk));
-		sky = mix(sky, vec3(0.32, 0.52, 0.72), step(sk, -0.15));
-		float sh = step(0.86, fract(lp.x * 0.9 + lp.y * 1.1 + TIME * 0.15));
-		col = mix(pow(sky, vec3(2.2)), vec3(1.0), sh * 0.6);
+		// ayna: koyu buz derinliği, köşelere doğru kırağı, tek yumuşak çapraz parıltı
+		vec2 q = abs(lp.xy) * 2.0;
+		float kn = max(q.x, q.y);
+		float dr = 0.5 + 0.5 * lp.y * 2.0 + (br - 0.5) * 0.5;
+		vec3 ay = mix(vec3(0.137, 0.341, 0.475), vec3(0.42, 0.74, 0.88), smoothstep(0.1, 0.95, dr));
+		ay = mix(ay, vec3(0.84, 0.97, 1.0), smoothstep(0.62, 1.0, kn + (fz - 0.5) * 0.45) * 0.75);
+		float ps = lp.x * 0.9 + lp.y * 1.1;
+		float sh = (1.0 - hd_sm(0.02, 0.12, abs(ps - 0.12))) + (1.0 - hd_sm(0.01, 0.04, abs(ps + 0.12))) * 0.7;
+		ay = mix(ay, vec3(0.93, 1.0, 1.0), clamp(sh, 0.0, 1.0) * 0.45);
+		col = pow(ay, vec3(2.2));
 	}
-	float edgeh = step(0.78, fr);
-	col = mix(col, vec3(1.0), edgeh * 0.8);
+	float edgeh = smoothstep(0.62, 0.95, fr) * (1.0 - mirror * 0.7);
+	col = mix(col, min(base * 1.2 + vec3(0.35), vec3(1.0)), edgeh * 0.7);
 	ALBEDO = col;
 	EMISSION = col * glow;
-	ROUGHNESS = 0.06;
-	SPECULAR = 0.9;
+	ROUGHNESS = 0.45;
+	SPECULAR = 0.35;
 	ALPHA = clamp(mix(0.5, 0.92, fr) + mirror * 0.4 + frost * 0.25, 0.0, 1.0) * fade;
 }
 """
@@ -256,22 +265,29 @@ instance uniform float seed = 0.0;
 
 NOISE_FN
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	float ke_k = 1.0;
 	float u = UV.x;
-	if (u > head || u < tail) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((head) - (u))); hd_k *= (hd_ken((u) - (tail))); }
 	float k = clamp((u - tail) / max(head - tail, 0.0001), 0.0, 1.0);
 	float prof = mix(1.0, sin(3.14159 * pow(k, 0.75)), taper);
 	prof *= 1.0 - rag * vnoise(vec2(u * 22.0 + seed * 13.0, seed * 3.0 + TIME * 2.0));
 	float v = abs(UV.y * 2.0 - 1.0);
-	if (v > prof) {
-		discard;
-	}
+	ke_k *= ke_ad(v, prof); if (ke_k <= 0.004) { discard; }
 	vec3 c = pow(COLOR.rgb, vec3(2.2));
-	c = mix(c, vec3(1.0), step(v, prof * core) * 0.85);
+	c = mix(c, vec3(1.0), ke_ad(v, prof * core) * 0.85);
 	ALBEDO = c;
 	ALPHA = COLOR.a * fade;
+	ALPHA *= ke_k;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -293,6 +309,11 @@ void vertex() {
 	}
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	vec3 c = pow(gcol, vec3(2.2));
 	float a;
@@ -308,7 +329,7 @@ void fragment() {
 	} else {
 		float fv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 		a = smoothstep(0.05, 0.75, fv);
-		c = mix(c, vec3(1.0), step(0.8, fv) * 0.7);
+		c = mix(c, vec3(1.0), ke_ad(0.8, fv) * 0.7);
 	}
 	ALBEDO = c * 1.3;
 	ALPHA = a * fade;
@@ -342,12 +363,14 @@ void fragment() {
 	float fv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float n = vnoise(lp.xy * 3.0 + lp.zz * 2.0 + vec2(seed * 7.0));
-	if (n > fade + 0.15 || fv < 0.3 * (1.0 - fade) + 0.12 * n) {
-		discard;
-	}
-	vec3 c = mix(shade, lit, step(0.1, wn.y + (n - 0.5) * 0.5));
+	// boyalı yumuşak topak: altta gölge rengi, üstte ışık, kenar lif lif erir
+	float ton = wn.y * 0.55 + 0.5 + (n - 0.5) * 0.7;
+	vec3 c = mix(shade * vec3(0.86, 0.86, 0.94), mix(shade, lit, 0.55), smoothstep(0.18, 0.52, ton));
+	c = mix(c, lit, smoothstep(0.62, 0.95, ton));
+	float kenar = smoothstep(0.10, 0.62, fv + (n - 0.5) * 0.45);
+	float eri = smoothstep(-0.12, 0.22, fade + 0.12 - n * 0.9);
 	ALBEDO = pow(c, vec3(2.2));
-	ALPHA = opa;
+	ALPHA = opa * kenar * eri * 0.92;
 }
 """
 
@@ -365,46 +388,54 @@ instance uniform float seed = 0.0;
 
 NOISE_FN
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float ke_k = 1.0;
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float ang = atan(p.y, p.x);
 	float edge = grow * (0.72 + 0.28 * fbm(vec2(ang * 1.6 + seed * 9.0, seed)));
-	if (r > edge) {
-		discard;
-	}
+	ke_k *= ke_ad(r, edge); if (ke_k <= 0.004) { discard; }
 	float k = r / max(edge, 0.001);
 	vec2 sp = p * 3.2 + vec2(seed * 3.7);
 	// çatlak ağı: gürültüyle bükülmüş, yer yer kopuk (bal peteği düzeni olmasın)
 	vec2 wq = sp + (vec2(fbm(sp * 0.8), fbm(sp * 0.8 + vec2(7.3, 1.9))) - 0.5) * 2.2;
 	float ve = vor_edge(wq);
-	float keep = step(0.42, vnoise(sp * 0.9 + vec2(3.0, seed)));
+	float keep = hd_ken((vnoise(sp * 0.9 + vec2(3.0, seed))) - (0.42));
 	float n = fbm(sp * 1.3);
 	vec3 col;
 	float g = 0.0;
 	float a;
 	if (kind < 0.5) {
 		col = mix(vec3(0.07, 0.05, 0.04), vec3(0.22, 0.15, 0.1), smoothstep(0.45, 0.9, k + (n - 0.5) * 0.5));
-		float crack = (1.0 - step(0.035, ve)) * keep * step(k, 0.8);
-		vec3 hot = mix(vec3(1.0, 0.38, 0.06), vec3(1.0, 0.85, 0.32), step(0.55, n));
-		col = mix(col, hot, crack * step(0.05, heat));
+		float crack = (1.0 - ke_ad(0.035, ve)) * keep * ke_ad(k, 0.8);
+		vec3 hot = mix(vec3(1.0, 0.38, 0.06), vec3(1.0, 0.85, 0.32), ke_ad(0.55, n));
+		col = mix(col, hot, crack * ke_ad(0.05, heat));
 		g = crack * heat * 1.6;
 		a = (1.0 - smoothstep(0.6, 1.0, k)) * 0.85;
 	} else if (kind < 1.5) {
-		col = mix(vec3(0.74, 0.89, 0.97), vec3(0.95, 0.99, 1.0), step(0.55, n));
-		float crack = (1.0 - step(0.03, ve)) * keep;
-		col = mix(col, vec3(1.0), crack);
-		a = (0.8 - 0.2 * step(0.55, n)) * (1.0 - smoothstep(0.8, 1.0, k) * 0.6);
+		col = mix(vec3(0.24, 0.50, 0.64), vec3(0.52, 0.81, 0.92), smoothstep(0.25, 0.60, n + (1.0 - k) * 0.12));
+		col = mix(col, vec3(0.90, 0.985, 1.0), smoothstep(0.60, 0.85, n + smoothstep(0.7, 1.0, k) * 0.25));
+		float crack = (1.0 - hd_sm(0.01, 0.06, ve)) * keep;
+		col = mix(col, vec3(0.92, 1.0, 1.0), crack * 0.8);
+		a = 0.82 * (1.0 - smoothstep(0.72, 1.0, k) * 0.75);
 	} else {
 		vec3 oil = mix(vec3(0.74, 0.52, 0.15), vec3(0.92, 0.72, 0.3), smoothstep(0.4, 0.6, n + 0.1 * sin(TIME * 2.0 + r * 8.0)));
 		float vein = (1.0 - step(0.03, vor_edge(wq * 0.7 + vec2(TIME * 0.1)))) * keep;
-		col = mix(oil, vec3(1.0, 0.88, 0.3), vein * step(0.05, heat));
+		col = mix(oil, vec3(1.0, 0.88, 0.3), vein * ke_ad(0.05, heat));
 		g = vein * heat * 1.4;
-		col = mix(col, vec3(1.0, 0.95, 0.75), step(0.82, n) * 0.6);
+		col = mix(col, vec3(1.0, 0.95, 0.75), ke_ad(0.82, n) * 0.6);
 		a = 0.9 * (1.0 - smoothstep(0.85, 1.0, k) * 0.5);
 	}
 	ALBEDO = pow(col, vec3(2.2)) * (1.0 + g);
 	ALPHA = a * fade;
+	ALPHA *= ke_k;
 }
 """
 
@@ -440,17 +471,29 @@ void vertex() {
 	lp = VERTEX;
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
-	float hot = step(0.45, COLOR.r - COLOR.g);
-	// pul sırası: gövde boyunca (UV.x) kavisli pul kenarları; lekeli kara kar dokusu
-	float sc = fract(UV.x * 26.0 + abs(UV.y - 0.5) * 3.0);
-	float scale_line = step(0.86, sc) * step(UV.x, 0.999) * step(0.001, UV.x);
+	float hot = ke_ad(0.45, COLOR.r - COLOR.g);
+	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float n = vnoise(lp.xz * 1.6 + lp.yy * 1.2);
-	c = mix(c, c * 0.5, step(0.62, n) * (1.0 - hot));
-	c = mix(c, c * 0.45, scale_line * (1.0 - hot));
+	float n2 = vnoise(vec2(UV.x * 60.0, UV.y * 9.0));
+	float sc = fract(UV.x * 26.0 + abs(UV.y - 0.5) * 3.0);
+	float govde = ke_ad(UV.x, 0.999) * ke_ad(0.001, UV.x);
+	// gece mavisi kara kar: pul sırtı ışık alır, pul arası derin; üst kenarda buz mavisi hat
+	float ton = 0.34 + 0.36 * wn.y + (n - 0.5) * 0.5 + (n2 - 0.5) * 0.18 + dot(COLOR.rgb, vec3(0.333)) * 0.5;
+	ton += (smoothstep(0.0, 0.8, sc) - smoothstep(0.84, 0.97, sc) * 1.3 - 0.35) * 0.35 * govde;
+	vec3 c = mix(vec3(0.03, 0.04, 0.09), vec3(0.10, 0.15, 0.28), smoothstep(0.15, 0.50, ton));
+	c = mix(c, vec3(0.27, 0.46, 0.62), smoothstep(0.62, 1.0, ton));
+	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	c = mix(c, vec3(0.55, 0.83, 0.95), smoothstep(0.60, 0.95, fr) * smoothstep(0.0, 0.6, wn.y) * 0.6);
+	c = mix(c, COLOR.rgb, hot);
+	c = pow(c, vec3(2.2));
 	ALBEDO = c;
-	EMISSION = c * hot * 2.5;
+	EMISSION = c * (hot * 2.5 + 0.25);
 	ROUGHNESS = 0.9;
 }
 """
@@ -474,14 +517,19 @@ void vertex() {
 	}
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float fv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	vec3 c = vec3(0.88, 0.64, 0.22);
-	c = mix(c * 0.75, c, step(0.0, wn.y));
-	c = mix(c, vec3(1.0, 0.93, 0.66), step(0.6, wn.y) * step(0.55, fv) * 0.85);
-	c = mix(vec3(0.6, 0.38, 0.1), c, step(0.2, fv));
-	c = mix(c, vec3(1.0, 0.82, 0.3), hot * step(0.6, fv));
+	c = mix(c * 0.75, c, ke_ad(0.0, wn.y));
+	c = mix(c, vec3(1.0, 0.93, 0.66), ke_ad(0.6, wn.y) * ke_ad(0.55, fv) * 0.85);
+	c = mix(vec3(0.6, 0.38, 0.1), c, ke_ad(0.2, fv));
+	c = mix(c, vec3(1.0, 0.82, 0.3), hot * ke_ad(0.6, fv));
 	ALBEDO = pow(c, vec3(2.2)) * (1.0 + hot * 0.8);
 	ALPHA = fade;
 }
@@ -493,7 +541,7 @@ static func _shader_mat(key: String, code: String) -> ShaderMaterial:
 	if _cache.has(key):
 		return _cache[key]
 	var sh = Shader.new()
-	sh.code = code.replace("NOISE_FN", NOISE_FN)
+	sh.code = Game.sh(code.replace("NOISE_FN", NOISE_FN))
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_cache[key] = m
@@ -883,8 +931,10 @@ static func flame_stream(pj: PathJutsu, c: Node3D, from: Vector3, d: Vector3, L:
 	var sd = dd.cross(Vector3.UP).normalized()
 	if sd.length() < 0.5:
 		sd = Vector3.RIGHT
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var tick = func(i, _k):
-		var mo = _mouth(c) if pj.live(c) else from
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var mo = _mouth(c_can) if pj.live(c_can) else from
 		var spd = L / 0.45
 		var jit = (sd * randf_range(-1.0, 1.0) + Vector3.UP * randf_range(-0.4, 0.6)) * W * 0.25
 		fire_blob(pj, mo + dd * 0.4, 0.22, W * 0.5 * randf_range(0.8, 1.1), 0.45, dd * spd * randf_range(0.85, 1.0) + jit, lava)
@@ -1144,8 +1194,10 @@ static func _toss(host: Node, mi: MeshInstance3D, p0: Vector3, v: Vector3, life:
 	_put(host, mi, p0)
 	var spin = Vector3(randf_range(-10, 10), randf_range(-10, 10), randf_range(-10, 10))
 	var stt = {"land": -1.0}
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var step = func(tm: float) -> void:
-		if not is_instance_valid(mi) or stt["land"] >= 0.0:
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can) or stt["land"] >= 0.0:
 			return
 		var q = p0 + v * tm + Vector3.DOWN * 0.5 * g * tm * tm
 		var fl = Game.jutsu_floor_at(q).y
@@ -1154,10 +1206,10 @@ static func _toss(host: Node, mi: MeshInstance3D, p0: Vector3, v: Vector3, life:
 			stt["land"] = tm
 			if on_land.is_valid():
 				on_land.call(q)
-				mi.queue_free()
+				mi_can.queue_free()
 				return
-		mi.global_position = q
-		mi.rotation = spin * tm
+		mi_can.global_position = q
+		mi_can.rotation = spin * tm
 	var tw = mi.create_tween()
 	tw.tween_method(step, 0.0, life, life)
 	if fade_key != "":
@@ -1246,284 +1298,14 @@ const ELCOL := [Color(0.85, 1.0, 0.92), Color(0.3, 0.6, 1.0), Color(0.75, 0.88, 
 ## ref: kullanıcının alevi ortada kalın turuncu akım; klonlardan beyaz yırtık rüzgâr şeridi, mavi su yayı, mavi-beyaz şimşek,
 ## içinde kaya parçaları olan kahverengi toprak seli — beşi hedefte birleşip beş renkli dev patlamaya döner
 static func goton_dairendan_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
-	var id = "goton_dairendan_no_jutsu"
-	pj.busy(c, 1.8)
-	var tt = pj.tg(c, t, 34.0)
-	var d = pj.fwd(c, tt)
-	var side = d.cross(Vector3.UP).normalized()
-	var at = c.global_position
-	var goal = pj.gp(tt.global_position if tt else at + d * 22.0) + Vector3.UP
-	# dört gölge klon kullanıcının iki yanında belirir (içinde doğan klon yok), hepsi aynı anda aynı el pozunu verir;
-	# kullanıcı ateşi, klonlar rüzgâr / su / şimşek / toprağı atar — beş element hedefte birleşip dev patlamaya döner
-	var els = ["fuuton", "suiton", "raiton", "doton"]
-	var offs = [-2.6, -1.3, 1.3, 2.6]
-	var clones = []
-	var mdl = c.get("model")
-	for k in 4:
-		var q = pj.gp(at + side * offs[k] - d * 0.4)
-		poof(pj, q + Vector3.UP, 0.8)
-		if mdl and "look" in mdl:
-			var cm = CharacterModel.new()
-			pj.get_tree().current_scene.add_child(cm)
-			cm.setup(mdl.look)
-			cm.global_position = q
-			cm.rotation.y = mdl.global_rotation.y
-			cm.scale = Vector3.ONE * float(cm.age_scale)
-			cm.play("cast_in", 0.05, 1.2, true)
-			clones.append(cm)
-		else:
-			clones.append(null)
-	pj.anim(c, "cast_in", 1.2)
-	# hazırlık: her elementin chakrası kendi renginde ağza / klonların ellerine toplanır
-	gather(pj, _mouth(c), Color(1.0, 0.6, 0.15), 0.45)
-	for k in 4:
-		gather(pj, pj.gp(at + side * offs[k] - d * 0.4) + Vector3.UP * 1.4 + d * 0.6, ELCOL[k], 0.45, 8, 1.1)
-	pj.after(0.5, func():
-		if not pj.live(c):
-			return
-		pj.anim(c, "push", 1.3)
-		var from = _mouth(c)
-		flame_stream(pj, c, from, (goal - from).normalized(), from.distance_to(goal), 3.5, 0.8)
-		for k in 4:
-			var cm = clones[k]
-			var src = (cm.global_position + Vector3.UP * 1.4 + d * 0.6) if cm and is_instance_valid(cm) else from + side * offs[k]
-			if cm and is_instance_valid(cm):
-				cm.play("cast_out", 0.05, 1.3, true)
-			match els[k]:
-				"fuuton":
-					_dr_wind(pj, src, goal, side)
-				"suiton":
-					_dr_water(pj, src, goal)
-				"raiton":
-					_dr_lightning(pj, src, goal)
-				"doton":
-					_dr_earth(pj, src, goal)
-		# birleşme: hedefte beş renkli dev patlama
-		pj.after(0.45, func():
-			_dr_burst(pj, goal)
-			for h in pj.hit(c, goal, 7.5, pj.inf(c, id, 3.4, {"knock": 26.0, "launch": 7.0, "kind": "heavy", "burn": 3.0, "stun": 0.8, "hitstop": 0.14})):
-				pj.st(h, "slow", 2.0)
-			if Game.world:
-				Game.world.env.screen_flash(0.2)
-			pj.shake(1.5))
-		Combat.hit_zone(c, at, d, at.distance_to(goal) + 4.0, 40.0, 4.0, pj.inf(c, id, 1.0, {"knock": 8.0, "kind": "heavy"})))
-	pj.after(1.6, func():
-		for cm in clones:
-			if cm and is_instance_valid(cm):
-				poof(pj, cm.global_position + Vector3.UP, 0.8)
-				cm.queue_free())
-	Sfx.play("boom", c.global_position, 0.7)
-
-
-static func _dr_wind(pj: PathJutsu, src: Vector3, goal: Vector3, side: Vector3) -> void:
-	for q in 5:
-		var ph = q * TAU / 5.0
-		var pts = _path(func(u: float) -> Vector3:
-			var a = ph + u * 9.0
-			return src.lerp(goal, u) + (side * cos(a) + Vector3.UP * sin(a)) * (0.25 + u * 0.7), 18)
-		streak(pj, pts, 0.14, Color(0.92, 1.0, 0.96, 0.9), 0.5, false, {"rag": 0.5, "core": 0.0, "delay": q * 0.03})
-	# ref: beyaz, kenarı tırtıklı kalın rüzgâr yaprağı
-	streak(pj, _path(func(u: float) -> Vector3: return src.lerp(goal, u) + Vector3.UP * sin(u * PI) * 0.6, 14), 0.55,
-		Color(0.95, 0.97, 0.97, 0.85), 0.55, false, {"rag": 0.65, "core": 0.25})
-
-
-static func _dr_water(pj: PathJutsu, src: Vector3, goal: Vector3) -> void:
-	var dirv = (goal - src).normalized()
-	for q in 3:
-		var off = Vector3(randf_range(-0.25, 0.25), randf_range(-0.2, 0.2), randf_range(-0.25, 0.25))
-		var pts = _path(func(u: float) -> Vector3: return src.lerp(goal, u) + off * sin(u * PI) + Vector3.UP * sin(u * PI) * 0.8, 16)
-		streak(pj, pts, 0.42 - q * 0.1, Color(0.25, 0.55, 0.95, 0.95), 0.55, false, {"core": 0.45, "rag": 0.15, "delay": q * 0.05})
-	sparks(pj, src, {"n": 16, "life": 0.5, "dir": dirv, "spread": 20.0, "vmin": 8.0, "vmax": 14.0, "g": Vector3(0, -12, 0), "size": 0.14,
-		"add": false, "cols": [Color(1, 1, 1, 1), Color(0.5, 0.8, 1, 0.9), Color(0.3, 0.6, 1, 0)]})
-
-
-static func _dr_lightning(pj: PathJutsu, src: Vector3, goal: Vector3) -> void:
-	for q in 6:
-		pj.after(q * 0.08, func():
-			bolt(pj, src, goal, 0.12, Color(0.7, 0.85, 1.0), 0.2, 12, 1.2))
-
-
-static func _dr_earth(pj: PathJutsu, src: Vector3, goal: Vector3) -> void:
-	# ref: içinde iri taşlar olan kahverengi toprak seli
-	streak(pj, _path(func(u: float) -> Vector3: return src.lerp(goal, u) - Vector3.UP * sin(u * PI) * 0.3, 12), 0.5,
-		Color(0.6, 0.47, 0.32, 0.9), 0.5, false, {"rag": 0.5, "core": 0.0})
-	for q in 6:
-		pj.after(q * 0.06, func():
-			var rk = rock_mi(randf_range(0.5, 1.0))
-			_put(pj, rk, src)
-			var end = goal + Vector3(randf_range(-1.5, 1.5), randf_range(-0.5, 1.0), randf_range(-1.5, 1.5))
-			var tw = rk.create_tween().set_parallel()
-			tw.tween_property(rk, "global_position", end, 0.4)
-			tw.tween_property(rk, "rotation", Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6)), 0.4)
-			tw.chain().tween_callback(func():
-				if is_instance_valid(rk):
-					rubble(pj, rk.global_position, 5, 5.0, 0.35)
-					rk.queue_free()))
-
-
-static func _dr_burst(pj: PathJutsu, p: Vector3) -> void:
-	fire_blob(pj, p, 1.0, 5.0, 0.9)
-	fire_blob(pj, p + Vector3.UP * 1.4, 0.8, 3.4, 0.75)
-	star(pj, p, 7.0, Color(1, 1, 0.9), 0.3, 8.0)
-	light(pj, p + Vector3.UP, Color(1.0, 0.7, 0.4), 10.0, 22.0, 1.0)
-	for k in 14:   # rüzgârla dışa savrulan alev dilleri
-		var a = k * TAU / 14.0
-		var o = Vector3(cos(a), 0, sin(a))
-		tongue(pj, pj.gp(p + o * 2.0), randf_range(2.5, 4.0), 1.6, 0.8, (o + Vector3.UP * 0.9).normalized(), o * 6.0)
-	for k in 6:   # şimşek kolları
-		var dv = Vector3(randf_range(-1, 1), randf_range(0.0, 1.0), randf_range(-1, 1)).normalized()
-		bolt(pj, p, p + dv * randf_range(4.0, 7.0), 0.1, Color(0.75, 0.88, 1.0), 0.3, 8, 0.9)
-	shock_ring(pj, pj.gp(p) + Vector3.UP * 0.4, 1.0, 9.0, 0.45, Color(0.92, 1.0, 0.96, 0.9), 0.5)
-	sparks(pj, p, {"n": 30, "life": 0.8, "vmin": 6.0, "vmax": 12.0, "g": Vector3(0, -14, 0), "size": 0.16, "add": false,
-		"cols": [Color(1, 1, 1, 1), Color(0.5, 0.8, 1, 0.9), Color(0.3, 0.6, 1, 0)]})
-	rubble(pj, p, 8, 9.0, 0.5)
-	embers(pj, p, 30, 3.0, 6.0)
-	ground_mark(pj, p, 7.0, 7.0, randf() * TAU, 0.0, 6.0)
-	cracks(pj, pj.gp(p), 10.0, 9, Color(0.08, 0.05, 0.04, 1.0), 6.0)
+	preload("res://scripts/combat/fx/katon_g9.gd").goton(pj, c, t)
 
 
 # ================================================================== 2) Kimen no Bakuen
 ## ref (Kakuzu): sırttaki kara iplik yığınından iki beyaz dikişli maske çıkar — biri ağzından sarı-turuncu ateş topu, öbürü beyaz
 ## dönen rüzgâr küresi tükürür; rüzgâr ateşi sarar, hedefte rüzgârla şişen dev patlama
 static func kimen_no_bakuen(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
-	pj.busy(c, 1.0)
-	var tt = pj.tg(c, t, 26.0)
-	var at = (tt.global_position + Vector3.UP if tt else c.global_position + pj.fwd(c, t) * 12.0 + Vector3.UP)
-	var from0 = _mouth(c)
-	var dd = (at - from0).normalized()
-	var sd = dd.cross(Vector3.UP).normalized()
-	var upv = sd.cross(dd).normalized()
-	var back = c.global_position + Vector3.UP * 1.25 - c.face_dir() * 0.25
-	var fmask = _mask(pj, back, from0 - sd * 0.9 + Vector3.UP * 0.35, dd, true)
-	var wmask = _mask(pj, back, from0 + sd * 0.9 + Vector3.UP * 0.35, dd, false)
-	var f0: Vector3 = fmask["mouth"]
-	var w0: Vector3 = wmask["mouth"]
-	# ateş topu: hacimli alev küresi, arkasında kuyruklu yıldız gibi yatık diller
-	var fb = Node3D.new()
-	_put(pj, fb, f0)
-	var core = _gi(_quad_c(), fire_mat())
-	core.set_instance_shader_parameter("vol", 1.0)
-	core.set_instance_shader_parameter("heat", 1.35)
-	core.set_instance_shader_parameter("seed", randf() * 10.0)
-	core.set_instance_shader_parameter("fade", 1.0)
-	core.set_instance_shader_parameter("lava", 0.0)
-	fb.add_child(core)
-	core.scale = Vector3.ONE * 1.3
-	var fl = OmniLight3D.new()
-	fl.light_color = Color(1.0, 0.6, 0.25)
-	fl.light_energy = 3.0
-	fl.omni_range = 7.0
-	fb.add_child(fl)
-	var tw = fb.create_tween()
-	tw.tween_property(fb, "global_position", at, 0.6)
-	tw.parallel().tween_property(fb, "scale", Vector3.ONE * 4.0, 0.6)
-	tw.tween_callback(func():
-		_bakuen_burst(pj, at)
-		if is_instance_valid(c):
-			pj.hit(c, at, 6.0, pj.inf(c, "kimen_no_bakuen", 2.2, {"knock": 18.0, "launch": 6.0, "kind": "heavy", "element": "katon", "burn": 3.0}))
-		pj.shake(1.0)
-		fb.queue_free())
-	pj.every(0.6, 0.04, func(_i, _k):
-		if is_instance_valid(fb):
-			var s = fb.scale.x
-			tongue(pj, fb.global_position - dd * s * 0.35, s * 0.9, s * 0.55, 0.3, (-dd + Vector3.UP * 0.4).normalized(), -dd * 2.0))
-	# rüzgâr küresi: soluk saydam küre + çevresinde dönen beyaz rüzgâr halkaları
-	var wb = Node3D.new()
-	_put(pj, wb, w0)
-	var wg = _glow_mi(_ball(), Color(0.7, 0.8, 0.9))
-	wg.set_instance_shader_parameter("fade", 0.5)
-	wb.add_child(wg)
-	wg.scale = Vector3.ONE * 0.7
-	for q in 3:
-		var pts = PackedVector3Array()
-		for i in 25:
-			var a = TAU * i / 24.0 * 0.85
-			pts.append(Vector3(cos(a), 0, sin(a)) * (0.8 + q * 0.12))
-		var rg = ribbon_mi(pts, 0.1, Color(0.95, 0.98, 1.0, 0.85), false, {"taper": 1.0, "rag": 0.5, "core": 0.0})
-		wb.add_child(rg)
-		rg.rotation = Vector3(q * 1.05, q * 0.7, q * 0.4)
-	var tw2 = wb.create_tween()
-	tw2.tween_property(wb, "global_position", at, 0.55)
-	tw2.parallel().tween_property(wb, "scale", Vector3.ONE * 2.4, 0.55)
-	tw2.parallel().tween_property(wb, "rotation", Vector3(0.0, TAU * 3.0, TAU * 1.5), 0.55)
-	tw2.tween_callback(wb.queue_free)
-	# rüzgâr ateşi besler: ağızdan hedefe sarmal rüzgâr çizgileri ateş topunu sarar
-	for k in 6:
-		var ph = k * TAU / 6.0
-		var pts = _path(func(q: float) -> Vector3:
-			var a = ph + q * 9.0
-			return from0.lerp(at, q) + (sd * cos(a) + upv * sin(a)) * (0.6 + q * 1.8), 20)
-		streak(pj, pts, 0.07, Color(0.88, 0.96, 1.0, 0.9), 0.6, false, {"rag": 0.4, "core": 0.0, "delay": k * 0.04})
-	Sfx.play("wind", c.global_position, 0.9)
-	Sfx.play("fire", c.global_position, 0.6)
-
-
-## Dikişli beyaz maske: sırttan kara ipliklerle uzanır, ağız açık (ateş: turuncu dudak, rüzgâr: soluk mavi)
-static func _mask(pj: PathJutsu, back: Vector3, pos: Vector3, look: Vector3, fire: bool) -> Dictionary:
-	var mi = MeshInstance3D.new()
-	mi.mesh = _mask_mesh(fire)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_put(pj, mi, back)
-	mi.global_basis = Basis.looking_at(-look, Vector3.UP)
-	mi.scale = Vector3.ONE * 0.1
-	var tw = mi.create_tween()
-	tw.tween_property(mi, "global_position", pos, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(mi, "scale", Vector3.ONE * 0.85, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.7)
-	tw.tween_property(mi, "global_position", back, 0.2).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(mi, "scale", Vector3.ONE * 0.05, 0.2).set_ease(Tween.EASE_IN)
-	tw.tween_callback(mi.queue_free)
-	# kara iplikler: sırttan maskenin kenarına kıvrılarak uzanan ince siyah teller
-	for k in 7:
-		var bend = Vector3(randf_range(-0.5, 0.5), randf_range(-0.2, 0.5), randf_range(-0.5, 0.5))
-		var tip = pos + Vector3(randf_range(-0.3, 0.3), randf_range(-0.35, 0.35), randf_range(-0.3, 0.3))
-		var pts = _path(func(u: float) -> Vector3: return back.lerp(tip, u) + bend * sin(u * PI), 10)
-		streak(pj, pts, 0.03, Color(0.05, 0.04, 0.04, 1.0), 1.0, false, {"taper": 0.0, "rag": 0.3, "core": 0.0, "travel": false})
-	return {"mi": mi, "mouth": pos + look * 0.12 - Vector3.UP * 0.16}
-
-
-static func _mask_mesh(fire: bool) -> ArrayMesh:
-	var key = "mask_f" if fire else "mask_w"
-	if _cache.has(key):
-		return _cache[key]
-	var b = MB.new()
-	var white = Color(0.94, 0.93, 0.88)
-	var ink = Color(0.12, 0.1, 0.1)
-	b.add("sphere", Vector3.ZERO, Vector3(0.62, 0.74, 0.2), white, Vector3.ZERO, 16)
-	b.add("sphere", Vector3(0, 0, -0.02), Vector3(0.6, 0.72, 0.1), Color(0.82, 0.8, 0.76), Vector3.ZERO, 16)   # arka yüz de beyaz (arkadan kara disk görünmesin)
-	for sx in [-1.0, 1.0]:
-		b.add("sphere", Vector3(sx * 0.15, 0.12, 0.085), Vector3(0.12, 0.17, 0.05), ink)
-		b.add("box", Vector3(sx * 0.15, 0.25, 0.09), Vector3(0.16, 0.022, 0.02), ink, Vector3(0, 0, sx * -12.0))
-	var lip = Color(0.95, 0.42, 0.15) if fire else Color(0.62, 0.76, 0.9)
-	b.add("sphere", Vector3(0, -0.19, 0.08), Vector3(0.3, 0.22, 0.06), lip)
-	b.add("sphere", Vector3(0, -0.19, 0.096), Vector3(0.22, 0.15, 0.05), Color(0.05, 0.03, 0.03))
-	for k in 14:   # kenar dikişleri
-		var a = k * TAU / 14.0
-		b.add("box", Vector3(cos(a) * 0.31, sin(a) * 0.37, 0.02), Vector3(0.014, 0.08, 0.02), ink, Vector3(0, 0, rad_to_deg(a) - 90.0))
-	var m = b.build(Props.toon())
-	_cache[key] = m
-	return m
-
-
-static func _bakuen_burst(pj: PathJutsu, at: Vector3) -> void:
-	fire_blob(pj, at, 1.2, 6.5, 0.9)
-	fire_blob(pj, at + Vector3.UP * 1.5, 1.0, 4.5, 0.75)
-	star(pj, at, 6.0, Color(1.0, 0.95, 0.8), 0.3, 8.0)
-	light(pj, at, Color(1.0, 0.6, 0.25), 12.0, 20.0, 1.0)
-	shock_ring(pj, at, 1.0, 10.0, 0.5, Color(0.95, 0.98, 1.0, 0.9), 0.6)
-	for k in 18:   # rüzgârla dışa savrulan alev dilleri
-		var a = k * TAU / 18.0
-		var o = Vector3(cos(a), 0, sin(a))
-		tongue(pj, at + o * 1.5 - Vector3.UP * 0.6, randf_range(3.0, 4.5), 1.8, 0.7, (o + Vector3.UP * 0.5).normalized(), o * 9.0)
-	for k in 6:   # patlamayı saran rüzgâr sarmalı
-		var ph = k * TAU / 6.0
-		var pts = _path(func(u: float) -> Vector3:
-			var a = ph + u * 5.0
-			return at + Vector3(cos(a), 0, sin(a)) * (1.0 + u * 7.0) + Vector3.UP * u * 3.0, 16)
-		streak(pj, pts, 0.18, Color(0.92, 0.97, 1.0, 0.85), 0.6, false, {"rag": 0.5, "core": 0.0, "delay": k * 0.02})
-	embers(pj, at, 40, 3.0, 8.0)
-	if at.y - Game.jutsu_floor_at(at).y < 3.0:
-		ground_mark(pj, at, 6.0, 6.0, randf() * TAU, 0.0, 6.0)
+	preload("res://scripts/combat/fx/katon_g9.gd").kimen(pj, c, t)
 
 
 # ================================================================== 3) Uzusenpuhi no Jutsu
@@ -1542,220 +1324,22 @@ static func _ke(host: Node, p: Vector3, n: int, spread_r: float, up := 3.0) -> v
 	KatonLib.embers(host, p, n, spread_r, KatonLib.PAL_FIRE, {"vmin": up * 0.5, "vmax": up * 1.3, "life": 0.9})
 
 
-## Ağızdan fışkıran alev akımı (Katon kütüphanesiyle): yol boyunca hızla öne akan, büyüyüp kabaran alev topakları; eski ortak
-## alev akımı yerine (yağlı ateş tekniklerinin akımı)
-static func _kstream(pj: PathJutsu, c: Node3D, from: Vector3, d: Vector3, L: float, W: float, dur: float, _oily := false) -> void:
-	var side = d.cross(Vector3.UP).normalized()
-	var spd = L / 0.3
-	pj.every(dur, 0.035, func(i, _k):
-		var src = KatonLib_src(pj, c, from)
-		var reach = minf(L, (i + 1) * 0.035 * spd)
-		# akım: ağızdan uca kadar yol boyunca dağılan, uca doğru büyüyüp kabaran alev topakları (kopuk top değil, kesintisiz sel)
-		for q in 6 + int(W * 0.5):   # geniş akımda daha çok topak (sel boşluksuz)
-			var u = pow(randf(), 0.8)
-			var sz = lerpf(0.35, W * 0.42, u)
-			var p = src + d * (u * reach) + side * randf_range(-0.5, 0.5) * sz + Vector3.UP * randf_range(-0.3, 0.3) * sz
-			KatonLib.fire_puff(pj, p, sz * 0.45, sz, 0.32, d * 9.0 + Vector3.UP * 0.8, KatonLib.PAL_FIRE, 1.15, 0.6), Callable())
-
-
-static func KatonLib_src(pj: PathJutsu, c: Node3D, from: Vector3) -> Vector3:
-	return _mouth(c) if pj.live(c) else from
-
-
 static func uzusenpuhi_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
-	pj.busy(c, 1.5)
-	var id = "uzusenpuhi_no_jutsu"
-	var tt = pj.tg(c, t, 16.0)
-	var d = pj._face(c, tt)
-	d.y = 0.0
-	d = d.normalized()
-	var side = d.cross(Vector3.UP).normalized()
-	var wc: Vector3 = pj.gp(c.global_position + d * 3.2)
-	var cw = weakref(c)
-	pj._yama_seal(c)
-	Sfx.play("fire", c.global_position, 0.9)
-	light(pj, wc + Vector3.UP * 1.5, Color(1.0, 0.6, 0.2), 6.0, 12.0, 1.4)
-	ground_mark(pj, wc, 3.8, 1.0, atan2(-side.z, side.x), 0.0, 3.0, 0.3)
-	# 1) alev duvarı: yerden yükselen alev perdesi
-	var wall = func(i, k):
-		var hgt = 3.4 * minf(1.0, k * 3.0)
-		for j in 1:
-			var p = wc + side * randf_range(-3.2, 3.2)
-			p.y = Game.jutsu_floor_at(p).y
-			_kt(pj, p, maxf(0.8, hgt * randf_range(0.6, 0.9)), randf_range(0.9, 1.3), 0.5, Vector3.UP, Vector3.UP * 0.8, 1.2)
-		for j in 2:   # perde gövdesi: yükselen alev topakları (dik kart dizisi düz görünüyordu)
-			var bp2 = wc + side * randf_range(-3.0, 3.0)
-			bp2.y = Game.jutsu_floor_at(bp2).y + randf_range(0.3, maxf(0.4, hgt * 0.8))
-			_kb(pj, bp2, 0.3, randf_range(0.7, 1.0), 0.5, Vector3.UP * 2.8)
-		if i % 2 == 0:
-			var bp = wc + side * randf_range(-2.8, 2.8)
-			bp.y = Game.jutsu_floor_at(bp).y + randf_range(0.5, maxf(0.6, hgt * 0.7))
-			_kb(pj, bp, 0.3, 0.9, 0.45, Vector3.UP * 2.5)
-		if i % 4 == 0:
-			_ke(pj, wc + Vector3.UP * 1.5, 8, 3.0, 5.0)
-		var cc = cw.get_ref()
-		if cc != null and pj.live(cc) and i % 5 == 0:
-			for e in pj.enemies_near(cc, wc, 3.6):
-				var v: Vector3 = e.global_position - wc
-				if absf(v.dot(d)) < 1.1:
-					e.take_hit(pj.inf(cc, id, 0.2, {"knock": 2.0, "kind": "light", "element": "katon", "burn": 2.0}))
-	pj.every(0.75, 0.04, wall, Callable())
-	# 2) rüzgâr yumruğu: alev öne savrulur
-	var punch = func():
-		var cc = cw.get_ref()
-		if cc == null or not pj.live(cc):
-			return
-		pj.anim(cc, "cross", 1.8)
-		var from = cc.global_position + Vector3.UP * 1.1 + d * 0.8
-		for q in 12:   # yumruğun basınç çizgileri perdeyi iter
-			var o = side * randf_range(-2.5, 2.5) + Vector3.UP * randf_range(-0.8, 1.6)
-			var pts = _path(func(u: float) -> Vector3: return from + o * u + d * (u * 16.0), 8)
-			streak(pj, pts, 0.12, Color(1.0, 0.97, 0.92, 0.85), 0.4, false, {"rag": 0.4, "core": 0.0, "delay": q * 0.012})
-		Sfx.play("wind", from, 0.7)
-		Sfx.play("fire", wc, 0.5)
-		pj.shake(0.7)
-		var storm = func(i, k):
-			var front = 3.0 + k * 14.0
-			for j in 1:
-				var u = randf()
-				var p = wc + d * (u * front) + side * randf_range(-1.0, 1.0) * (2.0 + u * front * 0.22)
-				p.y = Game.jutsu_floor_at(p).y
-				_kt(pj, p, randf_range(2.4, 4.2), randf_range(1.6, 2.4), 0.45, (d * 1.1 + Vector3.UP).normalized(), d * 12.0, 1.25)
-			var bp = wc + d * front * randf_range(0.5, 1.0) + side * randf_range(-1.5, 1.5) * (1.0 + front * 0.15)
-			bp.y = Game.jutsu_floor_at(bp).y + 1.2
-			for j2 in 3:   # ateş fırtınası gövdesi: öne savrulan kabaran alev topakları
-				var bp3 = wc + d * front * randf_range(0.2, 1.0) + side * randf_range(-1.5, 1.5) * (1.0 + front * 0.15)
-				bp3.y = Game.jutsu_floor_at(bp3).y + randf_range(0.6, 2.0)
-				_kb(pj, bp3, 0.6, randf_range(1.6, 2.4), 0.5, d * 12.0 + Vector3.UP * 1.5)
-			if i % 3 == 0:
-				_ke(pj, wc + d * front * 0.6 + Vector3.UP, 10, 3.0, 9.0)
-			var c2 = cw.get_ref()
-			if c2 != null and pj.live(c2) and i % 4 == 1:
-				Combat.hit_zone(c2, wc - d * 0.5, d, front + 2.0, 24.0, 4.0, pj.inf(c2, id, 0.5, {"knock": 6.0, "kind": "heavy", "element": "katon", "burn": 3.0, "hitstop": 0.02}))
-		var scorch = func():
-			for k in 4:   # kavrulan zemin
-				var p = pj.gp(wc + d * (2.0 + k * 4.0))
-				ground_mark(pj, p, 2.8 + k * 0.4, 2.2, randf() * TAU, 0.0, 6.0)
-		pj.every(0.8, 0.05, storm, scorch)
-	pj.after(0.7, punch)
+	preload("res://scripts/combat/fx/katon_g9.gd").uzusenpuhi(pj, c, t)
 
 
 # ================================================================== 4) Katon: Kaenbu no Jutsu
 ## Ateş dansı: kullanıcının çevresinde dönen alev kurdeleleri, savrulan alevli sis (yarı saydam sıcak turuncu cel sis),
 ## teğet yönde yalayan diller, yükselen kül ve köz; yerde halka biçimli kavruk iz
 static func katon_kaenbu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
-	pj.busy(c, 1.0)
-	var at = pj.gp(c.global_position)
-	ground_mark(pj, at, 4.5, 4.5, randf() * TAU, 0.0, 4.0, 0.6)
-	light(pj, at + Vector3.UP * 1.2, Color(1.0, 0.55, 0.2), 4.0, 9.0, 3.2)
-	var rig = Node3D.new()
-	_put(pj, rig, at)
-	for q in 0:   # şerit kurdele kaldırıldı (düz boru gibi): dans eden alev = vortex_tick topakları (aşağıda)
-		var ph = q * TAU / 3.0
-		var pts = _path(func(u: float) -> Vector3:
-			var a = ph + u * TAU * 1.2
-			var r = 1.6 + u * 2.2
-			return Vector3(cos(a) * r, 0.3 + u * 2.4 + sin(u * 9.0) * 0.25, sin(a) * r), 28)
-		var rb = ribbon_mi(pts, 0.22, Color(1.0, 0.45, 0.08, 0.7), true, {"taper": 1.0, "rag": 0.55, "core": 0.18})
-		rig.add_child(rb)
-		var tf = rb.create_tween()
-		tf.tween_interval(2.5)
-		tf.tween_method(_pf(rb, "fade"), 1.0, 0.0, 0.5)
-	var tr = rig.create_tween()
-	tr.tween_property(rig, "rotation:y", TAU * 2.5, 3.0)
-	tr.tween_callback(rig.queue_free)
-	pj.every(3.0, 0.1, func(_i, _k):
-		KatonLib.vortex_tick(pj, at, 1.4, 4.0, 2.6, 4, KatonLib.PAL_FIRE, 1.0, 0.55)
-		if _i % 2 == 1:
-			return
-		for q in 2:
-			var a = randf() * TAU
-			var r = randf_range(1.2, 4.0)
-			var p = at + Vector3(cos(a), 0, sin(a)) * r
-			p.y = Game.jutsu_floor_at(p).y
-			var tg_v = Vector3(-sin(a), 0, cos(a))
-			_kt(pj, p, randf_range(1.2, 2.4), 0.9, 0.6, (tg_v * 0.7 + Vector3.UP).normalized(), tg_v * 4.0)
-		for q in 2:   # alevli sis: düşük ısılı, yarı saydam kızıl-turuncu alev kütleleri teğet savrulur
-			var a2 = randf() * TAU
-			var r2 = randf_range(1.5, 4.0)
-			var tg2 = Vector3(-sin(a2), 0, cos(a2))
-			_kb(pj, at + Vector3(cos(a2), 0, sin(a2)) * r2 + Vector3.UP * randf_range(0.5, 1.6), 0.5, randf_range(1.0, 1.5), 1.1,
-				tg2 * 2.5 + Vector3.UP * 0.6, false, 0.62)
-		sparks(pj, at + Vector3.UP * 0.8, {"n": 10, "life": 1.4, "r": 3.5, "dir": Vector3.UP, "spread": 60.0, "vmin": 0.8, "vmax": 2.2,
-			"g": Vector3(0, 0.6, 0), "size": 0.1, "burst": 0.3, "add": false,
-			"cols": [Color(1.0, 0.6, 0.2, 1.0), Color(0.3, 0.27, 0.25, 0.9), Color(0.2, 0.18, 0.17, 0.0)]})
-		for e in pj.enemies_near(c, at, 4.5):
-			if pj.live(e):
-				if e.has_method("lose_target"):
-					e.lose_target(0.6)
-				pj.hit(c, e.global_position + Vector3.UP, e.radius + 0.3, pj.inf(c, "katon_kaenbu", 0.15, {"knock": 0.0, "kind": "light", "element": "katon", "burn": 1.0})), Callable())
-	Sfx.play("fire", at, 0.9)
+	preload("res://scripts/combat/fx/katon_g4.gd").kaenbu(pj, c, t)
 
 
 # ================================================================== 5) Katon: Ryūka no Jutsu
 ## Ağızdan hedefe uzanan ince çelik tel; alev telin ÜSTÜNDEN koşar (önde parlak alev başı, arkasında yükselen küçük diller),
 ## geçtiği yerde tel kızarır; uçta alev patlaması
 static func katon_ryuka(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
-	pj.busy(c, 1.0)
-	var tt = pj.tg(c, t, 26.0)
-	var st0 = {"u": 0.0, "done": false}
-	var wtt = weakref(tt) if tt else null   # hedef silinince yakalanmış düğüm her adımda hata basıyordu
-	var wc0 = weakref(c)
-	var last_end = {"p": c.global_position}
-	var end_of = func() -> Vector3:
-		var t2 = wtt.get_ref() if wtt != null else null
-		if t2 != null and pj.live(t2):
-			return t2.global_position + Vector3.UP
-		var c2 = wc0.get_ref()
-		if c2 != null and is_instance_valid(c2):
-			last_end["p"] = _mouth(c2) + c2.face_dir() * 20.0 if pj.live(c2) else c2.global_position
-		return last_end["p"]
-	var wire = _gi(ArrayMesh.new(), ribbon_mat(false))
-	wire.set_instance_shader_parameter("taper", 0.0)
-	wire.set_instance_shader_parameter("rag", 0.0)
-	wire.set_instance_shader_parameter("core", 0.35)
-	wire.set_instance_shader_parameter("head", 1.0)
-	wire.set_instance_shader_parameter("tail", 0.0)
-	wire.set_instance_shader_parameter("fade", 1.0)
-	wire.set_instance_shader_parameter("seed", 0.0)
-	_put(pj, wire, Vector3.ZERO)
-	var tick = func(_i, _k):
-		if not pj.live(c):
-			return
-		var mo = _mouth(c)
-		var end: Vector3 = end_of.call()
-		var mid = mo.lerp(end, 0.5) - Vector3.UP * 0.3
-		var u: float = st0["u"]
-		var pts = PackedVector3Array()
-		var cols = PackedColorArray()
-		for s in 17:
-			var w = s / 16.0
-			pts.append(mo.lerp(mid, w).lerp(mid.lerp(end, w), w))
-			cols.append(Color(1.0, 0.45, 0.12, 1.0) if w < u else Color(0.78, 0.8, 0.86, 1.0))
-		if is_instance_valid(wire):
-			wire.mesh = _strip(pts, 0.016, Color.WHITE, true, cols)
-		if st0["done"]:
-			return
-		st0["u"] = minf(1.0, u + 0.075)
-		u = st0["u"]
-		for q in 2:
-			var w2 = clampf(u - randf() * 0.12, 0.0, 1.0)
-			var p = mo.lerp(mid, w2).lerp(mid.lerp(end, w2), w2)
-			_kt(pj, p, randf_range(0.5, 0.9), 0.4, 0.32, Vector3.UP, Vector3.UP * 0.8)
-		_kb(pj, mo.lerp(mid, u).lerp(mid.lerp(end, u), u), 0.22, 0.45, 0.14)
-		if _i % 5 == 0:
-			_ke(pj, mo.lerp(end, u), 5, 0.3, 2.0)
-		if u >= 1.0:
-			st0["done"] = true
-			_ryuka_burst(pj, end)
-			pj.hit(c, end, 2.8, pj.inf(c, "katon_ryuka", 1.8, {"knock": 10.0, "kind": "heavy", "element": "katon", "burn": 3.0}))
-	var done = func():
-		if is_instance_valid(wire):
-			var tw = wire.create_tween()
-			tw.tween_method(_pf(wire, "fade"), 1.0, 0.0, 0.4)
-			tw.tween_callback(wire.queue_free)
-	pj.every(1.0, 0.03, tick, done)
-	Sfx.play("fire", c.global_position, 0.8)
+	preload("res://scripts/combat/fx/katon_g2.gd").ryuka(pj, c, t)
 
 
 static func _ryuka_burst(pj: PathJutsu, p: Vector3) -> void:
@@ -1775,224 +1359,14 @@ static func _ryuka_burst(pj: PathJutsu, p: Vector3) -> void:
 ## Kurbağa yağı mermisi (parlak amber damla, arkasında yere düşen yağ damlaları) → rüzgâr şeritleri yağı ateşle birlikte
 ## dev, yağlı (sarı-turuncu) alev fırtınasına çevirir; yolda yağ lekeleri yanmaya devam eder
 static func futon_gamayu_endan(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
-	pj.busy(c, 1.3)
-	var id = "futon_gamayu_endan"
-	var d = pj.fwd(c, t)
-	var head = Node3D.new()
-	var blob = _gi(_ball(), oil_mat())
-	blob.set_instance_shader_parameter("fade", 1.0)
-	blob.set_instance_shader_parameter("hot", 0.0)
-	head.add_child(blob)
-	blob.scale = Vector3(0.6, 0.6, 1.2)
-	var trail = ribbon_mi(PackedVector3Array([Vector3(0, 0, 0.4), Vector3(0, 0, 2.6)]), 0.45, Color(0.88, 0.62, 0.2, 1.0), false, {"taper": 1.0, "rag": 0.2, "core": 0.25, "hint": Vector3.UP})
-	head.add_child(trail)
-	var pr = pj.shot(c, _mouth(c), d, 30.0, head, pj.inf(c, id, 0.1, {"element": "katon"}), null, false, 0.7, func(p, _h):
-		_oil_splash(pj, p, 1.6))
-	pr.radius = maxf(0.5, 1.0)
-	var pw = weakref(pr)
-	pj.every(0.7, 0.05, func(_i, _k):
-		var x = pw.get_ref()
-		if x != null and is_instance_valid(x) and not x.dead:
-			oil_drop(pj, x.global_position, x.vel * 0.25))
-	pj.after(0.4, func():
-		if not pj.live(c):
-			return
-		var mo = _mouth(c)
-		var sd = d.cross(Vector3.UP).normalized()
-		for q in 10:   # rüzgâr: kalın, sıcak beyaz basınç şeritleri
-			var o = sd * randf_range(-2.4, 2.4) + Vector3.UP * randf_range(-0.6, 1.8)
-			var base = c.global_position + Vector3.UP * 1.2
-			streak(pj, _path(func(u: float) -> Vector3: return base + o * u + d * (u * 32.0), 10), 0.14, Color(1.0, 0.93, 0.78, 0.85), 0.5, false,
-				{"rag": 0.45, "core": 0.0, "delay": q * 0.02})
-		_kstream(pj, c, mo, d, 34.0, 10.0, 1.1, true)   # dev alev fırtınası (kullanıcı: basic kalıyordu)
-		pj.after(0.45, func():
-			_kb(pj, mo + d * 32.0, 1.0, 4.0, 0.7, Vector3.ZERO, true)
-			_ke(pj, mo + d * 32.0, 30, 3.0, 6.0)
-			Combat.hit_zone(c, c.global_position, d, 32.0, 20.0, 4.0 * 1.5, pj.inf(c, id, 3.0, {"knock": 8.0, "kind": "heavy", "element": "katon", "burn": 3.0, "dir": d})))
-		for k in 4:
-			GroundFX.add(c.global_position + d * (8.0 + k * 6.0), "burning", 5.0, 5.0, c)
-			_burning_oil(pj, c.global_position + d * (8.0 + k * 6.0), 3.5, 5.0)
-		pj.shake(1.4))
-	Sfx.play("fire", c.global_position, 0.4)
-
-
-static func oil_drop(host: Node, p: Vector3, v: Vector3) -> void:
-	var mi = _gi(_ball(), oil_mat())
-	mi.set_instance_shader_parameter("fade", 1.0)
-	mi.set_instance_shader_parameter("hot", 0.0)
-	mi.scale = Vector3.ONE * randf_range(0.08, 0.16)
-	_toss(host, mi, p, v + Vector3(randf_range(-1, 1), randf_range(-0.5, 0.5), randf_range(-1, 1)), 1.5, 18.0, "", func(lp: Vector3):
-		ground_mark(host, lp, 0.5, 0.5, randf() * TAU, 2.0, 3.0, 0.1))
-
-
-static func _oil_splash(pj: PathJutsu, p: Vector3, s: float) -> void:
-	for k in 10:
-		var a = randf() * TAU
-		oil_drop(pj, p, Vector3(cos(a), 0, sin(a)) * randf_range(2.0, 5.0) + Vector3.UP * randf_range(2.0, 5.0))
-	ground_mark(pj, p, s, s, randf() * TAU, 2.0, 3.0, 0.15)
-	puff(pj, p, s * 0.7, 0.5, Color(0.98, 0.84, 0.5), Color(0.78, 0.52, 0.16), Vector3.UP * 1.0)
-
-
-## Yanan yağ birikintisi: amber leke, üstünde kaynayan kabarcıklar ve yer yer fışkıran alev dilleri
-static func _burning_oil(pj: PathJutsu, p: Vector3, r: float, dur: float) -> void:
-	var at = pj.gp(p)
-	ground_mark(pj, at, r, r * 0.8, randf() * TAU, 2.0, dur + 0.5, 0.4)
-	pj.every(dur, 0.25, func(i, _k):
-		var q = at + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * r * 0.7
-		q.y = Game.jutsu_floor_at(q).y
-		_kt(pj, q, randf_range(1.0, 2.0), randf_range(0.7, 1.1), 0.6, Vector3.UP, Vector3.UP * 0.6, 1.1, true)
-		if i % 2 == 0:
-			bubble(pj, q + Vector3.UP * 0.05)
-		if i % 5 == 0:
-			_ke(pj, at + Vector3.UP * 0.5, 6, r * 0.6, 3.0), Callable())
-
-
-## Kaynar yağ sırtı: yassı, topaklı amber kütle yerden kabarır, ileri yuvarlanır, sıcak parlayıp yere çöker
-static func oil_crest(host: Node, p: Vector3, s: float, d: Vector3) -> void:
-	var mi = _gi(_ball(), oil_mat())
-	mi.set_instance_shader_parameter("fade", 1.0)
-	mi.set_instance_shader_parameter("hot", 0.25)
-	mi.set_instance_shader_parameter("lump", 0.5)
-	mi.set_instance_shader_parameter("seed", randf() * 10.0)
-	var g = Game.jutsu_floor_at(p)
-	_put(host, mi, g)
-	_look(mi, d)
-	mi.scale = Vector3(s * 1.2, 0.05, s * 0.7)
-	var tw = mi.create_tween()
-	tw.tween_property(mi, "scale", Vector3(s * 1.5, s * 0.55, s * 0.9), 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(mi, "global_position", g + d * 1.2, 0.8)
-	tw.tween_property(mi, "scale", Vector3(s * 1.8, 0.03, s * 1.1), 0.5).set_ease(Tween.EASE_IN)
-	tw.tween_callback(mi.queue_free)
-
-
-static func bubble(host: Node, p: Vector3, s := 0.25) -> void:
-	var mi = _gi(_ball(), oil_mat())
-	mi.set_instance_shader_parameter("fade", 1.0)
-	mi.set_instance_shader_parameter("hot", 0.4)
-	_put(host, mi, p)
-	mi.scale = Vector3.ONE * 0.02
-	var tw = mi.create_tween()
-	tw.tween_property(mi, "scale", Vector3(s, s * 0.7, s), 0.25).set_ease(Tween.EASE_OUT)
-	tw.tween_property(mi, "scale", Vector3(s * 1.3, s * 0.15, s * 1.3), 0.06)
-	tw.tween_callback(mi.queue_free)
+	preload("res://scripts/combat/fx/katon_g9.gd").futon_gamayu(pj, c, t)
 
 
 # ================================================================== 7) Senpō: Goemon
 ## ref: omuzlardaki iki yaşlı kurbağa; beyaz rüzgâr şeridi + kızgın alev akımı + yere yayılan amber kaynar yağ (ref 1),
 ## kabarıp ilerleyen bej-sarı yağ dalgası, üstünde parlayan sarı damarlar ve közler (ref 2)
 static func senpo_goemon(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
-	pj.busy(c, 1.6)
-	var d = pj.fwd(c, t)
-	var elders = []
-	for sx in [-1.0, 1.0]:   # omuzlarda iki yaşlı kurbağa
-		var ba = pj.bone_attach(c, "LeftShoulder" if sx > 0 else "RightShoulder")
-		if ba:
-			var mi = MeshInstance3D.new()
-			mi.mesh = _toad_mesh(sx < 0)
-			ba.add_child(mi)
-			mi.position = Vector3(0, 0.08, 0)
-			mi.scale = Vector3.ONE * 0.05
-			mi.create_tween().tween_property(mi, "scale", Vector3.ONE * 1.1, 0.3).set_trans(Tween.TRANS_BACK)   # kullanıcı: kurbağalar çok küçük
-			poof(pj, ba.global_position + Vector3.UP * 0.2, 0.35)
-			elders.append(ba)
-	pj.after(0.5, func():
-		if not pj.live(c):
-			return
-		var o = _mouth(c)
-		var side = d.cross(Vector3.UP).normalized()
-		# kaynar yağ + rüzgâr + ateş: kurbağaların yağ yayları, alev akımı, beyaz rüzgâr şeritleri
-		for sx in [-1.0, 1.0]:
-			_oil_arc(pj, c.global_position + Vector3.UP * 1.6 + side * sx * 0.3, d, 0.5)
-		_kstream(pj, c, o, d, 34.0, 11.0, 1.4)   # yağ + rüzgâr + ateş: önü kaplayan dev alev seli (kullanıcı: epic değil)
-		for q in 8:
-			var off = side * randf_range(-1.6, 1.6) + Vector3.UP * randf_range(-0.6, 0.8)
-			streak(pj, _path(func(u: float) -> Vector3: return o + off * u + d * (u * 20.0), 10), 0.13, Color(1.0, 0.95, 0.85, 0.85), 0.5, false,
-				{"rag": 0.5, "core": 0.0, "delay": q * 0.025})
-		for k in 14:   # kaynar yağ dalgası: kabaran amber sırtlar, kaynayan kabarcıklar, sarı damarlı yağ zemini
-			pj.after(k * 0.06, func():
-				var p = pj.gp(c.global_position + d * (3.0 + k * 2.3))
-				ground_mark(pj, p, 2.6, 2.6, randf() * TAU, 2.0, 4.5, 0.15)
-				for q in 3:   # kabarıp çöken yağ sırtı: yassı, topaklı amber yağ kütleleri
-					oil_crest(pj, p + side * randf_range(-2.0, 2.0), randf_range(0.6, 1.0), d)
-				_kt(pj, p + side * randf_range(-1.5, 1.5), 1.6, 1.0, 0.5, (d * 0.4 + Vector3.UP).normalized(), d * 2.0, 1.1, true)
-				bubble(pj, p + side * randf_range(-1.5, 1.5), 0.35)
-				if k % 3 == 0:
-					_ke(pj, p + Vector3.UP * 0.5, 8, 1.5, 3.0))
-		_oil_pool(pj, c, c.global_position + d * 16.0, 7.0, 5.0)
-		GroundFX.add(c.global_position + d * 16.0, "burning", 7.0, 5.0, c)
-		KatonLib.scorch(pj, c.global_position + d * 16.0, 9.0, 20.0)
-		Combat.hit_zone(c, c.global_position, d, 34.0, 24.0, 5.0, pj.inf(c, "senpo_goemon", 1.8, {"knock": 14.0, "kind": "heavy", "element": "katon", "burn": 5.0}))
-		Sfx.play("fire", c.global_position, 0.5)
-		Sfx.play("water", c.global_position, 0.7))
-	pj.after(1.8, func():
-		for ba in elders:
-			if is_instance_valid(ba):
-				ba.queue_free())
-
-
-## Kurbağanın ağzından kalın amber yağ yayı: parlak yağ şeridi + yere düşüp leke bırakan yağ damlaları
-static func _oil_arc(pj: PathJutsu, src: Vector3, d: Vector3, dur: float) -> void:
-	var pts = _path(func(u: float) -> Vector3:
-		var tm = u * 0.58
-		return src + d * 16.0 * tm + Vector3.UP * (2.5 * tm - 9.0 * tm * tm), 14)
-	streak(pj, pts, 0.24, Color(0.9, 0.66, 0.2, 1.0), 0.75, false, {"core": 0.25, "rag": 0.15, "taper": 0.6})
-	pj.every(dur, 0.05, func(_i, _k):
-		var mi = _gi(_ball(), oil_mat())
-		mi.set_instance_shader_parameter("fade", 1.0)
-		mi.set_instance_shader_parameter("hot", 0.0)
-		mi.scale = Vector3.ONE * randf_range(0.1, 0.2)
-		var v = d * randf_range(14.0, 18.0) + Vector3.UP * randf_range(2.0, 3.0) + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
-		_toss(pj, mi, src, v, 1.2, 18.0, "", func(lp: Vector3):
-			ground_mark(pj, lp, 0.7, 0.7, randf() * TAU, 2.0, 3.0, 0.1)))
-
-
-## Kurbağa yağı birikintisi: yağ zemini + kaynayıp patlayan kabarcıklar; içindekiler yavaşlar (eski _oil_pool mekaniği aynen)
-static func _oil_pool(pj: PathJutsu, c: Node3D, at: Vector3, r: float, dur: float) -> void:
-	at = pj.gp(at)
-	ground_mark(pj, at, r * 1.3, r * 1.1, randf() * TAU, 2.0, dur + 1.0, 0.8)
-	pj.every(dur, 0.15, func(i, _k):
-		var b = at + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * r * 0.7
-		bubble(pj, pj.gp(b) + Vector3.UP * 0.05)
-		if i % 3 == 0:
-			for e in pj.enemies_near(c, at, r):
-				pj.st(e, "slow", 1.0), Callable())
-
-
-## Omuzda oturan yaşlı bilge kurbağa (+Z öne): yüksek yakalı cüppe, kulak diski, iri gözler;
-## erkek: beyaz diken saç / kaş / keçi sakal, dişi: kıvırcık mor saç, mor dudak
-static func _toad_mesh(female: bool) -> ArrayMesh:
-	var key = "toad_f" if female else "toad_m"
-	if _cache.has(key):
-		return _cache[key]
-	var b = MB.new()
-	var skin = Color(0.6, 0.66, 0.38) if female else Color(0.55, 0.62, 0.3)
-	var robe = Color(0.5, 0.45, 0.38)
-	b.add("sphere", Vector3(0, 0.18, 0), Vector3(0.42, 0.36, 0.38), robe, Vector3.ZERO, 12)
-	b.add("cyl", Vector3(0, 0.32, 0), Vector3(0.36, 0.08, 0.34), Color(0.75, 0.7, 0.6), Vector3.ZERO, 12)
-	b.add("sphere", Vector3(0, 0.44, 0.02), Vector3(0.4, 0.3, 0.36), skin, Vector3.ZERO, 12)
-	b.add("sphere", Vector3(0, 0.38, 0.12), Vector3(0.34, 0.14, 0.2), skin.lightened(0.15), Vector3.ZERO, 12)
-	b.add("box", Vector3(0, 0.37, 0.215), Vector3(0.2, 0.012, 0.01), Color(0.2, 0.15, 0.1))
-	for sx in [-1.0, 1.0]:
-		b.add("sphere", Vector3(sx * 0.11, 0.53, 0.14), Vector3(0.1, 0.1, 0.08), Color(0.95, 0.92, 0.75))
-		b.add("box", Vector3(sx * 0.11, 0.53, 0.18), Vector3(0.07, 0.02, 0.01), Color(0.05, 0.05, 0.05))
-		b.add("cyl", Vector3(sx * 0.21, 0.47, 0.0), Vector3(0.08, 0.02, 0.08), Color(0.55, 0.4, 0.3), Vector3(0, 0, 90))
-	if female:
-		var hair = Color(0.55, 0.3, 0.6)
-		for k in 7:
-			var a = k * TAU / 7.0
-			b.add("sphere", Vector3(cos(a) * 0.12, 0.6 + sin(k * 1.7) * 0.02, sin(a) * 0.1 - 0.02), Vector3(0.12, 0.1, 0.12), hair)
-		b.add("sphere", Vector3(0, 0.36, 0.205), Vector3(0.12, 0.04, 0.03), Color(0.5, 0.25, 0.55))
-	else:
-		var white = Color(0.95, 0.95, 0.92)
-		for k in 5:
-			var a = -60.0 + k * 30.0
-			b.add("cone", Vector3(sin(deg_to_rad(a)) * 0.08, 0.6, -0.04), Vector3(0.07, 0.2, 0.07), white, Vector3(-25, 0, -a * 0.8), 5)
-		for sx in [-1.0, 1.0]:
-			b.add("cone", Vector3(sx * 0.13, 0.61, 0.12), Vector3(0.04, 0.12, 0.04), white, Vector3(0, 0, -sx * 70.0), 4)
-		b.add("cone", Vector3(0, 0.27, 0.16), Vector3(0.06, 0.14, 0.06), white, Vector3(180, 0, 0), 5)
-	var m = b.build(Props.toon())
-	_cache[key] = m
-	return m
+	preload("res://scripts/combat/fx/katon_g9.gd").goemon(pj, c, t)
 
 
 # ================================================================== 8) Shōton: Shuriken Ranbu
@@ -2008,12 +1382,14 @@ static func shoton_shuriken_ranbu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		sh.scale = Vector3.ONE * 0.01
 		sh.create_tween().tween_property(sh, "scale", Vector3.ONE * 0.26, 0.18).set_delay(k * 0.025).set_trans(Tween.TRANS_BACK)
 		stars.append(sh)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(0.7, 0.03, func(_i, _k):
+		var c_can: Node3D = VFX.canli(c_kutu)
 		for k in stars.size():
 			var sh = stars[k]
-			if is_instance_valid(sh) and pj.live(c):
+			if is_instance_valid(sh) and pj.live(c_can):
 				var a = _k * TAU * 3.0 + k * TAU / stars.size()
-				sh.global_position = c.global_position + Vector3(cos(a) * 1.3, 0.3 + fmod(k * 0.17 + _k * 2.0, 2.0), sin(a) * 1.3)
+				sh.global_position = c_can.global_position + Vector3(cos(a) * 1.3, 0.3 + fmod(k * 0.17 + _k * 2.0, 2.0), sin(a) * 1.3)
 				sh.rotation.y += 0.6
 		if _i % 4 == 0 and not stars.is_empty():
 			var s0 = stars[randi() % stars.size()]
@@ -2105,9 +1481,11 @@ static func shoton_suisho_sharin(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var tw = wheel.create_tween().set_parallel()
 	tw.tween_property(wheel, "global_position", wheel.global_position + d * 18.0, 1.2)
 	tw.tween_property(wheel, "rotation:x", wheel.rotation.x - TAU * 4.0, 1.2)
+	var wheel_kutu := [wheel]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(1.2, 0.08, func(_i, _k):
-		if is_instance_valid(wheel):
-			var wp = pj.gp(wheel.global_position)
+		var wheel_can = VFX.canli(wheel_kutu)
+		if is_instance_valid(wheel_can):
+			var wp = pj.gp(wheel_can.global_position)
 			for q in 3:   # ref: temas noktasından geriye savrulan ince ışık çizgileri
 				var a0 = wp + Vector3.UP * 0.05 + side * randf_range(-0.3, 0.3)
 				var a1 = a0 - d * randf_range(1.2, 2.2) + Vector3.UP * randf_range(0.3, 1.4) + side * randf_range(-0.6, 0.6)
@@ -2117,15 +1495,16 @@ static func shoton_suisho_sharin(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 					(Vector3.UP - d * 0.4 + side * randf_range(-0.3, 0.3)).normalized(), 0.0, 0.12, 1.2, 3)
 			sparks(pj, wp + Vector3.UP * 0.1, {"n": 6, "life": 0.4, "dir": (-d + Vector3.UP).normalized(), "spread": 35.0, "vmin": 3.0, "vmax": 7.0,
 				"g": Vector3(0, -10, 0), "size": 0.08, "cols": [Color(1, 1, 1, 1), VIOLET, Color(VIOLET.r, VIOLET.g, VIOLET.b, 0)]})
-			for e in pj.enemies_near(c, wheel.global_position, 1.6):
+			for e in pj.enemies_near(c, wheel_can.global_position, 1.6):
 				if not e in hit_ids:
 					hit_ids.append(e)
 					e.take_hit(pj.inf(c, "shoton_suisho_sharin", 1.2, {"knock": 12.0, "launch": 3.0, "kind": "heavy", "bleed": 2.0})), func():
-		if is_instance_valid(wheel):
-			var wpos = wheel.global_position
+		var wheel_can = VFX.canli(wheel_kutu)
+		if is_instance_valid(wheel_can):
+			var wpos = wheel_can.global_position
 			shards(pj, wpos, 14, 7.0, 0.5, wtint, 0.0, 0.6, 1.4)
 			star(pj, wpos, 3.0, Color(0.95, 0.88, 1.0), 0.3, 6.0)
-			wheel.queue_free())
+			wheel_can.queue_free())
 	Sfx.play("whoosh", c.global_position, 1.0)
 
 
@@ -2284,14 +1663,16 @@ static func hyoton_soryu_bofusetsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				_dragon_follow(drs[q])
 				if _i % 6 == q * 3:
 					snow(pj, np, 0.6, true, 6)
+		var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		var s_done = func():
+			var c_can: Node3D = VFX.canli(c_kutu)
 			for dr in drs:
 				_dragon_free(pj, dr)
 			snow(pj, P + Vector3.UP * 3.0, 3.0, true, 60)
 			for q in 4:
 				shards(pj, P + Vector3(cos(q * TAU / 4.0), 0.3, sin(q * TAU / 4.0)) * 3.0, 10, 6.0, 0.6, ICEC, 0.8)
-			if is_instance_valid(c):
-				pj.hit(c, P + Vector3.UP * 2.0, 6.5, pj.inf(c, "hyoton_soryu_bofusetsu", 1.6, {"knock": 16.0, "launch": 9.0, "kind": "heavy", "element": "hyoton", "slow": 3.0, "hitstop": 0.12}))
+			if is_instance_valid(c_can):
+				pj.hit(c_can, P + Vector3.UP * 2.0, 6.5, pj.inf(c_can, "hyoton_soryu_bofusetsu", 1.6, {"knock": 16.0, "launch": 9.0, "kind": "heavy", "element": "hyoton", "slow": 3.0, "hitstop": 0.12}))
 			pj.shake(0.9)
 		pj.every(total, 1.0 / 60.0, s_tick, s_done)
 		pj.after(fly, func():
@@ -2441,15 +1822,15 @@ static func _head_geom(st: SurfaceTool, k1: Color, k2: Color, red: Color, tooth:
 
 ## Ejder: loft baş + her karede başın izinden yeniden örülen pürüzsüz, incelen gövde (pullu, sırtında yüzgeç dikenleri)
 static func _dragon(host: Node, at: Vector3, size: float, n: int, r: float, d: Vector3) -> Dictionary:
-	var oc = Color(0.85, 0.9, 0.96)
+	var oc = Color(0.36, 0.62, 0.78)   # ince buz mavisi hat
 	var head = Node3D.new()
 	_put(host, head, at)
 	_look(head, d)
-	_hull(head, _dragon_head_mesh(), size, oc, 0.025)
+	_hull(head, _dragon_head_mesh(), size, oc, 0.010)
 	var im = ImmediateMesh.new()
 	var root = Node3D.new()
 	_put(host, root, Vector3.ZERO)
-	var nodes = _hull(root, im, 1.0, oc, 0.06)
+	var nodes = _hull(root, im, 1.0, oc, 0.022)
 	var fim = ImmediateMesh.new()
 	var fmi = _gi(fim, dragon_mat())
 	root.add_child(fmi)
@@ -2461,7 +1842,7 @@ static func _dragon(host: Node, at: Vector3, size: float, n: int, r: float, d: V
 
 ## Gövde: baş izinden eşit aralıklı örnekler → incelen yarıçapla loft (ImmediateMesh), alt karın açık, sırt yüzgeci
 static func _dragon_follow(dr: Dictionary) -> void:
-	var head: Node3D = dr["head"]
+	var head: Node3D = dr["head"] if is_instance_valid(dr["head"]) else null
 	if not is_instance_valid(head):
 		return
 	var hist: Array = dr["hist"]
@@ -2571,31 +1952,36 @@ static func _dragon_free(host: Node, dr: Dictionary) -> void:
 
 ## Kara kar kasırgası: dönen koyu kar perdeleri (sarmal şeritler), yükselen kara kar bulutları, donmuş zemin
 static func _blizzard(pj: PathJutsu, P: Vector3, spin: float) -> void:
-	var rig = Node3D.new()
-	_put(pj, rig, P)
-	for q in 4:
-		var ph = q * TAU / 4.0
-		var pts = _path(func(u: float) -> Vector3:
-			var a = ph + u * TAU * 1.6
-			var hh = 0.3 + u * 10.0
-			var rr = 2.0 + hh * 0.32
-			return Vector3(cos(a) * rr, hh, sin(a) * rr), 40)
-		var col = Color(0.1, 0.1, 0.14, 0.8) if q % 2 == 0 else Color(0.85, 0.88, 0.95, 0.55)
-		var mi = ribbon_mi(pts, 0.55 if q % 2 == 0 else 0.25, col, false, {"taper": 1.0, "rag": 0.5, "core": 0.0})
-		rig.add_child(mi)
-		var tf = mi.create_tween()
-		tf.tween_interval(maxf(0.1, spin - 0.5))
-		tf.tween_method(_pf(mi, "fade"), 1.0, 0.0, 0.5)
-	var tw = rig.create_tween()
-	tw.tween_property(rig, "rotation:y", TAU * 2.6, spin)
-	tw.tween_callback(rig.queue_free)
 	ground_mark(pj, P, 6.5, 6.5, randf() * TAU, 1.0, spin + 2.0, 0.5)
-	pj.every(spin, 0.18, func(_i, _k):
-		var a = randf() * TAU
-		var r = randf_range(2.5, 5.0)
-		var tg_v = Vector3(-sin(a), 0, cos(a))
-		puff(pj, P + Vector3(cos(a) * r, randf_range(0.4, 2.0), sin(a) * r), randf_range(0.5, 0.85), 0.9,
-			Color(0.36, 0.37, 0.43), Color(0.14, 0.14, 0.19), tg_v * 4.0 + Vector3.UP * 2.0), Callable())
+	var don := func(el: float) -> float: return el * (3.6 + 0.8 * el)                  # dönüş giderek hızlanır
+	var KAR := [Color("131C30"), Color("33496B"), Color("A9CBE2")]
+	# gövde: yukarı açılan huni boyunca sarılan kara kar lobları (ejderler dışında döner)
+	LazyFx.g("IburiV2").duman(pj, 54, spin, func(i: int, el: float) -> Array:
+		var s := fposmod(i * 0.618 + el * 0.16, 1.0)
+		var a: float = i * 2.4 + float(don.call(el)) + s * 5.0
+		var h := 0.35 + s * 9.5
+		var r := (1.0 + h * 0.30) * (0.80 + 0.25 * sin(i * 1.7))
+		var bb := (0.55 + 0.75 * s) * (0.8 + 0.4 * fposmod(i * 0.37, 1.0)) * smoothstep(0.0, 0.35, el)
+		var tg_v := Vector3(-sin(a), 0.22, cos(a))
+		var son := smoothstep(spin - 0.55, spin, el)
+		return [P + Vector3(cos(a) * r, h, sin(a) * r), Vector3(bb * 0.75, bb * 1.7, bb * 0.75), tg_v, 0.15 + 0.6 * float(i % 4 == 0), maxf(son, maxf(1.0 - smoothstep(0.0, 0.08, s), smoothstep(0.88, 1.0, s))), 0.0], KAR)
+	# ince kar telleri: hunide yükselen, boyları ve hızları farklı kopuk çizgiler
+	for k in 9:
+		var f := k * 2.4
+		var hiz := 1.0 + 0.22 * (k % 3)
+		INL.serit(pj, spin, 0.20 if k % 3 == 0 else 0.09, [Color("5D7FA6"), Color("C9E2F2"), Color("FFFFFF")], func(u: float) -> Array:
+			var el := u * spin
+			var yk := fposmod(el * 0.55 * hiz + k * 0.27, 1.25)
+			var o := []
+			for i in 18:
+				var s := yk - 0.30 * (1.0 - i / 17.0)
+				if s < 0.0 or s > 1.0:
+					continue
+				var h := 0.2 + s * 10.0
+				var a: float = f + float(don.call(el)) * hiz + i * 0.16
+				var r := 1.7 + h * 0.36
+				o.append(P + Vector3(cos(a) * r, h, sin(a) * r))
+			return o, {"sa": func(u: float, _s: float) -> float: return 1.0 - smoothstep(0.86, 1.0, u)})
 
 
 # ================================================================== 12) Hijutsu: Makyō Hyōshō
@@ -2654,8 +2040,13 @@ static func makyo_hyosho(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		refl.visible = false
 	var hop = mirrors.slice(0, 18)   # alt iki halka (dik aynalar)
 	var st0 = {"m": null}
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var mdl_kutu := [mdl]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var refl_kutu := [refl]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(dur, 0.32, func(i, _k):
-		if not pj.live(c) or i < 1:
+		var refl_can = VFX.canli(refl_kutu)
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not pj.live(c_can) or i < 1:
 			return
 		if i % 2 == 0:   # kubbenin içinde savrulan kar ve tabanda soğuk sis
 			snow(pj, at + Vector3.UP * 4.5, 1.0, false, 10)
@@ -2667,27 +2058,27 @@ static func makyo_hyosho(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			return
 		st0["m"] = m
 		var tgt = at + Vector3.UP
-		var list = pj.enemies_near(c, at, 4.5)
+		var list = pj.enemies_near(c_can, at, 4.5)
 		if not list.is_empty():
 			tgt = list[randi() % list.size()].global_position + Vector3.UP
 		var mb: Basis = m.global_transform.basis.orthonormalized()
 		var hand = m.global_position - mb.z * 0.1 + Vector3.UP * 0.2
-		if refl and is_instance_valid(refl):
+		if refl_can and is_instance_valid(refl_can):
 			# yansıma bu aynada belirir (parıltıyla), aynanın içinde fırlatma hareketi yapar
-			refl.visible = true
-			refl.global_transform = Transform3D(mb.rotated(mb.y, PI) * Basis.from_scale(Vector3(1, 1, 0.08)) * float(refl.age_scale), m.global_position - mb.y * 1.12 + mb.z * 0.02)
-			refl.play("throw", 0.03, 1.8, true)
-			for mi in refl.find_children("*", "GeometryInstance3D", true, false):
+			refl_can.visible = true
+			refl_can.global_transform = Transform3D(mb.rotated(mb.y, PI) * Basis.from_scale(Vector3(1, 1, 0.08)) * float(refl_can.age_scale), m.global_position - mb.y * 1.12 + mb.z * 0.02)
+			refl_can.play("throw", 0.03, 1.8, true)
+			for mi in refl_can.find_children("*", "GeometryInstance3D", true, false):
 				mi.transparency = 0.9
 				mi.create_tween().tween_property(mi, "transparency", 0.3, 0.08)
-			hand = refl.global_position + Vector3.UP * 1.3 - mb.z * 0.1
+			hand = refl_can.global_position + Vector3.UP * 1.3 - mb.z * 0.1
 			# aynanın içinde yansımanın ardında soluk mavi parıltı (görüntü aynada okunur)
 			star(pj, m.global_position + mb.z * 0.04, 2.0, Color(0.85, 0.95, 1.0), 0.3, 4.0)
 		sparks(pj, m.global_position, {"n": 10, "life": 0.25, "r": 0.8, "vmin": 0.5, "vmax": 1.5, "size": 0.12, "g": Vector3.ZERO,
 			"cols": [Color(1, 1, 1, 1), Color(0.8, 0.93, 1.0, 0.6), Color(0.7, 0.9, 1.0, 0)]})
 		# fırlatma: aynadan fırlayan gümüş senbon iğneleri (ince parlak çizgi + iz), ortadakine saplanır
 		pj.after(0.12, func():
-			if not pj.live(c):
+			if not pj.live(c_can):
 				return
 			for q in 4:
 				var off = Vector3(randf_range(-0.25, 0.25), randf_range(-0.2, 0.2), randf_range(-0.25, 0.25))
@@ -2710,22 +2101,25 @@ static func makyo_hyosho(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				tw.tween_callback(nd.queue_free)
 				streak(pj, PackedVector3Array([p0, p0.lerp(p1, 0.5), p1]), 0.02, Color(0.95, 0.97, 1.0, 0.9), 0.18, true, {"taper": 0.5, "rag": 0.0, "core": 0.6})
 			for e in list:
-				if not is_instance_valid(e) or e.is_dead() or not is_instance_valid(c):
+				if not is_instance_valid(e) or e.is_dead() or not is_instance_valid(c_can):
 					continue   # aynalar içinde ölen / silinen hedef (eski kodda da yoktu: hata veriyordu)
 				pj.st(e, "slow", 0.4)
-				e.take_hit(pj.inf(c, "makyo_hyosho", 0.16, {"knock": 0.0, "kind": "light", "element": "hyoton", "bleed": 1.0}))
+				e.take_hit(pj.inf(c_can, "makyo_hyosho", 0.16, {"knock": 0.0, "kind": "light", "element": "hyoton", "bleed": 1.0}))
 			Sfx.play("clink", tgt, 1.4, 0.4)), func():
-		if refl and is_instance_valid(refl):
-			refl.queue_free()
+		var mdl_can = VFX.canli(mdl_kutu)
+		var refl_can = VFX.canli(refl_kutu)
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if refl_can and is_instance_valid(refl_can):
+			refl_can.queue_free()
 		for m in mirrors:
 			if is_instance_valid(m):
 				shards(pj, m.global_position - Vector3.UP * 0.6, 4, 3.5, 0.5, ICEC, 0.5, 0.5, 1.2)
 				m.queue_free()
 		snow(pj, at + Vector3.UP * 2.5, 2.0, false, 40)
-		if is_instance_valid(c):
-			if mdl and is_instance_valid(mdl):
-				mdl.visible = true
-			sparks(pj, c.global_position + Vector3.UP, {"n": 20, "life": 0.4, "vmin": 2.0, "vmax": 5.0, "size": 0.12, "g": Vector3.ZERO,
+		if is_instance_valid(c_can):
+			if mdl_can and is_instance_valid(mdl_can):
+				mdl_can.visible = true
+			sparks(pj, c_can.global_position + Vector3.UP, {"n": 20, "life": 0.4, "vmin": 2.0, "vmax": 5.0, "size": 0.12, "g": Vector3.ZERO,
 				"cols": [Color(1, 1, 1, 1), Color(0.7, 0.9, 1.0, 0)]}))
 	Sfx.play("clink", at, 0.6)
 

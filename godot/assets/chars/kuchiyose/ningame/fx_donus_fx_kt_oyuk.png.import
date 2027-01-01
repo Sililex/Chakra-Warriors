@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cc33xr4tnblp5"
-path="res://.godot/imported/fx_donus_fx_kt_oyuk.png-9b179fcb28116dd8b57bf221d1eca6fd.ctex"
+path.bptc="res://.godot/imported/fx_donus_fx_kt_oyuk.png-9b179fcb28116dd8b57bf221d1eca6fd.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7a16dfb46d1dd3062cca6ebb2d2f9fe7"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/ningame/fx_donus_fx_kt_oyuk.png"
-dest_files=["res://.godot/imported/fx_donus_fx_kt_oyuk.png-9b179fcb28116dd8b57bf221d1eca6fd.ctex"]
+dest_files=["res://.godot/imported/fx_donus_fx_kt_oyuk.png-9b179fcb28116dd8b57bf221d1eca6fd.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

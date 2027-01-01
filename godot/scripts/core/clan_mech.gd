@@ -37,7 +37,7 @@ static func jutsu_clan(j: Dictionary) -> String:
 # ------------------------------------------------------------------ HUD göstergesi
 static func meter() -> Dictionary:
 	var pr = Game.profile
-	if "byakugo_no_in" in pr.get("learned", []) and not clan() in ["akimichi", "aburame", "inuzuka"] and pr.get("kakuzu_hearts", []).is_empty():
+	if ("byakugo_no_in" in pr.get("learned", []) or "sozo_saisei" in pr.get("learned", [])) and not clan() in ["akimichi", "aburame", "inuzuka"] and pr.get("kakuzu_hearts", []).is_empty():
 		return {"label": "Byakugō", "v": float(pr.get("byakugo", 0.0)), "max": 100.0, "col": Color(0.65, 0.35, 0.9)}
 	var hs: Array = pr.get("kakuzu_hearts", [])
 	if not hs.is_empty() and not clan() in ["akimichi", "aburame", "inuzuka"]:
@@ -236,7 +236,7 @@ static func _masks_refresh() -> void:
 ## Ölüm anı: çalınmış kalp varsa biri kırılır, beden iplerle dikilip kalkar
 static func try_extra_life() -> bool:
 	var pr = Game.profile
-	if Game.player and PathJutsu.izanagi_rewrite(Game.player):
+	if Game.player and LazyFx.g("PathJutsu").izanagi_rewrite(Game.player):
 		return true   # açık İzanagi: ölüm yanılsamaydı
 	var hs: Array = pr.get("kakuzu_hearts", [])
 	if Game.player == null:
@@ -454,7 +454,8 @@ static func tick(dt: float) -> void:
 		return
 	var pr = Game.profile
 	# Byakugō mührü: Tsunade/Sakura gibi her an az az chakra biriktirir (Byakugō açıkken birikmez)
-	if "byakugo_no_in" in pr.get("learned", []) and not Buffs.has("byakugo"):
+	# (Sōzō Saisei ondan önce öğrenilir ve aynı birikimle yapılır: yalnız Byakugō bilende dolduğu için hiç kullanılamıyordu)
+	if ("byakugo_no_in" in pr.get("learned", []) or "sozo_saisei" in pr.get("learned", [])) and not Buffs.has("byakugo"):
 		pr["byakugo"] = minf(100.0, float(pr.get("byakugo", 0.0)) + dt / 3.0)
 	match clan():
 		"hozuki":

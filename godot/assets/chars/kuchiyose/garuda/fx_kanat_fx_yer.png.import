@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnjl33b0o0gok"
-path="res://.godot/imported/fx_kanat_fx_yer.png-0067a80fba4f3a539fbf424477df63e8.ctex"
+path.bptc="res://.godot/imported/fx_kanat_fx_yer.png-0067a80fba4f3a539fbf424477df63e8.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4f2da9b0a1e196efc0f37925a61922c4"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/garuda/fx_kanat_fx_yer.png"
-dest_files=["res://.godot/imported/fx_kanat_fx_yer.png-0067a80fba4f3a539fbf424477df63e8.ctex"]
+dest_files=["res://.godot/imported/fx_kanat_fx_yer.png-0067a80fba4f3a539fbf424477df63e8.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -2,16 +2,44 @@ class_name GeninSquad
 extends Node
 ## Genin takımı: takım sınavındaki iki arkadaş + jōnin hoca kalıcı takımın olur (profil "squad").
 ## Üçü de Friends kaydıdır (sq_m0 / sq_m1 / sq_sensei): bağ, sohbet, hediye, antrenman; rütbe atlar, evlenir, ölebilirler.
-## Görevleri hoca alır: önce 2 D-rank, sonra C-rank (isteğe bağlı — "Bu sefer yokum" denebilir). Hoca bir buluşma yeri söyler;
+## Görevleri hoca alır: önce 2 D-rank, sonra D ya da C (seçersin). Uzun süre görev almazsan hoca seni bulur. Hoca bir buluşma yeri söyler;
 ## oraya gidince takım toplanır ve görev başlar, görev bitince dağılırlar (köyde kendi hayatlarına döner, Friends ziyaretleriyle görünürler).
 ## Chūnin Sınavı'na da bu iki arkadaşla girersin (Exams.spawn_teammates squad'dan okur). Chūnin olunca takım dağılır.
 ## Hocanın yanında [F]: "Bizimle gelin" / "Köyde bekleyin".
 
 const RETURN_T := 45.0
+const Uye := preload("res://scripts/actors/takim_uyesi.gd")
+const Isi := preload("res://scripts/core/takim_isi.gd")
+const TD := preload("res://scripts/core/takim_duzen.gd")
+const BULUSMA := "Takım buluşması"
+const ARA_GUN := 2.0        # bu kadar gün görev almazsan hoca seni köyde bulur
+const FAR = 155.0
+const LOST = 165.0
+const MOVING_STEPS = ["escort", "chase", "babysit"]
+const FIGHT_STEPS = ["kill", "defend", "boss", "stealth"]
 const ELS := ["katon", "suiton", "fuuton", "doton", "raiton"]
 
 var members: Array = []    # [{"node": Enemy, "key": "m0"|"m1"|"sensei", "down": float}]
 var t := 0.0
+var visiting = 0.0
+var asked = false
+var leaving = []
+var objective = Vector3.INF
+var meet_wait = 0.0
+var calm_t = 0.0
+var fight_at = Vector3.ZERO
+var meet_checked = false
+var waiting = false
+var wait_t = 0.0
+var waited_at = Vector3.INF
+var waited_for = null
+var crew = Isi.new()
+var helping = false
+var watch_line = 0.0
+var watch_at = Vector3.ZERO
+var brief_t = 0.0
+var _sakin_t := 0.0
+var _tod := -1.0
 
 
 static func pr() -> Dictionary:
@@ -187,7 +215,7 @@ func _bequeath_eye(id: String, node) -> void:
 	if ek <= 0 or LazyFx.g("Friends").closeness(id) < 30:
 		return
 	var pl = Game.player
-	if pl == null or (node is Node3D and is_instance_valid(node) and (node as Node3D).global_position.distance_to(pl.global_position) > 40.0):
+	if pl == null or (is_instance_valid(node) and node is Node3D and (node as Node3D).global_position.distance_to(pl.global_position) > 40.0):
 		return
 	var gid = {1: "goz_sharingan", 2: "goz_byakugan", 3: "goz_ketsuryugan"}.get(ek, "")
 	if gid == "":
@@ -210,64 +238,6 @@ static func _name_of_static(key: String) -> String:
 static func alive_here(key: String) -> bool:
 	var f: Dictionary = LazyFx.g("Friends").all().get(fid(key), {})
 	return f.is_empty() or String(f.get("status", "")) == ""
-
-
-# ------------------------------------------------------------------ hocanın görevleri + buluşma
-## Hoca görev önerir: ilk iki D-rank (tek adımlık işler), sonra C-rank. Kabul edersen buluşma yeri söyler.
-static func request_mission() -> void:
-	var sq = data()
-	if sq.is_empty() or not alive_here("sensei"):
-		Hud.msg("Hocan şu an köyde değil.", Color(1, 0.7, 0.4))
-		return
-	var who = String(sq["sensei"]["name"])
-	if not Missions.active().is_empty() or sq.has("pending"):
-		Hud.dialog(who, "Önce elimizdeki işi bitirelim.", [])
-		return
-	var done = int(sq.get("missions", 0))
-	var rank = "D" if done < 2 else "C"
-	var specs = LazyFx.g("MissionGen").specs(Progress.home(), [rank], 1)
-	if specs.is_empty():
-		Hud.dialog(who, "Bugün masada bize uygun bir iş yok. Yarın tekrar sor.", [])
-		return
-	var m: Dictionary = Missions._from_spec(Progress.home(), specs[0])
-	if m.is_empty():
-		Hud.dialog(who, "Bugün masada bize uygun bir iş yok. Yarın tekrar sor.", [])
-		return
-	m["squad"] = true
-	var meet = Exams.find_point(["training"])
-	var intro = "Görev masasından bir %s-rank aldım: \"%s\". %s" % [rank, String(m.get("title", "")), String(m.get("brief", ""))]
-	if rank == "D" and done == 0:
-		intro += "\n\nİlk işlerimiz basit olacak; takım olmayı önce bunlarla öğreneceğiz."
-	intro += "\n\nAntrenman alanında buluşalım. Hazır olunca gel — gelmezsen başkasına veririz."
-	Hud.dialog(who, intro, [
-		{"label": "Geliyorum (buluşma: antrenman alanı)", "cb": func():
-			sq["pending"] = m
-			sq["meet"] = [meet.x, meet.y, meet.z]
-			# haritanın takip sistemi (ok + ışık sütunu + harita işareti); görev işaretçisi takip tarafından eziliyordu
-			Game.profile["waypoint"] = [meet.x, meet.y, meet.z, "Takım buluşması (antrenman alanı)"]
-			Game.profile["track"] = "waypoint"
-			Hud.msg("Buluşma yeri işaretlendi: antrenman alanı.", Color(0.6, 1.0, 0.7))},
-		{"label": "Bu sefer yokum", "cb": func(): Hud.msg("%s başını salladı: \"Peki. Ama takım seni bekler, unutma.\"" % who, Color(0.85, 0.85, 0.9))}])
-
-
-## Buluşma yerine gelince: takım toplanır, görev başlar
-func _meet_tick() -> void:
-	var sq = data()
-	if not sq.has("meet") or Game.player == null:
-		return
-	var at = Vector3(float(sq["meet"][0]), float(sq["meet"][1]), float(sq["meet"][2]))
-	if Game.player.global_position.distance_to(at) > 14.0:
-		return
-	var m: Dictionary = sq["pending"]
-	sq.erase("meet")
-	sq.erase("pending")
-	sq["on_mission"] = true
-	sq["follow"] = true
-	if Game.profile.get("waypoint") is Array and "Takım buluşması" in String(Game.profile["waypoint"][3]):
-		Game.profile.erase("waypoint")
-	Game.profile["track"] = "mission"   # görev başladı: ok artık görevi gösterir
-	Hud.dialog(String(sq["sensei"]["name"]), "Hepimiz buradayız. Görev: \"%s\". Yola çıkıyoruz — birbirinizi kollayın!" % String(m.get("title", "")), [])
-	Missions.accept(m)
 
 
 ## Görev bitti (ya da bırakıldı): takım dağılır, herkes kendi hayatına döner
@@ -397,60 +367,43 @@ static func on_pardon() -> void:
 	Hud.dialog(String(sq["sensei"]["name"]), "Köyün kapısında %s ve %s bekliyordu; senden hiç vazgeçmediler. Takımın hâlâ burada. Hadi, bir görev bizi bekliyor." % [sq["mates"][0]["name"], sq["mates"][1]["name"]], [])
 
 
-# ------------------------------------------------------------------ dünyada eşlik
-func _active() -> bool:
-	var p = pr()
-	if p.is_empty() or Game.player == null or not is_instance_valid(Game.player):
-		return false
-	var sq: Dictionary = p.get("squad", {})
-	if int(p.get("rank", 0)) != 1:
-		return false
-	if sq.is_empty():
-		ensure_formed()   # eski kayıt: Genin ama takımı yok
-		sq = p["squad"]
-	if not bool(sq.get("follow", true)):
-		return false   # "köyde bekleyin" / takımı gönder: bu görevde gelmezler (yeni buluşmada yeniden gelir)
-	if sq.get("state", "") != "active" or not sq.get("on_mission", false):
-		return false   # takım yalnız hocanın görevlerinde birlikte (buluşmadan görev bitene kadar)
-	if Exams.cur != "" or int(ChuninExam.stage) != 0:
-		return false   # sınavlar kendi takımını kurar
-	var life = get_parent().get_node_or_null("VillageLife")
-	if life and life.interiors and life.interiors.inside != "" and not String(life.interiors.inside).begins_with("lair_"):
-		return false   # dükkân / ev: kapıda bekler. Dövüş geçen iç mekânlara (mağara, in) seninle girer
-	return true
+## Hocanın uğraması için geçen oyun günleri (uykuyla atlanan saatler dahil), kayıtta squad içinde
+func _gun_say(step: float) -> void:
+	if Game.world == null or Game.world.get("env") == null:
+		return
+	_sakin_t += step
+	var tod := float(Game.world.env.time_of_day)
+	if _tod >= 0.0:
+		var d := fposmod(tod - _tod, 1.0)
+		if d < 0.999:
+			var sq: Dictionary = pr().get("squad", {})
+			sq["bos_gun"] = float(sq.get("bos_gun", ARA_GUN)) + d
+			sq["ugrama_gun"] = float(sq.get("ugrama_gun", ARA_GUN)) + d
+	_tod = tod
 
 
-func _spawn(key: String) -> Node:
-	var lv = int(pr().get("level", 1))
-	var a: Dictionary
-	if key == "sensei":
-		var srk = int(LazyFx.g("Friends").all().get(fid("sensei"), {}).get("rank", 2))
-		a = sensei_arch(clampi(lv + 25 + (srk - 2) * 10, 40, 95))   # jōnin hoca: en az Sv.40; Elit Jōnin olunca güçlenir
-	else:
-		a = mate_arch(int(key.substr(1)), maxi(5, lv - 1 + randi_range(0, 2)))
-	var e = Enemy.new()
-	e.setup(a)
-	e.team = "player"
-	e.set_meta("teammate", true)
-	e.set_meta("respawn", false)
-	e.set_meta("friend_id", fid(key))
-	get_tree().current_scene.add_child(e)
-	var mc = String(a.get("clan", ""))
-	if mc != "":
-		ClanWorld.after_spawn_enemy(e, mc, int(a.get("level", 10)))   # gözler (Sharingan / Byakugan...) + klan davranışı
-	if e.nameplate:
-		e.nameplate.modulate = Color(0.55, 1.0, 0.6) if key != "sensei" else Color(0.6, 0.85, 1.0)
-	var pp = Game.player.global_position
-	var back = -Game.player.face_dir() if Game.player.has_method("face_dir") else Vector3.BACK
-	var q = pp + back * 4.0 + back.cross(Vector3.UP) * (randf_range(-3.0, 3.0))
-	q.y = Game.jutsu_floor_at(q).y   # mağaradaysan oda zemini (arazi 1500 m aşağıda)
-	e.global_position = q
-	e.home = q
-	FX.smoke_puff(q + Vector3.UP, 0.8, 10)
-	return e
+func _gorev_bitti() -> void:
+	pr()["squad"]["bos_gun"] = 0.0
+	pr()["squad"]["ugrama_gun"] = 0.0
+
+
+func _ugradi() -> void:
+	pr()["squad"]["ugrama_gun"] = 0.0
+
+
+func _ugrama_vakti() -> bool:
+	var sq: Dictionary = pr().get("squad", {})
+	return _sakin_t > 45.0 and float(sq.get("bos_gun", 0.0)) >= ARA_GUN and float(sq.get("ugrama_gun", 0.0)) >= ARA_GUN
+
+
+static func _bizim_isaret() -> bool:
+	var w = Game.profile.get("waypoint")
+	return w is Array and w.size() > 3 and String(w[3]).begins_with(BULUSMA)
 
 
 func _despawn_all() -> void:
+	visiting = 0.0
+	crew.stop()
 	for m in members:
 		var n = m.get("node")
 		if n != null and is_instance_valid(n):
@@ -458,63 +411,731 @@ func _despawn_all() -> void:
 	members.clear()
 
 
+# ---- Choosing a mission ----
+
+static func request_mission() -> void:
+	var sq = data()
+	if sq.is_empty() or not alive_here("sensei"):
+		Hud.msg("Hocan şu an köyde değil.", Color(1, 0.7, 0.4))
+		return
+	var name_s = String(sq["sensei"]["name"])
+	if not Missions.active().is_empty() or sq.has("pending"):
+		Hud.dialog(name_s, "Önce elimizdeki işi bitirelim.", [])
+		return
+	offer(name_s, "")
+
+
+static func offer(name_s, hello):
+	var sq = data()
+	var done = int(sq.get("missions", 0))
+	var jobs = []
+	for r in (["D"] if done < 2 else ["D", "C"]):
+		for sp in LazyFx.g("MissionGen").specs(Progress.home(), [r], 3):
+			var m = Missions._from_spec(Progress.home(), sp)
+			if not m.is_empty():
+				jobs.append(m)
+				break
+	if jobs.is_empty():
+		Hud.dialog(name_s, "Bugün masada bize uygun bir iş yok. Yarın tekrar sor.", [])
+		return
+	var txt = hello + (Lang.t("Görev masasında bize iki iş var. Hangisini istersin?") if jobs.size() > 1 else Lang.t("Bize bir iş aldım."))
+	var opts = []
+	for m in jobs:
+		var title = Lang.t(String(m["title"]))
+		txt += "\n\n[%s-rank] %s: %s" % [m["rank"], title, Lang.t(String(m["brief"]))]
+		opts.append({"label": "[%s-rank] %s" % [m["rank"], title], "cb": agree.bind(m)})
+	opts.append({"label": "Bu sefer yokum", "cb": decline})
+	Hud.dialog(name_s, txt, opts)
+
+
+static func decline():
+	var s = Engine.get_main_loop().current_scene.get_node_or_null("Actors/GeninSquad")
+	if s != null and s.has_method("end_visit"): s.end_visit()
+	Hud.msg("%s başını salladı: \"Peki. Ama takım seni bekler, unutma.\"" % sensei_name(), Color(0.85, 0.85, 0.9))
+
+
+static func agree(m):
+	var sq = data()
+	m["squad"] = true
+	var at = pick_meeting()
+	sq["pending"] = m
+	sq["meet"] = [at.x, at.y, at.z]
+	sq["follow"] = true
+	Game.profile["waypoint"] = [at.x, at.y, at.z, BULUSMA, "keep"]
+	Game.profile["track"] = "waypoint"
+	var s = Engine.get_main_loop().current_scene.get_node_or_null("Actors/GeninSquad")
+	if s != null and s.has_method("start_meeting"): s.start_meeting()
+	Hud.msg("%s: \"Güzel. İşaretlediğim yerde buluşalım.\"" % sensei_name(), Color(0.6, 1.0, 0.7), 5.0)
+
+# ---- Places ----
+
+static func village_info():
+	return Game.village(Progress.home())
+
+
+static func in_village(p):
+	var v = village_info()
+	return not v.is_empty() and Game.to_map(p).distance_to(Vector2(float(v["x"]), float(v["y"]))) < float(v.get("r", 300))
+
+# Open sky, dry ground and no building or hollow rock around the point.
+
+static func outdoors(q):
+	if Game.world == null or not Game.world.is_inside_tree(): return true
+	var g = Game.ground_height(q.x, q.z)
+	if g > Game.terrain_height(q.x, q.z) + 0.3: return false
+	var ray = PhysicsRayQueryParameters3D.create(Vector3(q.x, g + 250.0, q.z), Vector3(q.x, g - 0.5, q.z), 1)
+	var h = Game.world.get_world_3d().direct_space_state.intersect_ray(ray)
+	return h.is_empty() or h["position"].y < g + 1.0
+
+
+static func flat_gap(a, b):
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+# Sometimes around the corner, sometimes across the village, sometimes at the gate.
+
+static func pick_meeting():
+	var pl = Game.player.global_position
+	var roll = randf()
+	if roll < 0.2:
+		var q = gate_spot(pl)
+		if q != null: return q
+	if not in_village(pl) or roll > 0.75: return spot(null, 0.1, 0.8)
+	if roll < 0.45: return spot(pl, 25.0, 70.0)
+	return spot(pl, 70.0, 300.0)
+
+# Around a point (distances in meters), or anywhere in the village (fractions of its size).
+
+static func spot(from, near, far):
+	var v = village_info()
+	var c = Game.from_map(Vector2(float(v["x"]), float(v["y"])))
+	var r = float(v.get("r", 300))
+	for i in 80:
+		var a = randf() * TAU
+		var reach = randf_range(near, far) if from != null else r * randf_range(near, far)
+		var p = (from if from != null else c) + Vector3(cos(a), 0, sin(a)) * reach
+		if Vector2(p.x - c.x, p.z - c.z).length() > r * 0.88: continue
+		var q = Missions.open_ground(p, 10.0)
+		if flat_gap(q, p) < 35.0 and outdoors(q): return q
+	return Exams.find_point(["training"])
+
+# Just inside the village gate that is closest to the player.
+
+static func gate_spot(pl):
+	var v = village_info()
+	var wall = Game.CRAG_WALLS.get(v.get("id", ""))
+	var r = float(v.get("r", 300))
+	if wall != null: r = r * float(wall[0]) - float(wall[1])
+	var best = null
+	for g in v.get("gates", []):
+		var way = Vector2(sin(deg_to_rad(float(g))), cos(deg_to_rad(float(g))))
+		var p = Game.from_map(Vector2(float(v["x"]), float(v["y"])) + way * (r - 24.0))
+		var q = Missions.open_ground(p, 10.0)
+		if flat_gap(q, p) > 30.0 or not outdoors(q): continue
+		if best == null or q.distance_to(pl) < best.distance_to(pl): best = q
+	return best
+
+# A spot to walk in from, away from the camera when possible.
+
+func entry(around, rmin, rmax):
+	var cam = get_viewport().get_camera_3d()
+	var pp = Game.player.global_position
+	var best = around
+	var score = -INF
+	for i in 16:
+		var a = TAU * i / 16.0 + randf() * 0.3
+		var q = Missions.open_ground(around + Vector3(cos(a), 0, sin(a)) * randf_range(rmin, rmax), 6.0)
+		if not outdoors(q): continue
+		var s = randf() * 5.0 - absf(q.distance_to(around) - rmin) * 0.1
+		if cam == null or not cam.is_position_in_frustum(q + Vector3.UP): s += 40.0
+		elif not LazyFx.g("NpcNav").ray_clear(Game.player, pp + Vector3.UP, q): s += 30.0
+		s += minf(q.distance_to(pp), 60.0) * 0.5
+		if s > score:
+			score = s
+			best = q
+	return best
+
+# ---- Bodies ----
+
+func make(key, at):
+	var lv = int(pr().get("level", 1))
+	var a
+	if key == "sensei":
+		var srk = int(LazyFx.g("Friends").all().get(fid("sensei"), {}).get("rank", 2))
+		a = sensei_arch(clampi(lv + 25 + (srk - 2) * 10, 40, 95))
+	else: a = mate_arch(int(key.substr(1)), maxi(5, lv - 1 + randi_range(0, 2)))
+	var e = Uye.new()
+	e.setup(a)
+	e.team = "player"
+	e.set_meta("teammate", true)
+	e.set_meta("respawn", false)
+	e.set_meta("friend_id", fid(key))
+	get_tree().current_scene.add_child(e)
+	var mc = String(a.get("clan", ""))
+	if mc != "": ClanWorld.after_spawn_enemy(e, mc, int(a.get("level", 10)))
+	if e.nameplate: e.nameplate.modulate = Color(0.55, 1.0, 0.6) if key != "sensei" else Color(0.6, 0.85, 1.0)
+	e.global_position = at
+	e.home = at
+	e.wander_to = at
+	return e
+
+
+## Bu tanıdık şu an görevdeki takımda mı (bedenini bu takım yürütür; Friends.on_duty)
+func holds(id: String) -> bool:
+	if members.any(func(m): return fid(m["key"]) == id and alive(m["node"])):
+		return true
+	var sq: Dictionary = pr().get("squad", {})
+	return sq.get("on_mission", false) and bool(sq.get("follow", true)) and int(pr().get("rank", 0)) == 1 and String(sq.get("state", "active")) == "active" \
+		and not busy_elsewhere() and keys().any(func(k): return fid(k) == id)
+
+
+func _spawn(key: String) -> Node:
+	var pl = Game.player
+	var q = pl.global_position - pl.face_dir() * 5.0 + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
+	q.y = Game.jutsu_floor_at(q).y
+	FX.smoke_puff(q + Vector3.UP, 0.8, 10)
+	return make(key, q)
+
+# The village also shows the team living their own lives. Avoid seeing them twice.
+
+func borrow(key):
+	var f = LazyFx.g("Friends").all().get(fid(key), {})
+	if f.is_empty(): return null
+	var until = Time.get_unix_time_from_system() + 20.0
+	if float(f.get("away", 0.0)) < until: f["away"] = until
+	var at = null
+	for n in get_tree().get_nodes_in_group("talkers"):
+		if String(n.get_meta("friend_id", "")) == fid(key) and not n.is_queued_for_deletion() and not n.has_meta("talimde"):
+			at = n.global_position
+			n.queue_free()
+	return at
+
+
+func keys():
+	var out = []
+	var orphan = bool(pr().get("squad", {}).get("orphan", false))
+	for k in ["m0", "m1", "sensei"]:
+		if orphan and k != "sensei": continue
+		if alive_here(k): out.append(k)
+	return out
+
+
+func member(key):
+	for m in members:
+		if m["key"] == key: return m
+	var m = {"key": key, "node": null, "down": 0.0}
+	members.append(m)
+	return m
+
+
+func alive(n):
+	return n != null and is_instance_valid(n) and not n.is_dead()
+
+
+func free_leaving():
+	for l in leaving:
+		if is_instance_valid(l["node"]): l["node"].queue_free()
+	leaving.clear()
+
+
+func walk_away(n, key = ""):
+	if not alive(n): return
+	n.unpose()
+	var away = n.global_position - Game.player.global_position
+	away.y = 0.0
+	if away.length() < 1.0: away = Vector3.FORWARD
+	n.speed = 6.0
+	n.look_at_player = false
+	n.go(Missions.open_ground(n.global_position + away.normalized().rotated(Vector3.UP, randf_range(-0.7, 0.7)) * 75.0, 8.0))
+	leaving.append({"node": n, "key": key, "t": 60.0, "home": false})
+
+# After a mission everyone travels back to where they live or work in the village.
+
+func go_home(n, key):
+	if not alive(n): return
+	n.unpose()
+	var at = LazyFx.g("Friends").where(fid(key))
+	if at == Vector3.INF or not in_village(at):
+		var v = village_info()
+		at = Game.from_map(Vector2(float(v["x"]), float(v["y"])) + Vector2.from_angle(randf() * TAU) * float(v["r"]) * 0.3)
+	at = Missions.open_ground(at, 10.0)
+	if n.global_position.distance_to(at) < 40.0:
+		walk_away(n, key)
+		return
+	n.look_at_player = false
+	n.go(at, 3.0)
+	leaving.append({"node": n, "key": key, "t": 900.0, "home": true})
+
+
+func leaving_step(step):
+	if leaving.is_empty(): return
+	var pp = Game.player.global_position
+	var fight = fighting(pp)
+	for l in leaving.duplicate():
+		var n = l["node"]
+		l["t"] -= step
+		if not alive(n):
+			leaving.erase(l)
+			continue
+		borrow(l["key"])
+		var d = n.global_position.distance_to(pp)
+		if l["t"] <= 0.0 or (n.arrived() and not l.has("to")) or d > FAR:
+			n.queue_free()
+			leaving.erase(l)
+			var f = LazyFx.g("Friends").all().get(fid(l["key"]), {}) if l["key"] != "" else {}
+			if not f.is_empty() and float(f.get("away", 0.0)) < Time.get_unix_time_from_system() + 21.0: f["away"] = 0.0
+		elif l["home"]:
+			# Still a team: help out if a fight starts on the way back.
+			if fight and d < 90.0:
+				if not l.has("to"): l["to"] = n.goal
+				n.speed = 20.0
+				n.go(fight_at, 5.0)
+				continue
+			if l.has("to"):
+				n.go(l["to"], 3.0)
+				l.erase("to")
+			n.speed = 9.0 if d > 110.0 else (13.0 if d > 60.0 else 16.0)
+
+
+func recall_leaving(key):
+	for l in leaving:
+		if l["key"] == key and alive(l["node"]):
+			leaving.erase(l)
+			l["node"].look_at_player = true
+			return l["node"]
+	return null
+
+
+func dismiss_walking(home = false):
+	for m in members:
+		if home: go_home(m["node"], m["key"])
+		else: walk_away(m["node"], m["key"])
+	members.clear()
+
+# ---- Main loop ----
+
+func busy_elsewhere():
+	if Exams.cur != "" or int(ChuninExam.stage) != 0: return true
+	return Interiors.inst != null and Interiors.inst.inside != "" and not String(Interiors.inst.inside).begins_with("lair_")
+
+
 func _process(dt: float) -> void:
-	if Game.paused:
-		return
+	if Game.paused or is_instance_valid(Ceremony.cur) or pr().is_empty() or Game.player == null or not is_instance_valid(Game.player): return   # tören sürerken takım yerinde kalır
 	t -= dt
-	if t > 0.0:
+	if t > 0.0: return
+	var step = 0.25 - t
+	t = 0.25
+	leaving_step(step)
+	_gun_say(step)
+	if waiting and (not pr().get("squad", {}).get("on_mission", false) or Missions.active().is_empty() or busy_elsewhere()): stop_waiting()
+	var sq = pr().get("squad", {})
+	if int(pr().get("rank", 0)) != 1 or sq.get("state", "active") != "active":
+		if not members.is_empty(): _despawn_all()
 		return
-	t = 0.4
-	if not pr().is_empty() and pr().has("squad"):
-		_meet_tick()
-		_mission_tick()
-	if not _active():
+	if sq.is_empty():
+		ensure_formed()
+		sq = pr()["squad"]
+	data()
+	var was = bool(sq.get("on_mission", false))
+	_mission_tick()
+	if was and not sq.get("on_mission", false):
+		_gorev_bitti()
+		dismiss_walking(true)
+		objective = Vector3.INF
+		waited_at = Vector3.INF
+	if busy_elsewhere():
 		if not members.is_empty():
+			if visiting > 0.0: _ugradi()
 			_despawn_all()
 		return
-	if members.is_empty():
-		var orph: bool = bool(pr().get("squad", {}).get("orphan", false))
-		for k in ["m0", "m1", "sensei"]:
-			if orph and k != "sensei":
-				continue   # yetim arkadaşlar zaten takımında yürüyor (Friends): kopyaları doğmaz
-			if alive_here(k):
-				members.append({"key": k, "node": null, "down": 0.0})
+	if sq.get("on_mission", false):
+		if bool(sq.get("follow", true)): mission_step(step)
+		elif not members.is_empty(): _despawn_all()
+	elif sq.has("meet"): meeting_step(sq, step)
+	elif visiting > 0.0: visit_step(step)
+	else:
+		if not members.is_empty(): dismiss_walking()
+		if can_visit(): begin_visit()
+	for m in members:
+		if alive(m["node"]): borrow(m["key"])
+
+# ---- Sensei comes to you ----
+
+func can_visit():
+	if not _ugrama_vakti() or not alive_here("sensei"): return false
+	for n in get_tree().get_nodes_in_group("talkers"):
+		if n.has_meta("talimde"): return false   # sabah antrenmanı kurulu: hoca orada
+	if Progress.story() < LazyFx.g("Journal").FREE or Orgs.is_rogue(): return false
+	if not Missions.active().is_empty() or Hud.dialog_open() or Game.ui_open or Game._in_fight(): return false
+	if Missions.quiet(): return false
+	var tod = float(Game.world.env.time_of_day)
+	return tod > 0.26 and tod < 0.78 and in_village(Game.player.global_position)
+
+
+func begin_visit():
 	var pp = Game.player.global_position
+	var at = borrow("sensei")
+	if at == null or at.distance_to(pp) > 110.0 or at.distance_to(pp) < 15.0 or not outdoors(at): at = entry(pp, 45.0, 65.0)
+	var n = make("sensei", at)
+	member("sensei")["node"] = n
+	visiting = 90.0
+	asked = false
+	Hud.msg("%s seni arıyor." % sensei_name(), Color(0.6, 0.85, 1.0), 5.0)
+
+
+func end_visit():
+	if visiting <= 0.0: return
+	visiting = 0.0
+	dismiss_walking()
+
+
+func visit_step(step):
+	var n = member("sensei")["node"]
+	visiting -= step
+	if not alive(n) or visiting <= 0.0 or n.global_position.distance_to(Game.player.global_position) > 130.0 or not Missions.active().is_empty():
+		_ugradi()
+		visiting = maxf(visiting, 0.1)
+		end_visit()
+		return
+	var pp = Game.player.global_position
+	var d = n.global_position.distance_to(pp)
+	if asked:
+		if not Hud.dialog_open(): end_visit()
+		return
+	n.speed = 9.5 if d > 20.0 else 5.5
+	n.go(pp, 2.8)
+	if d < 4.5 and not Hud.dialog_open() and not Game.ui_open and not Game._in_fight():
+		asked = true
+		_ugradi()
+		offer(sensei_name(), Lang.t("Demek buradaydın. Takım epeydir göreve çıkmadı.") + "\n\n")
+
+# ---- Gathering ----
+
+func start_meeting():
+	visiting = 0.0
+	meet_wait = 0.0
+	meet_checked = true
+
+
+func meeting_step(sq, step):
+	var at = Vector3(float(sq["meet"][0]), float(sq["meet"][1]), float(sq["meet"][2]))
+	var pp = Game.player.global_position
+	if not Game.profile.get("waypoint") is Array and Missions.active().is_empty():   # işareti silinmiş kayıt: yeniden konur
+		Game.profile["waypoint"] = [at.x, at.y, at.z, BULUSMA, "keep"]
+		Game.profile["track"] = "waypoint"
+	var d = flat_gap(pp, at)   # yükseklik sayılmaz: damdan gelen oyuncuda takım toplanmıyordu
+	if d > 160.0:
+		if not members.is_empty(): _despawn_all()
+		meet_checked = false
+		return
+	# Points chosen from far away are checked again once the village has loaded.
+	if not meet_checked and d < 90.0:
+		meet_checked = true
+		var q = Missions.open_ground(at, 10.0)
+		if not outdoors(q): q = spot(at, 5.0, 45.0)
+		if q.distance_to(at) > 1.5:
+			at = q
+			sq["meet"] = [q.x, q.y, q.z]
+			if _bizim_isaret(): Game.profile["waypoint"] = [q.x, q.y, q.z, BULUSMA, "keep"]
 	var i = 0
+	var here = 0
+	var list = keys()
+	for k in list:
+		var m = member(k)
+		var spot = at + Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * 2.4
+		i += 1
+		if not alive(m["node"]): m["node"] = recall_leaving(k)
+		if not alive(m["node"]):
+			var from = borrow(k)
+			if from == null or from.distance_to(at) > 120.0 or from.distance_to(pp) > FAR or not outdoors(from): from = entry(at, 25.0, 45.0)
+			m["node"] = make(k, from)
+		var n = m["node"]
+		n.look_at_player = true
+		n.speed = 9.0 if n.global_position.distance_to(spot) > 15.0 else 5.0
+		n.go(spot, 1.2)
+		if n.global_position.distance_to(spot) < 5.0: here += 1
+	if d > 12.0:
+		meet_wait = 0.0
+		return
+	meet_wait += step
+	if (here < list.size() and meet_wait < 20.0) or Hud.dialog_open() or Game.ui_open: return
+	var job = sq["pending"]
+	sq.erase("meet")
+	sq.erase("pending")
+	sq["on_mission"] = true
+	sq["follow"] = true
+	if _bizim_isaret(): Game.profile.erase("waypoint")
+	Game.profile["track"] = "mission"
+	objective = Vector3.INF
+	Hud.dialog(sensei_name(), "Hepimiz buradayız. Görev: \"%s\". Yola çıkıyoruz — birbirinizi kollayın!" % String(job.get("title", "")), [])
+	job["cw_sensei"] = helps(keys())
+	Isi.enlarge(job, workers(job), 0)
+	Missions.accept(job)
+
+# ---- Sharing the work ----
+# The sensei usually lets the genin work, and joins in now and then.
+
+func helps(list):
+	return "sensei" in list and (list.size() == 1 or randf() < 0.35)
+
+
+func workers(job):
+	var list = keys()
+	return list.size() - (1 if "sensei" in list and not job.get("cw_sensei", false) else 0)
+
+# The sensei speaks once everyone is there, then the work starts.
+
+func brief(step):
+	var job = Missions.active()
+	if not crew.possible() or not Missions._cur().has("cw_own"): return false
+	var s = Missions._cur()
+	helping = bool(job.get("cw_sensei", false))
+	var all = crew.left()
+	var boss = member("sensei")["node"]
+	var here = alive(boss) and flat(boss.global_position, objective) < 60.0
+	if alive(boss) and not here and brief_t < 20.0:
+		brief_t += step
+		return false
+	if here and (Hud.dialog_open() or Game.ui_open): return false
+	brief_t = 0.0
+	watch_at = Missions.open_ground(objective + (boss.global_position - objective).normalized() * 5.0, 6.0) if here else objective
+	crew.begin(int(s["cw_all"]) - int(s["cw_own"]), not in_village(objective) and s.get("guard", {}).is_empty())
+	watch_line = randf_range(14.0, 24.0)
+	var txt = Lang.t("Geldik. Toplam %d tane gerekiyor, herkes payını yapacak. Seninki yaklaşık %d.") % [all, crew.mine]
+	if String(s.get("work", "")) == "clue": txt = Lang.t("Geldik. Dağılıp arayın. Buralarda %d iz olmalı, yaklaşık %d tanesi senin.") % [all, crew.mine]
+	if here: Hud.dialog(sensei_name(), txt + " " + (Lang.t("Bugün ben de yardım edeceğim.") if helping else Lang.t("İşi size bırakıyorum. Neler yapabildiğinizi görelim.")), [])
+	else: Hud.msg("Toplam %d tane gerekiyor. Senin payın yaklaşık %d." % [all, crew.mine], Color(0.6, 0.85, 1.0), 6.0)
+	return true
+
+# True when this teammate is taken care of.
+
+func share_work(n, i, key, kind, step):
+	if key == "sensei" and not helping:
+		supervise(n, step)
+		return true
+	if crew.tick(n, _name_of(key), step, key == "sensei"): return true
+	return false
+
+# Arms crossed in the middle of it all, keeping an eye on everyone.
+
+func supervise(n, step):
+	if flat(n.global_position, watch_at) > 3.0:
+		n.unpose()
+		n.speed = 6.0
+		n.go(watch_at, 1.0)
+		return
+	if not n.posed:
+		n.face(Game.player.global_position)
+		n.pose("fold", {"anim": "fold"})
+	watch_line -= step
+	if watch_line > 0.0: return
+	watch_line = randf_range(16.0, 28.0)
+	Combat.popup_text(n.global_position + Vector3.UP * 2.1, ["Güzel. Devam edin.", "Yere dikkatli bakın.", "Acele etmeyin, düzgün yapın.", "Hiç fena değil."].pick_random(), Color(0.75, 0.88, 1.0))
+
+# ---- On the road ----
+
+func flat(a, b):
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+func mission_step(step):
+	var pp = Game.player.global_position
+	var lair = Interiors.inst != null and Interiors.inst.inside != ""
+	var cur = Missions._cur()
+	var kind = String(cur.get("kind", ""))
+	var known = not cur.is_empty() and Missions.has_marker
+	if known:
+		var mark = Missions.target_marker
+		if objective == Vector3.INF or kind in MOVING_STEPS or flat(objective, mark) > 25.0: objective = mark
+	var near = known and flat(pp, objective) < 60.0
+	var sneaking = kind == "tail" or (kind == "stealth" and not bool(Missions.st.get("alarm", false)))
+	var fight = not lair and fighting(pp)
+	wait_for_team(step, pp, kind, known and not lair, sneaking, fight)
+	crew.sync()
+	if known and near and not lair and not fight and not waiting and not crew.started and waited_at != Vector3.INF and flat(waited_at, objective) < 100.0: brief(step)
+	var working = crew.busy() and not lair
+	if working and not fight:
+		var free = members.filter(func(x): return x["key"] != "sensei" and alive(x["node"]))
+		crew.watch(step, _name_of(free.pick_random()["key"]) if not free.is_empty() else "")
+	var i = 0
+	for k in keys():
+		var m = member(k)
+		var n = m["node"]
+		var idx = i
+		i += 1
+		if n != null and (not is_instance_valid(n) or n.is_dead()):
+			fallen(m, n)
+			continue
+		if n == null:
+			if float(m["down"]) > 0.0: m["down"] = float(m["down"]) - step
+			elif LazyFx.g("Friends").make_room(fid(k)): m["node"] = _spawn(k)
+			continue
+		var d = n.global_position.distance_to(pp)
+		if lair:
+			crew.drop(n)
+			if d > 60.0: n.place(floor_near(pp, idx))
+			n.speed = 12.0
+			n.go(pp + ring(idx, 3.5), 1.5)
+			continue
+		if fight: crew.drop(n)
+		# The player went for a walk: they stay on the job, and carry on once in range again.
+		if d > LOST and working and flat(n.global_position, objective) < 120.0: continue
+		if d > LOST:
+			crew.drop(n)
+			catch_up(n, pp, idx)
+			d = n.global_position.distance_to(pp)
+		n.look_at_player = not near
+		TD.adim(n, idx)
+		if n.has_meta("dalda") or n.has_meta("dal_ucus"): continue
+		if TD.duzen() != "serbest" and (fight or n.has_meta("takim_gizli") or not working):   # Tab > Takım düzeni emri: dizilişte kalır
+			crew.drop(n)
+			if n.posed: n.unpose()
+			var yer: Vector3 = pp + TD.yer(idx, ring(idx, 3.5))
+			n.home = yer
+			n.speed = 20.0 if fight or d > 12.0 else 9.0
+			if n.has_meta("takim_gizli"): n.wander_to = yer
+			else: n.go(yer, 1.2)
+		elif fight:
+			n.speed = 20.0
+			n.go(fight_at, 5.0)
+		elif not known:
+			if n.goal == Vector3.INF: n.go(n.global_position)
+		elif working and share_work(n, idx, k, kind, step): pass
+		else:
+			if n.posed: n.unpose()
+			if (working or near) and not sneaking: work(n, idx, k, kind, step)
+			else: lead(n, idx, kind, pp, d)
+
+# Arriving first: the mission holds until the team is there, never during a fight and never for long.
+
+func wait_for_team(step, pp, kind, known, sneaking, fight):
+	var job = [Missions.active().get("id", ""), Missions.active().get("title", "")]
+	if job != waited_for:
+		waited_for = job
+		waited_at = Vector3.INF
+	if waiting: wait_t += step
+	var late = 0
 	for m in members:
 		var n = m["node"]
-		if n != null and is_instance_valid(n) and not n.is_dead():
-			# takip: oyuncunun arkasında yay; çok uzaksa (hızlı yolculuk, ışınlanma) yanına gelir
-			var off = Vector3(cos(i * 2.1 + 2.4), 0, sin(i * 2.1 + 2.4)) * (3.5 if m["key"] != "sensei" else 6.0)
-			n.home = pp + off
-			if n.global_position.distance_to(pp) > 60.0:
-				var q = pp + off
-				q.y = Game.jutsu_floor_at(q).y   # mağaradaysan oda zemini (arazi 1500 m aşağıda)
-				FX.smoke_puff(n.global_position + Vector3.UP, 0.6, 8)
-				n.global_position = q
-				n.target = null
-				FX.smoke_puff(q + Vector3.UP, 0.6, 8)
-			elif n.target == null:
-				n.wander_to = pp + off
-		elif n != null and (not is_instance_valid(n) or n.is_dead()):
-			# düştü: geri çekilir, sonra döner
-			var nm = _name_of(m["key"])
-			var f: Dictionary = LazyFx.g("Friends").all().get(fid(m["key"]), {})
-			if not f.is_empty() and randf() < (0.03 if m["key"] == "sensei" else 0.05):
-				# kalıcı ölüm (nadir): Friends kaydı ölür; yakın ölüm Mangekyō uyanışını tetikleyebilir
-				_bequeath_eye(fid(m["key"]), n)   # gözlü arkadaş: son nefesinde bir gözünü sana bırakır (aranız iyiyse)
-				LazyFx.g("KinDrama").slain(fid(m["key"]), n, [], Game.player.global_position, "Takım görevinde senin yanında öldü")
-				m["node"] = null
-				m["down"] = 1e9
-			else:
-				m["node"] = null
-				m["down"] = RETURN_T
-				Hud.msg("%s yaralandı ve geri çekildi. Biraz sonra yanına döner." % nm, Color(1, 0.75, 0.5))
-		elif float(m["down"]) > 0.0:
-			m["down"] = float(m["down"]) - 0.4
-		else:
-			m["node"] = _spawn(m["key"])
-		i += 1
+		if alive(n) and minf(flat(n.global_position, objective), flat(n.global_position, pp)) > (75.0 if sneaking else 45.0): late += 1
+	var gap = flat(pp, objective) if known else INF
+	if fight or not known or kind in MOVING_STEPS or kind == "tail":
+		stop_waiting()
+		return
+	if waiting:
+		if late == 0 or wait_t > 40.0:
+			Hud.msg("Takımın geldi." if late == 0 else "Takımın gecikti. Onlarsız başla.", Color(0.6, 1.0, 0.7))
+			waited_at = objective
+			stop_waiting()
+		elif gap > 70.0: stop_waiting()
+		else: Hud.objective_progress("Takımın bekleniyor...")
+		return
+	if gap > 40.0 or (waited_at != Vector3.INF and flat(waited_at, objective) < 100.0): return
+	if late == 0:
+		waited_at = objective
+		return
+	waiting = true
+	wait_t = 0.0
+	hold_mission(true)
+	Hud.msg("İlk sen geldin. Takımını bekle.", Color(0.6, 0.85, 1.0), 5.0)
+
+
+func hold_mission(on):
+	Missions.set_process(not on)
+	for n in Missions.step_nodes:
+		if is_instance_valid(n) and n is Pickup: n.set_process(not on)
+
+
+func stop_waiting():
+	if not waiting: return
+	waiting = false
+	hold_mission(false)
+	Hud.objective_progress("")
+
+
+func _exit_tree():
+	stop_waiting()
+
+
+func _input(e):
+	if not waiting or Game.paused or Game.ui_open or not e.is_action_pressed("interact"): return
+	var pp = Game.player.global_position
+	if Missions.talk_target_near(pp, 4.0) == null and Interact.nearest(pp).get("kind", "") != "quest": return
+	get_viewport().set_input_as_handled()
+	Hud.msg("Başlamadan önce takımını bekle.", Color(1.0, 0.85, 0.5))
+
+# At the objective everyone minds the mission, not the player. The sensei takes the front.
+
+func work(n, i, key, kind, step):
+	n.post_t -= step
+	var moving = kind in MOVING_STEPS
+	if n.post_t <= 0.0:
+		n.post_t = randf_range(9.0, 18.0)
+		var r = 5.0 if key == "sensei" else randf_range(7.0, 13.0)
+		if moving: r = 4.5 + i
+		n.post = Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 3.0 + randf_range(-0.8, 0.8)) * r
+	var left = flat(n.global_position, objective + n.post)
+	n.speed = (23.0 if waiting else 17.0) if left > 22.0 else (7.0 if left > 9.0 or moving else 2.8)
+	n.go(objective + n.post, 1.5)
+
+# Remembers the last enemy involved, so the team keeps closing in between two targets.
+
+func fighting(pp):
+	if calm_t > 0.0: calm_t -= 0.25
+	var foe = Isi.foe_near(pp, FAR)
+	if foe != null:
+		calm_t = 3.0
+		fight_at = foe
+	return calm_t > 0.0
+
+
+func ring(i, r):
+	return Vector3(cos(i * 2.1 + 2.4), 0, sin(i * 2.1 + 2.4)) * r
+
+
+func floor_near(pp, i):
+	var q = pp + ring(i, 2.5)
+	q.y = Game.jutsu_floor_at(q).y
+	return q
+
+
+func lead(n, i, kind, pp, d):
+	var stay = 60.0 if kind in FIGHT_STEPS or kind == "tail" else 14.0
+	var ahead = flat(pp, objective) - flat(n.global_position, objective)
+	n.go(objective + ring(i, 5.0), stay)
+	# Travel together, but never wait forever or leave the player behind.
+	if ahead > 0.0 and d > FAR - 10.0:
+		n.hold = true
+		return
+	n.speed = 23.0 if waiting else 11.0 if ahead > 90.0 else (17.0 if ahead > -15.0 else 23.0)
+
+# Out of the game's simulation range: rejoin at a distance and keep walking.
+
+func catch_up(n, pp, i):
+	var v = n.global_position - pp
+	v.y = 0.0
+	if v.length() < 1.0: v = Vector3.BACK
+	v = v.normalized().rotated(Vector3.UP, (i - 1) * 0.05)
+	for far in [148.0, 135.0, 120.0, 100.0]:
+		for turn in [0.0, 0.3, -0.3, 0.8, -0.8, 1.5, -1.5]:
+			var q = Missions.open_ground(pp + v.rotated(Vector3.UP, turn) * far, 4.0)
+			var d = q.distance_to(pp)
+			if d > 80.0 and d < 156.0:
+				n.place(q)
+				return
+	n.place(floor_near(pp, i))
+
+
+func fallen(m, n):
+	var id = fid(m["key"])
+	var f = LazyFx.g("Friends").all().get(id, {})
+	m["node"] = null
+	if not f.is_empty() and randf() < (0.03 if m["key"] == "sensei" else 0.05):
+		if is_instance_valid(n): _bequeath_eye(id, n)
+		LazyFx.g("KinDrama").slain(id, n, [], Game.player.global_position, "Takım görevinde senin yanında öldü")
+		m["down"] = 1000000000.0
+	else:
+		m["down"] = RETURN_T
+		Hud.msg("%s yaralandı ve geri çekildi. Biraz sonra yanına döner." % _name_of(m["key"]), Color(1, 0.75, 0.5))
 
 
 func _name_of(key: String) -> String:
@@ -541,6 +1162,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 
 func _talk(key: String) -> void:
+	if visiting > 0.0 and key == "sensei":
+		asked = true
+		_ugradi()
+		offer(sensei_name(), "")
+		return
 	var sq: Dictionary = data()
 	var who = _name_of(key)
 	var lines = ["Bugün hangi göreve gidiyoruz?", "Seninle aynı takımda olmak iyi. Arkanı ben kollarım.", "Chūnin Sınavı'na birlikte gireceğiz, unutma!",
@@ -576,6 +1202,10 @@ func _talk(key: String) -> void:
 	Hud.dialog(who, txt, extra + [
 		{"label": "Takım: köyde bekleyin (tek başıma gideceğim)", "cb": func():
 			sq["follow"] = false
+			for k in keys():   # dost takımında da olan üye köyde kalır
+				if LazyFx.g("Friends").all().has(fid(k)):
+					LazyFx.g("Friends").all()[fid(k)]["party"] = false
+			stop_waiting()
 			_despawn_all()
 			Hud.msg("Takımın köyde bekliyor. Tekrar çağırmak için: Tab > Görevler > Takımı çağır.", Color(0.7, 0.9, 1.0))},
 		{"label": "Devam edelim", "cb": func(): pass}])
@@ -737,6 +1367,6 @@ func _teach(jid: String) -> void:
 			mark.queue_free()
 	else:
 		await get_tree().create_timer(0.8).timeout
-	if Progress.learn(jid):
+	if LazyFx.g("JutsuCalisma").ogret(jid):
 		LazyFx.g("Journal").add("%s bana %s tekniğini öğretti." % [who, jn], "milestone")
 		Hud.dialog(who, "Şimdi sen dene. İlk denemede olmazsa üzülme; ben de yüz kere yaktım ellerimi. Çalıştıkça ustalaşırsın.", [])

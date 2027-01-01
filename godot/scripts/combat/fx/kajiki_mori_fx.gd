@@ -178,9 +178,11 @@ static func _throw(who: Node3D, dmg: float) -> void:
 	var rope = Yk.chain(Yk.root(), _rope(), func(): return Yk.hand(who) if is_instance_valid(who) else a, func(): return (c.global_transform * Vector3(0, 0, -0.84)) if is_instance_valid(c) else a, 0.72, 120, 0.1, 0.25)
 	var tip = TIP
 	var tw = c.create_tween()
+	var c_k := [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 	tw.tween_method(func(u: float):
-		if is_instance_valid(c):
-			c.global_transform = Transform3D(b, a.lerp(end - d * tip, u)), 0.0, 1.0, 0.2)
+		var c_g = VFX.canli(c_k)
+		if is_instance_valid(c_g):
+			c_g.global_transform = Transform3D(b, a.lerp(end - d * tip, u)), 0.0, 1.0, 0.2)
 	tw.tween_callback(func():
 		if is_instance_valid(who):
 			for h in Combat.hit_sphere(who, end, 1.3, {"dmg": dmg, "knock": 1.0, "kind": "heavy", "hitstop": 0.06, "melee": false, "bleed": 2.0}):
@@ -189,9 +191,13 @@ static func _throw(who: Node3D, dmg: float) -> void:
 					h.velocity = (who.global_position - h.global_position).normalized() * 13.0 + Vector3.UP * 2.0
 			Sfx.play("hit_claw", end, 0.8, 0.8))
 	tw.tween_interval(0.1)
+	c_k = [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+	var who_k := [who]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 	tw.tween_method(func(u: float):
-		if is_instance_valid(c) and is_instance_valid(who):
-			c.global_position = (end - d * tip).lerp(Yk.hand(who), u), 0.0, 1.0, 0.3)
+		var c_g = VFX.canli(c_k)
+		var who_g: Node3D = VFX.canli(who_k)
+		if is_instance_valid(c_g) and is_instance_valid(who_g):
+			c_g.global_position = (end - d * tip).lerp(Yk.hand(who_g), u), 0.0, 1.0, 0.3)
 	tw.tween_callback(func():
 		if is_instance_valid(who):
 			_hide(who, false)

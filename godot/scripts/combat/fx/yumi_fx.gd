@@ -275,7 +275,7 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 	var k = "mat:" + key
 	if not _c.has(k):
 		var s = Shader.new()
-		s.code = code
+		s.code = Game.sh(code)
 		var m = ShaderMaterial.new()
 		m.shader = s
 		_c[k] = m
@@ -341,10 +341,12 @@ static func _chips(p: Vector3, n: int) -> void:
 		var v = Vector3(randf_range(-1, 1), randf_range(0.4, 1.4), randf_range(-1, 1)) * randf_range(1.6, 3.2)
 		var sp = Vector3(randf_range(-14, 14), randf_range(-14, 14), randf_range(-14, 14))
 		var tw = mi.create_tween()
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(t: float):
-			if is_instance_valid(mi):
-				mi.global_position = p + v * t + Vector3.DOWN * 7.0 * t * t
-				mi.rotation = sp * t, 0.0, 0.42, 0.42)
+			var mi_can = VFX.canli(mi_kutu)
+			if is_instance_valid(mi_can):
+				mi_can.global_position = p + v * t + Vector3.DOWN * 7.0 * t * t
+				mi_can.rotation = sp * t, 0.0, 0.42, 0.42)
 		tw.tween_callback(mi.queue_free)
 
 
@@ -461,7 +463,9 @@ static func _thread_arrow(who: Node3D, from: Vector3, v: Vector3, tg: Node3D, dm
 	pr.tree_exited.connect(func():
 		if is_instance_valid(line):
 			var tw = line.create_tween()
+			var line_kutu := [line]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 			tw.tween_method(func(k: float):
-				if is_instance_valid(line):
-					line.set_instance_shader_parameter("fade_k", k), 1.0, 0.0, 0.18)
+				var line_can = VFX.canli(line_kutu)
+				if is_instance_valid(line_can):
+					line_can.set_instance_shader_parameter("fade_k", k), 1.0, 0.0, 0.18)
 			tw.tween_callback(line.queue_free))

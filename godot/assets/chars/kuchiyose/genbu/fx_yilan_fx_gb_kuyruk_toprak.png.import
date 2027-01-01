@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://chaeupok40ysm"
-path="res://.godot/imported/fx_yilan_fx_gb_kuyruk_toprak.png-64f98468e5f3ae8cdd93158b1e7d5848.ctex"
+path.bptc="res://.godot/imported/fx_yilan_fx_gb_kuyruk_toprak.png-64f98468e5f3ae8cdd93158b1e7d5848.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "802863d28ab58d4cc309a88f1a0f53a2"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/genbu/fx_yilan_fx_gb_kuyruk_toprak.png"
-dest_files=["res://.godot/imported/fx_yilan_fx_gb_kuyruk_toprak.png-64f98468e5f3ae8cdd93158b1e7d5848.ctex"]
+dest_files=["res://.godot/imported/fx_yilan_fx_gb_kuyruk_toprak.png-64f98468e5f3ae8cdd93158b1e7d5848.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

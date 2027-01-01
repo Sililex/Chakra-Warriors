@@ -1147,3 +1147,35 @@ func _input(e: InputEvent) -> void:
 		_:
 			return
 	get_viewport().set_input_as_handled()
+
+
+## Oyun kolu (controller_native.gd yönlendirir)
+var _kol_basili := {}
+
+func cw_controller_input(e: InputEvent) -> void:
+	if not e is InputEventJoypadButton:
+		return
+	var btn: int = e.button_index
+	if not e.pressed:
+		_kol_basili.erase(btn)
+		return
+	if _kol_basili.has(btn):
+		return
+	_kol_basili[btn] = true
+	match btn:
+		JOY_BUTTON_DPAD_UP, JOY_BUTTON_RIGHT_SHOULDER:
+			row = 0
+			_refresh()
+		JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_LEFT_SHOULDER:
+			row = 1 if not _choices().is_empty() else 0
+			_refresh()
+		JOY_BUTTON_DPAD_LEFT:
+			_shift(-1)
+		JOY_BUTTON_DPAD_RIGHT:
+			_shift(1)
+		JOY_BUTTON_A:
+			_act()
+		JOY_BUTTON_X:
+			accuse()
+		JOY_BUTTON_B, JOY_BUTTON_START:
+			leave()

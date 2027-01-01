@@ -12,7 +12,7 @@ uniform vec3 axis = vec3(0.0, 1.0, 0.0);  // dönme ekseni (nesne uzayı)
 
 varying vec3 lp;
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
@@ -21,6 +21,7 @@ float vn(vec2 p) {
 
 void vertex() { lp = VERTEX; }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
 	float fres = 1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0);
 	vec3 ax = normalize(axis);
@@ -30,7 +31,7 @@ void fragment() {
 	float h = dot(lp, ax);
 	float s = fract(ang / 6.2831 * lines + h * 1.5 - TIME * speed * 0.25);
 	float n = vn(vec2(ang * 3.0, h * 4.0 - TIME * speed));
-	float streak = step(0.9 - n * 0.1, s) * step(0.35, n);
+	float streak = hd_ken((s) - (0.9 - n * 0.1)) * hd_ken((n) - (0.35));
 	vec2 off = vec2(sin(ang * 4.0 + TIME * speed), cos(h * 6.0 - TIME * speed)) * refract * (0.4 + fres);
 	vec3 bg = texture(screen_tex, SCREEN_UV + off).rgb;
 	vec3 col = mix(bg, bg * 0.85 + tint.rgb * 0.25, 0.6);

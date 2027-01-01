@@ -134,9 +134,7 @@ instance uniform vec4 olc = vec4(0.36, 0.17, 0.02, 1.0);
 varying vec3 vn;
 varying vec3 lpos;
 
-float h31(vec3 p) {
-	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
-}
+float h31(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float vn3(vec3 p) {
 	vec3 i = floor(p);
@@ -248,19 +246,19 @@ void vertex() {
 	VERTEX += vec3(sin(t * 19.0 + TIME * 7.0 + seed), cos(t * 15.0 + TIME * 6.0 + seed), 0.0) * 0.006 * sin(t * 3.14159);
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
-	if (along > reveal) {
-		discard;
-	}
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	{ hd_k *= (hd_ken((reveal) - (along))); }
 	float nf = fade * smoothstep(0.3, 0.9, -VERTEX.z);
-	if (nf < 0.999 && nf < ign(FRAGCOORD.xy)) {
-		discard;
-	}
+	{ hd_k *= ((nf < 0.999) ? clamp(nf, 0.0, 1.0) : 1.0); }
 	float facing = abs(dot(normalize(NORMAL), VIEW));
-	float bead = smoothstep(0.9, 1.0, sin(along * 22.0 - TIME * 9.0 + seed));
+	float bead = hd_sm(0.9, 1.0, sin(along * 22.0 - TIME * 9.0 + seed));
 	vec3 col = mix(tint.rgb * 0.7, mix(tint.rgb, vec3(1.0), 0.65), smoothstep(0.35, 0.8, facing));
 	col = mix(col, vec3(1.0), bead * 0.6);
 	ALBEDO = pow(clamp(col, vec3(0.0), vec3(1.0)), vec3(2.2));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -276,9 +274,7 @@ instance uniform float fade = 1.0;
 
 varying float rnd;
 
-float h21(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
+float h21(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float vn2(vec2 p) {
 	vec2 i = floor(p);
@@ -295,6 +291,13 @@ void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * bb;
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 q = (UV - 0.5) * 2.0;
 	float ra = rnd * 6.2832 + TIME * (rnd - 0.5) * 3.0;
@@ -304,42 +307,42 @@ void fragment() {
 	float a = 0.0;
 	if (kind < 0.5) {
 		float d = length(q * vec2(1.0, 0.85) + vec2(0.0, 0.12));
-		a = 1.0 - step(0.62, d);
-		col = mix(col, col * 0.45, step(0.48, d));
-		col = mix(col, vec3(1.0), 1.0 - step(0.13, length(q - vec2(-0.18, 0.2))));
+		a = 1.0 - ke_ad(0.62, d);
+		col = mix(col, col * 0.45, ke_ad(0.48, d));
+		col = mix(col, vec3(1.0), 1.0 - hd_ken((length(q - vec2(-0.18, 0.2))) - (0.13)));
 	} else if (kind < 1.5) {
 		float n = vn2(rq * 2.2 + vec2(rnd * 17.0, TIME * 0.25)) * 0.5 + vn2(rq * 5.0 - vec2(TIME * 0.4, rnd * 9.0)) * 0.25;
 		float d = r + (n - 0.38) * 0.6;
-		float rim = smoothstep(0.5, 0.6, d);
-		col = mix(col * 0.72, col * 1.12, step(0.5, n + q.y * 0.3));
+		float rim = hd_sm(0.5, 0.6, d);
+		col = mix(col * 0.72, col * 1.12, ke_ad(0.5, n + q.y * 0.3));
 		col = mix(col, col * 0.4, rim);
-		a = 1.0 - smoothstep(0.62, 0.68, d);
+		a = 1.0 - hd_sm(0.62, 0.68, d);
 	} else if (kind < 2.5) {
 		vec2 p = abs(rq);
-		a = 1.0 - step(0.85, p.x * 2.6 + p.y);
-		col = mix(col * 0.5, col, step(0.0, rq.x));
+		a = 1.0 - ke_ad(0.85, p.x * 2.6 + p.y);
+		col = mix(col * 0.5, col, ke_ad(0.0, rq.x));
 	} else if (kind < 3.5) {
-		float ax = (1.0 - smoothstep(0.0, 0.1, abs(rq.y))) * (1.0 - abs(rq.x));
-		float ay = (1.0 - smoothstep(0.0, 0.1, abs(rq.x))) * (1.0 - abs(rq.y)) * 0.6;
+		float ax = (1.0 - hd_sm(0.0, 0.1, abs(rq.y))) * (1.0 - abs(rq.x));
+		float ay = (1.0 - hd_sm(0.0, 0.1, abs(rq.x))) * (1.0 - abs(rq.y)) * 0.6;
 		float core = 1.0 - smoothstep(0.08, 0.25, r);
 		a = clamp(max(max(ax, ay), core), 0.0, 1.0);
 		col = mix(col, vec3(1.0), core);
 	} else if (kind < 4.5) {
 		float n = vn2(rq * 3.0 + vec2(rnd * 11.0, -TIME * 2.0));
 		float d = r + (n - 0.5) * 0.35;
-		a = 1.0 - step(0.7, d);
-		col = mix(vec3(1.0, 0.95, 0.7), col, step(0.3, d));
-		col = mix(col, col * 0.45, step(0.58, d));
+		a = 1.0 - ke_ad(0.7, d);
+		col = mix(vec3(1.0, 0.95, 0.7), col, ke_ad(0.3, d));
+		col = mix(col, col * 0.45, ke_ad(0.58, d));
 	} else if (kind < 5.5) {
 		float n = vn2(rq * 2.5 + vec2(rnd * 13.0));
 		float d = r + (n - 0.5) * 0.4;
 		a = (1.0 - smoothstep(0.55, 0.7, d)) * 0.8;
-		col = mix(col * 0.78, col, step(0.0, q.y + (n - 0.5) * 0.3));
+		col = mix(col * 0.78, col, ke_ad(0.0, q.y + (n - 0.5) * 0.3));
 	} else if (kind < 6.5) {
 		vec2 p = abs(rq * vec2(1.0, 1.6));
 		float m = max(p.x, p.y) + (h21(floor(rq * 6.0) + vec2(rnd)) - 0.5) * 0.1;
-		a = 1.0 - step(0.6, m);
-		col = mix(col, col * 0.35, step(0.45, m));
+		a = 1.0 - ke_ad(0.6, m);
+		col = mix(col, col * 0.35, ke_ad(0.45, m));
 	} else {
 		a = 1.0 - smoothstep(0.0, 0.5, r);
 		col = mix(col, vec3(1.0, 0.95, 0.75), 1.0 - smoothstep(0.0, 0.2, r));
@@ -364,9 +367,7 @@ instance uniform float fade = 1.0;
 instance uniform float draw = 1.0;
 instance uniform float seed = 0.0;
 
-float h21(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
+float h21(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float vn2(vec2 p) {
 	vec2 i = floor(p);
@@ -385,6 +386,13 @@ float hexd(vec2 p) {
 	return 0.5 - max(dot(q, vec2(0.5, 0.8660254)), q.x);
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
 	float r = length(p);
@@ -396,29 +404,29 @@ void fragment() {
 		float j = vn2(vec2(r * 5.0, floor(k) + seed)) - 0.5;
 		float d = abs(fract(k + j * 0.35) - 0.5) * r * 0.63;
 		float w = 0.025 * (1.0 - r) + 0.004;
-		float crack = (1.0 - smoothstep(w * 0.6, w, d)) * step(0.12, r) * (1.0 - smoothstep(0.7 + h21(vec2(floor(k), seed)) * 0.25, 1.0, r));
-		float ring = 1.0 - smoothstep(0.0, 0.018, abs(r - 0.42 - (vn2(vec2(ang * 3.0, seed)) - 0.5) * 0.12));
-		float pit = 1.0 - smoothstep(0.18, 0.3, r + (vn2(p * 6.0 + vec2(seed)) - 0.5) * 0.1);
+		float crack = (1.0 - smoothstep(w * 0.6, w, d)) * ke_ad(0.12, r) * (1.0 - smoothstep(0.7 + h21(vec2(floor(k), seed)) * 0.25, 1.0, r));
+		float ring = 1.0 - hd_sm(0.0, 0.018, abs(r - 0.42 - (vn2(vec2(ang * 3.0, seed)) - 0.5) * 0.12));
+		float pit = 1.0 - hd_sm(0.18, 0.3, r + (vn2(p * 6.0 + vec2(seed)) - 0.5) * 0.1);
 		col = mix(vec3(0.27, 0.2, 0.14), vec3(0.07, 0.05, 0.04), max(crack, ring));
-		a = max(max(crack, ring * 0.9 * step(r, 0.5)), pit * 0.55);
+		a = max(max(crack, ring * 0.9 * ke_ad(r, 0.5)), pit * 0.55);
 	} else if (kind < 1.5) {
 		float n = vn2(p * 3.0 + vec2(seed)) * 0.35 + vn2(p * 9.0 - vec2(seed)) * 0.15;
 		float rr = r + n - 0.25;
 		float body = 1.0 - smoothstep(0.55, 0.75, rr);
-		float edge = body * (1.0 - smoothstep(0.0, 0.12, abs(rr - 0.62)));
+		float edge = body * (1.0 - hd_sm(0.0, 0.12, abs(rr - 0.62)));
 		col = mix(vec3(0.07, 0.06, 0.06), vec3(1.0, 0.45, 0.08), edge * draw);
 		a = body * 0.85;
 	} else if (kind < 2.5) {
-		float hx = 1.0 - smoothstep(0.03, 0.07, hexd(p * 4.0));
-		float ring = max(1.0 - smoothstep(0.015, 0.03, abs(r - 0.94)), 1.0 - smoothstep(0.01, 0.022, abs(r - 0.86)));
+		float hx = 1.0 - hd_sm(0.03, 0.07, hexd(p * 4.0));
+		float ring = max(1.0 - hd_sm(0.015, 0.03, abs(r - 0.94)), 1.0 - hd_sm(0.01, 0.022, abs(r - 0.86)));
 		float show = 1.0 - smoothstep(draw - 0.08, draw, r);
 		col = mix(vec3(0.75, 0.42, 0.04), vec3(1.0, 0.86, 0.36), 0.5 + 0.5 * sin(TIME * 4.0 - r * 8.0));
-		a = max(hx * step(r, 0.84), ring) * show;
+		a = max(hx * ke_ad(r, 0.84), ring) * show;
 	} else {
 		float n = vn2(p * 2.5 + vec2(seed)) * 0.4 + vn2(p * 7.0) * 0.15;
 		float rr = r + n - 0.3;
-		float body = 1.0 - smoothstep(0.6, 0.66, rr);
-		float rim = body * smoothstep(0.48, 0.6, rr);
+		float body = 1.0 - hd_sm(0.6, 0.66, rr);
+		float rim = body * hd_sm(0.48, 0.6, rr);
 		float bub = step(0.86, vn2(p * 14.0 + vec2(TIME * 0.3, seed))) * body;
 		col = mix(vec3(0.34, 0.12, 0.42), vec3(0.16, 0.04, 0.2), rim);
 		col = mix(col, vec3(0.75, 0.5, 0.85), bub);
@@ -447,9 +455,7 @@ instance uniform float hue = 0.0;
 varying vec3 lpos;
 varying vec3 vn;
 
-float h31(vec3 p) {
-	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
-}
+float h31(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float vn3(vec3 p) {
 	vec3 i = floor(p);
@@ -472,15 +478,18 @@ void vertex() {
 	vn = (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float nf = fade * smoothstep(0.8, 2.2, -VERTEX.z);
-	if (nf < 0.999 && nf < ign(FRAGCOORD.xy)) {
-		discard;
-	}
+	{ hd_k *= ((nf < 0.999) ? clamp(nf, 0.0, 1.0) : 1.0); }
 	float n = vn3(lpos * 4.0 + vec3(seed)) * 0.7 + vn3(lpos * 9.0 - vec3(seed)) * 0.3;
-	if (n < burn) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((n) - (burn))); }
 	vec3 nn = normalize(vn);
 	if (dot(nn, VIEW) < 0.0) {
 		nn = -nn;
@@ -491,11 +500,12 @@ void fragment() {
 	vec3 c1 = mix(vec3(1.0, 0.84, 0.22), vec3(1.0, 0.55, 0.12), hue);
 	vec3 c2 = mix(vec3(0.98, 0.5, 0.08), vec3(0.85, 0.18, 0.05), hue);
 	float s = fr + burn * 0.45;
-	vec3 col = mix(c0, c1, step(0.32, s));
-	col = mix(col, c2, step(0.62, s));
-	col = mix(col, vec3(0.3, 0.08, 0.03), step(0.86, fr));
+	vec3 col = mix(c0, c1, ke_ad(0.32, s));
+	col = mix(col, c2, ke_ad(0.62, s));
+	col = mix(col, vec3(0.3, 0.08, 0.03), ke_ad(0.86, fr));
 	col = mix(vec3(0.22, 0.1, 0.07), col, edge);
 	ALBEDO = pow(clamp(col, vec3(0.0), vec3(1.0)), vec3(2.2));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -511,9 +521,7 @@ instance uniform float base_y = 0.0;
 
 varying vec3 wp;
 
-float h21(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
+float h21(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float vn2(vec2 p) {
 	vec2 i = floor(p);
@@ -526,13 +534,15 @@ void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float hgt = wp.y - base_y;
 	float below = 1.0 - smoothstep(rise - 0.08, rise, hgt + (vn2(wp.xz * 9.0) - 0.5) * 0.12);
 	float drip = smoothstep(0.62, 0.8, vn2(vec2((wp.x + wp.z) * 7.0, hgt * 1.2 + TIME * 0.35)));
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	vec3 ld = normalize((VIEW_MATRIX * vec4(-0.3, 0.85, 0.4, 0.0)).xyz);
-	float spec = smoothstep(0.93, 0.96, dot(reflect(-VIEW, NORMAL), ld));
+	float spec = hd_sm(0.93, 0.96, dot(reflect(-VIEW, NORMAL), ld));
 	vec3 col = mix(vec3(1.0, 0.68, 0.12), vec3(0.7, 0.32, 0.03), smoothstep(0.4, 0.8, fr));
 	col = mix(col, vec3(1.0, 0.97, 0.88), spec);
 	float a = max(below, cover * (0.3 + drip * 0.45));
@@ -551,7 +561,7 @@ static func _shader(key: String, code: String) -> Shader:
 	var k = "shd:" + key
 	if not _cache.has(k):
 		var s = Shader.new()
-		s.code = code
+		s.code = Game.sh(code)
 		_cache[k] = s
 	return _cache[k]
 
@@ -609,9 +619,11 @@ static func _tp(gi: GeometryInstance3D, pname: String, a: float, b: float, dur: 
 	var tw = gi.create_tween()
 	if delay > 0.0:
 		tw.tween_interval(delay)
+	var gi_kutu := [gi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(v: float):
-		if is_instance_valid(gi):
-			gi.set_instance_shader_parameter(pname, v), a, b, dur)
+		var gi_can = VFX.canli(gi_kutu)
+		if is_instance_valid(gi_can):
+			gi_can.set_instance_shader_parameter(pname, v), a, b, dur)
 	return tw
 
 
@@ -1868,14 +1880,18 @@ static func _strands(pj: PathJutsu, _from: Vector3, x: Node3D, n: int, dur: floa
 		mi.extra_cull_margin = 2.0
 		pj.get_tree().current_scene.add_child(mi)
 		var w = 0.045 * bs
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		var upd = func(_i, kk):
-			if is_instance_valid(mi):
-				_span(mi, g0, b_fn.call(), w * (1.0 - kk * 0.4))
-				mi.set_instance_shader_parameter("wax", kk * 0.8)
+			var mi_can = VFX.canli(mi_kutu)
+			if is_instance_valid(mi_can):
+				_span(mi_can, g0, b_fn.call(), w * (1.0 - kk * 0.4))
+				mi_can.set_instance_shader_parameter("wax", kk * 0.8)
 		upd.call(0, 0.0)
+		var mi_kutu2 := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(dur, 1.0 / 30.0, upd, func():
-			if is_instance_valid(mi):
-				_vanish(mi, 0.0, 0.25))
+			var mi_can = VFX.canli(mi_kutu2)
+			if is_instance_valid(mi_can):
+				_vanish(mi_can, 0.0, 0.25))
 		pj.free_after(dur + 0.8, mi)
 
 
@@ -1892,9 +1908,11 @@ static func _bomb_blast(pj: PathJutsu, pp: Vector3, s: float) -> void:
 		if q > 0:
 			tw.tween_interval(0.04 * q)
 		tw.tween_property(b, "scale", Vector3.ONE * r, 0.12).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		var b_kutu := [b]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(v: float):
-			if is_instance_valid(b):
-				b.set_instance_shader_parameter("burn", v), 0.0, 1.0, 0.34)
+			var b_can = VFX.canli(b_kutu)
+			if is_instance_valid(b_can):
+				b_can.set_instance_shader_parameter("burn", v), 0.0, 1.0, 0.34)
 		tw.parallel().tween_property(b, "position:y", b.position.y + 0.6 * s, 0.34)
 		tw.tween_callback(b.queue_free)
 	_emit(pj, {"kind": 2.0, "n": 14, "life": 0.6, "vmin": 6.0 * s, "vmax": 12.0 * s, "g": Vector3(0, -16.0, 0), "smin": 0.08, "smax": 0.16, "r": 0.2,
@@ -1922,9 +1940,11 @@ static func _tag_blast(pj: PathJutsu, pp: Vector3, s: float) -> void:
 		var tw = b.create_tween()
 		tw.tween_property(b, "scale", fs, 0.09).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 		tw.parallel().tween_property(b, "position:y", b.position.y + 0.7 * s, 0.32)
+		var b_kutu := [b]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(v: float):
-			if is_instance_valid(b):
-				b.set_instance_shader_parameter("burn", v), 0.0, 1.0, 0.24)
+			var b_can = VFX.canli(b_kutu)
+			if is_instance_valid(b_can):
+				b_can.set_instance_shader_parameter("burn", v), 0.0, 1.0, 0.24)
 		tw.tween_callback(b.queue_free)
 	_emit(pj, {"kind": 6.0, "n": 12, "life": 1.5, "vmin": 1.5, "vmax": 4.0, "g": Vector3(0, -1.2, 0), "damp": 2.0, "smin": 0.08, "smax": 0.16, "r": 0.3, "curve": "flat",
 		"cols": [Color(0.95, 0.9, 0.78, 1.0), Color(0.5, 0.36, 0.25, 1.0), Color(0.15, 0.12, 0.1, 0.0)]}, pp)
@@ -1964,8 +1984,10 @@ static func kamizuru_bees(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	for right in [true, false]:
 		_emit(pj, {"kind": 3.0, "n": 6, "life": 0.3, "vmin": 1.0, "vmax": 3.0, "g": Vector3.ZERO, "smin": 0.06, "smax": 0.12, "r": 0.1,
 			"cols": [Color(1, 0.85, 0.35, 1), Color(1, 0.7, 0.2, 0)]}, pj.hand_pos(c, right))
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var tick = func(i, _k):
-		var goal = tt.global_position + Vector3.UP * 1.2 if pj.live(tt) else pos["p"]
+		var tt_can = VFX.canli(tt_kutu)
+		var goal = tt_can.global_position + Vector3.UP * 1.2 if pj.live(tt_can) else pos["p"]
 		pos["p"] = pos["p"].lerp(goal, 0.12)
 		if i % 5 == 0:
 			for e in pj.enemies_near(c, pos["p"], 2.2):
@@ -2057,6 +2079,8 @@ static func hachi_bakudan_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			if cc == null or not pj.live(cc):
 				return
 			var target = tt if (k % 2 == 0 or list.is_empty()) else list[k % list.size()]
+			if not is_instance_valid(target):
+				target = null   # bekleme sırasında silindi
 			var dk = (pj.aim_at(cc, target, origin) + Vector3(randf_range(-0.5, 0.5), randf_range(0.15, 0.6), randf_range(-0.5, 0.5))).normalized()
 			var bee = _tag_bee(0.42)
 			var hitf = func(pp, _h):
@@ -2220,7 +2244,9 @@ static func obachi_rakka(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			sw.centers = [b.global_position - b.global_basis.z * -1.6 + Vector3.UP * 0.4], -d)
 	Sfx.play("wind", start, 2.2, 0.7)
 	var s = {"grab": false, "t": 0.0}
+	var abd_kutu := [abd]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var fly = func(i, _k):
+		var abd_can = VFX.canli(abd_kutu)
 		var b = bw.get_ref()
 		var x = tw.get_ref()
 		var cc = cw.get_ref()
@@ -2239,11 +2265,11 @@ static func obachi_rakka(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				pj.st(x, "bind", 1.6)
 				x.take_hit(pj.inf(cc, id, 0.5, {"knock": 0.0, "kind": "light", "poison": 3.0, "hitstop": 0.04}))
 				Combat.popup_text(x.global_position + Vector3.UP * 3.0, "Dev arı kaptı!", HONEY_C)
-				if is_instance_valid(abd):
-					var at = abd.create_tween()
-					at.tween_property(abd, "rotation:x", 0.95, 0.1).set_trans(Tween.TRANS_BACK)
+				if is_instance_valid(abd_can):
+					var at = abd_can.create_tween()
+					at.tween_property(abd_can, "rotation:x", 0.95, 0.1).set_trans(Tween.TRANS_BACK)
 					at.tween_interval(0.5)
-					at.tween_property(abd, "rotation:x", 0.35, 0.25)
+					at.tween_property(abd_can, "rotation:x", 0.35, 0.25)
 				_stings(pj, x.global_position + Vector3.UP * 1.6 * bs)
 			var np: Vector3 = b.global_position + (Vector3.UP * 9.0 + d * 2.0) * 0.03
 			b.global_basis = Basis.looking_at(d, Vector3.UP)
@@ -2256,8 +2282,8 @@ static func obachi_rakka(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			if s["grab"]:
 				s["grab"] = false
 				s["t"] = 1.0
-				if is_instance_valid(abd):
-					abd.create_tween().tween_property(abd, "rotation:x", 0.0, 0.2)
+				if is_instance_valid(abd_can):
+					abd_can.create_tween().tween_property(abd_can, "rotation:x", 0.0, 0.2)
 			if s["t"] > 0.0:
 				var gy: float = pj.gp(x.global_position).y
 				var ny: float = maxf(gy, x.global_position.y - 34.0 * 0.03)
@@ -2357,14 +2383,14 @@ static func kamizuru_hari(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	sw.speed = 18.0
 	_drive(pj, sw, 1.3, Callable(), fl)
 	for k in 12:
-		var target = list[k % list.size()] if not list.is_empty() else null
+		var target_w = Combat.weak(list[k % list.size()] if not list.is_empty() else null)
 		var dk = (Jutsu._aim(c, t) + Vector3(randf_range(-0.6, 0.6), randf_range(0.1, 0.6), randf_range(-0.6, 0.6))).normalized()
 		pj.after(k * 0.04, func():
 			if sw.alive():
 				sw.kick(k, -dk * 7.0)
 			var nd = Node3D.new()
 			nd.add_child(_mi(_needle_mesh(true), _toon(), {"ow": 0.01, "near_d": 1.0}))
-			pj.shot(c, origin, dk, 30.0, nd, pj.inf(c, "kamizuru_hari", 0.12, {"knock": 0.5, "kind": "light", "burn": 2.5}), target, false, 1.6, func(hp, tgt):
+			pj.shot(c, origin, dk, 30.0, nd, pj.inf(c, "kamizuru_hari", 0.12, {"knock": 0.5, "kind": "light", "burn": 2.5}), target_w.get_ref(), false, 1.6, func(hp, tgt):
 				pj.st(tgt, "slow", 2.0)
 				_needle_stick(pj, hp, tgt, dk)))
 	Sfx.play("throw_kunai", c.global_position, 1.6)
@@ -2419,13 +2445,17 @@ static func _pour(pj: PathJutsu, a: Vector3, b: Vector3) -> void:
 	var mi = _mi(_strand_mesh(), _honey(), {"wob": 0.04, "ow": 0.02, "near_d": 0.8})
 	mi.extra_cull_margin = 2.0
 	pj.get_tree().current_scene.add_child(mi)
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var upd = func(_i, k):
-		if is_instance_valid(mi):
+		var mi_can = VFX.canli(mi_kutu)
+		if is_instance_valid(mi_can):
 			var e = a.lerp(b, clampf(k * 3.0, 0.05, 1.0))
-			_span(mi, a, e, 0.06 * (1.0 - k * 0.8))
+			_span(mi_can, a, e, 0.06 * (1.0 - k * 0.8))
+	var mi_kutu2 := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var fin = func():
-		if is_instance_valid(mi):
-			mi.queue_free()
+		var mi_can = VFX.canli(mi_kutu2)
+		if is_instance_valid(mi_can):
+			mi_can.queue_free()
 	pj.every(0.5, 1.0 / 30.0, upd, fin)
 	pj.free_after(1.2, mi)
 	_drips(pj, b + Vector3.UP * 0.2, 8, 0.3)
@@ -2444,12 +2474,16 @@ static func _veil(pj: PathJutsu, dec: Node3D, base_y: float) -> void:
 				g.material_overlay = mat
 				_setp(g, {"cover": 1.0, "rise": 0.0, "base_y": base_y})
 				var tw = g.create_tween()
+				var g_kutu := [g]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 				tw.tween_method(func(v: float):
-					if is_instance_valid(g):
-						g.set_instance_shader_parameter("rise", v), 0.0, 2.3, 0.55)
+					var g_can = VFX.canli(g_kutu)
+					if is_instance_valid(g_can):
+						g_can.set_instance_shader_parameter("rise", v), 0.0, 2.3, 0.55)
+				var g_kutu2 := [g]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 				tw.tween_method(func(v: float):
-					if is_instance_valid(g):
-						g.set_instance_shader_parameter("cover", v), 1.0, 0.45, 0.6)
+					var g_can = VFX.canli(g_kutu2)
+					if is_instance_valid(g_can):
+						g_can.set_instance_shader_parameter("cover", v), 1.0, 0.45, 0.6)
 	apply.call()
 	pj.get_tree().create_timer(0.1).timeout.connect(apply)
 
@@ -2501,10 +2535,12 @@ static func kurohigi_kiki_ippatsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		_thread(pj, _finger_fn(pj, c, false, k), _local_pt(arms[k], Vector3.ZERO), 2.2, {"sag": 0.2})
 	pj.st(tt, "bind", 2.2)
 	Sfx.play("block", tt.global_position, 0.6)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var tick = func(i, _k):
-		if not pj.live(tt):
+		var tt_can = VFX.canli(tt_kutu)
+		if not pj.live(tt_can):
 			return
-		var arm: Node3D = arms[i % 6]
+		var arm: Node3D = arms[i % 6] if is_instance_valid(arms[i % 6]) else null
 		if is_instance_valid(arm):
 			var dir: Vector3 = arm.get_meta("dir")
 			var h: float = arm.get_meta("h")
@@ -2515,8 +2551,8 @@ static func kurohigi_kiki_ippatsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			var sp: Vector3 = rig.to_global(dir * 0.86 + Vector3.UP * h)
 			_blood(pj, sp, 5)
 			_chips(pj, sp, 3, KURO_C, 3.0)
-		pj.hit(c, tt.global_position + Vector3.UP, 0.9, pj.inf(c, "kurohigi_kiki_ippatsu", 0.3, {"knock": 0.0, "kind": "light", "burn": 2.0}))
-		Sfx.play("throw_kunai", tt.global_position, 1.4, 0.5)
+		pj.hit(c, tt_can.global_position + Vector3.UP, 0.9, pj.inf(c, "kurohigi_kiki_ippatsu", 0.3, {"knock": 0.0, "kind": "light", "burn": 2.0}))
+		Sfx.play("throw_kunai", tt_can.global_position, 1.4, 0.5)
 	pj.every(1.6, 0.2, tick)
 	pj.after(0.6, func():
 		if pj.live(tt):
@@ -2809,14 +2845,18 @@ static func kiko_junbu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 						bt.tween_property(bl, "scale", Vector3(1, 1, 0.02), 0.1)
 			for e in near:
 				pj.hit(c, e.global_position + Vector3.UP, 0.9, pj.inf(c, "kiko_junbu", 0.3, {"knock": 8.0, "kind": "heavy", "burn": 1.5}))
+	var hp_kutu := [hp]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var va_kutu := [va]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(6.0, 0.1, tick, func():
+		var hp_can = VFX.canli(hp_kutu)
+		var va_can = VFX.canli(va_kutu)
 		var r = rw.get_ref()
 		if r == null:
 			return
-		if is_instance_valid(hp):
-			hp.create_tween().tween_property(hp, "rotation:y", -1.5, 0.2)
-		if is_instance_valid(va):
-			va.create_tween().tween_property(va, "scale", Vector3(1, 0.05, 1), 0.25).set_delay(0.05)
+		if is_instance_valid(hp_can):
+			hp_can.create_tween().tween_property(hp_can, "rotation:y", -1.5, 0.2)
+		if is_instance_valid(va_can):
+			va_can.create_tween().tween_property(va_can, "scale", Vector3(1, 0.05, 1), 0.25).set_delay(0.05)
 		_vanish(r, 0.1, 0.25))
 	pj.free_after(7.0, root)
 	Sfx.play("clink", c.global_position, 0.8)
@@ -2898,13 +2938,18 @@ static func shirogane_doku_kiri(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	pj.busy(c, 1.0)
 	var d = pj.fwd(c, t)
 	var pup = _hang(pj, c, pj.gp(c.global_position + d * 1.8), d, 2.2, 1.0, false)
+	var at0: Vector3 = c.global_position
 	pj.after(0.3, func():
+		if not pj.live(c):
+			return
 		for k in 6:
 			pj.after(k * 0.08, func():
-				var base: Vector3 = (pup.global_position + Vector3.UP * 1.6 + d * (1.0 + k * 1.5)) if is_instance_valid(pup) else c.global_position
+				var base: Vector3 = (pup.global_position + Vector3.UP * 1.6 + d * (1.0 + k * 1.5)) if is_instance_valid(pup) else at0
 				_mist_wave(pj, base, d, k))
 		_haze(pj, c.global_position + d * 6.0)
 		pj.every(3.0, 0.5, func(_i, _k):
+			if not pj.live(c):
+				return
 			for e in pj.enemies_near(c, c.global_position + d * 6.0, 5.0):
 				if is_instance_valid(e) and not e.is_dead():
 					e.take_hit(pj.inf(c, "shirogane_doku_kiri", 0.2, {"knock": 0.0, "kind": "light", "poison": 3.0})), Callable()))

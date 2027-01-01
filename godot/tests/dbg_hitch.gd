@@ -15,7 +15,35 @@ func _ready() -> void:
 	while main.get("loading") != null:
 		await _w(0.5)
 	Hud.close_dialog()
+	await _w(5.0)
+	Hud.close_dialog()
+	if Interiors.inst and Interiors.inst.inside != "":
+		await Interiors.inst.exit()
+	if OS.has_environment("KOY"):   # gerçek köyün içinde
+		var vid := OS.get_environment("KOY")
+		var v: Dictionary = Game.village(vid)
+		var c := Game.from_map(Vector2(v["x"], v["y"]))
+		main.player.respawn(c + Vector3.UP * 3.0)
+		if vid != "konoha":
+			var rec: Dictionary = Game.world.find_child("VillageStream", true, false).request(vid)
+			var ts := Time.get_ticks_msec()
+			while not bool(rec.get("done", false)) and Time.get_ticks_msec() - ts < 60000:
+				await _w(0.5)
+		var at: Vector3 = Missions.open_ground(c, 8.0)
+		at.y = Game.ground_height(at.x, at.z) + 0.6
+		main.player.respawn(at)
+		await _w(8.0)
+		Hud.close_dialog()
+	var esik := float(OS.get_environment("ESIK")) if OS.has_environment("ESIK") else 80.0
 	Engine.set_meta("pf", {})
+	var say := {}
+	if OS.has_environment("SAY"):   # yavaş karede hangi üst düğüme ne eklendi
+		get_tree().node_added.connect(func(n: Node):
+			var q := n
+			while q.get_parent() != null and q.get_parent() != Game.world and q.get_parent() != get_tree().root and q.get_parent().get_parent() != Game.world:
+				q = q.get_parent()
+			var k := "%s/%s:%s" % [q.get_parent().name if q.get_parent() else &"-", String(q.name).left(24), n.get_class()]
+			say[k] = say.get(k, 0) + 1)
 	var sec := float(OS.get_environment("SEC")) if OS.get_environment("SEC") != "" else 25.0
 	var prev := {}
 	var tl := Time.get_ticks_usec()
@@ -35,11 +63,11 @@ func _ready() -> void:
 		tl = tn
 		hist["0-20" if ms < 20 else ("20-50" if ms < 50 else ("50-100" if ms < 100 else "100+"))] += 1
 		var cur: Dictionary = Engine.get_meta("pf")
-		if ms > 80.0:
+		if ms > esik:
 			var ds := []
 			for k in cur:
 				var dv: int = int(cur[k]) - int(prev.get(k, 0))
-				if dv > 3000:
+				if dv > minf(3000.0, esik * 60.0):
 					ds.append([dv, k])
 			ds.sort_custom(func(a, b): return a[0] > b[0])
 			var top := []
@@ -48,6 +76,11 @@ func _ready() -> void:
 			print("HITCH t=%.1f kare=%.0f ms | islem %.0f fizik %.0f | dugum %+d kaynak %+d | %s" % [(Time.get_ticks_msec() - t0) / 1000.0, ms,
 				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
 				int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)) - pn, int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)) - pr, ", ".join(top)])
+		if ms > esik and not say.is_empty():
+			var sk := say.keys()
+			sk.sort_custom(func(a, b): return say[a] > say[b])
+			print("   EKLENEN ", ", ".join(sk.slice(0, 6).map(func(q): return "%s x%d" % [q, say[q]])))
+		say.clear()
 		prev = cur.duplicate()
 		pn = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 		pr = int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))

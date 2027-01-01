@@ -24,9 +24,11 @@ void vertex() {
 	along = UV.y;
 	life = t;
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	ALBEDO = mix(vec3(0.72, 0.9, 0.82), vec3(0.85, 0.08, 0.1), smoothstep(0.72, 1.0, along));
-	ALPHA = k * smoothstep(0.0, 0.3, along) * smoothstep(0.0, 0.08, life) * (1.0 - smoothstep(0.82, 1.0, life));
+	ALPHA = k * smoothstep(0.0, 0.3, along) * hd_sm(0.0, 0.08, life) * (1.0 - smoothstep(0.82, 1.0, life));
 }
 """
 
@@ -128,7 +130,7 @@ void fragment() {
 static func _mat(key: String, code: String) -> ShaderMaterial:
 	if not _mats.has(key):
 		var s = Shader.new()
-		s.code = code
+		s.code = Game.sh(code)
 		var m = ShaderMaterial.new()
 		m.shader = s
 		_mats[key] = m
@@ -151,9 +153,11 @@ static func _put(pj, n: Node3D, p: Vector3) -> Node3D:
 
 static func _fade(g: GeometryInstance3D, a: float, b: float, t: float, kill := false) -> void:
 	g.set_instance_shader_parameter("k", a)
+	var g_kutu := [g]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var fn = func(v: float) -> void:
-		if is_instance_valid(g):
-			g.set_instance_shader_parameter("k", v)
+		var g_can = VFX.canli(g_kutu)
+		if is_instance_valid(g_can):
+			g_can.set_instance_shader_parameter("k", v)
 	var tw = g.create_tween()
 	tw.tween_method(fn, a, b, t)
 	if kill:
@@ -223,24 +227,31 @@ static func samidare_kekka(pj, c: Node3D, t: Node3D) -> void:
 	pj.free_after(dur + 0.6, rain)
 	Sfx.play("swing_fan", c.global_position, 0.8, 0.8)
 	var step = 0.1
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var rain_kutu := [rain]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(dur, step, func(i: int, _k: float) -> void:
-		if not is_instance_valid(rain):
+		var rain_can = VFX.canli(rain_kutu)
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var tt_can = VFX.canli(tt_kutu)
+		if not is_instance_valid(rain_can):
 			return
-		if pj.live(c):
-			rain.global_position = c.global_position + Vector3.UP * 2.0
-			rain.rotation.y += 0.62
-			if c is CharacterBody3D and c.velocity.y < -1.1:
-				c.velocity.y = -1.1
+		if pj.live(c_can):
+			rain_can.global_position = c_can.global_position + Vector3.UP * 2.0
+			rain_can.rotation.y += 0.62
+			if c_can is CharacterBody3D and c_can.velocity.y < -1.1:
+				c_can.velocity.y = -1.1
 		if i % 2 == 0:
-			var ctr: Vector3 = tt.global_position if pj.live(tt) else c.global_position
+			var ctr: Vector3 = tt_can.global_position if pj.live(tt_can) else c_can.global_position
 			var a = i * 1.15
 			var r = 0.6 + fmod(i * 0.42, 5.2)
 			var g: Vector3 = pj.gp(ctr + Vector3(cos(a), 0.0, sin(a)) * r)
-			pj.hit(c, g + Vector3.UP * 0.9, 1.5, pj.inf(c, "samidare_kekka", 0.2, {"knock": 0.6, "kind": "light", "hitstop": 0.0, "bleed": 1.0, "melee": false}))
+			pj.hit(c_can, g + Vector3.UP * 0.9, 1.5, pj.inf(c_can, "samidare_kekka", 0.2, {"knock": 0.6, "kind": "light", "hitstop": 0.0, "bleed": 1.0, "melee": false}))
 			_stuck(pj, g)
 			Sfx.play("throw_kunai", g, randf_range(1.5, 1.9), 0.3), func() -> void:
-		if is_instance_valid(rain):
-			_fade(rain, 1.0, 0.0, 0.35, true))
+		var rain_can = VFX.canli(rain_kutu)
+		if is_instance_valid(rain_can):
+			_fade(rain_can, 1.0, 0.0, 0.35, true))
 
 
 static func _rain_mesh() -> ArrayMesh:
@@ -331,11 +342,17 @@ static func ayametori(pj, c: Node3D, t: Node3D) -> void:
 	_put(pj, holder, _chest(c))
 	fig.scale = Vector3.ONE * 0.2
 	fig.create_tween().tween_property(fig, "scale", Vector3.ONE * 0.62, 0.55).set_trans(Tween.TRANS_BACK)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var holder_kutu := [holder]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(0.7, 0.05, func(_i: int, _k: float) -> void:
-		if is_instance_valid(holder) and pj.live(c):
-			var f: Vector3 = pj.fwd(c, tt)
-			holder.global_position = (pj.hand_pos(c, true) + pj.hand_pos(c, false)) * 0.5 + f * 0.25
-			holder.look_at(holder.global_position + f, Vector3.UP))
+		var holder_can = VFX.canli(holder_kutu)
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var tt_can = VFX.canli(tt_kutu)
+		if is_instance_valid(holder_can) and pj.live(c_can):
+			var f: Vector3 = pj.fwd(c_can, tt_can)
+			holder_can.global_position = (pj.hand_pos(c_can, true) + pj.hand_pos(c_can, false)) * 0.5 + f * 0.25
+			holder_can.look_at(holder_can.global_position + f, Vector3.UP))
 	Sfx.play("chain", c.global_position, 1.8, 0.45)
 	pj.after(0.72, func() -> void:
 		if is_instance_valid(holder):
@@ -354,12 +371,16 @@ static func ayametori(pj, c: Node3D, t: Node3D) -> void:
 		var pr = pj.shot(c, from, dir, 40.0, fly, pj.inf(c, "ayametori", 0.42, {"knock": 0.4, "kind": "light", "melee": false}), null, false, 0.72, land)
 		pr.radius = 0.55
 		pr.spin = Vector3(0.0, 0.0, 9.0)
+		var prw = weakref(pr)   # mermi isabette silinir, tel 2,3 sn sürer
+		var cw = weakref(c)
 		var end_fn = func() -> Vector3:
 			if pj.live(hooked["t"]):
 				return _chest(hooked["t"])
-			return pr.global_position if is_instance_valid(pr) else from
+			var pp = prw.get_ref()
+			return pp.global_position if pp != null else from
 		var start_fn = func() -> Vector3:
-			return pj.hand_pos(c, true) if pj.live(c) else from
+			var cc = cw.get_ref()
+			return pj.hand_pos(cc, true) if pj.live(cc) else from
 		_wire(pj, start_fn, end_fn, 2.3, 0.022, 0.1)
 		Sfx.play("whoosh", from, 1.7, 0.7))
 
@@ -411,8 +432,10 @@ static func _wire(pj, a_fn: Callable, b_fn: Callable, dur: float, w: float, amp:
 	x.global_transform = Transform3D.IDENTITY
 	pj.free_after(dur + 0.3, x)
 	var clock = {"t": 0.0}
+	var x_kutu := [x]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(dur, 0.033, func(_i: int, k: float) -> void:
-		if not is_instance_valid(x):
+		var x_can = VFX.canli(x_kutu)
+		if not is_instance_valid(x_can):
 			return
 		clock["t"] += 0.033
 		var a: Vector3 = a_fn.call()
@@ -451,23 +474,28 @@ static func _constrict(pj, c: Node3D, who: Node3D) -> void:
 		_put(pj, r, who.global_position)
 		pj.free_after(hold + 0.45, r)
 		rings.append(r)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var who_kutu := [who]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(hold, 0.04, func(_i: int, u: float) -> void:
-		if not pj.live(who):
+		var who_can: Node3D = VFX.canli(who_kutu)
+		if not pj.live(who_can):
 			return
 		for k in 3:
-			var r2: MeshInstance3D = rings[k]
+			var r2: MeshInstance3D = rings[k] if is_instance_valid(rings[k]) else null
 			if is_instance_valid(r2):
 				var s = lerpf(0.95, 0.34, smoothstep(0.0, 0.5, u))
 				r2.scale = Vector3(s, 1.0, s)
-				r2.global_position = who.global_position + Vector3.UP * (0.75 + k * 0.38)
+				r2.global_position = who_can.global_position + Vector3.UP * (0.75 + k * 0.38)
 				r2.rotation.y += 0.25 + k * 0.1, func() -> void:
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var who_can: Node3D = VFX.canli(who_kutu)
 		for r3 in rings:
 			if is_instance_valid(r3):
 				_fade(r3, 1.0, 0.0, 0.2, true)
-		if pj.live(c) and pj.live(who):
-			pj.hit(c, _chest(who), 0.9, pj.inf(c, "ayametori", 0.85, {"knock": 2.0, "pierce_guard": true, "bleed": 2.0, "melee": false}))
-			_cut_line(pj, _chest(who), pj.fwd(c, who))
-			Sfx.play("hit_blade", who.global_position, 1.3, 0.8))
+		if pj.live(c_can) and pj.live(who_can):
+			pj.hit(c_can, _chest(who_can), 0.9, pj.inf(c_can, "ayametori", 0.85, {"knock": 2.0, "pierce_guard": true, "bleed": 2.0, "melee": false}))
+			_cut_line(pj, _chest(who_can), pj.fwd(c_can, who_can))
+			Sfx.play("hit_blade", who_can.global_position, 1.3, 0.8))
 
 
 static func _cut_line(pj, at: Vector3, f: Vector3) -> void:
@@ -602,9 +630,13 @@ static func hari_jigoku(pj, c: Node3D, t: Node3D) -> void:
 	tw.tween_interval(0.62)
 	tw.tween_property(coat, "scale", Vector3(0.2, 0.3, 0.2), 0.2)
 	tw.tween_callback(coat.queue_free)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var coat_kutu := [coat]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(1.24, 0.033, func(_i: int, _k: float) -> void:
-		if is_instance_valid(coat) and pj.live(c):
-			coat.global_position = c.global_position + Vector3.UP * 1.0)
+		var coat_can = VFX.canli(coat_kutu)
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if is_instance_valid(coat_can) and pj.live(c_can):
+			coat_can.global_position = c_can.global_position + Vector3.UP * 1.0)
 	Sfx.play("whoosh", c.global_position, 0.7, 0.8)
 	for k in 36:
 		pj.after(0.48 + k * 0.016, func() -> void:
@@ -736,20 +768,23 @@ static func shisho_tenketsu(pj, c: Node3D, _t: Node3D) -> void:
 	pj.shake(0.45)
 	Sfx.play("roar", c.global_position, 1.4, 0.5)
 	Sfx.play("wind", c.global_position, 0.7, 0.8)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(dur, 0.05, func(i: int, k: float) -> void:
-		if not pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not pj.live(c_can):
 			return
 		for j in wisps.size():
-			var w2: MeshInstance3D = wisps[j]
+			var w2: MeshInstance3D = wisps[j] if is_instance_valid(wisps[j]) else null
 			if is_instance_valid(w2):
-				w2.global_position = c.global_position
+				w2.global_position = c_can.global_position
 				w2.rotation.y -= 0.16
 				w2.set_instance_shader_parameter("k", lerpf(1.0, 0.3, smoothstep(0.0, 0.14, k)) * (1.0 - smoothstep(0.93, 1.0, k)))
 		if i > 0 and i % 40 == 0:
-			c.hp = maxf(1.0, float(c.hp) - float(c.max_hp) * 0.008), func() -> void:
+			c_can.hp = maxf(1.0, float(c_can.hp) - float(c_can.max_hp) * 0.008), func() -> void:
+		var c_can: Node3D = VFX.canli(c_kutu)
 		for w3 in wisps:
 			if is_instance_valid(w3):
 				w3.queue_free()
-		if pj.live(c):
-			pj.st(c, "slow", 3.0)
-			Combat.popup_text(c.global_position + Vector3.UP * 2.3, "Bitkin", Color(0.75, 0.82, 0.95)))
+		if pj.live(c_can):
+			pj.st(c_can, "slow", 3.0)
+			Combat.popup_text(c_can.global_position + Vector3.UP * 2.3, "Bitkin", Color(0.75, 0.82, 0.95)))

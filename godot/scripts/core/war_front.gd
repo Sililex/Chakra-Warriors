@@ -6,6 +6,7 @@ extends RefCounted
 ## yorgunluğuna ve klanının kırgınlığına (WarHome) işler — dünya oyuncuya göre değil, savaşın kendisine göre.
 ##  · Köyün taraftaysa kendi ninjaların yanında (team "player"), karşı taraftaysan sana da saldırırlar.
 ##  · Tarafsızsan iki taraf sana dokunmaz ("war_neutral"; sen vurursan vurduğun taraf döner).
+const SiteFit := preload("res://scripts/world/site_fit.gd")
 const FRONT_R := 520.0      # bu yakınlıkta kamplar + çatışma kurulur
 const DROP_R := 760.0       # bu uzaklıkta kaldırılır
 const OUT := 230.0          # cephe köyünün merkezinden dışarı (m)
@@ -19,9 +20,14 @@ static var cur := {}         # {"k", "a", "b", "c", "root", "nodes": {a: [], b: 
 static var _t := 0.0
 
 
+static var _centers := {}   # savaş|cephe -> kesinleşmiş orta nokta (iki kamp da boş zeminde)
+
+
 static func center_of(k: String) -> Vector3:
 	var w: Dictionary = WorldRelations.D()["war"].get(k, {})
 	var fr := String(w.get("front", ""))
+	if _centers.has(k + ">" + fr):
+		return _centers[k + ">" + fr]
 	var ab := k.split("|")
 	var vf: Dictionary = Game.village(fr)
 	var va: Dictionary = Game.village(ab[0])
@@ -40,9 +46,24 @@ static func center_of(k: String) -> Vector3:
 			break
 		dist += float(vf.get("r", 100.0)) * 0.3 + 40.0
 		c = Game.from_map(mf + dir * dist)
-	c = Missions.open_ground(c, 60.0)
+	if SiteFit.ready():
+		var ax := _axis(ab[0], c)
+		var ya := atan2(ax.x, ax.z)
+		var foot := Rect2(-11, -10, 22, 20)
+		c = SiteFit.place_parts(c, [[ax * CAMP_GAP, foot, ya], [ax * -CAMP_GAP, foot, ya]], 400.0, {"dh": 2.0, "avoid": SiteFit.forests()})
+		_centers[k + ">" + fr] = c
+	else:
+		c = Missions.open_ground(c, 60.0)
 	c.y = Game.ground_height(c.x, c.z)
 	return c
+
+
+## Cephe ekseni: ortadan ilk savaşan köye
+static func _axis(a: String, c: Vector3) -> Vector3:
+	var va: Dictionary = Game.village(a)
+	var ax := Game.from_map(Vector2(float(va["x"]), float(va["y"]))) - c
+	ax.y = 0.0
+	return ax.normalized()
 
 
 static var enabled := true   # testte kapatılabilir; 2026-12-01 doğrulandı: çatışma, ölü sayımı, takviye, tarafsız oyuncuya dokunulmaz
@@ -83,10 +104,7 @@ static func _open(k: String, c: Vector3) -> void:
 	var ab := k.split("|")
 	var a := ab[0]
 	var b := ab[1]
-	var va: Dictionary = Game.village(a)
-	var axis := Game.from_map(Vector2(float(va["x"]), float(va["y"]))) - c
-	axis.y = 0.0
-	axis = axis.normalized()
+	var axis := _axis(a, c)
 	var bd := Builder.new(Game.world, c.x, -c.z, c.y, "WarFront")
 	bd.landscape = false
 	cur = {"k": k, "a": a, "b": b, "c": c, "axis": axis, "root": bd.root, "nodes": {a: [], b: []}, "sent": {a: 0, b: 0}, "wave": 0.0}
@@ -183,13 +201,15 @@ static func _live_tick() -> void:
 					if not pr.is_empty():
 						LazyFx.g("WarHome").on_war_dead(pr, side)
 				continue
+			if Combat.out(nd):
+				continue   # savaşı bıraktı: ölü sayılmaz, cepheden çekilir
 			alive.append(nd)
 			# hedefi yoksa karşı tarafın en yakınına yürür (kamp önünde boş durmasın)
 			if nd.target == null or not is_instance_valid(nd.target):
 				var best = null
 				var bd := 1e9
 				for o in cur["nodes"][cur["b"] if side == cur["a"] else cur["a"]]:
-					if is_instance_valid(o) and not o.dead:
+					if not Combat.out(o):
 						var dd: float = o.global_position.distance_to(nd.global_position)
 						if dd < bd:
 							bd = dd

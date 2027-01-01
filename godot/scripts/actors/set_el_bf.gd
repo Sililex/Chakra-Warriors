@@ -15,7 +15,7 @@ const G = preload("res://scripts/actors/set_el_g.gd")
 const Z = preload("res://scripts/actors/set_el_z.gd")
 const BE = preload("res://scripts/actors/set_el_be.gd")
 
-const DONE := ["ss_kon_kosode", "ss_kanazuchi_maedare", "ss_shima_haori", "ss_kuro_sodenashi", "ss_shiro_daikoto"]
+const DONE := ["ss_kon_kosode", "ss_kanazuchi_maedare", "ss_shima_haori", "ss_shiro_daikoto"]
 
 
 static func recipe(k, sid: String) -> void:
@@ -25,7 +25,6 @@ static func recipe(k, sid: String) -> void:
 		"ss_kon_kosode": _kosode(k)
 		"ss_kanazuchi_maedare": _kanazuchi(k)
 		"ss_shima_haori": _shima(k)
-		"ss_kuro_sodenashi": _sodenashi(k)
 		"ss_shiro_daikoto": _daikoto(k)
 	P._cur_leg = 0.58
 	P._cur_long = false

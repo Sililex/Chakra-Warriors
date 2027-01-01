@@ -1,0 +1,122 @@
+{
+ "effect": "snow",
+ "desc": "Kar: 3B yumak ve yıldız pullar; yavaş düşüş (0.6-1.1 m/sn), uzun periyotlu iki eksenli salınım (sarkaç değil, yumuşak Lissajous), yavaş takla; yere değince birikir, 6 sn sonra söner. Tipi: aynı pullar yatay hızla.",
+ "meshes": [
+  {
+   "glb": "_tmp/assets/glb/atm_snow_clump.glb",
+   "tris": 20,
+   "size_m": [
+    0.0242,
+    0.0281,
+    0.0172
+   ],
+   "desc": "kar tanesi (yumak)",
+   "uv2": null,
+   "name": "snow_clump"
+  },
+  {
+   "glb": "_tmp/assets/glb/atm_snow_plate.glb",
+   "tris": 48,
+   "size_m": [
+    0.04,
+    0.0346,
+    0.004
+   ],
+   "desc": "kar yıldızı",
+   "uv2": null,
+   "name": "snow_plate"
+  }
+ ],
+ "particles": {
+  "count": {
+   "hafif": 900,
+   "kar": 2000,
+   "cap": 2500
+  },
+  "box_m": [
+   40,
+   3,
+   40
+  ],
+  "fall_speed_ms": [
+   0.6,
+   1.1
+  ],
+  "sway": {
+   "amp_m": [
+    0.15,
+    0.4
+   ],
+   "freq_hz": [
+    0.15,
+    0.4
+   ]
+  },
+  "tumble_dps": [
+   20,
+   90
+  ],
+  "mix": {
+   "snow_clump": 0.7,
+   "snow_plate": 0.3
+  },
+  "scale": [
+   1.0,
+   2.0
+  ],
+  "density_m3": 0.45,
+  "lifetime_s": 9.0,
+  "ground_rest_s": 6.0,
+  "blizzard": {
+   "wind_ms": [
+    8,
+    14
+   ],
+   "fall_speed_ms": [
+    1.0,
+    2.0
+   ],
+   "note": "ambience.gd blizzard_flakes yerine aynı mesh, rüzgârla"
+  },
+  "colors": [
+   "#f7f9ff",
+   "#e9eef8"
+  ]
+ },
+ "where_when": {
+  "villages": [
+   "shimo",
+   "tetsu",
+   "kuzey"
+  ],
+  "biomes": [
+   8,
+   15
+  ],
+  "weather": "'kar' havası (overcast > 0.3); karlı biyomda hafif sürekli",
+  "time": "her saat (gece mavi-gri)"
+ },
+ "lod": {
+  "box_m": 40,
+  "near_fade_m": [
+   0.4,
+   1.5
+  ]
+ },
+ "fps_budget": {
+  "typical_on_screen": 1500,
+  "max": 2500,
+  "tris": "70% x 20 + 30% x 48 = 34 ort -> 85k"
+ },
+ "logic": "Kar gökten tüm alana eşit; ağaç altı ve saçak altı daha seyrek (taç çarpışması); iç mekânda yok.",
+ "godot": {
+  "file": "godot/scripts/world/environment.gd + ambience.gd",
+  "node": "snow (_make_rain içinde) + blizzard_flakes",
+  "replaces": "QuadMesh billboard + tex_soft -> atm_snow_clump / atm_snow_plate (draw_pass_1/2)"
+ },
+ "preview": {
+  "video": "Ekran görüntüleri/2026-12-14/assets/atm_snow.mp4",
+  "sheet": "Ekran görüntüleri/2026-12-14/assets/atm_snow.png",
+  "builder": "plan/blender/atm_effects.py"
+ }
+}

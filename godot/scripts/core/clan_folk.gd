@@ -14,6 +14,11 @@ const POP := {
 	"suna": {"sabaku": 77, "shirogane": 53},
 	"kusa": {"tenro": 48},
 	"taki": {"suien": 46},
+	"tani": {"kazetsuna": 50},
+	"yu": {"yuzen": 48},
+	"ame": {"amadoku": 56},
+	"oto": {"hibiki": 44},
+	"shimo": {"kosetsu": 52},
 	"kiri": {"funato": 90, "terumi": 69, "karatachi": 68, "hozuki": 64, "hoshigaki": 62, "momochi": 58, "hagoromo": 57, "kurosuki": 55,
 		"kaguya": 52, "yuki": 52},
 	"kumo": {"yotsuki": 90, "fuma": 59, "chinoike": 52},
@@ -22,7 +27,7 @@ const POP := {
 ## Kanon klan meslekleri (sivil üyeler): Akimichi yakiniku, Yamanaka çiçekçi, Nara geyik ormanı / ilaç, Inuzuka veteriner
 const TRADE := {"akimichi": ["aşçı", "yakiniku ustası"], "yamanaka": ["çiçekçi"], "nara": ["geyik bakıcısı", "ilaççı"],
 	"inuzuka": ["veteriner", "köpek eğitmeni"], "aburame": ["böcek bilimci"], "uchiha": ["askerî polis", "pirinç keki ustası"],
-	"hyuga": ["dojo bekçisi"], "sarutobi": ["öğretmen"], "kamizuru": ["arıcı"], "hoshigaki": ["balıkçı"], "funato": ["denizci"], "suien": ["pınar bekçisi", "şelale rehberi"],
+	"hyuga": ["dojo bekçisi"], "sarutobi": ["öğretmen"], "kamizuru": ["arıcı"], "hoshigaki": ["balıkçı"], "funato": ["denizci"], "suien": ["pınar bekçisi", "şelale rehberi"], "kazetsuna": ["halat ustası", "köprü bekçisi"], "yuzen": ["kaplıca bekçisi", "masör"], "amadoku": ["ilaç kaynatıcısı", "yağmurluk ustası"], "hibiki": ["çalgı ustası", "çan dökümcüsü"], "kosetsu": ["buz ustası", "kar rehberi"],
 	"shirogane": ["kukla ustası"], "sabaku": ["kum ustası"]}
 const TRADE_ANY := ["tüccar", "zanaatkâr", "demirci", "çiftçi", "terzi", "çay ustası", "marangoz"]
 const NINJA_SHARE := 0.72          # yetişkinlerin ninja olma oranı (ninja klanı)
@@ -115,6 +120,8 @@ static func pop_map(vid: String) -> Dictionary:
 	if Game.profile.is_empty():
 		return m
 	m.merge(fam_map(vid))
+	if LazyFx.g("ClanLead").own_in(vid):   # oyuncunun kurduğu klan
+		m[LazyFx.g("ClanLead").OWN] = int(Game.profile["own_clan"].get("n", 6))
 	var mv: Dictionary = Game.profile.get("clan_moves", {})
 	for c in mv:
 		var fr := String(mv[c][0])
@@ -129,6 +136,20 @@ static func pop_map(vid: String) -> Dictionary:
 ## Bir klanı köyden köye taşır: kişiler (kayıt) olduğu gibi gider, mahalleler yeniden dağıtılır
 static func move_clan(clan: String, fr: String, to: String) -> void:
 	var r := rec(fr, clan)   # kayıt yoksa kanon sayısıyla kurulur
+	var ld: Dictionary = Game.profile.get("clan_lead", {})
+	if String(ld.get("c", "")) == clan and String(ld.get("vid", "")) == fr:   # başı oyuncuysa koltuk da taşınır
+		ld["vid"] = to
+	if clan == LazyFx.g("ClanLead").OWN:   # kurulan klanın köyü kendi kaydında; evleri yeni köyde yeniden verilir
+		Game.profile["own_clan"]["vid"] = to
+		r.erase("xd")
+		r.erase("ld")
+		var d0 := D()
+		if not d0.has(to):
+			d0[to] = {}
+		d0[to][clan] = r
+		(d0.get(fr, {}) as Dictionary).erase(clan)
+		LazyFx.g("ClanLead")._houses(to, r, 2)
+		return
 	if not Game.profile.has("clan_moves"):
 		Game.profile["clan_moves"] = {}
 	var orig := fr
@@ -339,6 +360,9 @@ static func tick(dt: float) -> void:
 				if not D().get(vid, {}).has(clan):
 					continue
 				_year(vid, clan)
+		var ov := String((Game.profile.get("own_clan", {}) as Dictionary).get("vid", ""))
+		if ov != "" and not POP.has(ov):   # küçük köyde kurulan klan da yıl alır
+			_year(ov, LazyFx.g("ClanLead").OWN)
 
 
 static func _year(vid: String, clan: String) -> void:
@@ -566,7 +590,16 @@ static func on_stage(id: String, n: Node) -> void:
 
 ## Mahallede görünecek bir üye: sahnede olmayan, yaşayan (bebek değil); çeşitlilik için karışık sıra
 static func stage_pick(vid: String, clan: String, prefer_head := false) -> Dictionary:
-	var c := members(vid, clan).filter(func(p): return not staged(String(p["id"])) and years(p) >= 4.0)
+	var c := members(vid, clan).filter(func(p): return not staged(String(p["id"])) and years(p) >= 4.0 and float(p.get("away", 0.0)) <= Aging.clock())   # işe giden köyde görünmez
+	# tanıştığın üye tanıdık olarak zaten bir yerde görünüyorsa mahallede ikincisi çıkmaz
+	var Fr = LazyFx.g("Friends")
+	var gorunen := {}
+	for fid in Fr.all():
+		var fk = Fr.all()[fid].get("folk")
+		if fk is Array and String(fk[1]) == clan and (Fr.all()[fid].get("party", false) or Fr._on_stage(String(fid))):
+			gorunen[String(fk[2])] = true
+	if not gorunen.is_empty():
+		c = c.filter(func(p): return not gorunen.has(String(p["id"])))
 	if c.is_empty():
 		return {}
 	if prefer_head:   # klan başı gündüz mahallesinde, evinin önünde bulunur (ziyaret edilebilsin)
@@ -735,11 +768,14 @@ static func _assign_doors(vid: String) -> void:
 			var dc: Vector3 = Game.from_map(Vector2(float(v["x"]), float(v["y"])) + (dd[0] as Vector2))
 			var rr: float = float(dd[1]) * 1.1
 			var mine := []
+			# yeni (Blender) Konoha: Uchiha semti duvarlarının gerçek sınırı (eski haritanın 187 m'lik dairesi semtin yarısını
+			# kaçırıyordu; kalan evler başka klanlara düşüp Yamanaka'lar semtte geziyordu)
+			var kb = Game.konoha_bl if c == "uchiha" and Game.get("konoha_bl") != null and Game.konoha_bl.has_method("in_uchiha") else null
 			for qi in all_d.size():
 				if taken.has(qi):
 					continue
 				var q: Vector3 = all_d[qi]
-				if Vector2(q.x - dc.x, q.z - dc.z).length() < rr:
+				if (kb.in_uchiha(q) if kb != null else Vector2(q.x - dc.x, q.z - dc.z).length() < rr):
 					mine.append(q)
 					taken[qi] = true
 			if not mine.is_empty():
@@ -749,7 +785,7 @@ static func _assign_doors(vid: String) -> void:
 			if not taken.has(qi):
 				left.append(all_d[qi])
 	left.sort_custom(func(a, b): return atan2(a.z - cen.z, a.x - cen.x) < atan2(b.z - cen.z, b.x - cen.x))
-	var rest := clans(vid).filter(func(c): return not out.has(c))
+	var rest := clans(vid).filter(func(c): return not out.has(c) and c != LazyFx.g("ClanLead").OWN)   # kurulan klanın evleri kendi kaydında (xd): öbür mahalleler oynamaz
 	var hh := {}
 	var tot := 0
 	for c in rest:

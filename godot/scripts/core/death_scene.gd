@@ -46,6 +46,7 @@ var _knelt_t := -1.0
 var _death_t := -1.0
 var _banner: Callable
 var _bannered := false
+var _bek := -1.0        # uzak köyde ölüm: köy kurulana dek karanlıkta bekleme (sn)
 
 
 static func start(respawn: Callable, banner: Callable = Callable()) -> void:
@@ -72,7 +73,7 @@ func _ready() -> void:
 	r.set_anchors_preset(Control.PRESET_FULL_RECT)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sh := Shader.new()
-	sh.code = SHADER
+	sh.code = Game.sh(SHADER)
 	mat = ShaderMaterial.new()
 	mat.shader = sh
 	r.material = mat
@@ -98,6 +99,8 @@ func _ready() -> void:
 	pl.velocity = Vector3.ZERO
 	var fd: Vector3 = pl.face_dir()
 	yaw0 = atan2(fd.x, fd.z)
+	if Combat.kalabalik != null:
+		Combat.kalabalik.sahne_ac(pl.global_position, 3.5, 25.0)
 	pl.model.play("b/Idle_Shield_Break", 0.06, 0.8, true)   # darbeyle sendeler
 	Sfx.play("heartbeat", pl.global_position, 0.8, 1.0)
 
@@ -105,6 +108,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if cur == self:
 		cur = null
+	ScenePoser.kamera_kapa()
 	Combat.base_time_scale = _base_ts
 	if _left_game():
 		Hud.show_game_hud(false)
@@ -129,6 +133,8 @@ func _process(_dt: float) -> void:
 		_dt_real = minf(0.5, (now - _last_ms) / 1000.0)
 		t += _dt_real
 	_last_ms = now
+	if is_instance_valid(cam) and cam.current:
+		ScenePoser.kamera_ac(cam)
 	if not _respawned:
 		_dying()
 	else:
@@ -162,8 +168,10 @@ func _dying() -> void:
 			_knelt = true
 			_knelt_t = t
 			pl.model.play("a/Fixing_Kneeling", 0.12, 0.12)   # çöktü: elini yere dayayıp ağır ağır soluyarak bekler (geçiş hızla yavaşlamasın diye sonra)
-		from = c + fwd * lerpf(2.7, 2.0, k) + side * lerpf(0.9, 0.6, k) + Vector3.UP * hb * lerpf(0.6, 0.5, k)
-		at = c + Vector3.UP * hb * lerpf(0.5, 0.4, k)
+		# bakış başın o anki yüksekliğini izler (sabit yükseklik: çökene dek kadrajda yalnız bacak kalıyordu)
+		var by: float = TalkCam._face_pos(pl).y - c.y
+		from = c + fwd * lerpf(2.9, 2.1, k) + side * lerpf(0.9, 0.6, k) + Vector3.UP * maxf(0.45, by * 0.92)
+		at = c + Vector3.UP * maxf(0.35, by - hb * 0.2)
 		if (_knelt and t - _knelt_t >= 1.4 and t >= 3.6) or t > 8.0:
 			_death_t = t
 	else:
@@ -213,6 +221,22 @@ func _dying() -> void:
 
 
 func _waking() -> void:
+	# köyünden çok uzakta öldüysen köy bu an kurulmaya başlar: hastane kapısı ortaya çıkana dek ekran karanlık kalır (en çok 25 sn),
+	# sonra gerçek kapının önünde uyanırsın (boş araziye / duvar dibine düşülüyordu)
+	if _bek < 0.0:
+		_bek = 0.0
+		if Orgs.is_rogue() or Progress.oda_onu(Progress.home(), "hospital", true) is Vector3:
+			_bek = 99.0
+	if _bek < 25.0:
+		_bek += _dt_real
+		var on = Progress.oda_onu(Progress.home(), "hospital", true)
+		if on is Vector3:
+			_bek = 99.0
+			pl.global_position = on
+			pl.set("velocity", Vector3.ZERO)
+		_wake_t = t
+		mat.set_shader_parameter("black", 1.0)
+		return
 	var k: float = t - _wake_t
 	if k < 0.5 and pl.model.current != "getup":   # yeniden doğuş noktasına konunca iniş hareketi kalkışı bölmesin
 		pl.model.play("getup", 0.0, 0.8, true)

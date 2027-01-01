@@ -5,7 +5,7 @@ extends RefCounted
 
 const SETS := ["ss_acik_ceket", "ss_algi", "ss_alti_yol", "ss_altinci", "ss_anbu_kapuson", "ss_antrenman", "ss_antrenman_geishun", "ss_ates_pelerin", "ss_ay_cubbe", "ss_bes_kalp",
 	"ss_bilge_palto", "ss_buhar_zirh", "ss_bulut_striker", "ss_bulut_striker_toprak", "ss_bulut_striker_yildiz", "ss_buz_kimono", "ss_buz_kimono2", "ss_delta", "ss_demir_dovme", "ss_demir_kum",
-	"ss_denki", "ss_esofman", "ss_esofman2", "ss_esofman_turuncu2", "ss_esofman_yirtik", "ss_flut", "ss_gelinlik", "ss_genc_canavar", "ss_genclik", "ss_genclik_ayi",
+	"ss_denki", "ss_esofman2", "ss_esofman_turuncu2", "ss_esofman_yirtik", "ss_flut", "ss_gelinlik", "ss_genc_canavar", "ss_genclik", "ss_genclik_ayi",
 	"ss_genclik_kedi", "ss_genclik_ruh", "ss_genis_yaka", "ss_genjutsu_sargi", "ss_gezegen", "ss_gezgin_palto", "ss_goksel_beyaz", "ss_golge_genc", "ss_golge_jonin", "ss_gosterisli",
 	"ss_gosterisli_bahar", "ss_gosterisli_hava", "ss_gozluk_genc", "ss_gunebakan", "ss_gunesi", "ss_harika", "ss_harika_yildiz", "ss_hime_hakama", "ss_iblis", "ss_ic_giysi",
 	"ss_inuzuka_ceket", "ss_iryo_hemsire", "ss_iryo_hemsire_bahar", "ss_iwa_genin", "ss_kabuk_cocuk", "ss_kabuk_cubbe", "ss_kabuk_okul", "ss_kabuk_yirtik", "ss_kader_genc", "ss_kagit_melek"]
@@ -73,7 +73,6 @@ static func _recipe(c: Dictionary, sid: String) -> void:
 		"ss_demir_dovme": _demir_dovme(c)
 		"ss_demir_kum": _demir_kum(c)
 		"ss_denki": _denki(c)
-		"ss_esofman": _esofman(c, K("d84a6a"), 0.11, true)
 		"ss_esofman2": _esofman(c, K("c03a7a"), 0.09, false)
 		"ss_esofman_turuncu2": _turuncu2(c)
 		"ss_esofman_yirtik": _esofman_yirtik(c)

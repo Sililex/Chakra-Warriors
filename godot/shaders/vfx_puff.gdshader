@@ -14,7 +14,7 @@ uniform float stretch = 1.0;       // >1: hız yönünde uzayan dil
 varying float seed;
 varying float life;
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
@@ -33,7 +33,9 @@ void vertex() {
 	life = INSTANCE_CUSTOM.y;
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float n = vn(p * 2.3 + vec2(seed, seed * 0.7) + vec2(0.0, life * 1.6)) * 0.62 + vn(p * 5.1 - vec2(seed * 1.3, life * 2.5)) * 0.38;
@@ -41,7 +43,7 @@ void fragment() {
 	float shape = 1.0 - r + (n - 0.5) * rough * 2.0 + 0.08 * (-p.y);
 	float thr = (1.0 - COLOR.a) * 0.92;
 	float d = shape - thr - 0.06;
-	if (d < 0.0) discard;
+	{ hd_k *= (hd_ken((d) - (0.0))); }
 	vec3 nrm = normalize(vec3(p.x, -p.y, sqrt(max(0.0, 1.0 - min(r * r, 1.0)))));
 	float l = dot(nrm, normalize(vec3(-0.45, 0.75, 0.55))) + (n - 0.5) * 0.5;
 	vec3 c = COLOR.rgb;
@@ -49,11 +51,12 @@ void fragment() {
 	if (l > 0.72 && hot_core <= 0.0) c = mix(c, vec3(1.0), 0.12);
 	if (hot_core > 0.0) {
 		// küçük sarı-turuncu çekirdek (topağın yalnızca merkezi)
-		if (d > 0.62 - 0.25 * hot_core) c = mix(c, vec3(1.0, 0.86, 0.3), 0.75);
+		c = mix(c, mix(c, vec3(1.0, 0.86, 0.3), 0.75), hd_ken((d) - (0.62 - 0.25 * hot_core)));
 	}
 	c *= glow;
 	float mx = max(c.r, max(c.g, c.b));
-	if (mx > 1.0) c = c / mx * (1.0 + (mx - 1.0) * 0.2);   // tonu koru: doygun kalsın, beyaza kırpılmasın
-	if (d < outline) c = mix(c, outline_col.rgb, outline_col.a);
+	c = mix(c, c / mx * (1.0 + (mx - 1.0) * 0.2), hd_ken((mx) - (1.0)));// tonu koru: doygun kalsın, beyaza kırpılmasın
+	c = mix(c, mix(c, outline_col.rgb, outline_col.a), hd_ken((outline) - (d)));
 	ALBEDO = c;
+	if (hd_k < 0.5) { discard; }
 }

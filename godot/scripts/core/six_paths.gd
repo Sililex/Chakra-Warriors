@@ -300,6 +300,7 @@ static func _spawn(path: String, c: Node3D, at: Vector3) -> Enemy:
 	Eyes.give_enemy_eyes(e, 6, 3)   # kontrol edilen bedenin gözleri çağıranınki gibi Rinnegan
 	if e.nameplate:
 		e.nameplate.modulate = LAV
+	e.set_meta("eyes_taken", true)   # gözler bedenin değil, çağıranın yansıması: düşen bedenden Rinnegan alınamaz
 	e.set_meta("pain_studs", path)   # yüz piercingleri model hazır olunca takılır (_studs)
 	fxb._puppet_rise(fxb._host(pj), at)
 	out[path] = e
@@ -355,11 +356,11 @@ static func player_cast(pj, c: Node3D) -> void:
 		var q2: Vector3 = c.global_position + _slot_off(p)
 		q2.y = Game.jutsu_floor_at(q2).y
 		fxb._rod_volley(pj, fxb._host(pj), c, q2 + Vector3.UP * 1.3, i * 0.2)
-		pj.after(0.2 + i * 0.2, func():
+		pj.after(0.2 + i * 0.2, Combat.if_alive([c], func():
 			if pj.live(c) and _alive(p) == null:
 				var e3 := _spawn(p, c, q2)
 				if e3:
-					Combat.popup_text(q2 + Vector3.UP * 2.6, NAMES[p], LAV))
+					Combat.popup_text(q2 + Vector3.UP * 2.6, NAMES[p], LAV)))
 		i += 1
 	if waiting > 0:
 		Hud.msg(LazyFx.g("Lang").t("%d beden henüz onarılmadı.") % waiting, LAV, 4.0)

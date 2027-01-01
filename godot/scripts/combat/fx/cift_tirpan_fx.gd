@@ -17,13 +17,20 @@ const ARC_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
 instance uniform float fade_k = 1.0;
 instance uniform float blood = 0.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	float x = UV.x;
 	float w = 0.5 * sin(3.14159 * pow(x, 0.62)) * (0.3 + 0.7 * fade_k);
 	float d = abs(UV.y - 0.5);
-	if (d > w) discard;
+	ke_k *= ke_ad(d, w); if (ke_k <= 0.004) { discard; }
 	ALBEDO = mix(mix(vec3(0.98, 0.78, 0.8), vec3(0.72, 0.05, 0.08), blood), vec3(1.0, 0.96, 0.95), 1.0 - d / max(w, 0.001));
 	ALPHA = fade_k;
+	ALPHA *= ke_k;
 }
 """
 
@@ -141,9 +148,11 @@ static func on_hit(who: Node3D, i: int, h: Node3D) -> void:
 		Kit.scene().add_child(mi)
 		mi.global_position = c
 		var v = Vector3(randf_range(-1, 1), randf_range(0.2, 1.3), randf_range(-1, 1)) * randf_range(1.2, 2.6)
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		var fly = func(t: float) -> void:
-			if is_instance_valid(mi):
-				mi.global_position = c + v * t + Vector3.DOWN * 7.0 * t * t
+			var mi_can = VFX.canli(mi_kutu)
+			if is_instance_valid(mi_can):
+				mi_can.global_position = c + v * t + Vector3.DOWN * 7.0 * t * t
 		var tw = mi.create_tween()
 		tw.tween_method(fly, 0.0, 0.34, 0.34)
 		tw.tween_callback(mi.queue_free)

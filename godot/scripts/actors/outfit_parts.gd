@@ -272,7 +272,7 @@ static func accessories(m: CharacterModel) -> void:
 			m._mesh_on("Head", mb.build(toon), Transform3D(Basis.IDENTITY, Vector3(hc.x, hc.y + 0.02, hc.z)))
 	# kapüşon: kafaya bol oturan, yüzü açık, enseden omuzlara dökülen kumaş (CharacterModel.hood)
 	if L.get("head_style") == "kapuson":
-		m.hood(hg, String(L.get("hood", "")))
+		m.hood(hg, (String(L["hood"]) if L.get("hood") is String else ""))
 	var fg: Color = L.get("facegear") if L.get("facegear") != null else Color.WHITE
 	var fs = String(L.get("face_style", "")) if L.get("face_style") != null else ""
 	var handled = fs != "" and (MaskV2.build(m, fs, fg) or m.face_item(fs, fg))

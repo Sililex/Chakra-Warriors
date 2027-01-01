@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1cwrdibw0dla"
-path="res://.godot/imported/fx_dalis_fx_kg_dalis.png-84053648fbab9d2995bf98b5aaed099d.ctex"
+path.bptc="res://.godot/imported/fx_dalis_fx_kg_dalis.png-84053648fbab9d2995bf98b5aaed099d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "108308999e78efa5dd853098ae53977b"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/karga/fx_dalis_fx_kg_dalis.png"
-dest_files=["res://.godot/imported/fx_dalis_fx_kg_dalis.png-84053648fbab9d2995bf98b5aaed099d.ctex"]
+dest_files=["res://.godot/imported/fx_dalis_fx_kg_dalis.png-84053648fbab9d2995bf98b5aaed099d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

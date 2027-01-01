@@ -23,7 +23,7 @@ static func _fit(br: String) -> void:
 
 const FX_TEXT := {
 	"charm": "Dostluk bağı kazancı %+d%%", "love": "Gönül kazancı %+d%%", "haggle": "Pazarlık şansı %+d%%", "persuade": "Kaçak pes ettirme %+d%%",
-	"hp": "Maks can %+d", "chakra": "Maks chakra %+d", "melee": "Yakın dövüş %+d%%", "jutsu": "Jutsu hasarı %+d%%", "speed": "Koşu hızı %+d%%",
+	"hp": "Maks can %+d", "chakra": "Chakra rezervi %+d", "melee": "Yakın dövüş %+d%%", "jutsu": "Jutsu hasarı %+d%%", "speed": "Koşu hızı %+d%%",
 	"regen_chakra": "Chakra yenilenmesi %+d%%", "regen_hp": "Can yenilenmesi %+d%%", "jutsu_cost": "Jutsu maliyeti %+d%%", "seal_speed": "Mühür hızı %+d%%",
 	"wall_run": "Duvar koşusu hızı %+d%%", "leap": "Ctrl sıçrayış mesafesi %+d%%", "air_dash": "Havada atılma %+d", "jumps": "Havada zıplama %+d",
 	"water_cost": "Su üstü chakra tüketimi %+d%%", "guard": "Blokta hasar azaltma %+d%%", "def": "Alınan hasar azaltma %+d%%", "throw_dmg": "Atış hasarı %+d%%",

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bi0fbbgyvekv3"
-path="res://.godot/imported/gamaken_gamaken_renk.png-c3c64dff27d19a8849ebb0cf9907bde4.ctex"
+path.bptc="res://.godot/imported/gamaken_gamaken_renk.png-c3c64dff27d19a8849ebb0cf9907bde4.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0e22ac73dece12aa3eccc9a42afa1fa3"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/gamaken/gamaken_gamaken_renk.png"
-dest_files=["res://.godot/imported/gamaken_gamaken_renk.png-c3c64dff27d19a8849ebb0cf9907bde4.ctex"]
+dest_files=["res://.godot/imported/gamaken_gamaken_renk.png-c3c64dff27d19a8849ebb0cf9907bde4.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

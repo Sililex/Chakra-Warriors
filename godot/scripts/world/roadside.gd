@@ -74,6 +74,8 @@ const CLEAR_R := {"farm": 62.0, "teahouse": 16.0, "stall": 12.0, "campfire": 10.
 static func _add_slot(s: Dictionary) -> void:
 	if not s["t"] in ["bridge", "deck"] and Game.terrain_height(float(s["x"]), -float(s["y"])) < 0.5:
 		return   # su altında / kıyı çizgisinde yol kenarı yapısı yok
+	if Game._man_icinde(float(s["x"]), -float(s["y"])) or load("res://scripts/world/parsel.gd").icinde(float(s["x"]), -float(s["y"])):
+		return   # tasarlanmış bölgenin yol kenarı kendi planında
 	var cr: float = CLEAR_R.get(s["t"], 10.0)
 	if cr > 0.0:
 		_add_clear(s["x"], s["y"], cr)
@@ -256,6 +258,7 @@ static func make_job(node: Node3D, k: Vector2i) -> Dictionary:
 	var b := Builder.new(node, 0.0, 0.0, 0.0, "YolKenari")
 	b.defer_interact = holder["inter"]
 	b.view_dist = 1400.0
+	b.bl = true
 	var steps: Array = []
 	for s in slots_by_region.get(k, []):
 		var parts := 3 if s["t"] == "farm" else 1
@@ -339,17 +342,20 @@ static func _along_segment(b: Builder, k: Vector2i, e: Vector2i, t_from := 0.0, 
 					rng.seed = h + int(sd) * 7919
 					if (h % 4) == 0 and sd > 0.0:
 						var ql: Vector2 = p + side * 9.0 * sd
-						_stone_lantern(b, ql.x, ql.y)
+						if not _golde(ql):
+							_stone_lantern(b, ql.x, ql.y)
 					elif bio in [2, 6, 7, 4] and rng.randf() < 0.3:
 						var q: Vector2 = p + side * rng.randf_range(11.0, 26.0) * sd + dir * rng.randf_range(-9.0, 9.0)
-						b.tree(q.x, q.y, rng.randf_range(0.75, 1.2), rng, _g(q.x, q.y))
+						if not _golde(q):   # gölün ortasından geçen set yolunun iki yanında suyun içinden ağaç çıkıyordu (Ame, 2026-12-24)
+							b.tree(q.x, q.y, rng.randf_range(0.75, 1.2), rng, _g(q.x, q.y))
 				continue
 			if (h % 5) == 0 and bio in [2, 4, 6, 7, 10]:
 				var sd2 := 1.0 if (h >> 4) % 2 == 0 else -1.0
 				var q2 := p + side * (11.0 + float((h >> 6) % 6)) * sd2
 				var rng2 := RandomNumberGenerator.new()
 				rng2.seed = h
-				b.tree(q2.x, q2.y, rng2.randf_range(0.7, 1.2), rng2, _g(q2.x, q2.y))
+				if not _golde(q2):
+					b.tree(q2.x, q2.y, rng2.randf_range(0.7, 1.2), rng2, _g(q2.x, q2.y))
 			elif (h % 7) == 1:
 				var sd3 := 1.0 if (h >> 5) % 2 == 0 else -1.0
 				var q3 := p + side * 9.0 * sd3
@@ -359,12 +365,7 @@ static func _along_segment(b: Builder, k: Vector2i, e: Vector2i, t_from := 0.0, 
 				var sd4 := 1.0 if (h >> 2) % 2 == 0 else -1.0
 				var q4 := p + side * 8.0 * sd4
 				var yaw := rad_to_deg(atan2(dir.x, dir.y))
-				for j in 5:
-					var o := q4 + dir * (j - 2) * 2.5
-					b.box(Vector3(o.x, _g(o.x, o.y) + 0.55, o.y), Vector3(0.14, 1.1, 0.14), Color(0.5, 0.38, 0.25), 0, false)
-				var gy := _g(q4.x, q4.y)
-				b.box(Vector3(q4.x, gy + 0.85, q4.y), Vector3(0.08, 0.1, 10.0), Color(0.5, 0.38, 0.25), yaw, false)
-				b.box(Vector3(q4.x, gy + 0.45, q4.y), Vector3(0.08, 0.1, 10.0), Color(0.5, 0.38, 0.25), yaw, false)
+				load("res://scripts/world/rural_bl.gd").put(b, "konoha:konoha_bamboo_fence", q4.x, q4.y, yaw + 90.0)
 
 
 ## Yoldan uzakta: bölge başına 1-3 küçük vahşi nokta (kaya oluşumu, terk edilmiş kulübe, kamp izi, dev kütük, tapınak kalıntısı)
@@ -380,17 +381,8 @@ static func _wild(b: Builder, k: Vector2i) -> void:
 		if g < 1.0:
 			continue
 		var bio := Game.biome_at(x, -y)
-		match rng.randi() % 5:
-			0:
-				_rock_formation(b, x, y, rng, bio)
-			1:
-				_hut(b, x, y, rng)
-			2:
-				_campfire_remains(b, x, y, rng)
-			3:
-				_fallen_giant(b, x, y, rng)
-			_:
-				_ruined_shrine(b, x, y, rng)
+		if not _steep(x, y, 8.0, 0.3):
+			load("res://scripts/world/rural_bl.gd").yaban(b, rng.randi() % 5, x, y, rng)
 
 
 # ------------------------------------------------------------------ yol kenarı noktaları
@@ -404,136 +396,17 @@ static func _slot(b: Builder, node: Node3D, s: Dictionary, rng: RandomNumberGene
 	if not s["t"] in ["bridge", "deck", "farm"] and _steep(x, n, float(CLEAR_R.get(s["t"], 10.0)) * 0.8, 0.35):
 		return   # dinlenme yeri / tapınak / kamp dik yamaca ya da uçurum kenarına taşmasın
 	var f := {"x": x, "y": n, "g": g, "yaw": yaw}
+	if load("res://scripts/world/rural_bl.gd").slot(b, node, s["t"], x, n, yaw, rng):
+		return
 	match s["t"]:
 		"bridge":
 			_bridge(b, s)
 		"deck":
 			_deck(b, s)
-		"milestone":
-			b.box(Vector3(x, g + 0.6, n), Vector3(0.5, 1.2, 0.35), Color(0.62, 0.6, 0.56), yaw)
-			b.box(Vector3(x, g + 1.25, n), Vector3(0.55, 0.12, 0.4), Color(0.55, 0.53, 0.5), yaw, false)
-			b.box(Vector3(x, g + 0.75, n - 0.18), Vector3(0.08, 0.6, 0.02), Color(0.15, 0.12, 0.12), yaw, false)
-		"shrine":
-			f["t"] = "shrine"
-			LazyFx.g("BuildFeatures")._build(b, f, rng)
-			_flowers(b, x + 2.5, n + 1.5)
 		"torii":
 			LazyFx.g("BuildFeatures")._torii(b, x, n, g, yaw, 0.7)
 			_stone_lantern(b, x + 3.0, n - 2.0)
 			_stone_lantern(b, x - 3.0, n - 2.0)
-		"jizo_row":
-			for j in 4:
-				var o := Builder.rot(-2.4 + j * 1.6, 0, yaw)
-				f["x"] = x + o.x
-				f["y"] = n + o.y
-				f["g"] = _g(f["x"], f["y"])
-				f["t"] = "jizo"
-				LazyFx.g("BuildFeatures")._build(b, f, rng)
-		"teahouse":
-			f["t"] = "teahouse"
-			LazyFx.g("BuildFeatures")._build(b, f, rng)
-			_villager(node, b, "vendor", Vector3(x, g, n - 5.0))
-			_villager(node, b, "sitter", Vector3(x + 2.0, g, n - 6.5))
-		"campfire":
-			_campfire(b, x, n, g)
-			for j in 3:
-				var a := rng.randf() * TAU
-				b.box(Vector3(x + cos(a) * 2.6, g + 0.25, n + sin(a) * 2.6), Vector3(1.8, 0.45, 0.45), Color(0.42, 0.3, 0.2), rad_to_deg(a), false)
-			b.box(Vector3(x + 3.5, g + 0.08, n - 1.0), Vector3(1.0, 0.15, 2.2), Color(0.55, 0.35, 0.3), yaw, false)  # yatak
-			_villager(node, b, "sitter", Vector3(x + 2.2, g, n + 1.2))
-			_villager(node, b, "sitter", Vector3(x - 2.0, g, n - 1.4))
-		"stall":
-			var wood := Color(0.55, 0.4, 0.26)
-			b.box(Vector3(x, g + 0.5, n), Vector3(3.6, 1.0, 1.6), wood, yaw)
-			for sx in [-1.0, 1.0]:
-				var o := Builder.rot(1.7 * sx, 0.6, yaw)
-				b.box(Vector3(x + o.x, g + 1.4, n + o.y), Vector3(0.12, 2.8, 0.12), wood.darkened(0.2), yaw, false)
-			b.box(Vector3(x, g + 2.8, n), Vector3(4.2, 0.12, 2.6), [Color(0.85, 0.25, 0.2), Color(0.25, 0.45, 0.75), Color(0.9, 0.75, 0.3)][rng.randi() % 3], yaw, false, Vector3(-12, 0, 0))
-			for j in 4:
-				var o2 := Builder.rot(-1.2 + j * 0.8, 0, yaw)
-				b.box(Vector3(x + o2.x, g + 1.15, n + o2.y), Vector3(0.6, 0.3, 0.6), [Color(0.9, 0.5, 0.2), Color(0.5, 0.75, 0.3), Color(0.85, 0.2, 0.25), Color(0.95, 0.9, 0.6)][j], yaw, false)
-			LazyFx.g("PoiBuilder")._cart(b, x + 4.0, n + 2.0, yaw + 20.0)
-			_villager(node, b, "vendor", Vector3(x, g, n + 1.5))
-		"ruin_tower":
-			var st := Color(0.55, 0.52, 0.48)
-			b.cyl(Vector3(x, g + 4.5, n), 5.0, 9.0, st.darkened(rng.randf() * 0.1), true, 8)
-			b.cyl(Vector3(x + 0.8, g + 10.0, n), 4.2, 2.5, st, false, 7)
-			for j in 6:
-				var a2 := rng.randf() * TAU
-				b.box(Vector3(x + cos(a2) * 5.0, g + 0.4, n + sin(a2) * 5.0), Vector3(1.2, 0.8, 0.9) * rng.randf_range(0.6, 1.4), st.darkened(0.1), rng.randf() * 90.0)
-			b.box(Vector3(x, g + 5.0, n - 2.45), Vector3(1.4, 2.2, 0.2), Color(0.12, 0.1, 0.1), yaw, false)
-		"statue":
-			var st2 := Color(0.62, 0.6, 0.57)
-			b.box(Vector3(x, g + 0.8, n), Vector3(3.0, 1.6, 3.0), st2.darkened(0.1), yaw)
-			b.box(Vector3(x, g + 3.4, n), Vector3(1.6, 3.6, 1.0), st2, yaw)
-			b.sphere(Vector3(x, g + 5.7, n), Vector3(1.1, 1.2, 1.1), st2, 8)
-			b.box(Vector3(x, g + 6.15, n), Vector3(1.2, 0.25, 1.15), st2.darkened(0.15), yaw, false)  # alın bandı
-			for sx in [-1.0, 1.0]:
-				var o3 := Builder.rot(0.7 * sx, -0.3, yaw)
-				b.box(Vector3(x + o3.x, g + 4.2, n + o3.y), Vector3(0.45, 0.45, 1.4), st2, yaw, false, Vector3(-35, 0, 0))  # mühür yapan kollar
-			_flowers(b, x + 1.8, n - 2.2)
-		"battlefield":
-			for j in 18:
-				var a3 := rng.randf() * TAU
-				var r := rng.randf_range(1.0, 14.0)
-				var px := x + cos(a3) * r
-				var pn := n + sin(a3) * r
-				var gy := _g(px, pn)
-				match j % 4:
-					0:  # yere saplanmış kılıç
-						b.box(Vector3(px, gy + 0.7, pn), Vector3(0.06, 1.4, 0.18), Color(0.7, 0.72, 0.76), rng.randf() * 180.0, false, Vector3(rng.randf_range(-20, 20), 0, rng.randf_range(-20, 20)))
-						b.box(Vector3(px, gy + 1.45, pn), Vector3(0.35, 0.06, 0.08), Color(0.4, 0.32, 0.2), 0, false)
-					1:  # kunai
-						b.box(Vector3(px, gy + 0.2, pn), Vector3(0.05, 0.4, 0.1), Color(0.6, 0.62, 0.66), rng.randf() * 180.0, false, Vector3(25, 0, 10))
-					2:  # kırık kalkan / zırh
-						b.disc(Vector3(px, gy + 0.1, pn), 0.9, 0.08, Color(0.45, 0.42, 0.38), rng.randf() * 180.0)
-					3:  # yanık iz
-						b.box(Vector3(px, gy + 0.03, pn), Vector3(2.0, 0.04, 2.0), Color(0.18, 0.16, 0.15), rng.randf() * 90.0, false)
-			_rock(b, x + 6.0, n + 3.0, 1.2, 7)
-		"giant_tree":
-			var tk := Color(0.42, 0.28, 0.17)
-			b.cyl(Vector3(x, g + 11.0, n), 4.2, 22.0, tk, true, 12)
-			for j in 6:
-				var a4 := j * TAU / 6.0
-				b.cone(Vector3(x + cos(a4) * 2.4, g + 1.2, n + sin(a4) * 2.4), 2.0, 4.0, tk.darkened(0.1), 6)
-			for j in 5:
-				var a5 := j * TAU / 5.0 + 0.3
-				b.sphere(Vector3(x + cos(a5) * 6.0, g + 22.0 + (j % 2) * 3.0, n + sin(a5) * 6.0), Vector3(11, 7, 11), Color(0.3, 0.55, 0.22).lightened(j * 0.02), 9)
-			b.sphere(Vector3(x, g + 27.0, n), Vector3(15, 9, 15), Color(0.33, 0.6, 0.24), 10)
-			# shimenawa (kutsal ip)
-			b.cyl(Vector3(x, g + 3.0, n), 4.6, 0.3, Color(0.92, 0.88, 0.75), false, 14)
-			b.box(Vector3(x, g + 2.6, n - 2.35), Vector3(0.5, 0.6, 0.05), Color(0.97, 0.97, 0.95), yaw, false)
-		"rocks":
-			_rock_formation(b, x, n, rng, Game.biome_at(x, -n))
-		"cave":
-			var rc := Color(0.5, 0.47, 0.43)
-			b.sphere(Vector3(x, g + 3.0, n + 3.0), Vector3(14, 9, 10), rc, 9, true)
-			b.sphere(Vector3(x + 5.0, g + 1.5, n + 1.0), Vector3(6, 4, 6), rc.darkened(0.08), 7)
-			var o4 := Builder.rot(0, -1.9, yaw)
-			b.box(Vector3(x + o4.x, g + 1.8, n + o4.y), Vector3(3.6, 3.6, 0.3), Color(0.06, 0.05, 0.06), yaw, false)
-			for j in 4:
-				var a6 := rng.randf() * TAU
-				b.sphere(Vector3(x + cos(a6) * 7.0, g + 0.5, n + sin(a6) * 5.0), Vector3(1.5, 1.0, 1.4), rc, 6)
-		"rest":
-			for j in 2:
-				var o5 := Builder.rot(-1.6 + j * 3.2, 0, yaw)
-				b.box(Vector3(x + o5.x, g + 0.45, n + o5.y), Vector3(2.0, 0.12, 0.6), Color(0.55, 0.4, 0.26), yaw)
-				b.box(Vector3(x + o5.x, g + 0.22, n + o5.y), Vector3(1.8, 0.45, 0.4), Color(0.45, 0.32, 0.2), yaw, false)
-			_well(b, x + 4.0, n - 2.0, _g(x + 4.0, n - 2.0))
-			b.tree(x - 4.0, n + 3.0, 1.0, rng, _g(x - 4.0, n + 3.0))
-		"haystack":
-			for j in rng.randi_range(2, 4):
-				var a7 := rng.randf() * TAU
-				var px2 := x + cos(a7) * rng.randf_range(2.0, 7.0)
-				var pn2 := n + sin(a7) * rng.randf_range(2.0, 7.0)
-				var gy2 := _g(px2, pn2)
-				b.cone(Vector3(px2, gy2 + 1.3, pn2), 3.2, 2.6, Color(0.85, 0.72, 0.38), 9)
-				b.cyl(Vector3(px2, gy2 + 0.5, pn2), 3.0, 1.0, Color(0.8, 0.66, 0.34), false, 9)
-			LazyFx.g("PoiBuilder")._cart(b, x + 5.0, n, yaw)
-		"well":
-			_well(b, x, n, g)
-			_flowers(b, x + 2.5, n + 2.0)
-			_flowers(b, x - 2.0, n - 2.5)
 		"farm":
 			_farm(b, node, s, rng)
 
@@ -552,7 +425,7 @@ static func spawn_npcs_deferred(node: Node3D, reqs: Array) -> void:
 	var i := 0
 	for r in reqs:
 		i += 1
-		node.get_tree().create_timer(0.15 * i).timeout.connect(func():
+		node.get_tree().create_timer(0.15 * i).timeout.connect(Combat.if_alive([node], func():
 			if not is_instance_valid(node):
 				return
 			var vg = Villager.new()
@@ -560,7 +433,7 @@ static func spawn_npcs_deferred(node: Node3D, reqs: Array) -> void:
 			node.add_child(vg)
 			vg.global_position = r[1]
 			vg.home = r[1]
-			vg.goal = r[1])
+			vg.goal = r[1]))
 
 
 # ------------------------------------------------------------------ çiftlik evi: ev, ambar, sebze bahçesi, pirinç tarlası, çit, kuyu, çamaşır ipi, odun yığını
@@ -594,25 +467,10 @@ static func _farm(b: Builder, node: Node3D, s: Dictionary, rng: RandomNumberGene
 		return
 	var wo := Builder.rot(-8.0, -6.0, yaw)
 	_well(b, x + wo.x, n + wo.y, _g(x + wo.x, n + wo.y))
-	# çamaşır ipi
 	var lo := Builder.rot(0.0, -9.0, yaw)
-	var lx := x + lo.x
-	var ln := n + lo.y
-	var ly := _g(lx, ln)
-	for sx in [-1.0, 1.0]:
-		var po := Builder.rot(3.0 * sx, 0, yaw)
-		b.box(Vector3(lx + po.x, ly + 1.1, ln + po.y), Vector3(0.1, 2.2, 0.1), Color(0.45, 0.33, 0.22), 0, false)
-	b.box(Vector3(lx, ly + 2.1, ln), Vector3(6.0, 0.03, 0.03), Color(0.3, 0.3, 0.3), yaw, false)
-	for j in 4:
-		var co := Builder.rot(-2.2 + j * 1.4, 0, yaw)
-		b.box(Vector3(lx + co.x, ly + 1.65, ln + co.y), Vector3(0.9, 0.8, 0.03), [Color(0.9, 0.9, 0.95), Color(0.3, 0.45, 0.75), Color(0.85, 0.3, 0.3), Color(0.95, 0.85, 0.5)][j], yaw, false)
-	# odun yığını
+	load("res://scripts/world/rural_bl.gd").put(b, "rural:laundry_line", x + lo.x, n + lo.y, yaw)
 	var wpo := Builder.rot(6.5, -5.0, yaw)
-	var wy := _g(x + wpo.x, n + wpo.y)
-	for j in 3:
-		for kk in 4 - j:
-			var o2 := Builder.rot(-0.6 + kk * 0.42 + j * 0.21, 0, yaw)
-			b.cyl(Vector3(x + wpo.x + o2.x, wy + 0.22 + j * 0.38, n + wpo.y + o2.y), 0.4, 1.8, Color(0.55, 0.4, 0.26), false, 6)
+	load("res://scripts/world/rural_bl.gd").put(b, "konoha:konoha_life_firewood", x + wpo.x, n + wpo.y, yaw)
 	if _farm_part == -1:
 		_garden(b, node, rng, x, n, gx, gn, yaw, paddy)
 
@@ -636,176 +494,33 @@ static func _garden(b: Builder, node: Node3D, rng: RandomNumberGenerator, x: flo
 		f2["g"] = _g(f2["x"], f2["y"])
 		LazyFx.g("BuildFeatures")._build(b, f2, rng)
 	else:
-		load("res://scripts/world/farm_kit.gd").veg(b, gx, gn, yaw, 18.0, 14.5, rng)
-		LazyFx.g("PoiBuilder")._fence(b, gx, gn, 22.0, 18.0, rng)
+		load("res://scripts/world/rural_bl.gd").bahce(b, gx, gn, yaw, 17.0, 13.5)
+		load("res://scripts/world/rural_bl.gd").cit(b, gx, gn, 22.0, 18.0)
 	_villager(node, b, "walker", Vector3(gx, 0, gn))
 	_villager(node, b, "sitter", Vector3(x + 2.0, 0, n - 5.0))
 
 
 # ------------------------------------------------------------------ küçük yapı taşları
+## harita noktası (doğu, kuzey) bir gölün içinde mi
+static func _golde(q: Vector2) -> bool:
+	return load("res://scripts/world/parsel.gd").golde(q.x, -q.y)
+
+
 static func _stone_lantern(b: Builder, x: float, n: float) -> void:
 	var g := _g(x, n)
-	LazyFx.g("BuildFeatures")._build(b, {"t": "lantern", "x": x, "y": n, "g": g, "yaw": 0.0}, RandomNumberGenerator.new())
+	load("res://scripts/world/rural_bl.gd").put(b, "common:stone_toro", x, n)
 
 
 static func _flowers(b: Builder, x: float, n: float) -> void:
-	var g := _g(x, n)
-	var cols := [Color(0.95, 0.85, 0.3), Color(0.95, 0.5, 0.6), Color(0.85, 0.85, 1.0), Color(0.95, 0.95, 0.95), Color(0.9, 0.35, 0.3)]
-	var h := hash(Vector2i(int(x * 10.0), int(n * 10.0)))
-	for j in 7:
-		var a := float((h >> j) % 628) / 100.0
-		var r := 0.4 + float((h >> (j + 3)) % 10) * 0.12
-		b.sphere(Vector3(x + cos(a) * r, g + 0.35, n + sin(a) * r), Vector3(0.28, 0.16, 0.28), cols[(h + j) % cols.size()], 5)
-	b.sphere(Vector3(x, g + 0.2, n), Vector3(1.8, 0.4, 1.8), Color(0.3, 0.55, 0.25), 7)
+	load("res://scripts/world/rural_bl.gd").cicek(b, x, n)
 
 
 static func _rock(b: Builder, x: float, n: float, s: float, bio: int) -> void:
-	var g := _g(x, n)
-	var c := Color(0.6, 0.57, 0.52) if bio != 3 else Color(0.78, 0.6, 0.42)
-	b.sphere(Vector3(x, g + 0.4 * s, n), Vector3(1.8, 1.2, 1.5) * s, c, 6, s > 0.9)
-	b.sphere(Vector3(x + 0.8 * s, g + 0.25 * s, n + 0.5 * s), Vector3(1.0, 0.7, 0.9) * s, c.darkened(0.1), 5)
-	if bio in [2, 4, 10]:
-		b.sphere(Vector3(x, g + 0.95 * s, n), Vector3(1.4, 0.3, 1.2) * s, Color(0.35, 0.55, 0.28), 5)  # yosun
-
-
-static func _rock_formation(b: Builder, x: float, n: float, rng: RandomNumberGenerator, bio: int) -> void:
-	var g := _g(x, n)
-	var c := Color(0.58, 0.55, 0.5) if bio != 3 else Color(0.8, 0.6, 0.42)
-	if bio == 3 and rng.randf() < 0.5:
-		LazyFx.g("BuildFeatures")._build(b, {"t": "arch", "x": x, "y": n, "g": g, "yaw": rng.randf() * 180.0, "r": 14.0, "h": 10.0}, rng)
-		return
-	# dengede duran kayalar + sivri taşlar
-	b.sphere(Vector3(x, g + 2.0, n), Vector3(6, 4.5, 5), c, 8, true)
-	b.sphere(Vector3(x + 0.6, g + 5.6, n + 0.3), Vector3(3.6, 2.8, 3.2), c.lightened(0.04), 7, true)
-	for j in 4:
-		var a := rng.randf() * TAU
-		b.cone(Vector3(x + cos(a) * 5.5, g + 2.0, n + sin(a) * 5.5), 2.2, rng.randf_range(3.0, 6.0), c.darkened(0.08), 6)
-	if bio == 8:
-		b.sphere(Vector3(x, g + 4.3, n), Vector3(5.2, 0.8, 4.4), Color(0.95, 0.97, 1.0), 7)  # kar örtüsü
+	load("res://scripts/world/rural_bl.gd").kaya(b, x, n, s)
 
 
 static func _well(b: Builder, x: float, n: float, g: float) -> void:
-	b.cyl(Vector3(x, g + 0.5, n), 2.0, 1.0, Color(0.55, 0.53, 0.5), true, 10)
-	b.cyl(Vector3(x, g + 0.98, n), 1.6, 0.05, Color(0.2, 0.3, 0.38), false, 10)
-	for sx in [-1.0, 1.0]:
-		b.box(Vector3(x + 1.1 * sx, g + 1.5, n), Vector3(0.16, 2.0, 0.16), Color(0.45, 0.32, 0.2), 0, false)
-	b.roof(Vector3(x, g + 2.4, n), Vector3(3.0, 0.9, 2.4), Color(0.3, 0.3, 0.36), 0.0)
-
-
-static func _campfire(b: Builder, x: float, n: float, g: float) -> void:
-	for kk in 7:
-		var a := TAU * kk / 7
-		b.sphere(Vector3(x + cos(a) * 1.0, g + 0.15, n + sin(a) * 1.0), Vector3(0.45, 0.3, 0.45), Color(0.45, 0.43, 0.4), 5)
-	for kk in 3:
-		b.box(Vector3(x, g + 0.25, n), Vector3(1.4, 0.18, 0.18), Color(0.35, 0.22, 0.12), kk * 60.0, false)
-	b.cone(Vector3(x, g + 0.75, n), 0.9, 1.1, Color(1.0, 0.55, 0.15))
-	b.cone(Vector3(x, g + 0.65, n), 0.55, 0.8, Color(1.0, 0.85, 0.35))
-
-
-static func _campfire_remains(b: Builder, x: float, n: float, rng: RandomNumberGenerator) -> void:
-	var g := _g(x, n)
-	for kk in 7:
-		var a := TAU * kk / 7
-		b.sphere(Vector3(x + cos(a) * 1.0, g + 0.15, n + sin(a) * 1.0), Vector3(0.45, 0.3, 0.45), Color(0.45, 0.43, 0.4), 5)
-	b.box(Vector3(x, g + 0.05, n), Vector3(1.4, 0.08, 1.4), Color(0.12, 0.1, 0.1), 0, false)
-	b.box(Vector3(x + 2.5, g + 0.25, n), Vector3(1.8, 0.45, 0.45), Color(0.42, 0.3, 0.2), rng.randf() * 90.0, false)
-	_tent_small(b, x - 4.0, n + 2.0, rng.randf() * 360.0, Color(0.55, 0.5, 0.4))
-
-
-static func _tent_small(b: Builder, x: float, n: float, yaw: float, col: Color) -> void:
-	var g := _g(x, n)
-	b.roof(Vector3(x, g, n), Vector3(3.0, 1.9, 3.6), col, yaw)
-
-
-static func _hut(b: Builder, x: float, n: float, rng: RandomNumberGenerator) -> void:
-	var g := _g(x, n)
-	var wood := Color(0.5, 0.38, 0.26).darkened(rng.randf() * 0.15)
-	b.box(Vector3(x, g + 1.4, n), Vector3(5.0, 2.8, 4.0), wood, rng.randf() * 90.0)
-	b.roof(Vector3(x, g + 2.8, n), Vector3(6.0, 1.8, 5.0), Color(0.55, 0.48, 0.3), 0.0)   # saman çatı
-	b.box(Vector3(x + 3.2, g + 0.3, n), Vector3(1.6, 0.6, 1.0), Color(0.45, 0.33, 0.2), 0, false)
-	_flowers(b, x - 3.0, n - 2.5)
-
-
-static func _fallen_giant(b: Builder, x: float, n: float, rng: RandomNumberGenerator) -> void:
-	var g := _g(x, n)
-	var tk := Color(0.42, 0.29, 0.18)
-	var yaw := rng.randf() * 180.0
-	b.box(Vector3(x, g + 1.6, n), Vector3(3.2, 3.2, 26.0), tk, yaw, true)
-	b.box(Vector3(x, g + 3.25, n), Vector3(2.4, 0.3, 22.0), Color(0.35, 0.55, 0.28), yaw, false)  # yosun
-	var o := Builder.rot(0, 13.5, yaw)
-	b.cyl(Vector3(x + o.x, g + 2.5, n + o.y), 5.5, 5.0, tk.darkened(0.15), true, 8)  # kök kütlesi
-	for j in 3:
-		var o2 := Builder.rot(rng.randf_range(-3, 3), rng.randf_range(-10, 10), yaw)
-		b.sphere(Vector3(x + o2.x, g + 3.6, n + o2.y), Vector3(0.6, 0.4, 0.6), Color(0.85, 0.3, 0.25), 6)  # mantar
-
-
-## Harabe tapınak (2026-11-28, kullanıcı: "bu ne, yapı mı, detaylandır" — düz levha + üç direkten ibaretti):
-## iki kademeli çatlak taş kaide + ön basamaklar, dört köşede kırık ahşap sütunlar (biri devrik), arkada ayakta kalmış duvar
-## parçası, kaidenin üstüne çökmüş çatı kanadı, ortada taş sunak + adak kabı, biri devrik iki taş fener, moloz ve yosun.
-static func _ruined_shrine(b: Builder, x: float, n: float, rng: RandomNumberGenerator) -> void:
-	var g := _g(x, n)
-	var st := Color(0.55, 0.53, 0.5)
-	var wood := Color(0.46, 0.28, 0.19)
-	var moss := Color(0.3, 0.46, 0.24)
-	# kaide: alt kademe geniş, üst kademe dar; üst kademenin bir köşesi kopuk (iki parça)
-	b.box(Vector3(x, g + 0.2, n), Vector3(9.4, 0.6, 7.4), st.darkened(0.18), 0)
-	b.box(Vector3(x - 0.9, g + 0.62, n), Vector3(6.2, 0.5, 6.0), st.darkened(0.06), 0)
-	b.box(Vector3(x + 3.1, g + 0.62, n + 0.8), Vector3(1.8, 0.5, 4.4), st.darkened(0.1), 0)
-	b.box(Vector3(x + 3.3, g + 0.5, n - 2.4), Vector3(1.5, 0.4, 1.3), st.darkened(0.14), 14.0, true, Vector3(7, 0, -9))   # kopup çökmüş köşe
-	for k in 3:   # ön basamaklar (torii tarafı)
-		b.box(Vector3(x, g + 0.1 + k * 0.17, n - 3.95 - (2 - k) * 0.42), Vector3(3.2, 0.2, 0.46), st.lightened(0.04 * k), 0)
-	for k in 5:   # kaide derzleri (taş blok okunuşu)
-		b.box(Vector3(x - 4.0 + k * 1.75, g + 0.62, n - 3.01), Vector3(0.04, 0.44, 0.03), st.darkened(0.4), 0, false)
-	# sütunlar: köşelerde, hepsi farklı boyda kırık; kırık uç eğik kesik
-	var hs := [3.0, 1.5, 2.3, 0.7]
-	var ci := 0
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			var ph: float = hs[(ci + rng.randi() % 4) % 4]
-			var px: float = x - 0.9 + 2.5 * sx
-			var pz: float = n + 2.3 * sz
-			b.box(Vector3(px, g + 0.95, pz), Vector3(0.9, 0.2, 0.9), st.darkened(0.2), 0)   # taş sütun tabanı
-			b.cyl(Vector3(px, g + 1.05 + ph * 0.5, pz), 0.56, ph, wood.darkened(0.08 * (ci % 2)), true, 8)
-			b.cyl(Vector3(px + 0.07, g + 1.05 + ph + 0.12, pz), 0.4, 0.3, wood.darkened(0.25), false, 6, 0.12)   # kıymıklı kırık uç
-			ci += 1
-	# devrik sütun: kaidenin önünde yerde yatıyor
-	b.box(Vector3(x + 1.6, g + 0.42, n - 4.6), Vector3(0.5, 0.5, 2.9), wood.darkened(0.12), 62.0, true, Vector3(0, 0, 4))
-	# arka duvar parçası: sıvası dökülmüş, üst kenarı basamak basamak yıkık
-	var wall := Color(0.78, 0.74, 0.64)
-	b.box(Vector3(x - 1.9, g + 1.75, n + 2.75), Vector3(3.0, 1.8, 0.28), wall, 0)
-	b.box(Vector3(x - 2.7, g + 2.95, n + 2.75), Vector3(1.4, 0.6, 0.28), wall.darkened(0.06), 0)
-	b.box(Vector3(x - 1.9, g + 1.1, n + 2.6), Vector3(3.0, 0.14, 0.1), wood.darkened(0.2), 0, false)   # alt kuşak kirişi
-	b.box(Vector3(x - 0.9, g + 2.2, n + 2.6), Vector3(0.14, 2.3, 0.1), wood.darkened(0.2), 0, false)
-	# çökmüş çatı kanadı: bir ucu kaidede, öbür ucu ayakta kalan sütuna yaslı
-	b.box(Vector3(x - 0.2, g + 1.7, n + 0.5), Vector3(4.6, 0.16, 3.0), Color(0.22, 0.24, 0.3), 12.0, true, Vector3(-9, 0, 24))
-	for k in 5:   # kiremit sıraları
-		b.box(Vector3(x - 0.2, g + 1.8, n + 0.5), Vector3(4.6, 0.05, 0.1), Color(0.14, 0.16, 0.2), 12.0, false, Vector3(-9, 0, 24))
-		b.box(Vector3(x - 1.9 + k * 0.85, g + 1.05 + (4 - k) * 0.36, n + 0.35), Vector3(0.1, 0.2, 2.9), Color(0.16, 0.18, 0.23), 12.0, false, Vector3(-9, 0, 24))
-	b.box(Vector3(x + 2.2, g + 0.98, n + 1.3), Vector3(2.0, 0.4, 0.6), Color(0.55, 0.3, 0.22), 25.0, false)  # devrik kiriş
-	# sunak: kademeli taş kaide + küçük çatılı taş yuva + adak kabı
-	b.box(Vector3(x - 0.9, g + 1.02, n - 0.6), Vector3(1.3, 0.3, 1.0), st.lightened(0.05), 0)
-	b.box(Vector3(x - 0.9, g + 1.45, n - 0.6), Vector3(0.8, 0.6, 0.7), st.darkened(0.05), 0)
-	b.box(Vector3(x - 0.9, g + 1.45, n - 0.96), Vector3(0.4, 0.4, 0.04), Color(0.08, 0.07, 0.07), 0, false)   # yuva ağzı
-	b.roof(Vector3(x - 0.9, g + 1.75, n - 0.6), Vector3(1.2, 0.4, 1.0), st.darkened(0.25), 0)
-	b.cyl(Vector3(x - 0.9, g + 1.24, n - 1.3), 0.3, 0.14, Color(0.3, 0.26, 0.22), false, 8)   # adak kabı
-	b.box(Vector3(x - 0.9, g + 1.5, n - 1.0), Vector3(0.5, 0.36, 0.02), Color(0.95, 0.93, 0.86), 0, false, Vector3(0, 0, 6))   # solmuş kâğıt tılsım
-	# taş fenerler: biri ayakta, biri devrilmiş (parçaları yerde)
-	b.lantern_design(x - 3.6, n - 4.4, 1, g, Color(0, 0, 0, 0), true)
-	b.cyl(Vector3(x + 3.9, g + 0.22, n - 4.6), 0.34, 1.2, st.darkened(0.1), false, 6)
-	b.box(Vector3(x + 4.5, g + 0.2, n - 3.9), Vector3(0.6, 0.45, 0.6), st, 31.0, false, Vector3(18, 0, 6))
-	b.cone(Vector3(x + 3.3, g + 0.2, n - 3.7), 0.9, 0.4, st.darkened(0.2), 6)
-	# moloz + yosun: kaidenin çevresinde ve üstünde
-	for k in 14:
-		var a := rng.randf() * TAU
-		var r := rng.randf_range(3.6, 6.2)
-		var sc := rng.randf_range(0.25, 0.7)
-		b.sphere(Vector3(x + cos(a) * r, g + sc * 0.25, n + sin(a) * r * 0.8), Vector3(sc * 1.3, sc * 0.7, sc), st.darkened(rng.randf() * 0.25), 5, sc > 0.55)
-	for k in 9:
-		var mx := x + rng.randf_range(-4.2, 4.2)
-		var mz := n + rng.randf_range(-3.2, 3.2)
-		var top := g + (0.9 if absf(mx - x + 0.9) < 3.0 and absf(mz - n) < 2.9 else 0.52)
-		b.sphere(Vector3(mx, top, mz), Vector3(rng.randf_range(0.7, 1.5), 0.1, rng.randf_range(0.6, 1.2)), moss.darkened(rng.randf() * 0.2), 6)
-	LazyFx.g("BuildFeatures")._torii(b, x, n - 7.5, _g(x, n - 7.5), 0.0, 0.6)
+	load("res://scripts/world/rural_bl.gd").put(b, "common:well_stone", x, n)
 
 
 # ------------------------------------------------------------------ deniz / göl köprüsü

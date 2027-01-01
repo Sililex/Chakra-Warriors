@@ -149,7 +149,10 @@ static func _tab_jobs(v: VBoxContainer) -> void:
 		tv.add_child(UI.label("%s  •  %d gün  •  Zorluk %d" % [rq["client"], int(rq["days"]), int(rq["diff"])], 13, UI.MUTED))
 		h.add_child(tv)
 		h.add_child(UI.spacer())
-		h.add_child(UI.icon_label("coin", _num(int(rq["pay"])), 16, UI.GOLD))
+		var pv = UI.vbox(2)   # ücret + müşterinin kaç gün daha bekleyeceği
+		pv.add_child(UI.icon_label("coin", _num(int(rq["pay"])), 16, UI.GOLD))
+		pv.add_child(UI.label(Lang.t("Kalan gün: %d") % maxi(1, int(rq.get("son", k["day"])) - int(k["day"]) + 1), 13, UI.MUTED))
+		h.add_child(pv)
 		cv.add_child(h)
 		right.add_child(card)
 
@@ -159,7 +162,7 @@ static func _tab_village(v: VBoxContainer) -> void:
 	v.add_child(UI.header("KÖY YATIRIMLARI", 18))
 	v.add_child(UI.label("Her yatırım köyde görünür bir değişiklik yapar (gözcü kuleleri, sancaklar, hastane kanadı, pazar tezgâhları, gözlem direği).", 14, UI.MUTED))
 	var kinc := int(k.get("clan_inc", 0))
-	v.add_child(UI.label(Lang.t("Günlük gelir: %s Ryō (temel 9.000, pazar, ticaret antlaşmaları, takım giderleri, klan kararları %+d, yatırımlar +%s).") % [_num(Kage.daily_income()), kinc, _num(LazyFx.g("KageInvest").income(Progress.home()))], 14, UI.CREAM))
+	v.add_child(UI.label(Lang.t("Günlük gelir: %s Ryō (temel 3.000, pazar +%s, klanların köy payı +%s, ticaret ve himaye +%s, klan kararları %+d, yatırımlar +%s; takım ve bina giderleri düşülmüş).") % [_num(Kage.daily_income()), _num(int(k["upg"].get("pazar", 0)) * 2500), _num(LazyFx.g("ClanPolitics").paylar(Progress.home())), _num(Kage.ticaret_geliri()), kinc, _num(LazyFx.g("KageInvest").income(Progress.home()))], 14, UI.CREAM))
 	var WH = LazyFx.g("WarHome")
 	var hv := Progress.home()
 	if WH.weary(hv) > 0.5 or WH.orphans(hv) > 0:   # savaşın köydeki bedeli (WarHome)
@@ -209,10 +212,9 @@ static func _tab_diplo(v: VBoxContainer) -> void:
 		h.add_child(UI.label("%s  —  %s" % [vn, Progress.kage_title(vid)] if vid in WorldRelations.GREAT else vn, 18, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
 		h.add_child(UI.spacer())
 		var tags = []
-		if k["trade"].get(vid, false):
-			tags.append("Ticaret")
-		if k["alliance"].get(vid, false):
-			tags.append("İttifak")
+		match WorldRelations.pact(Progress.home(), vid):   # yürürlükteki antlaşma (savaşla / bozulan ilişkiyle düşer)
+			"ticaret": tags.append(Lang.t("Ticaret (+%s Ryō/gün)") % _num(Kage.TICARET))
+			"ittifak": tags.append(Lang.t("İttifak"))
 		if WorldRelations.at_war(Progress.home(), vid):
 			var w: Dictionary = WorldRelations.D()["war"][WorldRelations.key(Progress.home(), vid)]
 			tags.append(Lang.t("SAVAŞ (cephe: %s, kayıp %d / %d)") % [WorldRelations.vn(String(w.get("front", ""))), int(w["dead"].get(Progress.home(), 0)), int(w["dead"].get(vid, 0))])
@@ -220,7 +222,7 @@ static func _tab_diplo(v: VBoxContainer) -> void:
 			tags.append("GERGİN")
 		if vid in WorldRelations.MINOR:
 			var sw = WorldRelations.sway_of(vid)
-			tags.append(Lang.t("Küçük köy") if sw == "" else (Lang.t("Himayemizde") if sw == Progress.home() else Lang.t("%s hakimiyetinde") % WorldRelations.vn(sw)))
+			tags.append(Lang.t("Küçük köy") if sw == "" else (Lang.t("Himayemizde (+%s Ryō/gün)") % _num(Kage.HIMAYE) if sw == Progress.home() else Lang.t("%s hakimiyetinde") % WorldRelations.vn(sw)))
 		var la = WorldRelations.leader(vid)
 		tags.append(Lang.t("Atılgan" if la.x > 0.2 else ("Temkinli" if la.x < -0.2 else "Ölçülü")) + ", " + Lang.t("sıcak" if la.y > 0.2 else ("soğuk" if la.y < -0.2 else "mesafeli")))
 		h.add_child(UI.label(" • ".join(tags), 14, UI.ACCENT))
@@ -271,8 +273,9 @@ static func _tab_events(v: VBoxContainer) -> void:
 		var cv = UI.vbox(6)
 		c.add_child(cv)
 		cv.add_child(UI.icon_label("village", "Demir Ülkesi'nden davet: BEŞ KAGE ZİRVESİ", 19, UI.CREAM))
-		cv.add_child(UI.label("Akatsuki'ye karşı birleşik bir ordu kurulup kurulmayacağı konuşulacak. Bizzat katılmalısın.", 14, UI.MUTED))
-		cv.add_child(UI.primary("Zirveye git", func():
+		var uye: bool = LazyFx.g("KageSummit")._player_kage()   # masada yalnız beş büyük köyün Kage'si oturur
+		cv.add_child(UI.label("Akatsuki'ye karşı birleşik bir ordu kurulup kurulmayacağı konuşulacak. Bizzat katılmalısın." if uye else "Beş büyük köyün Kage'leri Akatsuki'ye karşı birleşik bir ordu kurulup kurulmayacağını konuşacak. Köyün masada oturmuyor; elçin kararı getirir.", 14, UI.MUTED))
+		cv.add_child(UI.primary("Zirveye git" if uye else "Elçi gönder", func():
 			ExamUI._resume()
 			Kage.start_summit(), 220))
 		v.add_child(c)
@@ -286,6 +289,9 @@ static func _tab_events(v: VBoxContainer) -> void:
 		cv.add_child(UI.label(String(ev["text"]), 15, UI.MUTED))
 		var rp: Dictionary = LazyFx.g("KageOffice").reporter(ev)
 		cv.add_child(UI.label(Lang.t("%s makamında, masanın önünde seni bekliyor.") % String(rp["who"]), 14, UI.ACCENT))
+		if String(ev["type"]) != "darbe" and ev.has("son"):
+			var kalan := int(ev["son"]) - int(k["day"])
+			cv.add_child(UI.label(Lang.t("Karar için bugün son gün.") if kalan <= 0 else Lang.t("Karar için %d günün var.") % (kalan + 1), 14, UI.BAD if kalan <= 0 else UI.MUTED))
 		v.add_child(card)
 
 
@@ -294,11 +300,14 @@ static func _tab_clans(v: VBoxContainer) -> void:
 	var CP = LazyFx.g("ClanPolitics")
 	var vid := Progress.home()
 	v.add_child(UI.header("KLANLAR VE İÇ İŞLERİ", 18))
-	v.add_child(UI.label("Klanların sana bağlılığı. Bağlılığı çok düşen klan gizlice darbe hazırlar; yalnız ANBU gözetimindeki klanın planını önceden öğrenirsin. Konseyde en çok altı klan oturur.", 14, UI.MUTED))
+	v.add_child(UI.label("Klanların sana bağlılığı. Bağlılığı çok düşen klan gizlice darbe hazırlar; yalnız ANBU gözetimindeki klanın planını önceden öğrenirsin. Konseyde en çok altı klan oturur. Ödenek, konsey daveti ve istekler klan başıyla mahallesinde; gözetim ANBU komutanıyla.", 14, UI.MUTED))
 	var sc = Menus._scroll(v, 1100, 560)
 	var cs: Array = CP.clans_of(vid)
 	var vp: Dictionary = LazyFx.g("ClanFolk").village_pop(vid)   # köy nüfusu: klanlar + sıradan aileler
-	sc.add_child(UI.label(Lang.t("Köy nüfusu %d  •  klanlar %d  •  %d aile %d kişi") % [int(vp["total"]), int(vp["clan_pop"]), int(vp["families"]), int(vp["family_pop"])], 16, UI.GOLD))
+	var nt: String = Lang.t("Köy nüfusu %d  •  klanlar %d  •  %d aile %d kişi") % [int(vp["total"]), int(vp["clan_pop"]), int(vp["families"]), int(vp["family_pop"])]
+	if int(vp["families"]) == 0:   # Konoha: herkes bir klandan
+		nt = Lang.t("Köy nüfusu %d  •  %d klan") % [int(vp["total"]), cs.size()]
+	sc.add_child(UI.label(nt, 16, UI.GOLD))
 	if cs.is_empty():
 		sc.add_child(UI.label("Köyünde klan yok.", 15, UI.MUTED))
 	for c in cs:
@@ -322,10 +331,43 @@ static func _tab_clans(v: VBoxContainer) -> void:
 		cv.add_child(UI.label(Lang.t("%s klanı  •  Bağlılık %d  •  Nüfus %d (%d ninja)  •  Güç %d%s") % [CP.cn(c), rel, CP.pop(vid, c), CF.ninjas(vid, c).size() + CP.members(vid, c).size(), int(CP.power(vid, c)), ("  •  " + ", ".join(PackedStringArray(tags.map(func(x): return Lang.t(String(x)))))) if not tags.is_empty() else ""], 17, col, HORIZONTAL_ALIGNMENT_LEFT, true))
 		if not hd.is_empty():
 			cv.add_child(UI.label(Lang.t("Klan başı: %s (%d yaşında)") % [CF.pname(hd, c), int(CF.years(hd))], 14, UI.MUTED))
-		var row = UI.hbox(8)
-		cv.add_child(UI.label(Lang.t("Ödenek ve konsey daveti klan başıyla mahallesinde; gözetim ANBU komutanıyla."), 13, UI.MUTED))
-		cv.add_child(row)
+		_klan_ayrinti(cv, CP, vid, c, r)
 		sc.add_child(card)
+
+
+## Klan kartının ayrıntısı: bağlılık nereye gidiyor ve neden, köye verdiği, dostu / hasmı, son olanlar
+static func _klan_ayrinti(cv: VBoxContainer, CP, vid: String, c: String, r: Dictionary) -> void:
+	var rel := int(r["rel"])
+	var hd: Array = CP.hedef(vid, c)
+	var ned := []
+	for s in hd[1]:
+		ned.append("%s %+d" % [s[0], int(s[1])])
+	var yon: String = Lang.t("Bağlılık %d'e doğru gidiyor") % int(hd[0])
+	cv.add_child(UI.label(yon + ("" if ned.is_empty() else "  (" + ", ".join(PackedStringArray(ned)) + ")"), 14, UI.GOOD if int(hd[0]) >= rel else UI.ACCENT))
+	var pay: int = CP.pay(vid, c)
+	if CP.kuskun(vid, c):
+		cv.add_child(UI.label(Lang.t("KÜSKÜN: takımlara ve köy savunmasına ninja vermiyor, hazineye pay ödemiyor."), 14, UI.BAD))
+	else:
+		cv.add_child(UI.label(Lang.t("Hazineye günlük payı: %s Ryō") % _num(pay) if pay > 0 else Lang.t("Kırgın olduğu için hazineye pay ödemiyor."), 14, UI.TEXT if pay > 0 else UI.ACCENT))
+	var dost := []
+	var hasim := []
+	for c2 in CP.clans_of(vid):
+		if c2 == c:
+			continue
+		var t := int(CP.tie(vid, c, c2))
+		if t >= 25:
+			dost.append(CP.cn(c2))
+		elif t <= -20:
+			hasim.append(CP.cn(c2))
+	if not dost.is_empty() or not hasim.is_empty():
+		var p := []
+		if not dost.is_empty():
+			p.append(Lang.t("Dostları: %s") % ", ".join(PackedStringArray(dost)))
+		if not hasim.is_empty():
+			p.append(Lang.t("Hasımları: %s") % ", ".join(PackedStringArray(hasim)))
+		cv.add_child(UI.label("  •  ".join(PackedStringArray(p)), 14, UI.MUTED))
+	for s in r.get("son", []):
+		cv.add_child(UI.label(Lang.t("%d. gün  %+d  %s") % [int(s[0]), int(s[1]), String(s[2])], 13, UI.GOOD if int(s[1]) > 0 else UI.BAD))
 
 
 static func _tab_log(v: VBoxContainer) -> void:

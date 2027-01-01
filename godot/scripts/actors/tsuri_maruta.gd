@@ -17,7 +17,7 @@ static var _told := false
 
 func _ready() -> void:
 	add_to_group("fighters")
-	global_position.y = Game.ground_height(global_position.x, global_position.z)
+	global_position.y = Game.ayak_yeri(global_position)
 	radius = 0.5
 	height = 2.2
 	vis = Node3D.new()
@@ -72,7 +72,7 @@ func _ready() -> void:
 func take_hit(info: Dictionary) -> void:
 	var d: Vector3 = info.get("dir", -global_transform.basis.z)
 	var atk = info.get("attacker")
-	if atk is Node3D and is_instance_valid(atk):
+	if is_instance_valid(atk) and atk is Node3D:
 		d = global_position - (atk as Node3D).global_position
 	d.y = 0.0
 	d = d.normalized() if d.length() > 0.01 else Vector3.FORWARD

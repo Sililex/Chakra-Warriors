@@ -6,7 +6,7 @@ extends RefCounted
 ##    doldurur; kaçırmak muhafız darbesi + ölçek düşer. 0'a inerse bayılır (yolun bir kısmı atlanır); ikinci kez 0 -> hücrede uyanır.
 ##    Ölçek dolarsa zinciri kırar, silahsız muhafızlarla dövüşür; yenerse eşya çantasını alıp kaçar. Bilerek zor.
 ##  · Hücre: Uyu (gün geçer), Gardiyanı çağır (yalvar / genjutsu / Sharingan), Kaçmayı dene (başarısızlık bitkinlik; çok olursa ölüm).
-##    Günler geçtikçe zayıflar; çok kalırsa ölür (kalıcı ölüm: çocuk varsa yol ona geçer). Kaçınca eşyalar köydeki kanıt deposunda.
+##    Günler geçtikçe zayıflar; çok kalırsa ölür (ölü sanılıp dışarı atılır; yalnız Ironman'de kalıcı: çocuk varsa yol ona geçer). Kaçınca eşyalar köydeki kanıt deposunda.
 const QTE_ACTIONS := ["jump", "interact", "attack", "guard", "dash"]
 const QTE_WIN := 1.25          # tuşa basma süresi (sn)
 const METER_START := 30.0
@@ -144,14 +144,14 @@ static func should_capture() -> String:
 		return ""
 	if randf() > (0.95 if best.has_meta("tenro") else 0.7):
 		return ""   # her zaman değil: bazen ölü sanıp bırakırlar (Tenrō-shū'nun işi yakalamak: neredeyse hep)
-	if best.has_meta("tenro"):
+	if best.has_meta("tenro") and Game.KURULU.has("kusa"):
 		return "hozuki"   # Kusa'nın Tenrō-shū'su: doğrudan Hōzuki Kalesi
 	var fac2 := String(best.get_meta("faction", ""))
 	if best.has_meta("hunter_nin"):
 		fac2 = String(Orgs.flags().get("rogue_from", fac2))   # av-ninjası kaçtığın köyün adamı: oranın hapishanesi
-	if Orgs.rogue_rank() >= 3:
+	if Orgs.rogue_rank() >= 3 and Game.KURULU.has("kusa"):
 		return "hozuki"   # S-rank aranan (adı her yere yayılmış): en büyük hapishaneye, Hōzuki Kalesi'ne
-	return fac2 if fac2 in ["konoha", "suna", "kiri", "kumo", "iwa"] else _nearest_village(Game.player.global_position)
+	return fac2 if fac2 in ["konoha", "suna", "kiri", "kumo", "iwa"] and Game.KURULU.has(fac2) else _nearest_village(Game.player.global_position)
 
 
 static func _nearest_village(p: Vector3) -> String:
@@ -159,7 +159,7 @@ static func _nearest_village(p: Vector3) -> String:
 	var bd := 1e12
 	for v in ["konoha", "suna", "kiri", "kumo", "iwa"]:
 		var vd: Dictionary = Game.village(v)
-		if vd.is_empty():
+		if vd.is_empty() or not Game.KURULU.has(v):
 			continue
 		var d := Game.from_map(Vector2(float(vd["x"]), float(vd["y"]))).distance_to(p)
 		if d < bd:
@@ -296,7 +296,7 @@ static func tick(dt: float) -> void:
 
 static func _transport(dt: float) -> void:
 	var pl = Game.player
-	guards = guards.filter(func(g): return is_instance_valid(g) and not g.dead)
+	guards = guards.filter(func(g): return not Combat.out(g))
 	if guards.is_empty():
 		_to_fight_end()
 		return
@@ -318,6 +318,7 @@ static func _transport(dt: float) -> void:
 	pl.yaw = rad_to_deg(atan2(-dir.x, -dir.z))
 	if pl.model:
 		pl.model.play("walk", 0.2, 0.7)
+		pl.model.overlay.bagli = true
 		pl.model.overlay.set_pose("seal", 1.0)   # bilekler önde, zincirli
 	_chain_update(lead)
 	# QTE
@@ -395,6 +396,7 @@ static func _break_free() -> void:
 	phase = "fight"
 	pl.input_locked = 0.0
 	if pl.model:
+		pl.model.overlay.bagli = false
 		pl.model.overlay.set_pose("seal", 0.0)
 	_chain_free()
 	_ui_free()
@@ -410,7 +412,7 @@ static func _break_free() -> void:
 
 
 static func _fight(_dt: float) -> void:
-	guards = guards.filter(func(g): return is_instance_valid(g) and not g.dead)
+	guards = guards.filter(func(g): return not Combat.out(g))
 	if guards.is_empty():
 		_to_fight_end()
 
@@ -425,6 +427,7 @@ static func _to_fight_end() -> void:
 	var at: Vector3 = pl.global_position + dir * 2.0
 	at.y = Game.ground_height(at.x, at.z)
 	var b := MB.new()
+	b.dok = true
 	b.add("sphere", Vector3(0, 0.25, 0), Vector3(0.7, 0.5, 0.55), Color(0.42, 0.32, 0.2), Vector3.ZERO, 10)
 	b.add("cyl", Vector3(0, 0.55, 0), Vector3(0.18, 0.12, 0.18), Color(0.3, 0.22, 0.14), Vector3.ZERO, 8)
 	var mi := MeshInstance3D.new()
@@ -462,6 +465,7 @@ static func _to_prison() -> void:
 	_cell_t = 0.0
 	pl.input_locked = 0.0
 	if pl.model:
+		pl.model.overlay.bagli = false
 		pl.model.overlay.set_pose("seal", 0.0)
 	var vid := String(d.get("vid", "konoha"))
 	var v: Dictionary = _site(vid)
@@ -595,9 +599,9 @@ static func build_cell(I) -> void:
 		I.act(1.8, 5.6, 1.1, "prison_yard", L().t("[F] Avlu saatine çık (gündüz)"))
 	if Game.player:   # hücrenin içinde (girişin parmaklıkların dışına düşmesin)
 		var pl = Game.player
-		pl.get_tree().create_timer(0.6).timeout.connect(func():
+		pl.get_tree().create_timer(0.6).timeout.connect(Combat.if_alive([pl], func():
 			if is_instance_valid(pl) and Interiors.inst and Interiors.inst.inside == "prison_cell":
-				pl.global_position = Interiors.inst.L(0, 0.1, 6.8))
+				pl.global_position = Interiors.inst.L(0, 0.1, 6.8)))
 		var mates := npc_inmates(String(D().get("vid", "")))
 		if not mates.is_empty():   # aynı hapishanede yatan gerçek dünya kaçağı (AI eşitliği: onlar da yakalanıyor)
 			var q: Dictionary = mates.pick_random()
@@ -843,17 +847,20 @@ static func _hozuki_break(loud: bool) -> void:
 
 
 ## Kanıt deposu: köyde müsadere edilen eşyaların durduğu küçük ambar ([F] eşyalarını al; devriye görebilir)
-static func _place_evidence(vid: String) -> void:
+static func _place_evidence(vid: String, kiyida := false) -> void:
 	if not Game.profile.has("confiscated"):
 		return
 	var at: Vector3
-	if vid == "hozuki":
+	if vid == "hozuki" and kiyida:
+		at = Missions.open_ground(H().shore_pos(), 25.0)
+	elif vid == "hozuki":
 		at = H().gate_pos() + Vector3(-9.0, 0.0, -5.0)   # avluda, kapının yanı (plato: zemin araması yapılmaz)
 	else:
 		var v: Dictionary = Game.village(vid)
 		var vr := float(v.get("r", 10))   # harita biriminde: köyün içinde, merkezle sur arası
 		at = Missions.open_ground(Game.from_map(Vector2(float(v["x"]) + vr * 0.8, float(v["y"]) + vr * 0.2)), 25.0)
 	var b := MB.new()
+	b.dok = true
 	b.add("box", Vector3(0, 1.4, 0), Vector3(4.0, 2.8, 3.2), Color(0.84, 0.8, 0.72), Vector3.ZERO)
 	b.add("box", Vector3(0, 0.5, 0), Vector3(4.1, 1.0, 3.3), Color(0.32, 0.24, 0.16), Vector3.ZERO)
 	b.add("prism", Vector3(0, 3.25, 0), Vector3(4.8, 1.0, 3.9), Color(0.24, 0.24, 0.27), Vector3.ZERO)
@@ -867,7 +874,9 @@ static func _place_evidence(vid: String) -> void:
 	D()["evidence"] = [at.x, at.y, at.z]
 	Game.profile["waypoint"] = [at.x, at.y, at.z, L().t("Kanıt deposu (eşyaların)")]
 	Game.profile["track"] = "waypoint"
-	if vid == "hozuki":
+	if vid == "hozuki" and kiyida:
+		Hud.msg(L().t("Eşyaların göl kıyısındaki depoda; yeri haritada işaretli."), Color(1.0, 0.8, 0.5), 7.0)
+	elif vid == "hozuki":
 		Hud.msg(L().t("Eşyaların avludaki depoda, kapının yanında; yeri haritada işaretli."), Color(1.0, 0.8, 0.5), 7.0)
 	else:
 		Hud.msg(L().t("Eşyaların köyün kanıt deposunda; yeri haritada işaretli. Devriyelere yakalanma."), Color(1.0, 0.8, 0.5), 7.0)
@@ -888,11 +897,15 @@ static func take_evidence(it: Dictionary) -> void:
 	restore()
 
 
-## Kalıcı ölüm (hapiste): çocuğun varsa yol ona geçer, yoksa hikâye biter (Progress'teki kalıcı ölümle aynı akış)
+## Hapiste ölüm: ölü sanılıp dışarı atılırsın. Yalnız Ironman'de kalıcı: çocuğun varsa yol ona geçer, yoksa hikâye biter
 static func _die(why: String) -> void:
 	var pr: Dictionary = Game.profile
 	var old_name := String(pr.get("name", ""))
 	D()["in"] = false
+	# 2026-12-31 kullanıcı: "ironman olmadan silinmesi saçma": Ironman dışında hapiste ölüm kalıcı değil; ölü sanılıp dışarı atılırsın
+	if not bool(pr.get("ironman", false)):
+		_left_for_dead()
+		return
 	# çocuk / torun varsa yol ona geçer: kime geçeceğini oyuncu seçer
 	var go_heir = func(heir_id: String):
 		var pass_on = func():
@@ -906,7 +919,8 @@ static func _die(why: String) -> void:
 		DeathScene.start(pass_on, func(): Hud.banner(L().t("ÖLDÜN"), L().t("%s %s.") % [old_name, L().t(why)], Color(0.9, 0.3, 0.3)))
 	if Legacy.choose_heir(L().t("%s %s.") % [old_name, L().t(why)], go_heir):
 		return
-	# mirasçı yoksa hapiste ölüm kalıcıdır: kayıt silinir (2026-12-09 kullanıcı: "çocuk yoksa yine sil, yoksa hapsin anlamı ne")
+	# Ironman, mirasçı yok: kayıt silinir, hayatının dökümü açılır
+	var ozet: Dictionary = LazyFx.g("Istatistik").ozet()
 	var slot_i := int(pr.get("slot", 1))
 	var over = func():
 		var mn = Game.get_tree().current_scene
@@ -914,7 +928,27 @@ static func _die(why: String) -> void:
 		Game.delete_slot(slot_i)
 		if mn != null and mn.has_method("to_main_menu"):
 			mn.to_main_menu()
+		LazyFx.g("SonEkran").ac(ozet)
 	DeathScene.start(over, func(): Hud.banner(L().t("OYUN BİTTİ"), L().t("%s %s. Yolunu devralacak kimse yok.") % [old_name, L().t(why)], Color(0.9, 0.3, 0.3)))
+
+
+## Hücrede can veren (Ironman değil): ölü sanılıp dışarı atılır, sığınağında uyanır. Eşyalar depoda kalır; Hōzuki-jō'da
+## avluya dönülemeyeceği için depo göl kıyısında kurulur
+static func _left_for_dead() -> void:
+	var vid := String(D().get("vid", "konoha"))
+	D()["tenro"] = false
+	var wake = func():
+		if Interiors.inst and Interiors.inst.inside != "":
+			Interiors.inst.abort()
+		var pl = Game.player
+		var pos: Vector3 = Missions.open_ground(Orgs.hideout_spawn(), 6.0)
+		Progress._calm_after_death(pos)
+		pl.apply_profile_stats()   # açlıktan düşen en yüksek can geri gelir
+		pl.respawn(pos)
+		pl.input_locked = 0.0
+		_place_evidence(vid, vid == "hozuki")
+		Game.save_soon()
+	DeathScene.start(wake, func(): Hud.banner(L().t("ÖLÜ SANILDIN"), L().t("Gardiyanlar seni ölü sanıp dışarı attı. Sığınağında uyanıyorsun..."), Color(0.9, 0.3, 0.3)))
 
 
 # ================================================================== görseller (ölçek, QTE, zincir)
@@ -1144,10 +1178,10 @@ static func npc_capture_where(p: Dictionary, by) -> String:
 
 
 static func _npc_where(p: Dictionary, tenro: bool) -> String:
-	if tenro or WorldPeople.rank_letter(int(p["level"])) == "S":
+	if Game.KURULU.has("kusa") and (tenro or WorldPeople.rank_letter(int(p["level"])) == "S"):
 		return "hozuki"
 	var v := String(p.get("village", ""))
-	return v if v in ["konoha", "suna", "kiri", "kumo", "iwa"] else _nearest_village(Game.from_map(Vector2(float(Game.village(v).get("x", 0.0)), float(Game.village(v).get("y", 0.0)))))
+	return v if v in ["konoha", "suna", "kiri", "kumo", "iwa"] and Game.KURULU.has(v) else _nearest_village(Game.from_map(Vector2(float(Game.village(v).get("x", 0.0)), float(Game.village(v).get("y", 0.0)))))
 
 
 static func npc_jail(p: Dictionary, where: String, how: String) -> void:
@@ -1178,6 +1212,9 @@ static func _npc_free(p: Dictionary, why: String) -> void:
 		if String(b.get("person_id", "")) == String(p["id"]) and String(b["status"]) == "jailed":
 			b["status"] = "alive"
 	WorldPeople.log_event(p, why)
+	if not WorldPeople.is_rogue(p):   # köy içinde tutuklanan (köstebek): kaçınca artık kaçak
+		WorldPeople.defect(p, "Hapisten kaçıp köyünü terk etti")
+		return
 	Hud.msg(L().t("Haber: ") + L().t("%s hapisten kaçtı!") % String(p["name"]), Color(1.0, 0.7, 0.45), 6.0)
 
 

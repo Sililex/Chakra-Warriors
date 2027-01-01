@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bm5g0n3ph7u1j"
-path="res://.godot/imported/fx_goz_fx_dis_beyaz.png-ce0c5c3ac9e847602d57c9fe1a48d231.ctex"
+path.bptc="res://.godot/imported/fx_goz_fx_dis_beyaz.png-ce0c5c3ac9e847602d57c9fe1a48d231.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "848ef20963d5e85b2715c1c93a866d34"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/nekomata/fx_goz_fx_dis_beyaz.png"
-dest_files=["res://.godot/imported/fx_goz_fx_dis_beyaz.png-ce0c5c3ac9e847602d57c9fe1a48d231.ctex"]
+dest_files=["res://.godot/imported/fx_goz_fx_dis_beyaz.png-ce0c5c3ac9e847602d57c9fe1a48d231.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

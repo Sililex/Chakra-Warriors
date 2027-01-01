@@ -3,6 +3,10 @@ extends CharacterBody3D
 ## Klan çağrıları (hayvan sözleşmesi olmayanlar): savaş kuklası (chakra iplikleriyle), mürekkep canavarı,
 ## taş golem, dev eşek arısı. Sahibinin yanında durur, en yakın düşmana saldırır, süresi bitince dağılır.
 
+const KL = preload("res://scripts/combat/fx/lib/kukla_lib.gd")
+var cokuk := false
+var kukla: Node3D = null   # eklemli savaş kuklası (yalnız "puppet")
+var ari: Node3D = null   # dev arı modeli (yalnız "bee")
 var kind := "puppet"
 var team = "player"
 var radius = 0.45
@@ -22,13 +26,15 @@ var threads: Array = []
 var limp_t := 0.0   # kukla: ipler kopunca / kuklacı yönetemeyince çöker
 var lunge_t := 0.0
 var slot := 0
+var kendi := false   # model, belirme ve dağılma jutsunun kendi kodunda
+var olay := Callable()   # (ne: "vurus" / "git", nokta ya da null)
 
 
 ## c: çağıran, kind: puppet/ink/golem/bee, n: adet, d: jutsu verisi (hasar/kademe için)
 static var _mesh_cache := {}
 
 
-static func spawn(c: Node3D, k: String, n: int, d: Dictionary) -> Array:
+static func spawn(c: Node3D, k: String, n: int, d: Dictionary, kendi := false) -> Array:   # kendi: görünüşü çağıran jutsu kurar
 	var out = []
 	var tier = int(d.get("tier", 2))
 	var base = LazyFx.g("JutsuEngine").base_dmg(c, d)
@@ -40,12 +46,13 @@ static func spawn(c: Node3D, k: String, n: int, d: Dictionary) -> Array:
 		u.owner_f = c
 		u.team = c.team
 		u.slot = i
+		u.kendi = kendi
 		u.dmg = base * {"puppet": 0.45, "ink": 0.35, "golem": 0.9, "bee": 0.25, "beetle": 0.3, "clam": 0.0}.get(k, 0.4)
 		u.life = 18.0 + tier * 3.0
 		c.get_tree().current_scene.add_child(u)
 		var off = side * ((i - (n - 1) * 0.5) * 2.4) + fd * (2.5 + (2.0 if k == "golem" else 0.0))
 		var p = c.global_position + off
-		p.y = Game.ground_height(p.x, p.z) + (2.5 if k == "bee" else 0.0)
+		p.y = Game.ayak_yeri(p) + (2.5 if k == "bee" else 0.0)
 		u.global_position = p
 		u.facing = atan2(-fd.x, -fd.z)
 		u._appear()
@@ -81,14 +88,26 @@ func _ready() -> void:
 	add_child(cs)
 	vis = Node3D.new()
 	add_child(vis)
+	if kendi:
+		return
 	var mi = MeshInstance3D.new()
 	# aynı tür (kukla: iki yüz tipi) her çağrıda aynı model: bir kez kurulur (Hyakki no Sōen 100 kukla tek karede donuyordu);
 	# golem yosunu rastgele -> 4 çeşit
 	var mkey = kind + ("_%d" % (slot % 2) if kind == "puppet" else ("_%d" % (randi() % 4) if kind == "golem" else ""))
-	if not _mesh_cache.has(mkey):
-		_mesh_cache[mkey] = _build_mesh()
-	mi.mesh = _mesh_cache[mkey]
-	vis.add_child(mi)
+	if kind == "puppet":
+		kukla = KL.kur(slot % 2, 1.0)
+		vis.add_child(kukla)
+		mi.free()
+	else:
+		if not _mesh_cache.has(mkey):
+			_mesh_cache[mkey] = _build_mesh()
+		mi.mesh = _mesh_cache[mkey]
+		vis.add_child(mi)
+	if kind == "bee":   # dev eşek arısı: karnı ve bacakları ayrı oynayan model
+		mi.visible = false
+		ari = LazyFx.g("KamizuruV2").dev_ari(0.78)
+		ari.position.y = 0.35
+		vis.add_child(ari)
 	if kind == "puppet":
 		# chakra iplikleri: kuklacının parmak uçlarından kuklanın eklemlerine ince, parlak, hafif sarkan iplikler (tek ağ, her kare çizilir)
 		var th = MeshInstance3D.new()
@@ -113,89 +132,6 @@ func _build_mesh() -> ArrayMesh:
 				b.add("box", Vector3(sin(a) * 0.9, 1.05, -0.2 + cos(a) * 0.2), Vector3(0.06, 0.05, 1.6), shellc.darkened(0.25), Vector3(0, rad_to_deg(a), 0), 1)
 			b.add("sphere", Vector3(0, 0.62, 0.95), Vector3(1.6, 0.25, 0.4), Color(0.92, 0.75, 0.72), Vector3.ZERO, 10)   # aralık: pembe et
 			return b.build(null)
-		"puppet":
-			# savaş kuklası (REFERANS: anime savaş kuklaları): gövdeyi saran geniş yırtık gri pelerin, pelerinden çıkan açık renk eklemli
-			# ahşap kollar (yuvarlak eklem topları, segment çizgileri, yumruk eller), ince eklemli bacaklar; iki tip (slot'a göre):
-			# A — diken diken koyu kahve saç, üç gözlü yüz, aşağı sarkan menteşeli çene ve dişler;  B — kızıl çift boynuz, uzun yassı yüz, sarı gözler, dişli uzun çene
-			var wood = Color(0.8, 0.7, 0.62)
-			var wood_d = Color(0.62, 0.52, 0.45)
-			var joint = Color(0.5, 0.42, 0.36)
-			var cloak = Color(0.5, 0.48, 0.47)   # sıcak gri (gölgede laciverte kaçmasın)
-			var cloak_d = Color(0.38, 0.36, 0.35)
-			var ink = Color(0.12, 0.1, 0.1)
-			var horned = slot % 2 == 1
-			var seg = func(mb: MB, a: Vector3, c: Vector3, r: float, n: int) -> void:
-				# eklemli ahşap uzuv: n parça, aralarda koyu eklem topu ve segment çizgisi
-				for k in n:
-					var p0 = a.lerp(c, float(k) / n)
-					var p1 = a.lerp(c, float(k + 1) / n)
-					LazyFx.g("Loft").tube(mb, [p0.lerp(p1, 0.06), p1.lerp(p0, 0.06)], [r, r * 0.92], wood, 8, 1, true, true)
-					mb.add("sphere", p1, Vector3.ONE * r * 1.25, joint, Vector3.ZERO, 8)
-					mb.add("torus", p0.lerp(p1, 0.5), Vector3.ONE * r * 2.05, wood_d, Vector3(90, 0, 0), 8)
-			# gövde (pelerin altında ahşap fıçı)
-			LazyFx.g("Loft").tube(b, [Vector3(0, 0.8, 0.0), Vector3(0, 1.15, -0.02), Vector3(0, 1.45, -0.06)], [Vector2(0.17, 0.14), Vector2(0.2, 0.16), Vector2(0.18, 0.14)], wood_d, 12, 2, true, true)
-			# geniş yırtık pelerin: omuzdan dizin altına kadar, gövdeyi saran çan; alt kenarı ve yanları tırtıklı şeritler
-			LazyFx.g("Loft").tube(b, [Vector3(0, 1.52, -0.05), Vector3(0, 1.3, 0.0), Vector3(0, 0.9, 0.06), Vector3(0, 0.45, 0.1)],
-				[Vector2(0.22, 0.18), Vector2(0.44, 0.34), Vector2(0.55, 0.42), Vector2(0.6, 0.46)], cloak, 22, 4, false, false,
-				func(_t: float, a: float, _d: Vector3) -> Color: return cloak_d if fposmod(a * 3.0 + _t * 5.0, 1.0) < 0.15 else cloak)
-			for k in 22:   # alt kenar: düzensiz sarkan yırtık şeritler
-				var a = TAU * k / 22.0
-				var L = 0.12 + 0.22 * fposmod(k * 0.618, 1.0)
-				var top = Vector3(sin(a) * 0.6, 0.47, cos(a) * 0.46 + 0.1)
-				b.add_xf("cone", Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, deg_to_rad(180.0 - 8.0)) * Basis.from_scale(Vector3(0.16, L, 0.025)), top + Vector3(0, -L * 0.5, 0)), cloak_d if k % 2 else cloak, 4)
-			b.add("torus", Vector3(0, 1.5, -0.05), Vector3(0.38, 0.12, 0.32), cloak_d, Vector3.ZERO, 14)   # yaka
-			# baş
-			var hc = Vector3(0, 1.72, -0.1)
-			if not horned:
-				b.add("sphere", hc, Vector3(0.28, 0.32, 0.27), wood, Vector3.ZERO, 12)
-				for k in 22:   # diken diken saç
-					var a = fposmod(k * 0.618, 1.0) * TAU
-					var up = fposmod(k * 0.37, 1.0)
-					var d = Vector3(sin(a) * 0.9, 0.3 + up * 0.8, cos(a) * 0.7 + 0.25).normalized()
-					if d.z < -0.45 and d.y < 0.6:
-						continue   # yüzün önü açık
-					BeastRig.claw(b, hc + d * 0.12, d, 0.16 + up * 0.08, 0.05, Color(0.32, 0.22, 0.16))
-				for p in [Vector3(-0.07, 0.03, -0.25), Vector3(0.07, 0.03, -0.25), Vector3(0.0, 0.13, -0.24)]:   # üç göz (yüz yüzeyinde)
-					b.add("sphere", hc + p, Vector3(0.075, 0.07, 0.03), Color(0.96, 0.95, 0.92), Vector3.ZERO, 8)
-					b.add("sphere", hc + p + Vector3(0, 0, -0.015), Vector3(0.028, 0.028, 0.012), ink, Vector3.ZERO, 6)
-				# sarkık çene: açık ağız, iki sıra diş
-				b.add("box", hc + Vector3(0, -0.1, -0.12), Vector3(0.15, 0.05, 0.04), Color(0.28, 0.1, 0.1))
-				b.add("box", hc + Vector3(0, -0.19, -0.1), Vector3(0.17, 0.08, 0.12), wood_d, Vector3(18, 0, 0))
-				for t in 5:
-					var x = (t - 2) * 0.03
-					b.add("box", hc + Vector3(x, -0.08, -0.14), Vector3(0.022, 0.03, 0.01), Color(0.97, 0.96, 0.92))
-					b.add("box", hc + Vector3(x, -0.15, -0.15), Vector3(0.022, 0.03, 0.01), Color(0.97, 0.96, 0.92))
-			else:
-				# uzun yassı yüz (öne-aşağı uzar), kızıl çift boynuz, sarı gözler, dişli çene, arkaya savrulan koyu saç
-				LazyFx.g("Loft").tube(b, [hc + Vector3(0, 0.1, 0.06), hc + Vector3(0, 0.0, -0.08), hc + Vector3(0, -0.22, -0.18)], [Vector2(0.14, 0.15), Vector2(0.13, 0.12), Vector2(0.11, 0.09)], wood, 12, 3, true, true)
-				for sx in [-1.0, 1.0]:
-					LazyFx.g("Loft").tube(b, [hc + Vector3(0.08 * sx, 0.12, 0.0), hc + Vector3(0.2 * sx, 0.26, 0.04), hc + Vector3(0.18 * sx, 0.44, 0.0), hc + Vector3(0.1 * sx, 0.56, -0.04)], [0.035, 0.03, 0.022, 0.004], Color(0.62, 0.12, 0.12), 8, 3, true, true)
-					b.add("sphere", hc + Vector3(0.06 * sx, 0.02, -0.12), Vector3(0.05, 0.03, 0.02), Color(0.95, 0.78, 0.2), Vector3(0, 0, -12 * sx), 6)
-					b.add("sphere", hc + Vector3(0.062 * sx, 0.02, -0.13), Vector3(0.018, 0.022, 0.01), ink, Vector3.ZERO, 6)
-				for t in 6:
-					b.add("box", hc + Vector3((t - 2.5) * 0.028, -0.2, -0.235), Vector3(0.02, 0.035, 0.01), Color(0.97, 0.96, 0.92))
-				b.add("box", hc + Vector3(0, -0.24, -0.23), Vector3(0.16, 0.012, 0.01), ink)
-				for k in 10:   # arkaya savrulan koyu saç
-					var a = lerpf(-1.4, 1.4, k / 9.0)
-					BeastRig.claw(b, hc + Vector3(sin(a) * 0.1, 0.12, 0.08), Vector3(sin(a) * 0.4, 0.2, 1.0).normalized(), 0.28, 0.05, Color(0.1, 0.1, 0.12))
-			# kollar: pelerinin önünden ve yanlarından çıkan altı eklemli kol (yumruk eller)
-			for k in 6:
-				var sx = -1.0 if k % 2 == 0 else 1.0
-				var row = k / 2
-				var sh = Vector3(0.28 * sx, 1.3 - row * 0.2, -0.12 + row * 0.04)
-				var dir = Vector3(sx * (0.55 - row * 0.1), -0.15 - row * 0.12, -0.8).normalized()
-				var L = 0.62 + row * 0.06
-				seg.call(b, sh, sh + dir * L, 0.05, 3)
-				var hand = sh + dir * (L + 0.06)
-				b.add("box", hand, Vector3(0.1, 0.09, 0.11), wood, Vector3(0, rad_to_deg(atan2(dir.x, -dir.z)), 0))   # yumruk
-				for f in 3:
-					b.add("box", hand + dir * 0.05 + Vector3((f - 1) * 0.03, 0.02, 0), Vector3(0.024, 0.035, 0.03), wood_d, Vector3.ZERO)
-			# bacaklar: pelerinin altından çıkan ince eklemli bacaklar (süzülür)
-			for sx in [-1.0, 1.0]:
-				var hp = Vector3(0.12 * sx, 0.78, 0.04)
-				seg.call(b, hp, hp + Vector3(0.05 * sx, -0.4, -0.05), 0.055, 2)
-				seg.call(b, hp + Vector3(0.05 * sx, -0.4, -0.05), hp + Vector3(0.06 * sx, -0.72, 0.02), 0.045, 2)
-				b.add("box", hp + Vector3(0.06 * sx, -0.75, -0.04), Vector3(0.09, 0.05, 0.16), wood_d)
 		"ink":
 			# mürekkep aslanı (Chōjū Giga): fırça darbesiyle çizilmiş gibi kara gövde, beyaz kontur çizgileri,
 			# sivri yele tutamları, açık ağız ve dişler, damlayan mürekkep, kıvrık fırça kuyruğu
@@ -359,6 +295,14 @@ func _build_mesh() -> ArrayMesh:
 
 
 func _appear() -> void:
+	if kendi:
+		return
+	if kind == "puppet":   # katlı kukla telle çekilip açılır; duman topu yok
+		KL.belir(PathJutsu.get_pinst(), kukla, 0.24)
+		KL.ses(global_position, 1.0)
+		return
+	if kind == "clam":   # istiridye kendi yatay buharıyla açılır (YangV2), duman topu yok
+		return
 	var p = global_position + Vector3.UP * height * 0.5
 	match kind:
 		"ink":
@@ -370,7 +314,7 @@ func _appear() -> void:
 			if Game.world:
 				Game.world.env.add_shake(0.8)
 		"bee":
-			FX.burst(p, {"amount": 14, "life": 0.4, "size": 0.4, "vmin": 2, "vmax": 5, "colors": [Color(1, 0.85, 0.3), Color(1, 0.8, 0.2, 0)]})
+			pass   # çağrının kendi sürüsü bedene toplanır
 		_:
 			FX.smoke_puff(p, 1.2, 16)
 			VFX.shockwave(global_position + Vector3.UP * 0.05, Color(0.5, 0.85, 1.0), 4.0, 0.3, false)
@@ -400,6 +344,7 @@ func take_hit(info: Dictionary) -> void:
 	if dead:
 		return
 	var d: float = info.get("dmg", 5.0)
+	Combat.note_jutsu_dmg(info.get("attacker"), info, d)
 	# kanon: böcekler (Kamizuru arıları, Aburame böcekleri) ateşte yanar
 	if kind in ["bee", "beetle"] and String(info.get("element", "")) in ["katon", "yoton", "enton"]:
 		d *= 3.0
@@ -437,6 +382,11 @@ func vanish() -> void:
 	dead = true
 	if kind == "puppet":
 		_drive_puppeteer(false)
+	if kendi:
+		if olay.is_valid():
+			olay.call("git", null)
+		queue_free()
+		return
 	var p = global_position + Vector3.UP * height * 0.5
 	match kind:
 		"ink":   # mürekkep birikintisine dağılır
@@ -445,11 +395,21 @@ func vanish() -> void:
 			FX.impact(p, Color(0.55, 0.5, 0.42), 1.8)
 			FX.smoke_puff(p, 2.0, 18)
 		"puppet":
-			FX.burst(p, {"amount": 14, "life": 0.6, "size": 0.35, "vmin": 2, "vmax": 6, "add": false, "colors": [Color(0.6, 0.45, 0.3), Color(0.6, 0.45, 0.3, 0)]})
-			FX.smoke_puff(p, 0.8, 10)
+			if is_instance_valid(kukla) and is_inside_tree():   # ipler boşalır: eklemler düşer, kukla söner
+				var gt := kukla.global_transform
+				vis.remove_child(kukla)
+				get_tree().current_scene.add_child(kukla)
+				kukla.global_transform = gt
+				KL.kiymik(PathJutsu.get_pinst(), p, 7, 3.4)
+				KL.git(PathJutsu.get_pinst(), kukla)
 		_:
 			FX.smoke_puff(p, 0.6, 8)
 	queue_free()
+
+
+func _process(_dt: float) -> void:
+	if kind == "puppet" and not dead:
+		_update_threads()   # çizim karesinde: fizik karesinde çizilince ip koşan elin gerisinde kalıyordu
 
 
 func _physics_process(dt: float) -> void:
@@ -480,11 +440,17 @@ func _physics_process(dt: float) -> void:
 				global_position.y = gl
 			vis.rotation.z = lerpf(vis.rotation.z, 1.3, minf(1.0, dt * 8.0))   # yere yığılır
 			vis.position.y = lerpf(vis.position.y, -0.3, minf(1.0, dt * 8.0))
+			if is_instance_valid(kukla) and not cokuk:
+				cokuk = true
+				KL.poz(kukla, KL.KATLI, 0.2, 0.03)
 			for th in threads:
 				if is_instance_valid(th):
 					th.visible = false
 			_drive_puppeteer(false)
 			return
+		if cokuk:
+			cokuk = false
+			KL.poz(kukla, KL.DUR, 0.18, 0.05)
 		for th in threads:
 			if is_instance_valid(th):
 				th.visible = true
@@ -516,7 +482,7 @@ func _physics_process(dt: float) -> void:
 	velocity.x = wish.x
 	velocity.z = wish.z
 	if kind == "bee":
-		var gy = Game.ground_height(global_position.x, global_position.z) + 2.3 + sin(Time.get_ticks_msec() * 0.006 + slot) * 0.3
+		var gy = Game.ayak_yeri(global_position) + 2.3 + sin(Time.get_ticks_msec() * 0.006 + slot) * 0.3
 		velocity.y = (gy - global_position.y) * 6.0
 	else:
 		velocity.y -= 30.0 * dt
@@ -531,16 +497,16 @@ func _physics_process(dt: float) -> void:
 	var tm = Time.get_ticks_msec() * 0.001
 	match kind:
 		"golem":
-			vis.position.y = absf(sin(tm * 5.0)) * 0.12 if wish.length() > 1.0 else 0.0
-			vis.rotation.z = sin(tm * 2.5) * 0.03
+			pass   # yürüyüş GolemV2'nin eklemlerinde
 		"bee":
 			vis.position.y = sin(tm * 30.0) * 0.03
 		"puppet":
 			vis.rotation.z = sin(tm * 9.0) * 0.08   # ipe asılı sallanma
 			vis.position.y = 0.1 + sin(tm * 4.0) * 0.06
+			if is_instance_valid(kukla):
+				KL.salin(kukla, tm + slot * 1.7, clampf(wish.length() / speed, 0.0, 1.0), dt)
 		_:
-			vis.position.y = absf(sin(tm * 12.0)) * 0.14 if wish.length() > 1.0 else 0.0
-	_update_threads()
+			vis.position.y = absf(sin(tm * 12.0)) * 0.14 if wish.length() > 1.0 and not kendi else 0.0
 
 
 func _attack(dir: Vector3) -> void:
@@ -553,27 +519,33 @@ func _attack(dir: Vector3) -> void:
 			get_tree().create_timer(0.35).timeout.connect(func():
 				if dead:
 					return
-				VFX.cracks(at, 4.0)
-				VFX.shockwave(at + Vector3.UP * 0.1, Color(0.75, 0.62, 0.45), 9.0, 0.35, false)
-				FX.impact(at, Color(0.6, 0.5, 0.4), 1.4)
+				if olay.is_valid():
+					olay.call("vurus", at)
 				Combat.hit_sphere(self, at + Vector3.UP * 0.8, 3.2, {"dmg": dmg, "knock": 12.0, "launch": 7.0, "kind": "heavy", "element": "doton", "hitstop": 0.06})
 				Sfx.play("boom", at, 0.7)
 				if Game.world:
 					Game.world.env.add_shake(0.5))
-			var tw = create_tween()
-			tw.tween_property(vis, "rotation:x", -0.35, 0.3)
-			tw.tween_property(vis, "rotation:x", 0.25, 0.08)
-			tw.tween_property(vis, "rotation:x", 0.0, 0.3)
+			if olay.is_valid():
+				olay.call("hamle", null)
 		"bee":
 			# dalış + iğne: zehir (yanma gibi sürekli hasar) ve yavaşlatma
 			cd = 1.1
 			lunge_t = 0.18
+			if is_instance_valid(ari):
+				LazyFx.g("KamizuruV2").sok(ari, 0.08)   # karın belden öne kıvrılır, iğne dalış eksenine gelir
 			if not Combat.hit_sphere(self, pt, 1.0, {"dmg": dmg, "knock": 2.0, "kind": "light", "burn": 2.5}).is_empty():
-				FX.hit_spark(pt, Color(0.75, 1.0, 0.3), 0.6)
+				LazyFx.g("KamizuruV2")._sokum(PathJutsu.get_pinst(), pt)
 		"ink", "beetle":
 			cd = 0.9
-			lunge_t = 0.22
-			if not Combat.hit_sphere(self, pt, 1.2, {"dmg": dmg, "knock": 5.0, "kind": "light"}).is_empty():
+			var iri := maxf(1.0, radius / 0.7)   # dev beden: yumruk durduğu yerden hedefe yetişir, atılışı hedefi aşmaz
+			lunge_t = 0.22 if iri < 1.2 else 0.04
+			var deg := not Combat.hit_sphere(self, pt, 1.2 * iri, {"dmg": dmg, "knock": 5.0, "kind": "light"}).is_empty()
+			if kendi:
+				if olay.is_valid():
+					olay.call("vurus", pt if deg else null)
+				if deg:
+					Sfx.play("punch", pt, 1.2, 0.6)
+			elif deg:
 				FX.burst(pt, {"amount": 10, "life": 0.4, "size": 0.45, "vmin": 2, "vmax": 5, "add": false, "colors": [Color(0.04, 0.04, 0.06), Color(0.04, 0.04, 0.06, 0)]})
 				Sfx.play("punch", pt, 1.2, 0.6)
 		_:
@@ -585,7 +557,8 @@ func _attack(dir: Vector3) -> void:
 			if ovp != null:
 				ovp.pup_pull = 1.0
 			var got = Combat.hit_sphere(self, pt, 1.2, {"dmg": dmg, "knock": 4.0, "kind": "light", "burn": 1.5})
-			FX.hit_spark(pt, Color(0.75, 0.95, 0.85), 0.7)
+			if is_instance_valid(kukla):
+				LazyFx.g("ShiroganeV2").kes(PathJutsu.get_pinst(), self, kukla, not got.is_empty())
 			if not got.is_empty():
 				Sfx.play("slash", pt, 1.1, 0.6)
 			if randf() < 0.3 and tgt:
@@ -633,7 +606,7 @@ static func _string_mat() -> ShaderMaterial:
 	if _smat != null:
 		return _smat
 	var sh := Shader.new()
-	sh.code = """shader_type spatial;
+	sh.code = Game.sh("""shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 uniform vec3 core_col = vec3(0.86, 0.97, 1.0);
 uniform vec3 glow_col = vec3(0.28, 0.62, 1.0);
@@ -646,15 +619,14 @@ void fragment() {
 	ALBEDO = (core_col * core + glow_col * glow) * run;
 	ALPHA = clamp((core + glow) * run * fade * COLOR.a, 0.0, 1.0);
 }
-"""
+""")
 	_smat = ShaderMaterial.new()
 	_smat.shader = sh
 	return _smat
 
 
 ## Kuklanın ip bağlantı noktaları (model uzayı, yüz -Z): baş tepesi, iki ön el, iki omuz, ikinci sıra eller, sırt
-const PUP_ATT := [Vector3(0, 1.93, -0.1), Vector3(-0.66, 1.2, -0.67), Vector3(0.66, 1.2, -0.67), Vector3(-0.3, 1.36, -0.1), Vector3(0.3, 1.36, -0.1),
-	Vector3(-0.63, 0.89, -0.7), Vector3(0.63, 0.89, -0.7), Vector3(0, 1.42, 0.12)]
+const PUP_ATT := ["bas", "elR0", "ustL0", "elL0", "ustR0", "onR1", "onL1", "govde"]
 const FING := ["Thumb", "Index", "Middle", "Ring", "Little"]
 var pluck := 0.0      # saldırı emri: ipler gerilip titrer
 var _tense := 0.0
@@ -665,6 +637,19 @@ static func fingertips(o: Node3D) -> Array:
 	var out := []
 	var md = o.get("model")
 	var sk: Skeleton3D = md.skel if md != null and is_instance_valid(md) and md.get("skel") != null else null
+	# ekrana giden son duruştaki uçlar: kollar kukla duruşuyla (iskelet katmanı) kalkıyor, dışarıdan okunan kemik katmansız animasyon
+	# yerini veriyordu -> ipler sarkan elin yerinden çıkıyordu (2026-12-31 kullanıcı: "ipler ele denk gelmiyor")
+	if sk != null and sk.is_inside_tree():
+		if not sk.has_meta("uc_son"):
+			sk.set_meta("uc_son", {"t": 0, "p": []})
+			sk.skeleton_updated.connect(_uc_al.bind(sk, float(md.scale.y)))
+		var us: Dictionary = sk.get_meta("uc_son")
+		us["t"] = Time.get_ticks_msec()
+		if (us["p"] as Array).size() == 10:
+			var sx: Transform3D = sk.global_transform if Engine.is_in_physics_frame() else sk.get_global_transform_interpolated()
+			for q in us["p"]:
+				out.append(sx * (q as Vector3))
+			return out
 	for sd in ["Right", "Left"]:
 		for f in FING:
 			var p := Vector3.INF
@@ -678,6 +663,25 @@ static func fingertips(o: Node3D) -> Array:
 				p = o.global_position + Vector3.UP * 1.25 + o.global_transform.basis.x * 0.3 * sx * -1.0 - o.global_transform.basis.z * 0.4
 			out.append(p)
 	return out
+
+
+## iskelet güncellenince (duruş katmanları uygulanmışken) parmak uçları iskelet uzayında; 2 sn kimse sormazsa hesaplanmaz
+static func _uc_al(sk: Skeleton3D, _olc: float) -> void:
+	var us: Dictionary = sk.get_meta("uc_son")
+	if Time.get_ticks_msec() - int(us["t"]) > 2000:
+		us["p"] = []
+		return
+	var o := []
+	var k := 0.022 / maxf(0.01, sk.global_basis.get_scale().y) * _olc
+	for sd in ["Right", "Left"]:
+		for f in FING:
+			var bi := sk.find_bone(sd + f + "Distal")
+			if bi < 0:
+				us["p"] = []
+				return
+			var g := sk.get_bone_global_pose(bi)
+			o.append(g.origin + g.basis.y.normalized() * k)
+	us["p"] = o
 
 
 ## Bu kuklanın ipleri hangi parmaklardan çıkar (kanon: tek kukla iki elden beş ip; iki kukla el başına bir kukla;
@@ -712,18 +716,19 @@ func _update_threads() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or not is_instance_valid(owner_f):
 		return
-	var dt := get_physics_process_delta_time()
+	var dt := get_process_delta_time()
 	pluck = maxf(0.0, pluck - dt * 2.2)
 	_tense = lerpf(_tense, 1.0 if (lunge_t > 0.0 or pluck > 0.3) else 0.0, minf(1.0, dt * 10.0))
 	var tips := fingertips(owner_f)
 	var fl := _my_fingers()
-	var xf: Transform3D = vis.global_transform
+	var xf: Transform3D = vis.get_global_transform_interpolated()
 	var tm := Time.get_ticks_msec() * 0.001
 	var cp := cam.global_position
 	var vb := []   # [konum, uv, renk]
 	for k in fl.size():
 		var a: Vector3 = tips[int(fl[k]) % tips.size()]
-		var b: Vector3 = xf * (PUP_ATT[k % PUP_ATT.size()] as Vector3)
+		var bn: Node3D = KL.p(kukla, PUP_ATT[k % PUP_ATT.size()])
+		var b: Vector3 = bn.get_global_transform_interpolated().origin if bn != null else xf.origin + Vector3.UP
 		var L := a.distance_to(b)
 		if L < 0.05 or L > 60.0:
 			continue

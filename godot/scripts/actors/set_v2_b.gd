@@ -4,13 +4,13 @@ extends RefCounted
 ## boyama yok, kemiğe sabit kutu yok; kumaşla birlikte bükülür. Bitmiş ağlar set + cinsiyet başına bir kez kurulur.
 ## +X karakterin solu, +Z ön. N boyun, H kalça, K diz, A ayak bileği yüksekliği.
 
-const SETS := ["ss_kaplumbaga", "ss_kara_palto", "ss_karga_cubbe", "ss_karga_tunik", "ss_kaya_paltosu", "ss_kaya_striker",
-	"ss_kaya_striker_kurtarici", "ss_kaya_striker_postaci", "ss_kedi", "ss_kedi_alev", "ss_kimono_etek", "ss_kiri_genin",
+const SETS := ["ss_kaplumbaga", "ss_kara_palto", "ss_karga_cubbe", "ss_kaya_striker",
+	"ss_kaya_striker_kurtarici", "ss_kaya_striker_postaci", "ss_kedi", "ss_kedi_alev", "ss_kimono_etek",
 	"ss_kizil_elbise", "ss_kizil_fermuar", "ss_kizil_kayis", "ss_kizil_palto", "ss_kizil_palto2", "ss_kizil_takim",
-	"ss_kizil_zirh", "ss_kod", "ss_kok_reisi", "ss_konoha_genin", "ss_kopuk", "ss_kukla", "ss_kukla_genc", "ss_kum_cocuk",
-	"ss_kum_striker", "ss_kum_striker_balon", "ss_kum_striker_kabile", "ss_kumarbaz", "ss_kumo_genin", "ss_kurbaga",
+	"ss_kizil_zirh", "ss_kod", "ss_kok_reisi", "ss_kopuk", "ss_kukla", "ss_kukla_genc", "ss_kum_cocuk",
+	"ss_kum_striker", "ss_kum_striker_balon", "ss_kum_striker_kabile", "ss_kumarbaz", "ss_kurbaga",
 	"ss_kurbaga_bilge", "ss_kurbaga_bilge2", "ss_kurucu_genc", "ss_kurucu_palto", "ss_kutlama", "ss_kuyruklu_beyaz",
-	"ss_lav_zirh", "ss_lavanta_ceket", "ss_maske_pelerin", "ss_maskeli_gaiden", "ss_maskeli_genc", "ss_maskeli_jonin",
+	"ss_lav_zirh", "ss_lavanta_ceket", "ss_maske_pelerin", "ss_maskeli_gaiden", "ss_maskeli_genc",
 	"ss_metal_canavar", "ss_mevsim", "ss_mikoshi", "ss_mor_etek", "ss_mor_genc", "ss_mor_genin", "ss_mor_kemer", "ss_mor_uzun",
 	"ss_murekkep", "ss_murekkep_ceket", "ss_naginata", "ss_ninja_yolu_tisort", "ss_okul_mor", "ss_on_kuyruk", "ss_onluk",
 	"ss_orman_zirh"]

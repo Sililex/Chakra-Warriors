@@ -73,13 +73,20 @@ static func _dot() -> Texture2D:
 const LINGER := 2.0     # seconds it stays on after the fight ends
 var _show := 0.0        # 0 = no streak, 1 = full
 var _linger := 0.0
+var _fight_ck := 0.0
+var _in_fight := false
 func _fighting() -> bool:
 	var m := get_parent()
 	if m == null:
 		return false
 	var f := m.get_parent()
 	if f is Player:
-		return f.model == m and not f.is_dead() and f.model.fight_on
+		if f.model != m or f.is_dead():
+			return false
+		if Game.now() >= _fight_ck:   # in_fight looks at every fighter: a few times a second is enough
+			_fight_ck = Game.now() + 0.3
+			_in_fight = f.in_fight()
+		return _in_fight
 	if f is Fighter:   # allies never get fight_on (that one is the enemies' stance), so ask for the target itself
 		var t = f.get("target")
 		return not f.dead and t != null and is_instance_valid(t) and Combat.hostile(f, t)

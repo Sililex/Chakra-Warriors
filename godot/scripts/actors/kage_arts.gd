@@ -78,6 +78,10 @@ static func _open_mode(e: Enemy, t: Node3D) -> void:
 	e.set_meta("kage_mode", true)
 	var clan = String(e.arch.get("clan", ""))
 	var m: Dictionary = CLAN_MODE.get(clan, {"name": "", "mods": {"armor": 0.88, "melee": 1.2, "jutsu": 1.2}, "col": Color(1, 0.85, 0.5)})
+	if int(m.get("eye", 0)) == 4 and not int((e.get_meta("eyes", {}) as Dictionary).get("kind", 0)) in [4, 5, 6]:
+		m = m.duplicate()   # Mangekyō'su olmayan Uchiha: ekranda "Mangekyō — Susanoo!" yazmaz
+		m["name"] = "Sharingan"
+		m["susanoo"] = false
 	for jid in m.get("cast", []):
 		if Data.jutsu.has(jid):
 			Jutsu.execute(e, jid, t)   # klanın kendi mod tekniği (oyuncudakiyle aynı görünüş)
@@ -109,4 +113,4 @@ static func _resolve(e: Enemy, t: Node3D) -> void:
 	if best != "":
 		e.jcd.erase(best)
 		Jutsu.execute(e, best, t)
-		e.jcd[best] = Game.now() + Combat.jutsu_cd(Data.jutsu.get(best, {}))
+		e.jcd[best] = Game.now() + Combat.jutsu_cd(Data.jutsu.get(best, {}), e)

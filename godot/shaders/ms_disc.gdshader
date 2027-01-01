@@ -16,12 +16,14 @@ void vertex() {
 	}
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 q = (UV - vec2(0.5)) * 2.0;
 	float r = length(q);
 	vec3 c = mix(col.rgb * glow, col.rgb * 0.6, smoothstep(0.45, 1.0, r));
-	if (ms_full(q / 0.94, ms_a, ms_b, ms_c, ms_a2, ms_b2, ms_c2, ms_a3, ms_b3, ms_c3, TIME) > 0.5) c = vec3(0.02);
-	c = mix(c, vec3(0.04, 0.0, 0.0), smoothstep(0.9, 0.96, r));
+	c = mix(c, vec3(0.02), hd_ken((ms_full(q / 0.94, ms_a, ms_b, ms_c, ms_a2, ms_b2, ms_c2, ms_a3, ms_b3, ms_c3, TIME)) - (0.5)));
+	c = mix(c, vec3(0.04, 0.0, 0.0), hd_sm(0.9, 0.96, r));
 	ALBEDO = c;
-	ALPHA = (1.0 - smoothstep(0.97, 1.0, r)) * fade;
+	ALPHA = (1.0 - hd_sm(0.97, 1.0, r)) * fade;
 }

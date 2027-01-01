@@ -13,14 +13,21 @@ const GOLD := Color(0.74, 0.6, 0.24)
 const WIND_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
 instance uniform float fade_k = 1.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	float x = UV.x;
 	float rag = 0.5 + 0.5 * sin(x * 37.0 + UV.y * 5.0);
 	float w = 0.5 * sin(3.14159 * x) * (0.55 + 0.45 * rag) * (0.4 + 0.6 * fade_k);
 	float d = abs(UV.y - 0.5);
-	if (d > w) discard;
+	ke_k *= ke_ad(d, w); if (ke_k <= 0.004) { discard; }
 	ALBEDO = FRONT_FACING ? vec3(0.86, 0.96, 0.98) : vec3(0.56, 0.74, 0.8);
 	ALPHA = fade_k * 0.95;
+	ALPHA *= ke_k;
 }
 """
 

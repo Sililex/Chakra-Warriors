@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cy55dg8cpjsf3"
-path="res://.godot/imported/fx_ruya_fx_bk_dus.png-bf69ef775dc257af791ad8492304a66d.ctex"
+path.bptc="res://.godot/imported/fx_ruya_fx_bk_dus.png-bf69ef775dc257af791ad8492304a66d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "35b6e4d81cd87cca2a774ef370c9d0cd"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/baku/fx_ruya_fx_bk_dus.png"
-dest_files=["res://.godot/imported/fx_ruya_fx_bk_dus.png-bf69ef775dc257af791ad8492304a66d.ctex"]
+dest_files=["res://.godot/imported/fx_ruya_fx_bk_dus.png-bf69ef775dc257af791ad8492304a66d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

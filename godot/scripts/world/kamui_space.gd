@@ -207,11 +207,11 @@ func _quad(st: SurfaceTool, p: Array, n: Vector3, c: Array, uv: Array, size: Vec
 
 static func _shader() -> Shader:
 	var s = Shader.new()
-	s.code = """
+	s.code = Game.sh("""
 shader_type spatial;
 render_mode unshaded, cull_back;
 uniform vec3 edge_col = vec3(0.78, 0.88, 0.98);
-float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float h21(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
@@ -234,7 +234,7 @@ void fragment() {
 	c = mix(c, edge_col * (0.55 + 0.45 * COLOR.r / 0.6), e * 0.8);
 	ALBEDO = pow(c, vec3(2.2)) * 1.15;   // renkler anime karesinden (sRGB) okundu: doğrusal ışığa çevir
 }
-"""
+""")
 	return s
 
 
@@ -419,13 +419,13 @@ static func twist_into(n: Node3D, center: Vector3, dur: float, grow := false, am
 		tw.tween_method(f, amount, 0.0, dur * 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	else:
 		tw.tween_method(f, 0.0, 1.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func():
+	tw.tween_callback(Combat.if_alive([m], func():
 		if is_instance_valid(m):
 			if not grow and amount >= 0.999 and hide:
 				m.visible = false
 			m.scale = s0
 			m.position = p0
-			m.remove_meta("kamui_tw"))
+			m.remove_meta("kamui_tw")))
 
 
 ## Hedef Kamui burgacına yutulur (oyuncunun / NPC'nin dokunuşla çekişi, Kakashi'nin uzak odağı, Kamui Raikiri): burgaç merkezde
@@ -438,17 +438,17 @@ static func swallow(c: Node3D, h: Node3D, center: Vector3, dur: float, on_gone: 
 	LazyFx.g("MsArts").kamui_vortex(center, hh * 1.7, dur + 0.45, {"pull": 0.6, "twist": 1.2})   # anime: hedefin çevresindeki geniş uzay burkulur
 	if h is Enemy and h.has_meta("kamui_prisoner"):
 		twist_into(h, center, dur)
-		h.get_tree().create_timer(dur + 0.02).timeout.connect(func():
+		h.get_tree().create_timer(dur + 0.02).timeout.connect(Combat.if_alive([h], func():
 			if is_instance_valid(h) and not h.is_dead():
-				release(h))
+				release(h)))
 		return
 	h.set_meta("kamui_from", {"pos": h.global_position, "yaw": float(h.get("facing")) if h.get("facing") != null else 0.0})
 	twist_into(h, center, dur)
-	h.get_tree().create_timer(dur + 0.02).timeout.connect(func():
+	h.get_tree().create_timer(dur + 0.02).timeout.connect(Combat.if_alive([h], func():
 		if is_instance_valid(h) and not h.is_dead():
 			if h.get("model"):
 				h.model.visible = false
-			on_gone.call())
+			on_gone.call()))
 
 
 ## Dokunarak / yakından yutma noktası: hedefin göğsünde, çekene bakan yüzeyde (anime: elin değdiği yer)
@@ -549,9 +549,9 @@ static func _retire(e: Node3D) -> void:
 	e.set("collision_layer", 0)
 	e.remove_from_group("fighters")
 	e.set("dead", true)
-	e.get_tree().create_timer(4.0).timeout.connect(func():
+	e.get_tree().create_timer(4.0).timeout.connect(Combat.if_alive([e], func():
 		if is_instance_valid(e):
-			e.queue_free())
+			e.queue_free()))
 
 
 ## Kayıttaki kişiyi dünyada p noktasında canlı çıkarır: gözündeki burgaçtan açılarak belirir (çıkış sesi)
@@ -617,7 +617,7 @@ static func absorb_projectile(c: Node3D, r := 8.0) -> bool:
 	var s0: Vector3 = best.scale
 	var tw = best.create_tween()
 	tw.tween_property(best, "scale", s0 * 0.02, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func():
+	tw.tween_callback(Combat.if_alive([best], func():
 		if not is_instance_valid(best):
 			return
 		best.scale = s0
@@ -631,7 +631,7 @@ static func absorb_projectile(c: Node3D, r := 8.0) -> bool:
 		while st.size() > STORE_MAX:
 			var old = st.pop_front()
 			if is_instance_valid(old):
-				old.queue_free())
+				old.queue_free()))
 	Combat.popup_text(at + Vector3.UP * 0.6, "Kamui'ye yutuldu", Color(0.75, 0.6, 0.95))
 	return true
 
@@ -734,7 +734,7 @@ static func retreat(e: Node3D) -> bool:
 	var rng = RandomNumberGenerator.new()
 	rng.randomize()
 	var cell = ks._cell_at(40.0, 120.0, -10.0, 20.0, rng)
-	ks.get_tree().create_timer(0.42).timeout.connect(func():
+	ks.get_tree().create_timer(0.42).timeout.connect(Combat.if_alive([e], func():
 		if not is_instance_valid(e):
 			return
 		e.global_position = ks._top(cell)
@@ -742,7 +742,7 @@ static func retreat(e: Node3D) -> bool:
 		if e.has_method("reset_physics_interpolation"):
 			e.reset_physics_interpolation()
 		if ks.player_in:
-			LazyFx.g("MsArts").kamui_vortex(e.global_position + Vector3.UP, 1.2, 0.8))
+			LazyFx.g("MsArts").kamui_vortex(e.global_position + Vector3.UP, 1.2, 0.8)))
 	ks.away.append({"e": e, "until": Game.now() + RETREAT_TIME, "from": from})
 	return true
 

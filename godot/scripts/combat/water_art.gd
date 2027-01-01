@@ -115,9 +115,11 @@ static func jet(from: Vector3, to: Vector3, r := 0.22, hold := 0.15) -> void:
 	mi.global_position = from
 	var q = Quaternion(Vector3.UP, d / L)
 	var base = Basis(q)
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var setlen = func(k: float, w: float):
-		if is_instance_valid(mi):
-			mi.global_transform.basis = base * Basis.from_scale(Vector3(r * w, maxf(0.02, L * k), r * w))   # yerel eksende ölçek
+		var mi_can = VFX.canli(mi_kutu)
+		if is_instance_valid(mi_can):
+			mi_can.global_transform.basis = base * Basis.from_scale(Vector3(r * w, maxf(0.02, L * k), r * w))   # yerel eksende ölçek
 	setlen.call(0.02, 1.0)
 	var tw = mi.create_tween()
 	tw.tween_method(func(k: float): setlen.call(k, 1.0), 0.02, 1.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

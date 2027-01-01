@@ -12,9 +12,14 @@ const _MIST := """
 shader_type spatial;
 render_mode unshaded, cull_back, depth_draw_never;
 uniform float a = 0.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float f = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	vec3 c = mix(vec3(0.25, 0.42, 0.12), vec3(0.78, 0.98, 0.55), step(0.22, f));
+	vec3 c = mix(vec3(0.25, 0.42, 0.12), vec3(0.78, 0.98, 0.55), ke_ad(0.22, f));
 	ALBEDO = c;
 	ALPHA = smoothstep(0.0, 0.3, f) * a;
 }

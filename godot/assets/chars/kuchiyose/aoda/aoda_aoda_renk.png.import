@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://mr24qtexf6gc"
-path="res://.godot/imported/aoda_aoda_renk.png-28472c8cd7ffcfa6a744e511ac944252.ctex"
+path.bptc="res://.godot/imported/aoda_aoda_renk.png-28472c8cd7ffcfa6a744e511ac944252.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1ad6fa471977fee19c829e615875e94a"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/aoda/aoda_aoda_renk.png"
-dest_files=["res://.godot/imported/aoda_aoda_renk.png-28472c8cd7ffcfa6a744e511ac944252.ctex"]
+dest_files=["res://.godot/imported/aoda_aoda_renk.png-28472c8cd7ffcfa6a744e511ac944252.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

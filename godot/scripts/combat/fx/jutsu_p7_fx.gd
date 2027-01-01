@@ -24,6 +24,11 @@ instance uniform float k = 0.0;
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
@@ -31,7 +36,7 @@ void fragment() {
 	float arm = 0.5 + 0.5 * sin(a * 3.0 + r * 11.0 - k * 16.0);
 	float band = smoothstep(0.3, 0.0, abs(r - k * 0.85));
 	ALBEDO = mix(vec3(0.25, 0.55, 1.0), vec3(0.9, 0.97, 1.0), arm);
-	ALPHA = band * arm * (1.0 - k) * step(r, 1.0);
+	ALPHA = band * arm * (1.0 - k) * ke_ad(r, 1.0);
 }
 """
 
@@ -46,13 +51,16 @@ void vertex() {
 	lp = VERTEX;
 	VERTEX += NORMAL * (0.02 + wob(VERTEX) * 0.022);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float hem = 0.76 + 0.13 * sin(UV.x * 44.0) * sin(UV.x * 17.0 + 1.0) + 0.07 * sin(UV.x * 97.0);
 	float neck = 0.1 + 0.07 * sin(UV.x * 38.0 + 0.6) * sin(UV.x * 13.0);
-	if (UV.y > hem * grow || UV.y < neck) discard;
+	{ hd_k *= (hd_ken((hem * grow) - (UV.y))); hd_k *= (hd_ken((UV.y) - (neck))); }
 	float g = fract(sin(dot(floor(lp * 150.0), vec3(12.9, 78.2, 37.7))) * 43758.5);
 	vec3 c = mix(vec3(0.5, 0.26, 0.11), vec3(0.68, 0.39, 0.17), smoothstep(-0.8, 0.9, wob(lp)));
 	ALBEDO = c * (g > 0.84 ? 0.76 : 1.0);
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -75,12 +83,15 @@ const STREAM_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_opaque, shadows_disabled;
 instance uniform float k = 0.0;
 instance uniform float fade = 1.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float e = abs(UV.y * 2.0 - 1.0);
 	float edge = 0.86 + 0.14 * sin(UV.x * 90.0) * sin(UV.x * 31.0);
-	if (UV.x > k || e > edge) discard;
-	if (fract(UV.x * 37.0 + UV.y * 3.0) > fade * 1.02) discard;
+	{ hd_k *= (hd_ken((k) - (UV.x))); hd_k *= (hd_ken((edge) - (e))); }
+	{ hd_k *= (hd_ken((fade * 1.02) - (fract(UV.x * 37.0 + UV.y * 3.0)))); }
 	ALBEDO = mix(vec3(0.02, 0.025, 0.05), vec3(0.09, 0.11, 0.16), smoothstep(0.45, 0.9, e));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -88,13 +99,16 @@ const COIL_SH := """shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled;
 instance uniform float k = 0.0;
 instance uniform float fade = 1.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
-	if (UV.x > k) discard;
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	{ hd_k *= (hd_ken((k) - (UV.x))); }
 	float brk = fract(UV.x * 53.0) ;
-	if (brk > fade * 1.02) discard;
+	{ hd_k *= (hd_ken((fade * 1.02) - (brk))); }
 	float side = abs(fract(UV.y + 0.2) - 0.5) * 2.0;
 	float brush = sin(UV.x * 120.0) * 0.5 + sin(UV.x * 47.0 + 1.0) * 0.5;
 	ALBEDO = (side < 0.2 && brush > 0.15) ? vec3(0.72, 0.74, 0.78) : vec3(0.015, 0.015, 0.025);
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -103,7 +117,7 @@ void fragment() {
 static func _mat(key: String, code: String) -> ShaderMaterial:
 	if not _mats.has(key):
 		var sh = Shader.new()
-		sh.code = code
+		sh.code = Game.sh(code)
 		var m = ShaderMaterial.new()
 		m.shader = sh
 		_mats[key] = m
@@ -150,7 +164,9 @@ static func _nails(n: int, parent: Node3D) -> MultiMesh:
 	return mm
 
 
-static func _tube(pts: Array, r: float, sides := 6) -> ArrayMesh:
+static func _tube(pts: Array, r: float, sides := 16) -> ArrayMesh:
+
+	sides = maxi(sides, 14) if sides >= 6 else sides   # yakından köşeli durmasın (3-5 kenar: bilerek köşeli iğne / kristal)
 	var v = PackedVector3Array()
 	var nr = PackedVector3Array()
 	var uv = PackedVector2Array()
@@ -222,10 +238,12 @@ static func chibitama_rasengan(pj, c: Node3D, t: Node3D) -> void:
 	ball.create_tween().tween_property(ball, "scale", Vector3.ONE, 0.22)
 	Sfx.play("wind", ball.global_position, 2.2, 0.35)
 	var cw = weakref(c)
+	var ball_kutu := [ball]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(0.42, 1.0 / 60.0, func(_i, _k):
+		var ball_can = VFX.canli(ball_kutu)
 		var cc = cw.get_ref()
-		if cc != null and is_instance_valid(ball):
-			ball.global_position = pj.live_hand(cc, true))
+		if cc != null and is_instance_valid(ball_can):
+			ball_can.global_position = pj.live_hand(cc, true))
 	pj.after(0.2, func():
 		var cc = cw.get_ref()
 		if cc != null and pj.live(cc):
@@ -357,9 +375,11 @@ static func gyoraishin(pj, c: Node3D, t: Node3D) -> void:
 	var s = {"sprung": false}
 	pj.after(0.6, func():
 		Sfx.play("earth", at, 1.6, 0.4)
+		var root_kutu := [root]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(8.0, 0.1, func(_i, _k):
+			var root_can = VFX.canli(root_kutu)
 			var cc = cw.get_ref()
-			if bool(s["sprung"]) or cc == null or not pj.live(cc) or not is_instance_valid(root):
+			if bool(s["sprung"]) or cc == null or not pj.live(cc) or not is_instance_valid(root_can):
 				return
 			var pinned = []
 			for e in pj.enemies_near(cc, at, 2.8):
@@ -372,9 +392,10 @@ static func gyoraishin(pj, c: Node3D, t: Node3D) -> void:
 				pj.st(e, "bind", 1.5)
 				e.take_hit(pj.inf(cc, id, 0.2, {"knock": 0.0, "kind": "light", "hitstop": 0.0, "bleed": 2.0}))
 			Sfx.play("seal", at, 1.2, 0.6)
-			pj.after(0.45, func(): _erupt(pj, cw, root, at, id)), func():
-			if not bool(s["sprung"]) and is_instance_valid(root):
-				root.queue_free()))
+			pj.after(0.45, func(): _erupt(pj, cw, root_can, at, id)), func():
+			var root_can = VFX.canli(root_kutu)
+			if not bool(s["sprung"]) and is_instance_valid(root_can):
+				root_can.queue_free()))
 
 
 static func _erupt(pj, cw: WeakRef, root: Node3D, at: Vector3, id: String) -> void:

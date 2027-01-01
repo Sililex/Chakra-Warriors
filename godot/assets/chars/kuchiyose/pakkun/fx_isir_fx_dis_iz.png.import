@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2og7wanepgtb"
-path="res://.godot/imported/fx_isir_fx_dis_iz.png-9ce1734eab9ec6dcda62d59ccafaa41c.ctex"
+path.bptc="res://.godot/imported/fx_isir_fx_dis_iz.png-9ce1734eab9ec6dcda62d59ccafaa41c.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "66b9f1d102fd9daf9d50716db1919de0"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/pakkun/fx_isir_fx_dis_iz.png"
-dest_files=["res://.godot/imported/fx_isir_fx_dis_iz.png-9ce1734eab9ec6dcda62d59ccafaa41c.ctex"]
+dest_files=["res://.godot/imported/fx_isir_fx_dis_iz.png-9ce1734eab9ec6dcda62d59ccafaa41c.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

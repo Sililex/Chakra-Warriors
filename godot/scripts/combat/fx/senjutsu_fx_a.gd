@@ -61,7 +61,7 @@ uniform float amount = 1.0;
 uniform float flow = 2.0;
 uniform float edge = 1.0;
 uniform float near_fade = 1.6;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vnoise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
@@ -100,11 +100,12 @@ const ORB_SH := """
 shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled;
 uniform float amount = 1.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
 	float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
 	vec3 c = mix(vec3(0.025, 0.02, 0.03), vec3(0.32, 0.26, 0.4), fr);
 	vec3 hl = normalize(vec3(-0.35, 0.55, 0.75));
-	if (dot(NORMAL, hl) > 0.93) c = vec3(0.92, 0.9, 0.95);
+	c = mix(c, vec3(0.92, 0.9, 0.95), hd_ken((dot(NORMAL, hl)) - (0.93)));
 	ALBEDO = c;
 }
 """
@@ -137,7 +138,7 @@ uniform float amount = 0.0;
 uniform vec4 gold : source_color = vec4(1.0, 0.82, 0.3, 1.0);
 uniform vec4 deep : source_color = vec4(1.0, 0.5, 0.1, 1.0);
 uniform float grow = 0.035;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vnoise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
@@ -151,8 +152,10 @@ void vertex() {
 	VERTEX += NORMAL * grow * (0.8 + b * 0.6);
 	camd = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
-	if (rp.y > 1.5 || rp.y < 0.32 || abs(rp.x) > 0.64) discard;
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	{ hd_k *= (hd_ken((1.5) - (rp.y))); hd_k *= (hd_ken((rp.y) - (0.32))); hd_k *= (hd_ken((0.64) - (abs(rp.x)))); }
 	float rimv = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 1.7);
 	float fl = vnoise(vec2(rp.x * 7.0 + rp.z * 5.0, rp.y * 5.0 - TIME * 2.5));
 	vec3 c = mix(gold.rgb, deep.rgb, smoothstep(0.35, 0.9, fl) * 0.6 + rimv * 0.4);
@@ -165,6 +168,8 @@ void fragment() {
 	ALBEDO = c * (0.9 + rimv * 0.5);
 	float a = mix(0.5 + rimv * 0.45 + fl * 0.1, 0.95, ink);
 	ALPHA = clamp(a * amount, 0.0, 1.0) * smoothstep(0.5, 1.4, camd);
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -172,7 +177,7 @@ void fragment() {
 static func _sh(key: String, code: String) -> Shader:
 	if not _shaders.has(key):
 		var s = Shader.new()
-		s.code = code
+		s.code = Game.sh(code)
 		_shaders[key] = s
 	return _shaders[key]
 
@@ -370,9 +375,11 @@ static func _inflow(pj: PathJutsu, center: Callable, radius: float, n: int, dur:
 
 static func _chest_of(c: Node3D) -> Callable:
 	var last = {"p": c.global_position + Vector3.UP}
+	var cw = weakref(c)   # akış atandan uzun yaşar (19 sn): silinince her karede hata basıyordu
 	return func() -> Vector3:
-		if is_instance_valid(c):
-			last["p"] = c.global_position + Vector3.UP * 1.0
+		var cc = cw.get_ref()
+		if cc != null:
+			last["p"] = cc.global_position + Vector3.UP * 1.0
 		return last["p"]
 
 
@@ -681,18 +688,22 @@ static func _tint_for(pj: PathJutsu, c: Node3D, col: Color, k: float, dur: float
 	var until = Time.get_ticks_msec() + int(dur * 1000.0)
 	c.set_meta("sjfx_tint_until", until)
 	var tw = m.create_tween()
+	var m_kutu := [m]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(x: float):
-		if is_instance_valid(m):
-			m.set_skin_tint(col, x), 0.0, k, 0.25)
+		var m_can = VFX.canli(m_kutu)
+		if is_instance_valid(m_can):
+			m_can.set_skin_tint(col, x), 0.0, k, 0.25)
 	pj.get_tree().create_timer(dur).timeout.connect(func():
 		if not is_instance_valid(c) or not is_instance_valid(m):
 			return
 		if int(c.get_meta("sjfx_tint_until", 0)) > Time.get_ticks_msec() + 50:
 			return
 		var tw2 = m.create_tween()
+		var m_kutu2 := [m]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw2.tween_method(func(x: float):
-			if is_instance_valid(m):
-				m.set_skin_tint(col, x), k, 0.0, 0.4))
+			var m_can = VFX.canli(m_kutu2)
+			if is_instance_valid(m_can):
+				m_can.set_skin_tint(col, x), k, 0.0, 0.4))
 
 
 ## Tene çizilen desen (toon sage_marks = kind, yüz juin_marks): bitince ÖNCEKİ desene döner (bilge modu izi silinmesin)
@@ -708,14 +719,14 @@ static func _skin_marks(pj: PathJutsu, c: Node3D, kind: int, face_param: String,
 		prev = int(pv) if pv != null else 0
 		if prev == kind:
 			prev = 0
-		smat.set_shader_parameter("sage_marks", kind)
+		CharacterModel.ten_yaz(smat, "sage_marks", kind)
 	var fmat = m.get("face_skin_mat")
 	if fmat is ShaderMaterial and face_param != "":
 		fmat.set_shader_parameter(face_param, 1.0)
 	pj.get_tree().create_timer(dur).timeout.connect(func():
-		if smat is ShaderMaterial and is_instance_valid(smat) and _pi(smat, "sage_marks") == kind:
-			smat.set_shader_parameter("sage_marks", prev)
-		if fmat is ShaderMaterial and is_instance_valid(fmat) and face_param != "":
+		if is_instance_valid(smat) and smat is ShaderMaterial and _pi(smat, "sage_marks") == kind:
+			CharacterModel.ten_yaz(smat, "sage_marks", prev)
+		if is_instance_valid(fmat) and fmat is ShaderMaterial and face_param != "":
 			fmat.set_shader_parameter(face_param, 0.0))
 
 
@@ -749,10 +760,10 @@ static func _sage_face(pj: PathJutsu, c: Node3D, kind: int, dur: float, eyes_onl
 	var off := func():
 		if not is_instance_valid(m) or (is_instance_valid(c) and c is Player and Buffs.has("sage")):
 			return
-		if em is ShaderMaterial and is_instance_valid(em) and _pi(em, "sage_eyes") == kind:
+		if is_instance_valid(em) and em is ShaderMaterial and _pi(em, "sage_eyes") == kind:
 			em.set_shader_parameter("sage_eyes", 0)
-		if not eyes_only and smat is ShaderMaterial and is_instance_valid(smat) and _pi(smat, "sage_marks") == kind:
-			smat.set_shader_parameter("sage_marks", 0)
+		if not eyes_only and is_instance_valid(smat) and smat is ShaderMaterial and _pi(smat, "sage_marks") == kind:
+			CharacterModel.ten_yaz(smat, "sage_marks", 0)
 	if buff != "":   # mod: kapanınca yüz / göz geri
 		LazyFx.g("Modes").watch(c, buff, dur, 0.5, Callable(), off)
 	else:
@@ -1088,13 +1099,17 @@ static func kusari(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			if is_instance_valid(root):
 				root.queue_free())
 		pj.st(tt, "bind", 2.3)
+		var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+		var wrap_kutu := [wrap]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(2.3, 0.5, func(_i, _k):
-			if pj.live(tt):
-				if is_instance_valid(wrap):   # sıkış: halkalar daralıp gevşer
-					var sq = wrap.create_tween()
-					sq.tween_property(wrap, "scale", Vector3(0.86, 1.04, 0.86), 0.08)
-					sq.tween_property(wrap, "scale", Vector3.ONE, 0.2)
-				tt.take_hit(pj.inf(c, "kusari", 0.25, {"knock": 0.0, "kind": "light"})), Callable()))
+			var wrap_can = VFX.canli(wrap_kutu)
+			var tt_can = VFX.canli(tt_kutu)
+			if pj.live(tt_can):
+				if is_instance_valid(wrap_can):   # sıkış: halkalar daralıp gevşer
+					var sq = wrap_can.create_tween()
+					sq.tween_property(wrap_can, "scale", Vector3(0.86, 1.04, 0.86), 0.08)
+					sq.tween_property(wrap_can, "scale", Vector3.ONE, 0.2)
+				tt_can.take_hit(pj.inf(c, "kusari", 0.25, {"knock": 0.0, "kind": "light"})), Callable()))
 	Sfx.play("clink", c.global_position, 0.9)
 
 
@@ -1260,13 +1275,15 @@ static func kawazu_kumite(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	if c is Player:
 		Buffs.add("kawazu_kumite", 12.0, {"melee": 1.3, "reach": 1.5, "_name": "Kurbağa Kata", "_desc": "doğa enerjisi aurası: yakın dövüş +%30, menzil +%25"})
 	var prev = {}
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(12.0, 0.25, func(_i, _k):
-		if not pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not pj.live(c_can):
 			return
-		var f = c.face_dir()
+		var f = c_can.face_dir()
 		for right in [true, false]:
-			var hp = pj.hand_pos(c, right)
-			var rel = hp - c.global_position
+			var hp = pj.hand_pos(c_can, right)
+			var rel = hp - c_can.global_position
 			var key = 1 if right else 0
 			var moved = (rel - prev[key]).dot(f) if prev.has(key) else 0.0
 			prev[key] = rel
@@ -1374,9 +1391,17 @@ static func _bite(pj: PathJutsu, at: Vector3, d: Vector3) -> void:
 ## kara tomoe (Cennet Mührü) belirir ve mühür kara alev dilleri hâlinde hedefin GERÇEK tenine yayılır (lanet deseni); her
 ## saniye boyundan mor-kara alev dilleri tüter, mühür zonklar.
 static func orochimaru_no_juinjutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
-	var tt = pj.tg(c, t, 5.0)
+	var JG = LazyFx.g("JuinGorunum")
+	var yoldas: Node3D = JG.dost(c, t) if c is Player or randf() < 0.5 else null   # kanon: mühür kendi adamına da verilir (Ses Dörtlüsü)
+	if yoldas != null and c is Player and JG.dost_engel(yoldas) != "":
+		Hud.msg(JG.dost_engel(yoldas), Color(0.9, 0.75, 0.6))
+		c.combat.cooldowns.erase("orochimaru_no_juinjutsu")
+		return
+	var tt = yoldas if yoldas != null else pj.tg(c, t, 5.0)
 	pj.busy(c, 0.6)
 	if tt == null:
+		if c is Player:
+			Hud.msg("Isıracak kimse yok: düşmana ya da yoldaşına yaklaş.", Color(0.8, 0.8, 0.85))
 		return
 	pj._jump_at(c, tt, 0.0, 12.0)
 	var neck = _rope(pj, _track(c, Vector3.UP * 1.55), _track(tt, Vector3.UP * 1.45), 0.06, cel(Color(0.92, 0.88, 0.84), 0.01))
@@ -1389,7 +1414,7 @@ static func orochimaru_no_juinjutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void
 	tw.tween_property(neck, "reach", 0.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(neck.queue_free)
 	pj.after(0.2, func():
-		if not pj.live(tt):
+		if not is_instance_valid(tt) or (yoldas == null and not pj.live(tt)):
 			return
 		var h = float(tt.get("height")) if tt.get("height") != null else 1.7
 		var mat = ShaderMaterial.new()
@@ -1406,14 +1431,21 @@ static func orochimaru_no_juinjutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void
 		_skin_marks(pj, tt, 5, "juin_marks", 6.0)   # mühür hedefin gerçek tenine yayılır
 		_debris(pj, tt.global_position + Vector3.UP * h * 0.84, 3, 0.6, Color(0.45, 0.04, 0.06), 0.035, 0.2, Vector3.ZERO, 0.8, true)
 		_ripple(pj, tt.global_position + Vector3.UP * h * 0.84, (c.global_position - tt.global_position).normalized(), 0.1, 0.7, 0.25, Color(0.5, 0.15, 0.6), Color(0.85, 0.6, 0.95), 0.7, false)
+		if yoldas != null:   # dost: hasar yok, mühür kalıcı yerleşir
+			JG.dosta_ver(pj, c, tt)
+			return
 		pj.st(tt, "stun", 2.0)
+		var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+		var mark_kutu := [mark]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(6.0, 1.0, func(_i, _k):
-			if pj.live(tt):
-				if is_instance_valid(mark):
-					var p = mark.create_tween()
-					p.tween_property(mark, "scale", Vector3.ONE * 0.26, 0.1)
-					p.tween_property(mark, "scale", Vector3.ONE * 0.2, 0.3)
-				tt.take_hit(pj.inf(c, "orochimaru_no_juinjutsu", 0.2, {"knock": 0.0, "kind": "light", "poison": 2.0})), Callable())
+			var mark_can = VFX.canli(mark_kutu)
+			var tt_can = VFX.canli(tt_kutu)
+			if pj.live(tt_can):
+				if is_instance_valid(mark_can):
+					var p = mark_can.create_tween()
+					p.tween_property(mark_can, "scale", Vector3.ONE * 0.26, 0.1)
+					p.tween_property(mark_can, "scale", Vector3.ONE * 0.2, 0.3)
+				tt_can.take_hit(pj.inf(c, "orochimaru_no_juinjutsu", 0.2, {"knock": 0.0, "kind": "light", "poison": 2.0})), Callable())
 		Combat.popup_text(tt.global_position + Vector3.UP * 2.6, "Lanetlendi!", Color(0.7, 0.3, 0.8)))
 	Sfx.play("seal", c.global_position, 0.8)
 
@@ -1712,7 +1744,7 @@ static func rikudo_sennin_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	var orbit = Node3D.new()
 	# sırtta: dönen modele bağlı (gövde dönmez; eskiden karakter dönünce toplar yerinde kalıyordu — 2026-12-08 kullanıcı)
 	var omdl = c.get("model")
-	(omdl if omdl is Node3D and is_instance_valid(omdl) else c).add_child(orbit)
+	(omdl if is_instance_valid(omdl) and omdl is Node3D else c).add_child(orbit)
 	orbit.position = Vector3(0, 1.6, -0.5)
 	for k in 9:
 		var bb = _seeker_orb(0.3)
@@ -1754,9 +1786,9 @@ static func rikudo_sennin_modo(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		LazyFx.g("CloakLook").clear(look_st)
 		if is_instance_valid(c) and not c is Player and c.has_meta("fly_h"):
 			c.remove_meta("fly_h")   # mod bitti: NPC yere iner
-		if c is Player and is_instance_valid(c):
+		if is_instance_valid(c) and c is Player:
 			c.remove_look_hook("rikudo_sennin")
-		if c is Player and is_instance_valid(c) and c.flight_source() == "rikudo" and not Buffs.has("rikudo_senjutsu"):
+		if is_instance_valid(c) and c is Player and c.flight_source() == "rikudo" and not Buffs.has("rikudo_senjutsu"):
 			c.stop_flight()   # mod bitti: uçuş da biter
 		if is_instance_valid(orbit):
 			orbit.queue_free())
@@ -1873,7 +1905,7 @@ static func rikudo_senjutsu(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		parts.append(mr)
 	var balls = Node3D.new()
 	var bmdl = c.get("model")
-	(bmdl if bmdl is Node3D and is_instance_valid(bmdl) else c).add_child(balls)   # sırtta, modelle döner
+	(bmdl if is_instance_valid(bmdl) and bmdl is Node3D else c).add_child(balls)   # sırtta, modelle döner
 	for k in 6:
 		var bb = _seeker_orb(0.32)
 		balls.add_child(bb)
@@ -1904,7 +1936,7 @@ static func rikudo_senjutsu(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 			balls.queue_free()
 		if is_instance_valid(c) and not c is Player and c.has_meta("fly_h"):
 			c.remove_meta("fly_h")
-		if c is Player and is_instance_valid(c) and c.flight_source() == "rikudo" and not Buffs.has("rikudo_sennin"):
+		if is_instance_valid(c) and c is Player and c.flight_source() == "rikudo" and not Buffs.has("rikudo_sennin"):
 			c.stop_flight()   # mod bitti: uçuş da biter
 		if is_instance_valid(cloak):
 			_fade(cloak, cloak.material_override, 0.0, 0.5))

@@ -22,7 +22,7 @@ uniform float inner_lines = 0.0;   // >0: bant sınırlarında koyu turuncu iç 
 
 varying vec3 lp;
 
-float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float hash(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec3 p) {
 	vec3 i = floor(p), f = fract(p);
 	vec3 u = f * f * (3.0 - 2.0 * f);
@@ -49,7 +49,10 @@ void vertex() {
 	}
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float fres = (1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0)) * fres_k;
 	vec3 p = lp * scale + vec3(pseed * 3.7, 0.0, pseed * 1.9);
 	float a = TIME * swirl;
@@ -62,7 +65,7 @@ void fragment() {
 	p -= flow * TIME * speed;
 	float n = vn(p) * 0.55 + vn(p * 2.3 + vec3(3.1, 7.7, 1.3)) * 0.3 + vn(p * 5.2) * 0.15;
 	float v = fres * 0.95 + (n - 0.5) * 1.0;
-	if (fres + (n - 0.5) * erode * 2.2 > 0.97 - max(alpha_cut, pfade * 1.1)) discard;
+	{ hd_k *= (hd_ken((0.97 - max(alpha_cut, pfade * 1.1)) - (fres + (n - 0.5) * erode * 2.2))); }
 	// yumuşak geçişli bantlar (anime kademesi korunur ama keskin yapay disk görünmez); parlak çekirdek küçük
 	float e = 0.018;   // Storm: sert bantlar
 	vec3 col = c_core.rgb;
@@ -72,17 +75,18 @@ void fragment() {
 	col = mix(col, c_line.rgb, smoothstep(0.86 - e * 0.6, 0.86 + e * 0.6, v));
 	if (inner_lines > 0.0) {
 		// alev katmanlarının sınırında ince koyu turuncu çizgi (anime boyama: her yalazın konturu)
-		float ln = (1.0 - smoothstep(0.0, 0.022, abs(v - 0.33))) + (1.0 - smoothstep(0.0, 0.02, abs(v - 0.6)));
+		float ln = (1.0 - hd_sm(0.0, 0.022, abs(v - 0.33))) + (1.0 - hd_sm(0.0, 0.02, abs(v - 0.6)));
 		col = mix(col, c_edge.rgb * 0.7, clamp(ln, 0.0, 1.0) * inner_lines);
 	}
 	// iç dalgalanma: sıcak/soğuk damarlar (düz renk alanı kalmasın)
 	col *= 0.86 + 0.28 * vn(p * 3.7 + vec3(TIME * 0.7));
 	// Storm alev dilleri: akış yönünde hızla yukarı kayan parlak sarı-beyaz yalaz çizgileri
 	float along = dot(lp, normalize(flow + vec3(1e-4)));
-	float lick = step(0.82, sin(along * 9.0 * scale - TIME * speed * 7.0 + n * 9.0) * 0.5 + 0.5) * step(0.5, n) * (1.0 - smoothstep(0.55, 0.8, v));
+	float lick = step(0.82, sin(along * 9.0 * scale - TIME * speed * 7.0 + n * 9.0) * 0.5 + 0.5) * hd_ken((n) - (0.5)) * (1.0 - smoothstep(0.55, 0.8, v));
 	col = mix(col, c_core.rgb, lick * 0.8);
 	col *= mix(1.0, glow, 0.55);   // parlama yarıya: göz yormasın
 	float mx = max(col.r, max(col.g, col.b));
-	if (mx > 1.0) col = col / mx * (1.0 + (mx - 1.0) * 0.15);   // tonu koru
+	col = mix(col, col / mx * (1.0 + (mx - 1.0) * 0.15), hd_ken((mx) - (1.0)));// tonu koru
 	ALBEDO = col;
+	if (hd_k < 0.5) { discard; }
 }

@@ -19,6 +19,28 @@ const SKILLS := {
 	8: [["Jōgan Nüfuzu", 20.0, 12.0], ["Boyut Görüşü", 10.0, 8.0]],
 }
 
+## Ketsuryūgan'ın kendisinden gelen kan teknikleri: gözü nakille alan da ustalığı (1-3) geliştikçe öğrenir. Eskiden yalnız Chinoike
+## klanına açılıyordu, gözü çalıp 3/3 yapan hiçbir şey kazanmıyordu (2026-12-30 oyuncu). Bakujin gözden değil zehirli chakradan: klanda kalır.
+const KETSU_USTALIK := {"ketsumu_no_jutsu": 1, "tessui_dan": 1, "tessui_heki": 1, "chi_no_kusari": 2, "ketsueki_henge_no_jutsu": 2, "kioku_yomi": 2,
+	"ketsuryudan": 3, "genjutsu_ketsuryugan": 3, "ketsuryu_shoten": 3}
+const USTALIK_SN := 700.0        # Byakugan / Ketsuryūgan: ilk aşama 12 dk, ikincisi 23 dk dövüş
+
+
+## Takılı Ketsuryūgan'ın ustalığı (yoksa 0)
+static func ketsu_ustalik(pr: Dictionary) -> int:
+	var en := 0
+	for slot in ["sag_goz", "sol_goz"]:
+		var g = LazyFx.g("Gear").equipped(pr, slot)
+		if not g.is_empty() and String(g["id"]) == "goz_ketsuryugan":
+			en = maxi(en, int(g.get("lvl", 1)))
+	return en
+
+
+## Teknik bu oyuncuya klandan değil gözden mi geliyor
+static func ketsu_gozden(pr: Dictionary, jid: String) -> bool:
+	return KETSU_USTALIK.has(jid) and String(pr.get("clan", "")) != "chinoike"
+
+
 ## Mangekyō tarzları: her Mangekyō gözü uyanınca (ya da alınınca) rastgele bir tarza bağlanır. Tarz = 2 göz tekniği (sağ / sol göz
 ## yuvası) + 6 jutsu; toplam 8. Yalnız sahip olduğun tarzın teknikleri açılır (eskiden her Mangekyō tekniği açılıyordu: aşırı güçlü).
 ## Ebedi Mangekyō iki farklı tarzın gözlerini birleştirebilir. Yeni tarz eklemek: buraya bir kayıt (oyunda olmayan kendi tarzlarımız da).
@@ -34,7 +56,7 @@ const MS_STYLES := {
 	"obito": {"name": "Obito tarzı", "theme": "Kamui: içinden geçen, içine çeken, ışınlanan göz", "eyes": ["@kamui_kyuin", "@kamui_tobi"],
 		"jutsu": ["kamui", "kamuibashiri", "saten", "sain", "muzan", "mekkyaku", "tenso", "katon_bakufu_ranbu"]},
 	"kakashi": {"name": "Kakashi tarzı", "theme": "Uzak menzil Kamui ve şimşek", "eyes": ["kamui", "kamui_shuriken"],
-		"jutsu": ["kamui_raikiri", "raiden", "kamuibashiri", "susanoo", "raikiri_sosenko", "raikiri_issen", "raiju_hashiri_so", "susanoo_kamui_raikiri"]},
+		"jutsu": ["kamui_raikiri", "kamuibashiri", "susanoo", "raikiri_sosenko", "raikiri_issen", "raiju_hashiri_so", "susanoo_kamui_raikiri"]},
 	"madara": {"name": "Madara tarzı", "theme": "Susanoo ve kara alev", "eyes": ["susanoo_hozan", "susanoo_tsukumo"],
 		"jutsu": ["susanoo", "susanoo_gokakyu", "enton_yasaka_no_magatama", "kyoso_enbu", "yasaka_no_magatama", "susanoo_dan", "susanoo_retsu",
 			"susanoo_nito_no_mai"]},
@@ -360,7 +382,9 @@ func handle_input(e: InputEvent) -> bool:
 		return true
 	# Kaburga aşamasında (kanon: Sasuke kaburganın içinden Kusanagi ile dövüşür) sol / sağ tık normal silah kombosu ve
 	# kenjutsu olarak kalır; dev Susanoo savuruşu iskelet aşamasından başlar (Discord 23shot)
-	if susanoo and is_instance_valid(susanoo_node) and susanoo_node.tier >= 2:
+	# Susanoo'yu kuyruklu canavar zırh olarak giyiyorsa vuran canavarın bedenidir: tuşlar ona gider (gizli Susanoo boşa savuruyordu)
+	var giyen: bool = p.combat.modes.cloak != null and p.combat.modes.cloak.level == 6 and is_instance_valid(p.combat.modes.cloak.rig)
+	if susanoo and is_instance_valid(susanoo_node) and susanoo_node.tier >= 2 and not giyen:
 		# Susanoo vuruşları ağır ve yavaş: her savuruş arası bekleme + chakra (eskiden tıkladıkça seri vuruyordu: her şeyi kesiyordu)
 		var now = Time.get_ticks_msec()
 		var tr = susanoo_node.tier
@@ -372,7 +396,7 @@ func handle_input(e: InputEvent) -> bool:
 				Hud.msg("Susanoo savuruşu için chakra yetmiyor.", Color(0.6, 0.7, 1))
 				return true
 			p.chakra -= cost
-			sus_swipe_ready = now + int((1.6 + tr * 0.45) * 1000.0)
+			sus_swipe_ready = now + int((0.75 + tr * 0.15) * 1000.0)   # kombo ritmi: art arda basınca silahın kombosu akar
 			susanoo_node.swipe(p, p.cam_forward() if p.wish_dir().length() < 0.1 else p.wish_dir().normalized())
 			return true
 		if e.is_action_pressed("guard"):
@@ -478,16 +502,20 @@ func _eye_closeup(kind: int) -> void:
 	cam.fov = 40.0
 	cam.near = 0.01
 	Game.world.add_child(cam)
+	var cam_kutu := [cam]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var p_kutu := [p]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var place = func(t: float) -> void:
-		if not is_instance_valid(p) or not is_instance_valid(cam):
+		var cam_can = VFX.canli(cam_kutu)
+		var p_can = VFX.canli(p_kutu)
+		if not is_instance_valid(p_can) or not is_instance_valid(cam_can):
 			return
 		var ef: Array = eye_at.call()
 		var ep: Vector3 = ef[0]
 		var f: Vector3 = ef[1]
 		var k := pow(t, 3.0)   # EXPO_IN benzeri: yavaş başlar, göze hızla dalar
-		cam.global_position = ep + f * lerpf(1.6, 0.42, k) * a + Vector3.UP * lerpf(0.04, 0.01, k)
-		cam.look_at(ep)
-		cam.fov = lerpf(40.0, 30.0, k)
+		cam_can.global_position = ep + f * lerpf(1.6, 0.42, k) * a + Vector3.UP * lerpf(0.04, 0.01, k)
+		cam_can.look_at(ep)
+		cam_can.fov = lerpf(40.0, 30.0, k)
 	place.call(0.0)
 	cam.current = true
 	var hold := 0.85 if kind == 4 else 0.35   # Mangekyō: desenin dönerek oturması yakında izlenir
@@ -626,6 +654,8 @@ static func eye_skill_desc(pr: Dictionary, side: String, k: int) -> String:
 		return String(Data.jutsu.get(mj, {}).get("desc", ""))
 	if not SKILLS.has(k):
 		return ""
+	if k == 3:
+		return "Göz göze geldiğin rakibi kızıl bir düşe hapsedersin; kısa süre kımıldayamaz. Göz ustalığı arttıkça daha uzun sürer." if side == "sag" else "Yaralı rakibin kanına karışan chakranı yönetirsin: bedeni kilitlenir ve kanar. Önce hedefi yaralaman gerekir."
 	var nm := String(SKILLS[k][0 if side == "sag" else 1][0])
 	var guess := nm.to_lower().replace(" ", "_").replace(":", "").replace("'", "").replace("ō", "o").replace("ū", "u")
 	if Data.jutsu.has(guess) and not Data.jutsu[guess].has("virtual"):
@@ -882,8 +912,7 @@ func _start_susanoo() -> void:
 			Hud.msg("Kuyruklu canavarın tepesindeyken Susanoo'yu ona giydirmek için Isō: Susanoo gerekir; yoksa önce in (F).", Color(1, 0.6, 0.45))
 			return
 		iso_ride = true
-	var free_sus: bool = Susanoo.bound(Game.profile)
-	if blind() >= 1.0 and not _ems() and not free_sus:
+	if blind() >= 1.0 and not _ems() and not Susanoo.bound(Game.profile):
 		Hud.msg("Gözlerin kör: Susanoo'yu çağıramıyorsun.", Color(1, 0.45, 0.45))
 		return
 	if has_ms() and (blind() < 1.0 or _ems()):
@@ -891,11 +920,18 @@ func _start_susanoo() -> void:
 			toggle()
 		if not ms_on:
 			open_ms()   # Susanoo Mangekyō gözüyle çağrılır
+	# odada ancak tavana sığan kademe açılır (2026-12-30 oyuncu: dev beden oyuncuyu odanın dışına itip sıkıştırıyordu)
+	var kad := maxi(1, Susanoo.cur_tier(Game.profile))
+	var sig := kad
+	while sig > 1 and not Interiors.sigar(float(Susanoo.TIER_HEIGHT[sig])):
+		sig -= 1
+	if sig < kad:
+		Hud.msg(LazyFx.g("Lang").t("Burası çok dar: Susanoo ancak %s olarak açılıyor.") % LazyFx.g("Lang").t(Susanoo.TIER_NAMES[sig]), Color(1, 0.75, 0.5), 4.0)
 	susanoo = true
 	var sn = Susanoo.new()
 	sn.name = "Susanoo"
 	p.add_child(sn)
-	sn.build(Game.profile, -1, p.model)
+	sn.build(Game.profile, sig, p.model)
 	susanoo_node = sn
 	# kanon: Susanoo darbeyi gövdesiyle tutar (Kirin'i karşıladı), çatlar, chakra ile yeniden şekillenir -> kademeye göre
 	# kalkan canı, darbe almadan 3 sn sonra dolar. Eskiden kademeye göre "alınan hasar -%35..65" idi (kaldırıldı).
@@ -980,21 +1016,57 @@ func _take_cells(f: Node3D) -> void:
 	Sfx.play("seal", p.global_position, 0.7)
 
 
+## Kişinin ışığı sönmemiş dōjutsu gözleri: [[tür, seviye], ...]
+static func live_eyes(f: Node) -> Array:
+	var e: Dictionary = f.get_meta("eyes", {})
+	var k := [int(e.get("kind", 0)), int(e.get("lvl", 3))]
+	return (e.get("sides", [k, k]) as Array).filter(func(s): return KINDS.has(int(s[0])))
+
+
+## Izanagi'nin bedeli (NPC): bir gözün ışığı kalıcı söner (kanon); ikincisinde kişi kör kalır
+static func npc_izanagi_cost(f: Node) -> void:
+	var e: Dictionary = (f.get_meta("eyes") as Dictionary).duplicate(true)
+	var k := [int(e.get("kind", 0)), int(e.get("lvl", 3))]
+	var sd: Array = e.get("sides", [k, k]).duplicate(true)
+	for i in 2:
+		if int(sd[i][0]) in [1, 4, 5]:
+			sd[i] = [0, 0]
+			break
+	e["sides"] = sd
+	var kalan := sd.filter(func(s): return int(s[0]) > 0)
+	e["kind"] = int(kalan[0][0]) if not kalan.is_empty() else 0
+	e["lvl"] = int(kalan[0][1]) if not kalan.is_empty() else 0
+	f.set_meta("eyes", e)
+	npc_eyes_show(f, false)
+
+
 func _steal(f: Node3D) -> void:
 	var e: Dictionary = f.get_meta("eyes")
 	f.set_meta("eyes_taken", true)
 	steal_target = null
 	LazyFx.g("Crime").on_eyes_taken(f)   # köy ninjasının gözü: suç
-	var id = {1: "goz_sharingan", 2: "goz_byakugan", 3: "goz_ketsuryugan", 4: "goz_mangekyo", 5: "goz_ems", 6: "goz_rinnegan", 7: "goz_tenseigan", 8: "goz_jogan"}.get(int(e["kind"]), "goz_sharingan")
-	var n_eyes = 1 if f.has_meta("eye_share") else 2
-	var extra = {"lvl": int(e.get("lvl", 3)), "origin": "nakil"}
+	const ID := {1: "goz_sharingan", 2: "goz_byakugan", 3: "goz_ketsuryugan", 4: "goz_mangekyo", 5: "goz_ems", 6: "goz_rinnegan", 7: "goz_tenseigan", 8: "goz_jogan"}
+	var gozler := live_eyes(f)   # yalnız ışığı sönmemiş dōjutsu gözleri, her biri kendi türüyle
+	if f.has_meta("eye_share"):
+		gozler = gozler.slice(0, 1)
+	var n_eyes := gozler.size()
+	var extra = {"origin": "nakil"}
 	var ffid = String(f.get_meta("friend_id", ""))
 	if ffid != "":
 		var fr: Dictionary = LazyFx.g("Friends").all().get(ffid, {})
 		if fr.has("kin") or bool(fr.get("child", false)):
 			extra["kin"] = true   # kan akrabanın gözü (kanon: Ebedi Mangekyō yalnız kardeş / yakın kan gözüyle)
-	if id in ["goz_mangekyo", "goz_ems"]:
-		extra["ms_style"] = LazyFx.g("EnemyArts").ms_style(f)   # sahibinin GERÇEK tarzı (savaşta kullandığı); eskiden rastgele atanıyordu
+	var cal: Dictionary = f.get_meta("calinti", {})   # hırsızın yüzündeki gözler aslında başkasının
+	if not cal.is_empty():
+		var sahip: Dictionary = {}
+		for q in LazyFx.g("Friends").all().values():
+			if String(q.get("name", "")) == String(cal.get("ad", "?")):
+				sahip = q
+		if sahip.has("kin") or bool(sahip.get("child", false)):
+			extra["kin"] = true
+		Hud.msg(LazyFx.g("Lang").t("%s'nin gözlerini geri aldın.") % String(cal.get("ad", "")), Color(0.8, 0.95, 1.0), 6.0)
+		LazyFx.g("Journal").add(LazyFx.g("Lang").t("%s'nin çalınan gözlerini geri aldım.") % String(cal.get("ad", "")), "milestone")
+	var ms_st = LazyFx.g("EnemyArts").ms_style(f) if gozler.any(func(g): return int(g[0]) in [4, 5]) else null   # sahibinin GERÇEK tarzı (savaşta kullandığı); eskiden rastgele atanıyordu
 	# göz alma bir ameliyattır (2026-11-30 kullanıcı: "göz çalmayı tıbbi ninja yeteneğine ihtimal olarak bağla"): her göz için başarı
 	# tıbbi ustalıkla (0 -> %15, 50 -> %60, 90 -> %96); beceriksiz el gözü parçalar. Her ameliyat tıbbi ustalığı da geliştirir.
 	var iryo: float = LazyFx.g("Mastery").get_v(Game.profile, "iryo")
@@ -1004,10 +1076,18 @@ func _steal(f: Node3D) -> void:
 	if EyeSurgery.field_medic() != null:
 		ok_ch = maxf(ok_ch, EyeSurgery.medic_chance(EyeSurgery.medic_lv))
 	var got := 0
-	for i in n_eyes:
+	var adlar := []
+	for g in gozler:
 		if randf() < ok_ch:
-			LazyFx.g("Gear").grant(Game.profile, id, "", null, null, extra.duplicate())
+			var ex: Dictionary = extra.duplicate()
+			ex["lvl"] = int(g[1])
+			if int(g[0]) in [4, 5]:
+				ex["ms_style"] = ms_st
+			LazyFx.g("Gear").grant(Game.profile, ID[int(g[0])], "", null, null, ex)
 			got += 1
+			var ad := LazyFx.g("Lang").t(String(KINDS[int(g[0])])) as String
+			if not ad in adlar:
+				adlar.append(ad)
 	LazyFx.g("Mastery").gain(Game.profile, "iryo", 0.8 * n_eyes)
 	Game.profile["flags"]["goz_hirsizi"] = int(Game.profile["flags"].get("goz_hirsizi", 0)) + 1
 	if n_eyes == 1:
@@ -1017,7 +1097,7 @@ func _steal(f: Node3D) -> void:
 		Hud.banner(L.t("AMELİYAT BAŞARISIZ"), L.t("Göz çıkarılırken parçalandı (tıbbi ustalık %d: her göz için başarı %%%d).") % [int(iryo), int(ok_ch * 100.0)], Color(0.7, 0.3, 0.3))
 		return
 	var lost: int = n_eyes - got
-	Hud.banner(L.t("GÖZ ALINDI") if got == 1 else L.t("GÖZLER ALINDI"), L.t("%s x%d kavanoza kondu — Tab > Gözler > Saklanan Gözler; nakil hastanede") % [KINDS.get(int(e["kind"]), "Göz"), got] + ((" " + L.t("(%d göz ameliyatta zarar gördü; tıbbi ustalık %d)") % [lost, int(iryo)]) if lost > 0 else ""), Color(0.9, 0.3, 0.3))
+	Hud.banner(L.t("GÖZ ALINDI") if got == 1 else L.t("GÖZLER ALINDI"), L.t("%s x%d kavanoza kondu — Tab > Gözler > Saklanan Gözler; nakil hastanede") % [" + ".join(adlar), got] + ((" " + L.t("(%d göz ameliyatta zarar gördü; tıbbi ustalık %d)") % [lost, int(iryo)]) if lost > 0 else ""), Color(0.9, 0.3, 0.3))
 	Sfx.play("seal", p.global_position, 0.7)
 
 
@@ -1077,6 +1157,8 @@ func _process(dt: float) -> void:
 		if v_held > 0.45 and _can_susanoo() and not susanoo:
 			_start_susanoo()
 			v_held = -1.0
+	if susanoo and not _can_susanoo():   # açıkken göz çıkarıldı / kayboldu
+		_end_susanoo()
 	if susanoo and is_instance_valid(susanoo_node):
 		if p.wall_n == Vector3.ZERO:   # duvardayken Susanoo karakter modelinin eğimini kendisi izler (Susanoo._process)
 			susanoo_node.rotation.y = p.facing
@@ -1090,6 +1172,8 @@ func _process(dt: float) -> void:
 	if active:
 		var ems = _ems()
 		var drain = 2.0 * _transplant_mult() * (0.6 if ems else 1.0) * maxf(0.3, 1.0 + LazyFx.g("Stats").skill(Game.profile, "eye_cost"))
+		if _transplant_mult() <= 1.0:   # soydan gelen göz: chakra kontrolü geliştikçe açık tutmak bedava olur (dövüşte dolum yok, boşta bile eriyordu)
+			drain *= clampf(1.0 - LazyFx.g("Mastery").get_v(Game.profile, "chakra") / 40.0, 0.0, 1.0)
 		if susanoo and is_instance_valid(susanoo_node):
 			# Susanoo azami chakranın yüzdesini yer (sabit miktar yüksek seviyede yenilenmeye yenik düşüp sonsuz açık kalıyordu):
 			# kademe 1 ~%1.6/sn (~60 sn), kademe 5 ~%3.2/sn (~30 sn); EMS ve yetenek indirimi en fazla %35 hafifletir
@@ -1127,7 +1211,7 @@ func _process(dt: float) -> void:
 	# göz çalma: yakında gözleri alınmamış düşmüş dōjutsu sahibi
 	steal_target = null
 	for f in get_tree().get_nodes_in_group("dojutsu_bearers"):
-		if f != p and f.has_meta("eyes") and not f.has_meta("eyes_taken") and f.is_dead() and f.global_position.distance_to(p.global_position) < 4.5:
+		if f != p and f.has_meta("eyes") and not f.has_meta("eyes_taken") and f.is_dead() and f.global_position.distance_to(p.global_position) < 4.5 and not live_eyes(f).is_empty():
 			# 2026-12-10 kullanıcı: "tek zara düşür": cesette ayrıca "gözler zarar görmüş" zarı yok (%80 cesette seçenek hiç çıkmıyordu);
 			# tek zar ameliyatın kendisi (tıbbi ustalığa bağlı, _steal)
 			steal_target = f
@@ -1242,6 +1326,7 @@ func _awaken_mangekyo() -> bool:
 		Hud.banner("MANGEKYŌ SHARINGAN", "Acı, gözlerini sonsuza dek değiştirdi", Color(0.8, 0.05, 0.1))
 		Sfx.play("roar", p.global_position, 0.7, 0.5)
 		start_hatred()
+		Game.save_soon()   # uyanış hemen yazılır: dostun ölümü kayda geçip gözün geçmemesi olmasın
 	return ok
 
 
@@ -1319,7 +1404,7 @@ static func read_chance(kind: int, lvl: int, reader: Node, attacker) -> float:
 	if b <= 0.0:
 		return 0.0
 	var k := 1.0
-	if attacker is Node and is_instance_valid(attacker) and attacker != reader:
+	if is_instance_valid(attacker) and attacker is Node and attacker != reader:
 		var pa := maxf(1.0, float(Combat.power_of(attacker)))
 		k = clampf(float(Combat.power_of(reader)) / pa, 0.4, 2.2)
 	return clampf(b * k, 0.0, 0.8)
@@ -1442,11 +1527,12 @@ func evolve_tick(dt: float) -> void:
 			if g.is_empty() or not g["id"] in ["goz_byakugan", "goz_ketsuryugan"] or int(g.get("lvl", 1)) >= 3:
 				continue
 			g["xp"] = float(g.get("xp", 0.0)) + dt
-			if g["xp"] >= 700.0 * int(g.get("lvl", 1)):   # Byakugan/Ketsuryūgan: 12 dk, +23 dk dövüş
+			if g["xp"] >= USTALIK_SN * int(g.get("lvl", 1)):   # Byakugan/Ketsuryūgan: 12 dk, +23 dk dövüş
 				g["xp"] = 0.0
 				g["lvl"] = int(g.get("lvl", 1)) + 1
 				var nm = "BYAKUGAN" if g["id"] == "goz_byakugan" else "KETSURYŪGAN"
 				Hud.banner(nm + " GELİŞTİ", "Ustalık %d / 3" % int(g["lvl"]), Color(0.85, 0.9, 1.0) if g["id"] == "goz_byakugan" else Color(0.9, 0.2, 0.25))
+				Progress.clan_unlocks(true)   # ustalıkla açılan göz teknikleri hemen gelsin
 	# 2) Tenseigan (Ay Mabedi) Ōtsutsuki bölümüne kadar kapalı
 	_evo_cd -= dt
 	if _evo_cd > 0.0:
@@ -1459,10 +1545,7 @@ func evolve_tick(dt: float) -> void:
 		pr["flags"]["senju_hint"] = true
 		Hud.dialog(Lang.t("Gözlerindeki Ses"), Lang.t("Ebedi Mangekyō'nun ötesi var: Madara gibi Rinnegan'a ulaşmak için gözlerin Ashura'nın, yani Senju'nun chakrasını istiyor. Senju hücresini iki yoldan bulursun: güçlü bir Senju'yu yenip bedenine eğilerek [F] hücresini al ya da Ateş Ülkesi'ndeki Kök'ün terk edilmiş laboratuvarına git (Güç 30). Kavanozdaki hücreyi Tab > Gözler'den naklettirirsin; sonra EMS'in açıkken zamanla (Güç 100) uyanır."), [
 			{"label": Lang.t("Laboratuvarı haritada işaretle"), "cb": func():
-				var lw: Vector3 = LazyFx.g("KgPaths").site_world("lab")
-				if lw != Vector3.INF:
-					Game.profile["waypoint"] = [lw.x, lw.y, lw.z, Lang.t("Kök'ün Terk Edilmiş Laboratuvarı")]
-					Game.profile["track"] = "waypoint"},
+				LazyFx.g("KokLab").isaretle()},
 			{"label": Lang.t("Tamam"), "cb": func(): pass}])
 	# 3) Rinnegan: Ebedi Mangekyō + (Senju gücü ve Sv.45) ya da Sv.60; ölümün eşiğinde dövüşürken uyanır
 	# kanon (Madara): Ebedi Mangekyō + Senju hücresi (Ashura chakrası) — Rinnegan zamanla uyanır. Senju hücresi olmadan ASLA.
@@ -1530,8 +1613,18 @@ func _blind_tick(dt: float) -> void:
 		# 2026-12-07 körlük hızı dörtte bire indi: eski hızla biriken körlük de aynı oranda çevrilir
 		pr["ms_blind_v2"] = true
 		pr["ms_blind"] = float(pr.get("ms_blind", 0.0)) * 0.25
-	if _ems() and not Susanoo.bound(pr) and pr.has("flags"):
+	# gözsüz de Susanoo hakkı: İKİ gözle (en az biri Ebedi) tam bedene ulaşınca. Tek Mangekyō'ya nakille gelen tek Ebedi göz bu hakkı vermez
+	# (2026-12-31 oyuncu Nid: tek nakil gözle Susanoo açılıyordu). Eski kayıtta tek gözle yazılmış hak da silinir.
+	if Susanoo.bound(pr) and not pr["flags"].get("ems_susanoo_cift", false):
+		if Susanoo.goz_kademe(pr) >= 4:
+			pr["flags"]["ems_susanoo_cift"] = true
+		elif Susanoo.goz_kademe(pr) == 0 and Susanoo.tek_ms(pr):
+			pr["flags"].erase("ems_susanoo")
+	if Susanoo.goz_kademe(pr) >= 4 and not Susanoo.bound(pr) and not pr.is_empty():
+		if not pr.has("flags"):   # yeni karakterde bu bölüm henüz yok: hak hiç yazılmıyordu
+			pr["flags"] = {}
 		pr["flags"]["ems_susanoo"] = true
+		pr["flags"]["ems_susanoo_cift"] = true
 	# Ebedi Mangekyō: körlük iyileşir
 	if _ems() and blind() > 0.0:
 		pr["ms_blind"] = 0.0
@@ -1686,8 +1779,7 @@ static func genjutsu_land(caster: Node3D, t: Node3D, need_eye := true) -> float:
 		# ayna: genjutsu çözülür ve aynen saldırana döner
 		Combat.popup_text(t.global_position + Vector3.UP * 2.4, "Kyō Tenchi-ten!", Color(1, 0.35, 0.4))
 		Combat.popup_text(caster.global_position + Vector3.UP * 2.4, "Genjutsu geri döndü!", Color(1, 0.35, 0.4))
-		VFX.star(t.global_position + Vector3.UP * 1.65, Color(1, 0.2, 0.25), 2.2, 0.2)
-		VFX.shockwave(caster.global_position + Vector3.UP * 1.6, Color(0.9, 0.1, 0.15), 3.0, 0.35, false)
+		LazyFx.g("IntonV2B").ayna_yurur(PathJutsu.get_pinst(), t.global_position + (caster.global_position - t.global_position).normalized() * 0.9 + Vector3.UP * 1.25, caster.global_position + Vector3.UP * 1.3)
 		caster.apply_status("stun", 3.0)
 		caster.apply_status("fear", 3.0)
 		if caster == Game.player and Game.world:

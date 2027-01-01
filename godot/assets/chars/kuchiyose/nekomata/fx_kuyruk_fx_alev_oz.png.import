@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7l4rd6tnbt8w"
-path="res://.godot/imported/fx_kuyruk_fx_alev_oz.png-3bf58d34092c1ae4adb16a48da9b2661.ctex"
+path.bptc="res://.godot/imported/fx_kuyruk_fx_alev_oz.png-3bf58d34092c1ae4adb16a48da9b2661.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ef57f427d3b33fd06ab3d47dd45c1984"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/nekomata/fx_kuyruk_fx_alev_oz.png"
-dest_files=["res://.godot/imported/fx_kuyruk_fx_alev_oz.png-3bf58d34092c1ae4adb16a48da9b2661.ctex"]
+dest_files=["res://.godot/imported/fx_kuyruk_fx_alev_oz.png-3bf58d34092c1ae4adb16a48da9b2661.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -47,12 +47,22 @@ if "full" not in sys.argv and "tests" not in sys.argv and os.path.exists(STAMP):
         lf.write("\n".join(res(f) for f in sec))
     extra = ["--gdc-list=" + LIST]
     print("gdcheck artımlı: %d değişen, %d silinen, %d betik yüklenecek" % (len(changed), len(gone), len(sec)))
-try:
-    r = subprocess.run([exe, "--log-file", os.path.join(ROOT, "_tmp", "test_godot.log"), "--headless", "--path", os.path.join(ROOT, "godot"), "--", "--test=res://tests/test_gdcheck.gd"] + (["--gdc-tests"] if "tests" in sys.argv else []) + [a for a in sys.argv[1:] if a.startswith("--gdc-file=")] + extra,
-                       capture_output=True, timeout=180, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    out = (r.stdout + r.stderr).decode("utf-8", "replace")
-except subprocess.TimeoutExpired as e:
-    out = ((e.stdout or b"") + (e.stderr or b"")).decode("utf-8", "replace") + "\nGDCHECK HATA zaman aşımı"
+cik = os.path.join(ROOT, "_tmp", "gdcheck_out.txt")
+with open(cik, "wb") as cf:
+    pr = subprocess.Popen([exe, "--log-file", os.path.join(ROOT, "_tmp", "test_godot.log"), "--headless", "--path", os.path.join(ROOT, "godot"), "--", "--test=res://tests/test_gdcheck.gd"] + (["--gdc-tests"] if "tests" in sys.argv else []) + [a for a in sys.argv[1:] if a.startswith("--gdc-file=")] + extra,
+                          stdout=cf, stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    son = ""
+    while pr.poll() is None:
+        time.sleep(0.3)
+        if time.time() - t0 > 180:
+            son = "\nGDCHECK HATA zaman aşımı"
+        elif b'Failed to load script "res://scripts/core/main.gd"' in open(cik, "rb").read():
+            time.sleep(1.0)
+            son = "\nGDCHECK HATA ana betik açılmadı"   # ana sahne kırık: test betiği hiç çalışmaz, 3 dakika beklenmez
+        if son:
+            subprocess.run(["taskkill", "/PID", str(pr.pid), "/T", "/F"], capture_output=True)
+            break
+out = open(cik, "rb").read().decode("utf-8", "replace") + son
 lines = out.splitlines()
 bad = []
 for i, l in enumerate(lines):

@@ -120,6 +120,7 @@ func has_status(name: String) -> bool:
 	return statuses.get(name, 0.0) > 0.0
 
 
+var _mod_yuk_t := 0.0
 ## Kendi buff'ı (Buffs.add atan düşmansa buraya yönlendirir)
 func add_buff(name: String, dur: float, mods: Dictionary) -> void:
 	buffs[name] = {"t": dur, "mods": mods}   # önce kayıt: kalkan buff'ın ömrüne bağlı
@@ -162,7 +163,18 @@ func take_hit(info: Dictionary) -> void:
 			if unaware or face_dir().dot(from_atk.normalized()) < -0.3:
 				dmg *= 1.0 + bs * 2.0
 				Combat.popup_text(global_position + Vector3.UP * (height + 0.8), "ARKADAN!", Color(1, 0.4, 0.8))
+	var masum: bool = Combat.kriz_masum(atk, self)
+	if masum:
+		set_meta("kriz_korun", Game.now() + 15.0)   # krizden kalan yanık / zehir de öldürmez
+	if hp - dmg < 1.0 and masum:   # öfke krizindeki jinchūriki dostunu / masumu öldürmez, yere serer
+		dmg = maxf(0.0, hp - 1.0)
+		if Game.now() > float(get_meta("kriz_yerde", -1.0)):
+			set_meta("kriz_yerde", Game.now() + 8.0)
+			apply_status("stun", 6.0)
+			Combat.popup_text(global_position + Vector3.UP * (height + 0.6), "Yere serildi", Color(1.0, 0.7, 0.5))
 	hp -= dmg
+	if self != Game.player:   # oyuncununki player_combat'ta
+		LazyFx.g("Yara").vuruldu(self, info, dmg)
 	Combat.note_jutsu_dmg(atk, info, minf(dmg, maxf(0.0, hp + dmg)))   # hasara göre bekleme (oyuncu ve AI)
 	# Shintenshin: ele geçirilmiş bedene gelen acı, bedenin dışındaki Yamanaka ruhuna da yansır (anime)
 	if has_meta("possessed_by"):
@@ -207,6 +219,8 @@ func take_hit(info: Dictionary) -> void:
 		info = info.duplicate()
 		info["melee"] = true
 	if poise > 0.0 and not heavy:
+		return
+	if not heavy and Combat.agir_dayanir(self, info):   # ağır tarz: hafif vuruş savuruşunu kesmez (oyuncuyla aynı)
 		return
 	if has_meta("kage_of") or get_meta("elite_boss", "") == "S":
 		# Kage jutsu yağmurunda kilitlenmez (kök sebep: her jutsu sersemletiyordu -> mod açamıyor, jutsu atamıyor, eriyordu);
@@ -264,12 +278,12 @@ func take_hit(info: Dictionary) -> void:
 	if heavy and size < 2.5 and Combat.knocks_down(info):
 		state = "knockdown"
 		velocity = dir * info.get("knock", 8.0) / size + Vector3.UP * (info.get("launch", 0.0) + 3.0)
-		model.play("knock", 0.05, 1.2, true)
+		model.savrul(dir)
 	else:
 		state = "hitstun"
 		hitstun_len = maxf(float(info.get("hitstun", 0.62)), Combat.combo_stun(info.get("attacker"))) if Combat.storm else 0.45
 		velocity = dir * info.get("knock", 2.0) / size
-		if not (model.has_method("hit_stagger") and model.hit_stagger(dir, 1.0 if heavy else 0.6)):   # gerçek sendeleme kaydı (oyuncuyla aynı)
+		if not (model.has_method("hit_stagger") and model.hit_stagger(dir, 1.0 if heavy else 0.6, info.get("pt", Vector3.INF))):   # gerçek sendeleme kaydı (oyuncuyla aynı)
 			model.play("hit" if randf() < 0.5 else "hit_head", 0.04, 1.4, true)
 
 
@@ -280,7 +294,11 @@ func _break_stun() -> void:
 	state = "chase" if "target" in self else state
 	state_t = 0.0
 	Combat.popup_text(global_position + Vector3.UP * (height + 0.9), "Kurtuldu!", Color(0.7, 0.9, 1.0))
-	FX.ring(global_position + Vector3.UP * 0.9, Color(0.7, 0.9, 1.0), 4.0, 0.35)
+	var kp: Vector3 = global_position + Vector3.UP * 0.9
+	for q in 3:   # kırılan bağ: üç eşitsiz kopuk yay dışa savrulur
+		var a0 = facing + q * 2.1
+		LazyFx.g("IntonV2").yay(PathJutsu.get_pinst(), 0.32, 0.16 - q * 0.03, [Color("4E7C9C"), Color("A6DCF2"), Color("F4FDFF")], func(): return kp, Vector3.RIGHT, Vector3(0, 0.12 * (q - 1), 1), func(t: float):
+			return [lerpf(0.5, 2.6, 1.0 - pow(1.0 - t, 2.5)), a0, a0 + [1.5, 0.8, 1.1][q], 1.0 - smoothstep(0.4, 1.0, t)])
 	for f in get_tree().get_nodes_in_group("fighters"):
 		if Combat.hostile(self, f) and not f.is_dead() and f.global_position.distance_to(global_position) < 3.2:
 			if f is ShadowClone:
@@ -290,12 +308,15 @@ func _break_stun() -> void:
 
 
 ## Her darbede: gövde savrulması (zırhlı/zayıf vuruşta da hafif) + kan (kesici silahta daha çok, ateş/şimşek jutsusunda yok)
+var yakin_until := 0.0   # yakın dövüş sürüyor: savaş duruşu bu ana dek (jutsuya başlayınca kapanır)
+
+
 func _hit_feedback(info: Dictionary, dmg: float) -> void:
 	var dir: Vector3 = info.get("dir", Vector3.ZERO)
 	var heavy: bool = info.get("kind", "light") == "heavy" or info.get("launch", 0.0) > 0.0
 	var amp = clampf(dmg / maxf(1.0, max_hp) * 6.0, 0.55, 1.0) * (1.3 if heavy else 1.0) / maxf(1.0, size * 0.7)
 	if model and model.has_method("react"):
-		model.react(dir, amp, randf() < 0.35, clampf(float(info.get("launch", 0.0)) / 10.0, 0.0, 1.0), 1.0 if info.get("kind", "light") == "heavy" else 0.0)
+		model.react(dir, amp, false, clampf(float(info.get("launch", 0.0)) / 10.0, 0.0, 1.0), 1.0 if info.get("kind", "light") == "heavy" else 0.0, info.get("pt", Vector3.INF))
 	if dmg >= 1.0 and not info.get("no_blood", false) and String(info.get("element", "")) not in ["katon", "raiton"] and not is_in_group("no_blood"):
 		var cut = String(info.get("weapon_style", "")) in ["blade", "sword", "heavy", "sickle", "claw", "dual", "chain"] or info.get("blade", false)
 		FX.blood(global_position + Vector3.UP * height * 0.62, dir, clampf(dmg / maxf(1.0, max_hp) * 5.0, 0.3, 1.0) * (1.4 if cut else 0.8))
@@ -416,6 +437,34 @@ func _crowd_push() -> Vector3:
 	return push.limit_length(3.2)
 
 
+## Kaldırım, eşik, merdiven basamağı: yuvarlak gövdenin altı 12 cm'den yüksek kenara dik duvar gibi takılıyordu (2026-12-27 oyuncu:
+## "bazen kaldırıma çıkılmıyor"). Diz boyuna (45 cm) kadar olan, üstü düz ve önü boş kenara yürüyerek çıkılır; daha yükseği duvar kalır.
+## Oyuncu ve NPC aynı kuralı kullanır. Çıkılan yüksekliği döndürür (0 = çıkılmadı).
+const BASAMAK := 0.45
+static func basamak_cik(b: CharacterBody3D, hv: Vector3, dt: float) -> float:
+	if hv.length() < 0.5 or hv.normalized().dot(-b.get_wall_normal()) < 0.25:
+		return 0.0
+	var ileri := hv.normalized() * maxf(0.14, hv.length() * dt)
+	var xf := b.global_transform
+	if b.test_move(xf, Vector3.UP * BASAMAK):
+		return 0.0
+	xf.origin += Vector3.UP * BASAMAK
+	if b.test_move(xf, ileri):
+		return 0.0
+	xf.origin += ileri
+	var c := KinematicCollision3D.new()
+	if not b.test_move(xf, Vector3.DOWN * BASAMAK, c) or c.get_normal().y < 0.64 or c.get_collider() is CharacterBody3D:
+		return 0.0
+	var h := BASAMAK - c.get_travel().length()
+	if h < 0.03:
+		return 0.0
+	b.global_position = xf.origin + c.get_travel()
+	b.velocity = Vector3(hv.x, 0.0, hv.z)
+	b.apply_floor_snap()
+	return h
+
+
+var _ustunde := false   # alçak bir yapının (kaldırım, sahanlık) üstünde: araziye çekilmez
 func step_move(wish: Vector3, dt: float, turn := true) -> void:
 	_cpush_i += 1
 	if state == "dead":
@@ -439,13 +488,13 @@ func step_move(wish: Vector3, dt: float, turn := true) -> void:
 	if state in ["hitstun", "knockdown", "dead"]:
 		hv = hv.move_toward(Vector3.ZERO, dt * (8.0 if state == "knockdown" else 25.0))
 	else:
-		hv = hv.lerp(wish * slow * buff_mod("speed"), minf(1.0, dt * 10.0))
+		hv = Agirlik.hiz(hv, wish * slow * buff_mod("speed"), dt, 8.0, 10.0, 1.25)   # oyuncuyla aynı ağırlık: geniş kavis, zamana yayılan kalkış
 	velocity.x = hv.x; velocity.z = hv.z
 	if fly_h > 0.0:
 		# hedefin hizasına süzülür (yerden en az fly_h m), yerçekimi yok
 		var tgo = get("target")
 		var want_y: float = Game.ground_height(global_position.x, global_position.z) + fly_h
-		if tgo is Node3D and is_instance_valid(tgo):
+		if is_instance_valid(tgo) and tgo is Node3D:
 			var tp: Vector3 = (tgo as Node3D).global_position
 			want_y = tp.y + 0.1 if Vector2(tp.x - global_position.x, tp.z - global_position.z).length() < 8.0 else maxf(want_y, tp.y + 0.6)   # yakın dövüşte hedefin hizasına iner
 		velocity.y = clampf((want_y - global_position.y) * 3.0, -9.0, 9.0)
@@ -480,9 +529,14 @@ func step_move(wish: Vector3, dt: float, turn := true) -> void:
 		move_and_slide()
 		q = global_position
 		slid = true
+	var bas := 0.0
+	if slid and wish != Vector3.ZERO and grounded and is_on_wall():
+		bas = basamak_cik(self, Vector3(hv.x, 0.0, hv.z), dt)
+		if bas > 0.0:
+			q = global_position
 	var q0: Vector3 = q
 	# iç içe geçme itmesi kaçağı: hızı sıfırken bile fizik ayırma itmesi karakteri her karede metrelerce kaydırabiliyordu
-	var lim = maxf(Vector2(velocity.x, velocity.z).length(), hv.length()) * dt * 1.6 + 0.06
+	var lim = maxf(Vector2(velocity.x, velocity.z).length(), hv.length()) * dt * 1.6 + (0.16 if bas > 0.0 else 0.06)
 	var mvd = Vector2(q.x - pre.x, q.z - pre.z)
 	if mvd.length() > lim:
 		mvd = mvd.normalized() * lim
@@ -505,7 +559,9 @@ func step_move(wish: Vector3, dt: float, turn := true) -> void:
 		_gh_z = q.z
 		_gh_v = g
 	var snap = maxf(0.3, hv.length() * dt * 1.6)
-	if grounded and velocity.y <= 0 and q.y > g and q.y - g < snap:
+	if slid:
+		_ustunde = q.y - g > 0.02 and (bas > 0.0 or is_on_floor())
+	if grounded and velocity.y <= 0 and q.y > g and q.y - g < snap and not _ustunde:
 		q.y = g
 	if q.y <= g and velocity.y <= 0:
 		q.y = g
@@ -516,11 +572,16 @@ func step_move(wish: Vector3, dt: float, turn := true) -> void:
 	if q != q0 or not slid:
 		global_position = q
 	if turn and hv.length() > 0.5 and state not in ["hitstun", "knockdown", "dead"]:
-		facing = lerp_angle(facing, atan2(-hv.x, -hv.z), minf(1.0, dt * 10.0))
+		facing = Agirlik.bak(facing, atan2(-hv.x, -hv.z), _bak_w, dt)
+	if "gercek_hiz" in model:
+		model.gercek_hiz = hv.length() if grounded else -1.0
+		model.yer_hiz = hv.length()
 	if model.rotation.y != facing:
 		model.rotation.y = facing
 
 
+const Agirlik := preload("res://scripts/actors/agirlik.gd")
+var _bak_w := [0.0]
 var _env_t = 0.0
 
 
@@ -544,6 +605,7 @@ func tick_status(dt: float) -> void:
 				"gravity": Vector3(0, -6, 0), "colors": [Color(0.4, 0.3, 0.2, 1), Color(0.35, 0.25, 0.18, 0)]})
 	# güvenlik: canı başka yoldan (zincir şimşek, canavar DoT, jutsu bedeli...) sıfıra inip die() çağrılmadan kalanlar
 	# yerde çömelip nefes alarak "ölümsüz" kalıyordu
+	var korun: bool = Game.now() < float(get_meta("kriz_korun", -1.0))
 	if hp <= 0.0 and not dead:
 		hp = 0.0
 		die({})
@@ -552,6 +614,11 @@ func tick_status(dt: float) -> void:
 		statuses[k] -= dt
 		if statuses[k] <= 0.0:
 			statuses.erase(k)
+	if buffs.size() >= 2:
+		_mod_yuk_t += dt
+		if _mod_yuk_t >= 0.5:
+			LazyFx.g("Modes").npc_yuk(self, _mod_yuk_t)   # birlikte açık modların chakra bedeli (oyuncuyla aynı)
+			_mod_yuk_t = 0.0
 	for k in buffs.keys():
 		buffs[k]["t"] -= dt
 		if buffs[k]["t"] <= 0.0:
@@ -559,10 +626,12 @@ func tick_status(dt: float) -> void:
 			LazyFx.g("Modes").npc_buff_ended(self, String(k))   # mod bitince bitkinlik (oyuncuyla aynı)
 	if has_status("poison"):
 		load("res://scripts/combat/fx/doku_fx.gd").tick(self, dt)
+		if korun:
+			hp = maxf(hp, 1.0)
 		if hp <= 0.0 and not dead:
 			die({})
 	if has_status("burn"):
-		hp -= 4.0 * dt
+		hp = maxf(hp - 4.0 * dt, 1.0) if korun else hp - 4.0 * dt
 		if randf() < dt * 8.0:
 			FX.burst(global_position + Vector3.UP * randf_range(0.3, height), {"amount": 3, "life": 0.5, "size": 0.6, "vmin": 1, "vmax": 2, "gravity": Vector3(0, 3, 0),
 				"colors": [Color(1, 0.8, 0.3, 1), Color(1, 0.3, 0.05, 0)]})

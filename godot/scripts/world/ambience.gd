@@ -21,7 +21,7 @@ func _ready() -> void:
 		[Color(0.7, 1.0, 0.4, 0), Color(0.8, 1.0, 0.45, 1), Color(0.8, 1.0, 0.45, 0)], 0.35, false)
 	# çöl rüzgârı: eski 3 m duman lekeleri havada asılı "hayalet yapı" gibi duruyordu (ve FPS yiyordu) ->
 	# rüzgâr yönünde hızla akan ince uzun kum çizgileri + yere yakın savrulan taneler
-	sand = _wind_streaks(700, 1.6, Vector3(26, 6, 26), 16.0, 24.0, 3.2, 0.09, Color(0.93, 0.83, 0.64, 0.6))
+	sand = _wind_streaks(700, 1.6, Vector3(26, 6, 26), 16.0, 24.0, 2.6, 0.05, Color(0.87, 0.68, 0.43, 0.4))   # kum renginde ince çizgi (beyaz bant gibi duruyordu)
 	sand_grit = _wind_streaks(600, 1.1, Vector3(20, 0.6, 20), 9.0, 15.0, 0.7, 0.05, Color(0.84, 0.7, 0.48, 0.85))
 	blizzard = _wind_streaks(1100, 1.4, Vector3(26, 8, 26), 18.0, 28.0, 3.2, 0.11, Color(0.95, 0.97, 1.0, 0.75))
 	blizzard_flakes = _wind_streaks(1200, 1.8, Vector3(24, 7, 24), 12.0, 20.0, 0.18, 0.12, Color(1.0, 1.0, 1.0, 0.9))
@@ -42,23 +42,22 @@ func _ready() -> void:
 ## Oyuncunun 45 m çevresindeki yapraklı ağaçların taç noktaları -> yaprak yayıcı noktaları (renk = ağacın yaprak rengi)
 func _refresh_fall(p: Vector3) -> void:
 	var spots: Array = []
-	for s in Builder.leaf_spots:
-		var q: Vector3 = s[0]
-		if absf(q.x - p.x) < 45.0 and absf(q.z - p.z) < 45.0:
-			spots.append(s)
-	var veg = Game.world.vegetation if Game.world else null
-	if veg:
-		var ck = Vector2i(floori(p.x / veg.CH), floori(p.z / veg.CH))
-		for dz in range(-1, 2):
-			for dx in range(-1, 2):
-				var ch = veg.chunks.get(ck + Vector2i(dx, dz))
-				if ch == null:
-					continue
-				for tr in ch["trees"]:
-					if not int(tr[5]) in [0, 9] or absf(tr[0] - p.x) > 45.0 or absf(tr[2] - p.z) > 45.0:
-						continue
-					var top = 6.8 if int(tr[5]) == 0 else minf(15.0, 13.0 * float(tr[3]))
-					spots.append([Vector3(tr[0], tr[1] + top * (float(tr[3]) if int(tr[5]) == 0 else 1.0), tr[2]), LazyFx.g("Props").VILLAGE_TREE_LEAF[0], 3.0 * float(tr[3])])
+	var MZ = load("res://scripts/world/manzara.gd")
+	var yl: Array = MZ.yapraklar
+	var i := yl.size() - 1
+	while i >= 0:
+		var g: Array = yl[i]
+		if not is_instance_valid(g[0]):
+			yl.remove_at(i)   # boşaltılan kare
+		elif (g[0] as Node3D).is_visible_in_tree():
+			var gt: Transform3D = (g[0] as Node3D).global_transform
+			if (gt * (g[5] as Vector3)).distance_to(p) < float(g[6]) + 60.0:
+				for x: Transform3D in g[4]:
+					var q: Vector3 = gt * x.origin
+					if absf(q.x - p.x) < 45.0 and absf(q.z - p.z) < 45.0:
+						var sc := x.basis.y.length()
+						spots.append([q + Vector3(0, float(g[1]) * sc, 0), g[3], float(g[2]) * sc])
+		i -= 1
 	spots.sort_custom(func(a, b): return (a[0] as Vector3).distance_squared_to(p) < (b[0] as Vector3).distance_squared_to(p))
 	# en yakın ağaçlar (aynı ağaç iki kez sayılmasın); yayıcı ağaca bağlı kalır, sadece listeden çıkan ağacınki boşa çıkar
 	var want := {}
@@ -134,6 +133,9 @@ func _wind_streaks(n: int, life: float, box: Vector3, vmin: float, vmax: float, 
 	m.vertex_color_use_as_albedo = true
 	m.albedo_texture = FX.tex_soft   # dairesel yumuşak doku uzunlamasına gerilir: uçları sivri, ortası dolu çizgi
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA   # kameranın dibinden geçen çizgi ekranı bant gibi kesmez
+	m.distance_fade_min_distance = 2.0
+	m.distance_fade_max_distance = 8.0
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.disable_receive_shadows = true
 	mesh.surface_set_material(0, m)
@@ -200,6 +202,67 @@ func _flock() -> Node3D:
 	return root
 
 
+## orman sesi (kuş / cırcır) ve en yakın suyun akışı: yumuşakça açılıp kısılır
+const ORTAM := 0.6   # ortam seslerinin genel kısıklığı (2026-12-24 oyuncu: "atmosferik sesler çok açık, bi tık kıs")
+var _ses := {}
+var _ses_t := 0.0
+var _su_at := Vector3.ZERO
+var _su_var := false
+var _koy := ""
+## kendi ortam sesi olan köyler (tools/ses/koy_ortam.py üretir): içindeyken orman sesi yerine çalar
+const KOY_SES := ["kiri", "kumo", "suna", "iwa", "ame", "konoha", "kusa", "nami", "oto", "shimo", "taki", "tani", "tetsu", "uzushio", "yu"]
+## köyün içinde orman sesinin (kuş / cırcır) ne kadarı kalır: ormanlık köylerde kısık kalır, öbürlerinde hiç (Kiri'de kuş olmaz)
+const KOY_ORMAN := {"konoha": 0.6, "kusa": 0.5, "taki": 0.35, "tani": 0.45, "yu": 0.3}
+
+
+func _sesler(dt: float, p: Vector3, night: bool, ic: bool) -> void:
+	if _ses.is_empty():
+		for k in ["orman_gunduz", "orman_gece", "dere_akis"] + KOY_SES.map(func(v): return "koy_" + v):
+			var s: AudioStreamWAV = load("res://assets/sfx/%s.wav" % k).duplicate()
+			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			s.loop_end = s.data.size() / 2
+			var a: Node = AudioStreamPlayer3D.new() if k == "dere_akis" else AudioStreamPlayer.new()
+			a.stream = s
+			a.volume_db = -60.0
+			if a is AudioStreamPlayer3D:
+				a.max_distance = 60.0
+				a.unit_size = 9.0
+			add_child(a)
+			a.play()
+			_ses[k] = a
+	_ses_t -= dt
+	if _ses_t <= 0.0:
+		_ses_t = 0.6
+		var en := 1e9
+		for r in [0.0, 7.0, 15.0, 26.0]:
+			for j in (1 if r == 0.0 else 8):
+				var q := p + Vector3(cos(j * PI / 4.0) * r, 0, sin(j * PI / 4.0) * r)
+				var th := Game.terrain_height(q.x, q.z)
+				var wl: float = Game.water_level(q.x, q.z, th)
+				if wl > th + 0.05 and wl > 0.2 and r < en:
+					en = r
+					_su_at = Vector3(q.x, wl, q.z)
+			if en < 1e8:
+				break
+		_su_var = en < 1e8
+		_koy = WorldDay.village_of(p)
+	var ok: float = Game.world.env.orman_k if Game.world else 0.0
+	var koy_var: bool = _koy in KOY_SES and not ic
+	if koy_var:
+		ok *= float(KOY_ORMAN.get(_koy, 0.0))   # köyün kendi havası çalar: Kiri'de kuş, Suna'da cırcır olmaz
+	var hd := {"orman_gunduz": 0.0 if night or ic else ok, "orman_gece": ok if night and not ic else 0.0, "dere_akis": 1.0 if _su_var and not ic else 0.0}
+	for v in KOY_SES:
+		hd["koy_" + v] = (1.0 if v == _koy and koy_var else 0.0)
+	var kis := ORTAM * float(Game.settings.get("sfx", 1.0))   # ayarlardaki efekt sesine de bağlı (eskiden hep tam açıktı)
+	if Game.player == null:
+		for k in hd:
+			hd[k] = 0.0   # ana menüde durağan resim var: arkadaki dünyanın rüzgârı / suyu duyulmaz
+	for k in _ses:
+		var v := db_to_linear(_ses[k].volume_db)
+		_ses[k].volume_db = linear_to_db(maxf(move_toward(v, float(hd[k]) * kis * (0.5 if k == "dere_akis" else (0.42 if k.begins_with("koy_") else 0.32)), dt * 0.25), 0.001))
+	_ses["dere_akis"].global_position = (_ses["dere_akis"].global_position as Vector3).lerp(_su_at, minf(1.0, dt * 2.0))
+
+
 func _process(dt: float) -> void:
 	t += dt
 	var pl = Game.player
@@ -212,6 +275,8 @@ func _process(dt: float) -> void:
 		biome = -1   # iç mekân: kar / kum / yaprak savrulması odaya girmez
 	var tod: float = Game.world.env.time_of_day if Game.world else 0.4
 	var night = tod < 0.23 or tod > 0.79
+	_sesler(dt, p, night, biome == -1)
+	load("res://scripts/world/orman_isik.gd").guncelle(Game.world.env if Game.world else null)
 	# 2 orman, 4 yağmur, 7 çimen, 10 bataklık, 11 köy
 	# süzülen yapraklar yalnızca ormanda (köyde/çayırda havada asılı nokta gibi duruyordu)
 	# rüzgârla uçuşan yapraklar: yeşil her bölgede (köy dahil) genel, ormanda yoğun
@@ -220,7 +285,7 @@ func _process(dt: float) -> void:
 	leaves.amount_ratio = 1.0 if biome == 2 else 0.4
 	fireflies.emitting = night and biome in [2, 4, 6, 7, 10]
 	sand.emitting = biome == 3 or biome == 13
-	sand_grit.emitting = sand.emitting
+	sand_grit.emitting = sand.emitting or (_koy == "iwa" and biome != -1)   # Iwa: kaya yarıklarında yerden savrulan ince toz
 	var snowy = biome in [8, 15]
 	blizzard.emitting = snowy
 	blizzard_flakes.emitting = snowy

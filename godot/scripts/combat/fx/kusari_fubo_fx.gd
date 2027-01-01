@@ -132,23 +132,31 @@ static func _throw(who: Node3D, dmg: float, T: float, hold: float, armor: bool) 
 				return o + Vector3(cos(e), 0.12 * sin(e * 2.0), sin(e)) * 1.15
 			c[k].drive(T, orbit)
 	var st = {"n": 0, "seen": {}}
+	var fly_kutu := [fly]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var n_kutu := [n]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var tg_kutu := [tg]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var who_kutu := [who]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var step = func(u: float) -> void:
-		if not is_instance_valid(fly) or not is_instance_valid(who) or not is_instance_valid(n):
+		var fly_can = VFX.canli(fly_kutu)
+		var n_can = VFX.canli(n_kutu)
+		var tg_can = VFX.canli(tg_kutu)
+		var who_can: Node3D = VFX.canli(who_kutu)
+		if not is_instance_valid(fly_can) or not is_instance_valid(who_can) or not is_instance_valid(n_can):
 			return
 		var out = 0.5 - hold * 0.5
-		var hand: Vector3 = n.global_position
-		var c2: Vector3 = U.chest(tg) if U.alive(tg) else aim
+		var hand: Vector3 = n_can.global_position
+		var c2: Vector3 = U.chest(tg_can) if U.alive(tg_can) else aim
 		var p: Vector3 = c2
 		if u < out:
 			p = from.lerp(c2, sin(u / out * PI * 0.5))
 		elif u >= out + hold:
 			var v = (u - out - hold) / maxf(1.0 - out - hold, 0.01)
 			p = c2.lerp(hand, v * v)
-		fly.global_position = p
-		fly.rotation = Vector3(PI * 0.5, u * T * 24.0, 0.0)
+		fly_can.global_position = p
+		fly_can.rotation = Vector3(PI * 0.5, u * T * 24.0, 0.0)
 		st["n"] = int(st["n"]) + 1
 		if int(st["n"]) % 7 == 0:
-			var hits = Combat.hit_sphere(who, p, 1.65, {"dmg": dmg * 0.34, "knock": 1.5, "kind": "light", "hitstop": 0.015, "melee": false})
+			var hits = Combat.hit_sphere(who_can, p, 1.65, {"dmg": dmg * 0.34, "knock": 1.5, "kind": "light", "hitstop": 0.015, "melee": false})
 			for h in hits:
 				if armor and h.has_method("apply_status"):
 					h.apply_status("armor_broken", 5.0)

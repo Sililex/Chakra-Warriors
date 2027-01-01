@@ -134,7 +134,7 @@ func set_sharingan(on: bool) -> void:
 	var red = Color(0.82, 0.03, 0.04)
 	var blk = Color(0.03, 0.02, 0.02)
 	for e in eye_slots:
-		var par: Node3D = e["parent"]
+		var par: Node3D = e["parent"] if is_instance_valid(e["parent"]) else null
 		if not is_instance_valid(par):
 			continue
 		var sz: Vector3 = e["size"]
@@ -829,7 +829,7 @@ func _footfall(right: bool, k: float) -> void:
 	var lg = cand[_last_step % cand.size()]
 	var node: Node3D = lg.get("kn", lg.get("el", lg.get("hip", lg.get("sh"))))
 	var w = node.global_position
-	w.y = Game.ground_height(w.x, w.z)
+	w.y = Game.ayak_yeri(w)
 	var dp = w.distance_to(Game.player.global_position)
 	if dp > 500.0:
 		return

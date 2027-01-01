@@ -35,6 +35,8 @@ void vertex() {
 	lp = VERTEX;
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec3 n = normalize(lp);
 	float ang = atan(n.z, n.x) / 6.2831853;
@@ -58,7 +60,7 @@ void fragment() {
 	}
 	if (fr > 0.84) {
 		col = mix(vec3(0.55, 0.7, 1.0), vec3(1.0), 0.35);
-		a = 0.55 * (1.0 - smoothstep(0.92, 1.0, fr));
+		a = 0.55 * (1.0 - hd_sm(0.92, 1.0, fr));
 	}
 	ALBEDO = col;
 	ALPHA = a * fade * smoothstep(near * 0.35, near, length(VERTEX));
@@ -118,13 +120,13 @@ void vertex() {
 	sh = cos(ph);
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV;
 	float row = floor(p.y * 7.0);
 	float cut = 0.88 + 0.1 * fract(row * 0.37 + 0.2);
-	if (p.x > cut) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((cut) - (p.x))); }
 	vec3 col = vec3(0.96, 0.95, 0.9);
 	float bd = abs(p.y - 0.5 + (p.x - 0.5) * 0.2);
 	if (bd < 0.2 && p.x > 0.1 && p.x < cut - 0.08) {
@@ -143,6 +145,7 @@ void fragment() {
 		col *= 0.82;
 	}
 	ALBEDO = col;
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -151,7 +154,7 @@ static func _smat(key: String, code: String) -> ShaderMaterial:
 	if _cache.has(key):
 		return _cache[key]
 	var sh = Shader.new()
-	sh.code = code.replace("FNOISE", FutonLib.FNOISE)
+	sh.code = Game.sh(code.replace("FNOISE", FutonLib.FNOISE))
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_cache[key] = m
@@ -270,9 +273,11 @@ static func futon_rasen_kyudan(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			_kyudan_pop(pj, p))
 		pr.radius = 0.9
 		_kyudan_ball(pj, ball, 0.55)
+		var ball_kutu := [ball]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(1.4, 0.1, func(_i, k):
-			if is_instance_valid(ball):
-				ball.scale = Vector3.ONE * (1.0 + k * 1.2), Callable()))
+			var ball_can = VFX.canli(ball_kutu)
+			if is_instance_valid(ball_can):
+				ball_can.scale = Vector3.ONE * (1.0 + k * 1.2), Callable()))
 	Sfx.play("rasengan", c.global_position, 1.5)
 
 
@@ -737,10 +742,12 @@ static func _rasen_grind(pj: PathJutsu, at: Vector3, d: Vector3) -> void:
 ## Görünüş: 8 sn, merkez çevresinde dairesel dönen alçak geniş kum perdeleri ve yörüngede uçan çakıl, yerde ışınsal kum izi,
 ## başta yassı basınç halkası; kullanıcının etrafında rüzgârla teğet savrulan kum çizgisi ve toz (hızlanır).
 static func kazahana_sabaku_arashi(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(8.0, 0.2, func(_i, _k):
-		if pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if pj.live(c_can):
 			var a = randf() * TAU
-			_dune_gust(pj, c.global_position + Vector3(cos(a) * 5.0, 1.0, sin(a) * 5.0), Vector3(-sin(a), 0.1, cos(a))), Callable())
+			_dune_gust(pj, c_can.global_position + Vector3(cos(a) * 5.0, 1.0, sin(a) * 5.0), Vector3(-sin(a), 0.1, cos(a))), Callable())
 	# c_kazahana_sabaku_arashi'nin oynanışı (görseli yukarıdaki / aşağıdaki kendi efekt)
 	var center = c.global_position
 	_sand_veil(pj, center, 8.0)
@@ -793,17 +800,19 @@ static func _sand_veil(pj: PathJutsu, center: Vector3, dur: float) -> void:
 static func kazahana_tatsumaki_kabe(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	pj.busy(c, 0.6)
 	_whirl_wall(pj, c, 6.0)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(6.0, 0.1, func(i, _k):
-		if not pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not pj.live(c_can):
 			return
 		for p in pj.get_tree().get_nodes_in_group("projectiles"):
-			if p.get("shooter") != c and p.global_position.distance_to(c.global_position + Vector3.UP) < 4.5:
-				_flick(pj, p.global_position, c.global_position)
+			if p.get("shooter") != c_can and p.global_position.distance_to(c_can.global_position + Vector3.UP) < 4.5:
+				_flick(pj, p.global_position, c_can.global_position)
 				p.queue_free()
 		if i % 4 == 0:
-			for e in pj.enemies_near(c, c.global_position, 4.5):
+			for e in pj.enemies_near(c_can, c_can.global_position, 4.5):
 				if pj.live(e):
-					e.take_hit(pj.inf(c, "kazahana_tatsumaki_kabe", 0.2, {"knock": 8.0, "kind": "light", "element": "fuuton", "bleed": 1.0})), Callable())
+					e.take_hit(pj.inf(c_can, "kazahana_tatsumaki_kabe", 0.2, {"knock": 8.0, "kind": "light", "element": "fuuton", "bleed": 1.0})), Callable())
 	if c is Player:
 		Buffs.add("tatsumaki_kabe", 6.0, {"armor": 0.5, "_name": "Hortum Duvarı", "_desc": "mermiler savrulur"})
 	Sfx.play("wind", c.global_position, 0.8)
@@ -820,17 +829,21 @@ static func _whirl_wall(pj: PathJutsu, c: Node3D, dur: float) -> void:
 	tw.tween_property(anchor, "scale", Vector3(1.6, 1.0, 1.6), 0.3)
 	tw.tween_callback(anchor.queue_free)
 	FutonLib.scour(pj, c.global_position, Vector3.FORWARD, 10.0, 10.0, dur, 1, Color(SAND_D.r, SAND_D.g, SAND_D.b, 0.6))
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var anchor_kutu := [anchor]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(dur - 0.3, 0.25, func(i, _k):
-		if not is_instance_valid(anchor):
+		var anchor_can = VFX.canli(anchor_kutu)
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not is_instance_valid(anchor_can):
 			return
 		for k in 3:
 			var pts = FutonLib.helix_pts(Vector3.ZERO, Vector3.UP, randf_range(3.3, 3.7), randf_range(4.2, 4.7), 0.2, randf_range(6.0, 7.5), randf() * TAU, 0.9, 26)
-			FutonLib.line(pj, pts, 0.06, 0.9, SAND_L if k != 0 else WHITE, {"parent": anchor, "grow": 0.5, "flow": 7.0, "near": 8.0})
+			FutonLib.line(pj, pts, 0.06, 0.9, SAND_L if k != 0 else WHITE, {"parent": anchor_can, "grow": 0.5, "flow": 7.0, "near": 8.0})
 		if i % 2 == 0:
 			var sp = FutonLib.helix_pts(Vector3.ZERO, Vector3.UP, 3.5, 4.4, 0.4, 6.5, randf() * TAU, 0.7, 22)
-			FutonLib.sheet(pj, sp, 0.7, 1.1, SAND, {"parent": anchor, "opacity": 0.4, "lines": 4.0, "grow": 0.5, "flow": 5.0, "near": 8.0})
-		if i % 4 == 0 and pj.live(c):
-			FutonLib.bits(pj, c.global_position + Vector3.UP * 1.5, 24, "grit", {"life": 1.2, "size": 0.11, "vmin": 1.0, "vmax": 2.5, "radius": 4.0, "tang": 30.0, "radial": -3.0,
+			FutonLib.sheet(pj, sp, 0.7, 1.1, SAND, {"parent": anchor_can, "opacity": 0.4, "lines": 4.0, "grow": 0.5, "flow": 5.0, "near": 8.0})
+		if i % 4 == 0 and pj.live(c_can):
+			FutonLib.bits(pj, c_can.global_position + Vector3.UP * 1.5, 24, "grit", {"life": 1.2, "size": 0.11, "vmin": 1.0, "vmax": 2.5, "radius": 4.0, "tang": 30.0, "radial": -3.0,
 				"g": Vector3(0, 2.5, 0), "burst": 0.3, "cols": [SAND_L, SAND, Color(SAND.r, SAND.g, SAND.b, 0.0)]}), Callable())
 	# sonunda duvar dışa dağılır
 	pj.after(dur - 0.3, func():
@@ -957,12 +970,14 @@ static func futon_taifu_ikka(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var eye = Node3D.new()
 	FutonLib.put(pj, eye, start)
 	FutonLib.kill(pj, 4.2, eye)
+	var eye_kutu := [eye]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(3.2, 1.0 / 20.0, func(i, k):
+		var eye_can = VFX.canli(eye_kutu)
 		var p = pj.gp(start + d * k * 30.0)
-		if is_instance_valid(eye):
-			eye.global_position = p
+		if is_instance_valid(eye_can):
+			eye_can.global_position = p
 			if i % 3 == 0:
-				_typhoon_tick(pj, eye, p, d, k, i)
+				_typhoon_tick(pj, eye_can, p, d, k, i)
 		for e in pj.enemies_near(c, p, 5.5):
 			if pj.live(e) and not caught.has(e):
 				caught[e] = true

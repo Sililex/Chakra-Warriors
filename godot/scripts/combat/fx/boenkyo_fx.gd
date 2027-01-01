@@ -71,22 +71,26 @@ static func _player_view(p: Node3D) -> void:
 	p.set_meta("boenkyo_tok", tok)
 	var base = float(Game.settings.get("fov", 70.0))
 	var s = {"t": 0.0, "label": 0.0}
+	var cam_w = weakref(cam)   # yakalanan düğüm silinince motor her karede uyarı basıyordu
+	var p_w = weakref(p)
 	var fn = func(dt: float) -> bool:
-		if not is_instance_valid(p) or not is_instance_valid(cam):
+		var cam_ = cam_w.get_ref()
+		var p_ = p_w.get_ref()
+		if not is_instance_valid(p_) or not is_instance_valid(cam_):
 			return true
-		if int(p.get_meta("boenkyo_tok", 0)) != tok:
+		if int(p_.get_meta("boenkyo_tok", 0)) != tok:
 			return true
 		s["t"] += dt
 		var t: float = s["t"]
-		var done = t >= DUR or p.is_dead() or not has_scope(p)
+		var done = t >= DUR or p_.is_dead() or not has_scope(p_)
 		var k = minf(t / 0.2, 1.0) * clampf((DUR - t) / 0.2, 0.0, 1.0)
-		cam.fov = base if done else lerpf(base, FOV, k)
+		cam_.fov = base if done else lerpf(base, FOV, k)
 		if done:
 			return true
 		s["label"] -= dt
 		if float(s["label"]) <= 0.0:
 			s["label"] = 0.9
-			_scan(p, cam)
+			_scan(p_, cam_)
 		return false
 	Kit.ticker(p.global_position, fn)
 

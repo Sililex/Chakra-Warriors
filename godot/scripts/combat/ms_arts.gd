@@ -16,6 +16,8 @@ const IDS := ["totsuka_no_tsurugi", "yata_no_kagami", "magen_karasu_bunshin", "s
 	"totsuka_renzokugiri", "tsukuyomi_mode", "enton_honoikazuchi", "amaterasu_zanka"]   # yalnız kanon (uydurma tarz teknikleri silindi; Kamui/Shisui güçleri artık göz yeteneği)
 
 
+const SusanooSaldiri = preload("res://scripts/combat/fx/susanoo_saldiri.gd")
+
 static func handles(id: String) -> bool:
 	return id in IDS
 
@@ -92,17 +94,21 @@ static func kamui_vortex(pos: Vector3, size: float, dur: float, o := {}) -> Mesh
 	mi.global_position = (fol.global_position + pos) if fol and is_instance_valid(fol) else pos
 	mi.scale = Vector3.ONE * size * 2.0
 	var back = float(o.get("back", minf(0.7, size * 0.4)))   # bedenin arkasına: beden önünde burgaca akar (ekran dokusu bedeni görmez)
+	var fol_kutu := [fol]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var face = func():
-		if not is_instance_valid(mi):
+		var fol_can = VFX.canli(fol_kutu)
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can):
 			return
-		var base: Vector3 = (fol.global_position + pos) if fol and is_instance_valid(fol) else pos
-		var cam = mi.get_viewport().get_camera_3d() if mi.is_inside_tree() else null
+		var base: Vector3 = (fol_can.global_position + pos) if fol_can and is_instance_valid(fol_can) else pos
+		var cam = mi_can.get_viewport().get_camera_3d() if mi_can.is_inside_tree() else null
 		if cam and cam.global_position.distance_squared_to(base) > 0.0001:
-			mi.global_position = base + (base - cam.global_position).normalized() * back
-			mi.look_at(cam.global_position, Vector3.UP)
-			mi.rotate_object_local(Vector3.UP, PI)
+			mi_can.global_position = base + (base - cam.global_position).normalized() * back
+			mi_can.look_at(cam.global_position, Vector3.UP)
+			mi_can.rotate_object_local(Vector3.UP, PI)
 		else:
-			mi.global_position = base
+			mi_can.global_position = base
 	face.call()
 	var t_in = minf(0.45, dur * 0.45)   # açılış (anime: uzay yavaşça burkulmaya başlar)
 	var tw = mi.create_tween()
@@ -204,7 +210,7 @@ static func _crows(from: Vector3, to: Vector3, n: int, dur: float, on_arrive := 
 	var tw = _tw()
 	tw.tween_method(func(x: float):
 		for e in cs:
-			var cr: Node3D = e[0]
+			var cr: Node3D = e[0] if is_instance_valid(e[0]) else null
 			if not is_instance_valid(cr):
 				continue
 			var k = clampf((x - float(e[3])) / (1.0 - float(e[3])), 0.0, 1.0)
@@ -250,8 +256,8 @@ static func m_enton_kagutsuchi_no_tsurugi(c: Node3D, t: Node3D) -> void:
 ## Susanoo yoksa teknik atılmaz. Kollar hedefe göre pozlanır (PoseOverlay), efektler Susanoo'nun elinden / ağzından çıkar,
 ## boyutlar Susanoo boyuyla (TIER_HEIGHT) ölçeklenir.
 
-static func _pj() -> PathJutsu:
-	return PathJutsu.get_pinst()
+static func _pj():
+	return LazyFx.g("PathJutsu").get_pinst()
 
 
 static func _alive(n: Node3D) -> bool:
@@ -312,8 +318,8 @@ static func _rod() -> MeshInstance3D:
 
 ## Susanoo'nun gövdesinden yükselen chakra halkası (teknik başlarken)
 static func _sus_flare(sn: Susanoo, at: Vector3, s: float) -> void:
-	VFX.gather(at, sn.color().lightened(0.3), s)
-	VFX.star(at, sn.color().lightened(0.5), s * 1.6, 0.18)
+	SusanooSaldiri.sok(sn, at, s * 1.4, 0.35, false)   # Susanoo'nun kendi şok halkası (fx/susanoo_saldiri.gd)
+	SusanooSaldiri.cizgi(sn, at, Vector3.UP, 10, s * 1.5, s * 0.4)
 
 
 # ------------------------------------------------------------------ Susanoo (çağırma)
@@ -571,7 +577,8 @@ static func _fire_kagutsuchi(c: Node3D, sn: Susanoo, arrow: Node3D, from: Vector
 		fl.global_position = g
 		fl.scale = Vector3(1.0, 2.2, 1.0)
 		_later(4.0, func(): if is_instance_valid(fl): fl.queue_free())
-		VFX.shockwave(to, Color(0.22, 0.0, 0.3), 5.0 + H * 0.2, 0.5)
+		SusanooSaldiri.sok(sn, to, 5.0 + H * 0.2, 0.5)
+		SusanooSaldiri.tas(sn, to, 10, 6.0 + H * 0.2, 0.3 + H * 0.015)
 		VFX.black_smolder(g, 3.0 + H * 0.06, 7.0)
 		LazyFx.g("KatonLib").embers(Game.world, to, 30, 0.4, LazyFx.g("KatonLib").PAL_BLACK, {"vmin": 8.0 * 0.4, "vmax": 8.0, "life": 1.1})
 		_shake(0.8))
@@ -596,9 +603,10 @@ static func _fire_indora(c: Node3D, sn: Susanoo, arrow: Node3D, from: Vector3, t
 			return
 		Combat.hit_sphere(c, to, 6.0 + H * 0.12, inf)
 		_pj().impact_fx("raiton", Color(0.65, 0.85, 1.0), to, 2.0 + H * 0.06)
-		VFX.cracks(Jutsu._ground(to), 10.0 + H * 0.2)
-		VFX.shockwave(to, Color(0.7, 0.85, 1.0), 10.0 + H * 0.3, 0.6)
-		VFX.star(to, Color(0.9, 0.95, 1.0), 8.0 + H * 0.2, 0.3)
+		for k in 7:   # Indora'nın Oku: düştüğü yerde yıldız yarık, büyük şok, taş yağmuru
+			SusanooSaldiri.yarik(sn, to, Vector3(sin(TAU * k / 7.0), 0, cos(TAU * k / 7.0)), 8.0 + H * 0.3, 1.0 + H * 0.04, 0.3, 25.0)
+		SusanooSaldiri.sok(sn, to, 10.0 + H * 0.3, 0.6)
+		SusanooSaldiri.tas(sn, to, 24, 10.0 + H * 0.2, 0.4 + H * 0.015)
 		if c is Player:
 			VFX.screen_lines(0.5, 1.5, Color(0.7, 0.85, 1.0))
 		_shake(2.2))
@@ -741,11 +749,12 @@ static func _fly_magatama(c: Node3D, sn: Susanoo, mi: MeshInstance3D, from: Vect
 			fl.global_position = Jutsu._ground(p)
 			_later(2.5, func(): if is_instance_valid(fl): fl.queue_free())
 			VFX.black_smolder(Jutsu._ground(p), 1.6 + H * 0.04, 5.0)
-			VFX.shockwave(p, Color(0.25, 0.0, 0.3), 3.0 + H * 0.12, 0.35)
+			SusanooSaldiri.sok(sn, p, 3.0 + H * 0.12, 0.35)
 		else:
-			FX.impact(p, col, 1.0 + H * 0.05)
-			VFX.shockwave(p, col.lightened(0.3), 3.0 + H * 0.12, 0.35)
-			VFX.cracks(Jutsu._ground(p), 2.0 + H * 0.08)
+			SusanooSaldiri.sok(sn, p, 3.0 + H * 0.12, 0.35)
+			SusanooSaldiri.tas(sn, p, 6, 5.0 + H * 0.15, 0.2 + H * 0.01)
+			for yk in 3:
+				SusanooSaldiri.yarik(sn, p, Vector3(sin(TAU * yk / 3.0 + p.x), 0, cos(TAU * yk / 3.0 + p.x)), 2.0 + H * 0.1, 0.4 + H * 0.015, 0.2)
 		_shake(0.35))
 
 
@@ -1244,18 +1253,18 @@ static func _dash_to(c: Node3D, to: Vector3, dur: float) -> void:
 
 ## Raikiri: Sōsenkō (雷切・双穿光, Storm): iki elde birer Raikiri; hedefe koşar, birini saplar, hemen ardından ötekini
 static func m_raikiri_sosenko(c: Node3D, t: Node3D) -> void:
-	LazyFx.g("RaitonFXE").raikiri_sosenko(_pj(), c, t)
+	preload("res://scripts/combat/fx/raiton_g14.gd").raikiri_sosenko(_pj(), c, t)
 
 
 ## Raikiri Issen (雷切一閃, Storm): Raikiri ile göz açıp kapayana dek rakibe varır, onu kavrayıp şimşekle yerde uzun uzun
 ## sürükler ve sonunda fırlatır
 static func m_raikiri_issen(c: Node3D, t: Node3D) -> void:
-	LazyFx.g("RaitonFXE").raikiri_issen(_pj(), c, t)
+	preload("res://scripts/combat/fx/raiton_g14.gd").raikiri_issen(_pj(), c, t)
 
 
 ## Raijū Hashiri no Jutsu: Sō (雷獣走りの術・双, Storm): iki şimşek tazısı iki yana açılıp koşar, hedefe yanlardan saldırır
 static func m_raiju_hashiri_so(c: Node3D, t: Node3D) -> void:
-	LazyFx.g("RaitonFXE").raiju_hashiri_so(_pj(), c, t)
+	preload("res://scripts/combat/fx/raiton_g14.gd").raiju_hashiri_so(_pj(), c, t)
 
 
 ## Susanoo: Kamui Raikiri (須佐能乎・神威雷切, Storm): Susanoo'nun yumruğunda Raikiri toplanır, çevresinde Kamui girdabı döner;
@@ -1314,7 +1323,7 @@ static func _ground_disc(center: Vector3, R: float) -> ArrayMesh:
 ## Tsukuyomi Mōdo (月読モード, Ultimate Ninja): Tsukuyomi bir alana yayılır; içindeki rakipler görünmez bir engele takılmış gibi
 ## ağırlaşır (bedenleri değil zihinleri tutulur). Açık kaldıkça kullanıcının canı ve chakrası erir.
 static func m_tsukuyomi_mode(c: Node3D, _t: Node3D) -> void:
-	LazyFx.g("DojutsuFXC").tsukuyomi_mode(MsArts._pj(), c, _t)
+	LazyFx.g("IntonV2B").tsukuyomi_mode(MsArts._pj(), c, _t)
 
 
 # ================================================================== SASUKE (Enton)

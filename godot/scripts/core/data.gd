@@ -19,6 +19,7 @@ func _ready() -> void:
 		if not jutsu.has(k):
 			jutsu[k] = LegendPaths.EXTRA_JUTSU[k].duplicate(true)
 			jutsu[k]["id"] = k
+	LazyFx.g("Modlar").jutsu_ekle(jutsu)   # oyuncunun kendi jutsuları
 	apply_lang()
 
 
@@ -53,7 +54,7 @@ func _lang_entry(e: Dictionary, fields: Array, en: bool, is_jutsu: bool) -> void
 		if not en:
 			e[f] = tr[f]
 		elif is_jutsu and f == "meaning" and String(e.get("name_en", "")) != "":
-			e[f] = e["name_en"]
+			e[f] = Lang.paket(String(e["name_en"]))
 		else:
 			e[f] = LazyFx.g("Lang").t(tr[f])
 

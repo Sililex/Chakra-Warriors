@@ -10,18 +10,20 @@ const SetEl = preload("res://scripts/actors/set_el.gd")
 ## gender, skin, hair, hair_style, eye, top, top2, pants, vest, band (renk), band_style, village, wraps, sandal, cloak, mask
 
 const ANIM := {
-	"idle": "a/Idle", "walk": "a/Walk", "jog": "a/Jog_Fwd", "run": "a/Sprint", "jump": "b/NinjaJump_Start",
-	"air": "b/NinjaJump_Idle", "land": "b/NinjaJump_Land", "roll": "a/Roll", "jab": "a/Punch_Jab",
+	# temel hareketler (2026-12-21): Blender'da bizim iskelete aktarılıp düzenlenmiş hareket kaydı (assets/anim/loco.glb,
+	# plan/blender/anim/loco.py): ağırlıklı yürüyüş, yavaş yürüyüş, koşu, ninja koşusu, zıplama, çift zıplama, yana sıçrama
+	"idle": "a/Idle", "walk": "a/Walk", "walk_slow": "a/Walk", "jog": "a/Jog_Fwd", "run": "a/Sprint", "ninja_run": "a/Sprint",
+	"jump": "b/NinjaJump_Start", "air": "b/NinjaJump_Idle", "land": "b/NinjaJump_Land", "jump2": "b/NinjaJump_Start", "stop": "c/RunStop", "turn": "c/Turn", "land_hard": "b/NinjaJump_Land", "dodge_b": "c/DodgeB", "flip_b": "c/FlipB", "flip_lay": "c/FlipBLay", "flip_twist": "c/FlipTwist", "dodge_l": "c/DodgeL", "ndash": "c/Dash", "super_ileri": "c/SuperIleri", "super_tepe": "c/SuperTepe", "dodge_r": "c/DodgeR", "roll": "c/Roll", "leap_go_l": "c/LeapGoL", "leap_go_r": "c/LeapGoR", "leap_in_l": "c/LeapInL", "leap_in_r": "c/LeapInR", "jab": "a/Punch_Jab",
 	"cross": "a/Punch_Cross", "hook": "b/Melee_Hook", "slash_a": "b/Sword_Regular_A", "slash_b": "b/Sword_Regular_B",
 	"slash_c": "b/Sword_Regular_C", "fin_c": "b/Sword_Regular_C_IP", "throw": "b/OverhandThrow", "cast_in": "a/Spell_Simple_Enter",
-	"cast": "a/Spell_Simple_Idle", "cast_out": "a/Spell_Simple_Shoot", "hit": "a/Hit_Chest", "hit_head": "a/Hit_Head",
-	"knock": "b/Hit_Knockback", "death": "a/Death01", "getup": "b/LayToIdle", "slide": "b/Slide",
+	"cast": "a/Spell_Simple_Idle", "cast_out": "c/Idle", "hit": "a/Hit_Chest", "hit_head": "a/Hit_Head",
+	"knock": "b/Hit_Knockback", "death": "a/Death01", "getup": "b/LayToIdle", "sav_s": "c/SavrulSirt", "sav_y": "c/SavrulYuz", "kalk_s": "c/KalkSirt", "kalk_s2": "c/KalkSirt2", "kalk_y": "c/KalkYuz", "kalk_yan": "c/KalkYan", "slide": "b/Slide",
 	"block": "b/Sword_Block", "crouch": "a/Crouch_Idle", "sneak": "a/Crouch_Fwd", "sit": "a/Sitting_Idle", "swim": "a/Swim_Fwd",
 	"swim_idle": "a/Swim_Idle", "talk": "a/Idle_Talking", "push": "a/Push", "fold": "b/Idle_FoldArms",
 	"eat": "b/Consume", "interact": "a/Interact", "dance": "a/Dance", "yes": "b/Yes", "no": "b/Idle_No",
 	"pickup": "a/PickUp_Table", "fall": "b/NinjaJump_Idle", "sword_idle": "a/Sword_Idle", "dash": "b/Slide_Start",
 }
-const LOOPS := ["idle", "walk", "jog", "run", "air", "cast", "crouch", "sneak", "sit", "swim", "swim_idle", "talk", "fold", "dance", "block", "sword_idle", "fall"]
+const LOOPS := ["idle", "walk", "walk_slow", "jog", "run", "ninja_run", "air", "cast", "crouch", "sneak", "sit", "swim", "swim_idle", "talk", "fold", "dance", "block", "sword_idle", "fall", "super_tepe"]
 
 static var _libs = {}
 
@@ -202,6 +204,8 @@ var eye_center_model := Vector3(0, 1.62, 0.08)
 var eye_half := 0.032
 var eye_iris_model: Array = []   # iki iris merkezi model uzayında (maske göz deliği tam gözün önüne açılır)
 var sclera_mat: ShaderMaterial = null
+var _parlama_mat: ShaderMaterial = null   # göz parıltısı katmanı: özel göz açıkken gizlenir
+var _goz_ozel := Vector2i.ZERO            # x bilge gözü, y canavar gözü (0 kapalı)
 var face_skin_mat: ShaderMaterial = null   # yüz derisi (Byakugan damarları)   # göz akı (Rinnegan tüm gözü kaplar)
 var _eye_trails: Array = []
 var _outer_pad := 0.0   # dış giysi kabuğuna eklenen pay (yeleğin üstüne)
@@ -235,6 +239,52 @@ static func _face_part_mat(src: BaseMaterial3D, mname: String) -> StandardMateri
 		m.alpha_scissor_threshold = 0.5
 	_part_mats[key] = m
 	return m.duplicate()
+
+
+## yüz çizgisi / ağız malzemesi: ifadesi olan yüzde köşeyi oynatan karşılığı
+func _canli_mat(src: StandardMaterial3D) -> Material:
+	if not face_mi.mesh.has_meta("sekil"):
+		return src
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/vroid_cizgi.gdshader" if src.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA else "res://shaders/vroid_agiz.gdshader")
+	m.render_priority = src.render_priority
+	m.set_shader_parameter("tex", src.albedo_texture)
+	m.set_shader_parameter("tint", src.albedo_color)
+	return m
+
+
+func _parlama_yap(src: StandardMaterial3D) -> ShaderMaterial:
+	_parlama_mat = ShaderMaterial.new()
+	_parlama_mat.shader = load("res://shaders/goz_parlama.gdshader")
+	_parlama_mat.render_priority = src.render_priority
+	_parlama_mat.set_shader_parameter("tex", src.albedo_texture)
+	_parlama_mat.set_shader_parameter("tint", src.albedo_color)
+	_parlama_tazele()
+	return _parlama_mat
+
+
+func _parlama_tazele() -> void:
+	if _parlama_mat:
+		var hep := _goz_ozel != Vector2i.ZERO
+		_parlama_mat.set_shader_parameter("gizle", Vector2(1.0 if hep or _eye_kinds.x > 0 else 0.0, 1.0 if hep or _eye_kinds.y > 0 else 0.0))
+
+
+## irisin boyalı kısmı / iris parçasının tamamı (57 iris dokusundan ölçüldü)
+const DJ_EN := 0.83
+const DJ_BOY := 0.92
+const DJ_IRI := 0.0112   # m
+## Göz deseni ayarı: iris ve göz akı malzemesine birlikte (desen göz akı yüzeyinde tek parça çizilir)
+func _goz_ayar(ad: String, v: Variant) -> void:
+	if eye_mat:
+		eye_mat.set_shader_parameter(ad, v)
+	if sclera_mat and sclera_mat != eye_mat:
+		sclera_mat.set_shader_parameter(ad, v)
+
+
+## özel göz deseni göz akı yüzeyinde tek parça çizilir, asıl iris parçası gizlenir (göz akı ayrı olan yüzlerde)
+func _goz_yuzey() -> void:
+	if eye_mat:
+		eye_mat.set_shader_parameter("dj_ak", 1.0 if sclera_mat != null and sclera_mat != eye_mat else 0.0)
 
 
 static func _scene(n: String) -> PackedScene:
@@ -307,9 +357,10 @@ static func staged_model(n, l: Dictionary) -> CharacterModel:
 ## yarım modeller atılıyordu); şimdi karede toplam ~4 ms dolana kadar sıradaki aşamalar sürer
 const BUILD_BUDGET_US := 4000
 static var _bt_used := 0
+static var hizli := false   # yükleme ekranı: bekleyen modeller tam hızla kurulur
 static func build_turn(n) -> void:
 	while is_instance_valid(n) and n.is_inside_tree():
-		if Engine.get_process_frames() != _build_frame or _bt_used < BUILD_BUDGET_US:
+		if Engine.get_process_frames() != _build_frame or _bt_used < (80000 if hizli else BUILD_BUDGET_US):
 			return
 		await n.get_tree().process_frame
 
@@ -560,7 +611,7 @@ static func _donor_part(donor: String, mesh_name: String, mat_filter := "") -> D
 		var pre: Array = []
 		if not b.is_empty():
 			if _vh_jobs.has(donor):
-				WorkerThreadPool.wait_for_task_completion(_vh_jobs[donor])
+				preload("res://scripts/core/main_wait.gd").task(_vh_jobs[donor])
 				_vh_jobs.erase(donor)
 			_vh_mx.lock()
 			pre = _vh_done.get(donor, [])
@@ -579,6 +630,7 @@ static func _donor_part(donor: String, mesh_name: String, mat_filter := "") -> D
 			a2[Mesh.ARRAY_VERTEX] = pre[0]; a2[Mesh.ARRAY_NORMAL] = pre[1]; a2[Mesh.ARRAY_TEX_UV] = pre[2]; a2[Mesh.ARRAY_INDEX] = pre[3]
 			var am2 := ArrayMesh.new()
 			am2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+			MeshArr.ilistir(am2, 0, a2)
 			var ab := AABB((pre[0] as PackedVector3Array)[0], Vector3.ZERO)
 			for q in pre[0]:
 				ab = ab.expand(q)
@@ -617,7 +669,8 @@ static func _donor_part(donor: String, mesh_name: String, mat_filter := "") -> D
 	# VRoid şablon yüzünün kendi "A" ağız açma şekli: konuşurken yüzün KENDİ dudağı açılır (2026-12-13: ayrı çizilen ağız
 	# bazı yüzlerde dudağın altına / yanına düşüyordu)
 	var talk_bi := -1
-	if mesh_name == "Face" and mesh is ArrayMesh:
+	var canli_yuz := mesh_name == "Face" and donor == VroidFace.TEMPLATE   # yaşayan yüz: ifadeler köşede (gölgelendirici oynatır)
+	if mesh_name == "Face" and mesh is ArrayMesh and not canli_yuz:
 		for bi in (mesh as ArrayMesh).get_blend_shape_count():
 			if String((mesh as ArrayMesh).get_blend_shape_name(bi)).ends_with("MTH_A"):
 				talk_bi = bi
@@ -634,11 +687,21 @@ static func _donor_part(donor: String, mesh_name: String, mat_filter := "") -> D
 			continue
 		var arr = MeshArr.get_arrays(mesh, si)
 		if not groups.has(mname):
-			groups[mname] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "i": PackedInt32Array(), "mat": mat, "gi": PackedInt32Array(), "td": PackedVector3Array()}
+			groups[mname] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "i": PackedInt32Array(), "mat": mat, "gi": PackedInt32Array(), "sk": [], "td": PackedVector3Array()}
 		var gr = groups[mname]
 		var base = gr["v"].size()
 		var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var tdl := VroidFace.talk_delta(mesh, si, talk_bi, vv)
+		if canli_yuz:
+			var skl: Array = VroidFace.sekil_kayma(mesh, si, vv)
+			if skl.size() == 5:
+				for c in 5:
+					if gr["sk"].size() <= c:
+						gr["sk"].append(PackedVector3Array())
+					var top: PackedVector3Array = gr["sk"][c]
+					for q in skl[c]:
+						top.append(hb.basis * q)
+					gr["sk"][c] = top
 		for k in vv.size():
 			gr["td"].append(hb.basis * tdl[k] if not tdl.is_empty() else Vector3.ZERO)
 		var nn: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
@@ -682,7 +745,10 @@ static func _donor_part(donor: String, mesh_name: String, mat_filter := "") -> D
 		a[Mesh.ARRAY_NORMAL] = gr["n"]
 		a[Mesh.ARRAY_TEX_UV] = gr["uv"]
 		a[Mesh.ARRAY_INDEX] = gr["i"]
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, VroidFace.talk_arrs(a, gr["td"]) if has_talk else [])
+		if canli_yuz and gr["sk"].size() == 5 and gr["sk"][0].size() == gr["v"].size():
+			VroidFace.sekil_yaz(a, gr["sk"])
+			am.set_meta("sekil", true)
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, VroidFace.talk_arrs(a, gr["td"]) if has_talk else [], {}, VroidFace.sekil_bayrak(a))
 		mats.append(gr["mat"])
 		gis.append(gr["gi"])
 		tds.append(gr["td"])
@@ -1005,6 +1071,17 @@ static func _face_variant(donor: String, sh: Array, soft: bool, fd: Dictionary, 
 		var a = _marr(src, si)
 		var vv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var kd: String = kinds[si]
+		# göz kapağının kapanınca geldiği nokta da aynı biçimlendirmeden geçer: büyütülen gözde kapak yarı yolda kalıyordu
+		var n0 := vv.size()
+		var kap := PackedInt32Array()
+		var kf := PackedFloat32Array()
+		if a[Mesh.ARRAY_CUSTOM1] != null:
+			kf = VroidFace._tam(a[Mesh.ARRAY_CUSTOM1])
+			for k0 in n0:
+				var dk := Vector3(kf[k0 * 4], kf[k0 * 4 + 1], kf[k0 * 4 + 2])
+				if dk.length_squared() > 1.6e-7:
+					kap.append(k0)
+					vv.append(vv[k0] + dk)
 		for vi in vv.size():
 			var q: Vector3 = vv[vi]
 			var sd = -1.0 if q.x < c.x else 1.0
@@ -1059,12 +1136,20 @@ static func _face_variant(donor: String, sh: Array, soft: bool, fd: Dictionary, 
 			if wm > 0.0 and q.z > c.z - 0.03:
 				q.x = mc.x + (q.x - mc.x) * (1.0 + mouth * wm)
 			vv[vi] = q
+		if not kap.is_empty():
+			for j in kap.size():
+				var dy: Vector3 = vv[n0 + j] - vv[kap[j]]
+				kf[kap[j] * 4] = dy.x
+				kf[kap[j] * 4 + 1] = dy.y
+				kf[kap[j] * 4 + 2] = dy.z
+			a[Mesh.ARRAY_CUSTOM1] = VroidFace._yarim(kf)
+			vv.resize(n0)
 		a[Mesh.ARRAY_VERTEX] = vv
 		if PROF:
 			for ai in [Mesh.ARRAY_TANGENT, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
 				if a[ai] != null and a[ai].size() != vv.size() * 4:
 					print("DBGARR donor=%s si=%d dizi=%d boy=%d kose=%d bicim=%d onbellek=%s ana=%s" % [donor, si, ai, a[ai].size(), vv.size(), src.surface_get_format(si), _arr_cache.has(src.get_instance_id()), OS.get_thread_caller_id() == OS.get_main_thread_id()])
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, VroidFace.sekil_bayrak(a))
 		if not store:
 			stash.append(a)
 	if not store:
@@ -1073,6 +1158,8 @@ static func _face_variant(donor: String, sh: Array, soft: bool, fd: Dictionary, 
 		_arr_mx.unlock()
 	var out: Dictionary = fd.duplicate()
 	out["mesh"] = am
+	if src.has_meta("sekil"):
+		am.set_meta("sekil", true)
 	var ic2: Array = ic.duplicate()
 	ic2[0] = e0 + Vector3(-espace, 0, 0)
 	ic2[1] = e1 + Vector3(espace, 0, 0)
@@ -1264,7 +1351,7 @@ static func _anime_face(fd: Dictionary, store := true) -> Dictionary:
 			a[Mesh.ARRAY_NORMAL] = nn
 			a[Mesh.ARRAY_TEX_UV] = uu
 			a[Mesh.ARRAY_INDEX] = ii
-			for ch in [Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
+			for ch in [Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS, Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2, Mesh.ARRAY_CUSTOM3]:
 				a[ch] = null   # köşe eklendi: köşe başına tutulan öteki diziler geçersiz
 		else:
 			# kaş / ağız yüzeyleri kalır; kirpik ve göz çizgisi üçgenleri (göz kutusunun içindekiler) atılır
@@ -1310,7 +1397,7 @@ static func _anime_face(fd: Dictionary, store := true) -> Dictionary:
 			if keep.is_empty():
 				continue
 			a[Mesh.ARRAY_INDEX] = keep
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, VroidFace.sekil_bayrak(a))
 		mats2.append(mats[si])
 	if av.size() > 0:
 		var a2 = []
@@ -1393,6 +1480,17 @@ func _face_and_hair() -> void:
 		_face_xf = place
 		holder.add_child(face_mi)
 		eyes_mesh = face_mi
+		if face_mi.mesh.has_meta("sekil"):      # yaşayan yüz: göz kırpma, ifade, bakış (herkeste aynı)
+			var fc = get_meta("face_ctl") if has_meta("face_ctl") else null
+			if fc == null or not is_instance_valid(fc) or fc.is_queued_for_deletion():
+				fc = _PB.FaceCtl.new()
+				fc.name = "YuzDenetci"
+				fc.cm = self
+				add_child(fc)
+				set_meta("face_ctl", fc)
+			fc.body = face_mi
+			fc._son1 = Vector4(9, 9, 9, 9)
+			fc._son2 = Vector4(9, 9, 9, 9)
 		var ratio = _skin_ratio()
 		for si in fd["mats"].size():
 			var mat: Material = fd["mats"][si]
@@ -1440,6 +1538,8 @@ func _face_and_hair() -> void:
 				face_skin_mat = sm
 				if vr_on:
 					_vr_overlays(sm)
+					sm.set_shader_parameter("yuz_golge", load("res://assets/vroid_face/yuz_golge.png"))   # çizilmiş yüz gölgesi (tools/yuz/yuz_golge.py)
+					sm.set_shader_parameter("yuz_cizim", 1.0)
 				var ic4: Array = fd.get("iris_c", [])
 				if ic4.size() >= 3:
 					sm.set_shader_parameter("eye_c_r", ic4[0])
@@ -1469,6 +1569,9 @@ func _face_and_hair() -> void:
 					sclera_mat.set_shader_parameter("eye_c_r", ic3[0])
 					sclera_mat.set_shader_parameter("eye_c_l", ic3[1])
 					sclera_mat.set_shader_parameter("iris_r3", ic3[2])
+					if vr_on:   # göz tekniği kişinin kendi irisinin boyunda çizilir (açınca göz bebeği küçülmez)
+						var dr := Vector2(float(ic3[2]) * DJ_EN, float(ic3[3] if ic3.size() > 3 else ic3[2]) * DJ_BOY)
+						sclera_mat.set_shader_parameter("dj_r", dr * minf(1.0, (DJ_IRI + (dr.x - DJ_IRI) * 0.4) / dr.x))   # çok iri irisde hafif küçülür: desen gözü doldurup abartılı durmasın
 				face_mi.set_surface_override_material(si, sclera_mat)
 			elif mname.contains("EyeExtra"):
 				face_mi.set_surface_override_material(si, _invisible_mat())
@@ -1483,7 +1586,7 @@ func _face_and_hair() -> void:
 						cm.albedo_color = Color(0.16, 0.1, 0.09) if look.get("gender", "m") == "f" else Color(0.09, 0.07, 0.07)   # VRoid katmanları gri: koyu kahve / siyah
 					elif vc == "Eyebrow":
 						cm.albedo_color = Color(look["hair"]).lerp(Color(0.1, 0.08, 0.08), 0.35)
-					face_mi.set_surface_override_material(si, cm)
+					face_mi.set_surface_override_material(si, _parlama_yap(cm) if vc == "EyeHighlight" else _canli_mat(cm))
 					continue
 				if mname.contains("FaceBrow"):
 					cm.albedo_color = Color(look["hair"]).lerp(Color(0.1, 0.08, 0.08), 0.4)
@@ -1492,7 +1595,7 @@ func _face_and_hair() -> void:
 				elif look.get("gender", "m") == "f" and mname.contains("EyeHighlight"):
 					face_mi.set_surface_override_material(si, _invisible_mat())   # irisin içindeki "+" yıldız parıltıları (kullanıcı: "bu gözler ne?")
 					continue
-				face_mi.set_surface_override_material(si, cm)
+				face_mi.set_surface_override_material(si, _parlama_yap(cm) if mname.contains("EyeHighlight") else _canli_mat(cm))
 		var ir: AABB = fd["iris"]
 		var ic = ir.get_center() if ir.size != Vector3.ZERO else fd["aabb"].get_center()
 		eye_center_model = place * ic
@@ -1699,10 +1802,12 @@ func _face_and_hair() -> void:
 				hm.set_shader_parameter("use_alpha", true)
 				hm.set_shader_parameter("tint", look["hair"])
 				hair_mats.append(hm)
+				sac2_uygula(hm, look)
 				hm.set_shader_parameter("rim_amount", 0.5)
 				hair_mi.set_surface_override_material(si, hm)
 				materials.append(hm)
 				_hair_mats.append([hm, head_rest * vxf])
+			_vh_src = [hp["mesh"], head_rest * vxf, vk]
 
 
 static func default_look() -> Dictionary:
@@ -2096,6 +2201,7 @@ func _rm_build(groups: Array):
 				arr[Mesh.ARRAY_CUSTOM0 + c] = cdat[c]
 				flags |= cfmt[c] << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, flags)
+		MeshArr.ilistir(am, am.get_surface_count() - 1, arr, true)
 	return [am, skin]
 
 
@@ -2104,6 +2210,8 @@ func _rm_build(groups: Array):
 ## kıyafet kabuğu ve büyük parçalar (pelerin, dev silah) gölgede kalır: gölge silueti aynı görünür.
 const SHADOW_KEEP := ["Body", "VHair", "HairDangle", "Cloth"]
 var _trim_queued := false
+const UzakKisi := preload("res://scripts/actors/uzak_kisi.gd")
+var _uk := {}   # uzakta sade gölge + sade yüz (uzak_kisi.gd)
 
 
 func _queue_shadow_trim() -> void:
@@ -2127,11 +2235,15 @@ func _shadow_trim() -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if npc and big < 0.35 and String(mi.name) != "VFace" and mi.visibility_range_end <= 0.0:
 			mi.visibility_range_end = 40.0   # uzak NPC'de minik ayrıntı (düğme, kemer tokası, küçük alet) çizilmez
+	if npc:
+		if _uk.get("uzak", false):
+			UzakKisi.adim(self, 0.0)   # üstü değişti: gölgeler geri açılır, yeni parçalarla yeniden seçilir
+		UzakKisi.kur(self)
 
 
 func _add_libs() -> void:
 	if _libs.is_empty():
-		for pair in [["a", "res://assets/anim/ual1.glb"], ["b", "res://assets/anim/ual2.glb"]]:
+		for pair in [["a", "res://assets/anim/ual1.glb"], ["b", "res://assets/anim/ual2.glb"], ["c", "res://assets/anim/loco.glb"]]:
 			var s: Node = (load(pair[1]) as PackedScene).instantiate()
 			var ap: AnimationPlayer = s.find_child("AnimationPlayer", true, false)
 			var lib: AnimationLibrary = ap.get_animation_library("")
@@ -2179,12 +2291,78 @@ func _time_comp() -> float:
 ## Ölüm kilidi (2026-11-28, "ayakta ölüm çok oluyor"): ölüm animasyonu başladıktan sonra gecikmeli gelen hiçbir hareket
 ## (darbe tepkisi, yerden kalkış, teknik / kombo zamanlayıcısı, bekleyiş) onu ezemez; ceset ayağa kalkmaz.
 var death_lock := false
+var gercek_hiz := -1.0   # NPC'nin yerdeki gerçek hızı (Fighter.step_move yazar): yürüme / koşu klibi ve temposu buna uyar
+
+
+## Hıza uyan yürüme / koşu klibi ve temposu. Klip hızları (m/sn): hareket.py ölçümü. Sınırlarda histerezis var (iki klip arası titremez)
+const YURU := [["walk_slow", 1.13, 0.0], ["walk", 1.39, 1.35], ["jog", 6.0, 3.4], ["run", 11.0, 8.2]]
+func yuru_klip(sp: float, ninja := false) -> Array:
+	if ninja:
+		return ["ninja_run", clampf(sp / 17.0 / age_scale, 0.75, 1.45)]
+	var n := 0
+	for i in YURU.size():
+		if sp > float(YURU[i][2]) * (0.88 if current == YURU[i][0] else 1.0):
+			n = i
+	return [YURU[n][0], clampf(sp / float(YURU[n][1]) / age_scale, 0.65, 2.1)]
+
+
+## Süper zıplama / ninja sıçrayışı boyunca duruş (oyuncu isteği 2026-12-24): çıkarken öne yatık fırlayış, tepede dizler yanda çömelik +
+## kollar kanat gibi, yere yaklaşırken bacaklar inişe uzanır. vy: dikey hız, h: yerden yükseklik. Oyuncu ve yapay zekâ aynı.
+func super_poz(vy: float, h: float) -> void:
+	if vy > 5.0:
+		if current != "super_ileri":
+			play("super_ileri", 0.08)
+	elif vy < 0.0 and h < maxf(2.0, -vy * 0.22):
+		play("fall", 0.16)
+	else:
+		play("super_tepe", 0.2)
+
+
+## Yere seren darbe: önden yiyen sırtüstü, arkadan yiyen yüzükoyun savrulur; yere serilince düştüğü yönden kalkar.
+## Oyuncu ve düşman aynı. (current eski adlarda kalır: düşüş / kalkış denetimleri ona bakar)
+var _dus_yuz := false
+var _dus_n := 0
+func savrul(world_dir: Vector3) -> void:
+	var d := global_transform.basis.orthonormalized().inverse() * world_dir
+	_dus_yuz = d.z > 0.25
+	play("sav_y" if _dus_yuz else "sav_s", 0.06, 1.0, true)
+	current = "knock"
+
+
+## Yere serildi: klip kısa bir yatışla başlar, ardından ayağa kalkar (sure = yerde + kalkış, sn)
+func seril(sure := 1.25) -> void:
+	_dus_n += 1
+	var k: String = ["kalk_y", "kalk_yan"][_dus_n % 2] if _dus_yuz else ["kalk_s", "kalk_s2"][_dus_n % 2]
+	var a: String = ANIM[k]
+	if not anim.has_animation(a):
+		return
+	play(k, 0.1, anim.get_animation(a).length / maxf(0.2, sure), true)
+	current = "getup"
+
+
+var _mod_anim := false
+static var _mod_kit := {}   # cinsiyet -> kitap
+func _mod_anim_kur() -> void:
+	_mod_anim = true
+	var g := String(look.get("gender", "m"))
+	if not _mod_kit.has(g):
+		var ia: Animation = anim.get_animation(ANIM["idle"])
+		_mod_kit[g] = LazyFx.g("Modlar").anim_kitabi(skel, String(ia.track_get_path(0).get_concatenated_names()), ANIM, LOOPS)
+	if not (_mod_kit[g] as AnimationLibrary).get_animation_list().is_empty():
+		anim.add_animation_library("mod", _mod_kit[g])
+
+
 func play(key: String, blend := 0.15, speed := 1.0, restart := false) -> void:
 	if death_lock and key != "death":
 		return
 	if overlay != null and overlay.key_t >= 0.0 and overlay.key_anim.get("react", false) and not ("idle" in key):
 		overlay.stop_keys()   # darbe tepkisi bitmeden koşu / saldırı / düşüş başladı: tepki yumuşakça bırakılır
 	var full: String = ANIM.get(key, key)
+	if get_parent() is Player:   # oyuncunun kendi animasyonları (mods/animations)
+		if not _mod_anim:
+			_mod_anim_kur()
+		if anim.has_animation("mod/" + key):
+			full = "mod/" + key
 	if not anim.has_animation(full):
 		return
 	if current == key and not restart and anim.is_playing():
@@ -2296,6 +2474,7 @@ func refresh_years(years: float) -> void:
 	for hm in hair_mats:
 		if hm is ShaderMaterial:
 			hm.set_shader_parameter("tint", look["hair"])
+			sac2_uygula(hm, look)
 	var hc: Color = look["hair"]
 	if has_meta("proto_hair") and get_meta("proto_hair") is ShaderMaterial:   # yeni beden: saç ağarır
 		(get_meta("proto_hair") as ShaderMaterial).set_shader_parameter("tint", hc)
@@ -2306,10 +2485,45 @@ func refresh_years(years: float) -> void:
 
 var hair_mats: Array = []
 
+## İki renkli saç (kullanıcı 2026-12-29): look "sac2" desen, "sac2_c" ikinci renk, "sac2_n" miktar 1..5, "sac2_k" keskin sınır
+const SAC2 := {"yok": "Tek renk", "uc": "Uçlar", "dip": "Dipler", "rofle": "Röfle", "kakul": "Kâkül", "yarim": "Yarım yarım", "tutam": "Tek tutam"}
+const SAC2_KEYS := ["sac2", "sac2_c", "sac2_n", "sac2_k"]
+const SAC_RENK := [Color(0.3, 0.2, 0.12), Color(0.08, 0.08, 0.1), Color(0.18, 0.12, 0.1), Color(0.95, 0.8, 0.25), Color(0.98, 0.92, 0.6), Color(0.75, 0.25, 0.15),
+	Color(0.95, 0.4, 0.15), Color(0.9, 0.9, 0.92), Color(0.6, 0.6, 0.65), Color(0.2, 0.3, 0.6), Color(0.15, 0.18, 0.35), Color(0.9, 0.55, 0.7), Color(0.55, 0.3, 0.6), Color(0.25, 0.45, 0.25),
+	Color(0.2, 0.62, 0.62), Color(0.55, 0.08, 0.12)]
+
+
+## İkinci renk; saç ağardıkça o da ağarır (kayıttaki asıl renk değişmez)
+static func sac2_renk(lk: Dictionary) -> Color:
+	var v = lk.get("sac2_c", Color(0.9, 0.9, 0.92))
+	var c: Color = v if v is Color else (Color.html(String(v)) if v is String and String(v).is_valid_html_color() else Color(0.9, 0.9, 0.92))
+	return Aging.agar(c, float(lk.get("ak", 0.0)))
+
+
+static func sac2_uygula(m: ShaderMaterial, lk: Dictionary) -> void:
+	var d := maxi(0, SAC2.keys().find(String(lk.get("sac2", "yok"))))
+	m.set_shader_parameter("sac2_d", d)
+	if d > 0:
+		m.set_shader_parameter("sac2_c", sac2_renk(lk))
+		m.set_shader_parameter("sac2_n", (clampf(float(lk.get("sac2_n", 3)), 1.0, 5.0) - 1.0) / 4.0)
+		m.set_shader_parameter("sac2_keskin", bool(lk.get("sac2_k", false)))
+
+
+## Başka kişilerde: verilen olasılıkla iki renkli saç
+static func sac2_rastgele(lk: Dictionary, olasilik: float) -> void:
+	if lk.has("sac2") or randf() >= olasilik:
+		return
+	lk["sac2"] = ["uc", "dip", "rofle", "kakul", "yarim", "tutam", "tutam", "uc"].pick_random()
+	var ana: Color = lk["hair"] if lk.get("hair") is Color else Color(0.2, 0.15, 0.1)
+	var uy: Array = SAC_RENK.filter(func(q): return absf((q as Color).get_luminance() - ana.get_luminance()) > 0.18)
+	lk["sac2_c"] = (uy if not uy.is_empty() else SAC_RENK).pick_random()
+	lk["sac2_n"] = randi_range(2, 4)
+	lk["sac2_k"] = randf() < 0.4
+
 
 
 ## Yürüme/koşu döngüsünde ayakların yere bastığı ilerleme oranları (tests/dbg_footphase.gd ile ölçüldü)
-const FOOT_PHASES := {"sneak": [0.0, 0.5], "walk": [0.05, 0.55], "jog": [0.0, 0.53], "run": [0.0, 0.5]}
+const FOOT_PHASES := {"sneak": [0.02, 0.52], "walk_slow": [0.41, 0.95], "walk": [0.27, 0.75], "jog": [0.02, 0.52], "run": [0.02, 0.52], "ninja_run": [0.02, 0.52]}
 
 
 ## Önceki karedeki ilerlemeden bu kareye bir ayak teması geçildi mi
@@ -2524,6 +2738,113 @@ static func _shell_offset(code: int) -> float:
 	return {10: 0.014, 11: 0.02, 12: 0.022, 13: 0.014, 14: 0.01, 20: 0.012, 21: 0.022, 22: 0.018, 23: 0.01}.get(code, 0.0)
 
 
+static var _ten_ag := {}   # kıyafet modeli → dinlenme konumlu kopyası (yalnız ten deseni açıkken takılır)
+
+
+## Tenin geçici görünüşü ("tint" = ten oranı, "skin_tint" = üstüne boya, "sage_marks" = desen): beden malzemesine yazar, giyilen
+## kıyafetin içindeki çıplak tene de geçirir (kollar, bacaklar kıyafet modelinin parçası: eskiden yalnız eller ve yüz renk değiştiriyordu)
+static func ten_yaz(mat: ShaderMaterial, ad: String, deger) -> void:
+	mat.set_shader_parameter(ad, deger)
+	var w = mat.get_meta("kiyafet", null)
+	var mi = w.get_ref() if w is WeakRef else null
+	if mi == null or not is_instance_valid(mi) or not (mi.material_override is ShaderMaterial):
+		return
+	var mt: ShaderMaterial = mi.material_override
+	var ort: ShaderMaterial = SetEl.set_toon()
+	if mt.shader != ort.shader:
+		return
+	var ten: Color = mi.get_meta("ten", VROID_SKIN)
+	var yeni := Vector4.ZERO
+	var acik := false
+	match ad:
+		"tint":
+			var o: Color = deger
+			var c := Color(VROID_SKIN.r * o.r, VROID_SKIN.g * o.g, VROID_SKIN.b * o.b)
+			acik = absf(c.r - ten.r) + absf(c.g - ten.g) + absf(c.b - ten.b) > 0.02
+			yeni = Vector4(c.r, c.g, c.b, 1.0 if acik else 0.0)
+		"skin_tint":
+			acik = (deger as Color).a > 0.0
+		"sage_marks":
+			acik = int(deger) >= 4
+	if not mi.has_meta("ten_ozel"):
+		if not acik:
+			return
+		mt = _ten_ozel(mi)
+	if ad == "tint":
+		mt.set_shader_parameter("skin_now", yeni)
+	else:
+		mt.set_shader_parameter(ad, deger)
+	if ad == "sage_marks":
+		_ten_konum(mi, acik)
+
+
+static func _ten_ozel(mi: MeshInstance3D) -> ShaderMaterial:
+	var mt: ShaderMaterial = mi.material_override
+	if mi.has_meta("ten_ozel"):
+		return mt
+	mi.set_meta("ten_ozel", true)
+	if mt == SetEl.set_toon():   # ortak malzeme: bu kişi kendi kopyasını alır
+		mt = mt.duplicate()
+		mi.material_override = mt
+	var s0: Color = mi.mesh.get_meta("skin0", Color(0.9, 0.72, 0.58))
+	mt.set_shader_parameter("skin0", Vector4(s0.r, s0.g, s0.b, 1.0))
+	return mt
+
+
+## Yara izi / yırtık (Yara): kıyafetin kişiye özel, dinlenme konumlu kopyası. ac = false: hiç açılmadıysa dokunulmaz
+static func kiyafet_ozel(mi: MeshInstance3D, ac: bool) -> ShaderMaterial:
+	var mt: ShaderMaterial = mi.material_override
+	if mt.shader != SetEl.set_toon().shader or (not ac and not mi.has_meta("yarali")):
+		return null
+	mi.set_meta("yarali", true)
+	mt = _ten_ozel(mi)
+	_ten_konum(mi, true)
+	return mt
+
+
+## Desen tende sabit dursun diye kıyafetin dinlenme konumu gerekir: desen açıkken konumlu kopya takılır, kapanınca asıl model geri gelir
+static func _ten_konum(mi: MeshInstance3D, ac: bool) -> void:
+	if not ac:
+		if mi.has_meta("yarali"):
+			return   # yara / yırtık da bu konumu kullanır
+		if mi.has_meta("ten_asil"):
+			mi.mesh = mi.get_meta("ten_asil")
+			mi.remove_meta("ten_asil")
+		return
+	if mi.has_meta("ten_asil") or not mi.mesh is ArrayMesh or mi.mesh.get_surface_count() != 1:
+		return
+	var id := mi.mesh.get_instance_id()
+	var e: Array = _ten_ag.get(id, [])
+	if e.is_empty() or e[1].get_ref() == null:
+		var arr: Array = (MeshArr.get_arrays(mi.mesh, 0) as Array).duplicate()
+		if arr.is_empty() or not arr[Mesh.ARRAY_VERTEX] is PackedVector3Array:
+			return
+		arr[Mesh.ARRAY_CUSTOM1] = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).to_byte_array().to_float32_array()
+		var am := ArrayMesh.new()
+		var bayrak: int = Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+		if (arr[Mesh.ARRAY_BONES] as PackedInt32Array).size() == (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 8:
+			bayrak |= Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, bayrak)
+		if am.get_surface_count() != 1:
+			return
+		for k in mi.mesh.get_meta_list():
+			if not k in ["_arr", "_lean"]:
+				am.set_meta(k, mi.mesh.get_meta(k))
+		e = [am, weakref(mi.mesh)]
+		_ten_ag[id] = e
+	mi.set_meta("ten_asil", mi.mesh)
+	mi.mesh = e[0]
+
+
+## Kıyafet kurulunca: beden malzemeleri giyilen kıyafeti tanır
+func ten_kiyafet(mi: MeshInstance3D) -> void:
+	mi.set_meta("ten", Color(look["skin"]) if look.get("skin") is Color else VROID_SKIN)
+	for q in materials:
+		if q is ShaderMaterial:
+			q.set_meta("kiyafet", weakref(mi))
+	LazyFx.g("Yara").uygula.call_deferred(self)
+
+
 ## Ten rengini geçici boyar (Sekiz Kapı kızarması, lanet mührü...): k=0 normal, 1 = tamamen col
 func set_skin_tint(col: Color, k: float) -> void:
 	if body_mesh == null:
@@ -2534,7 +2855,7 @@ func set_skin_tint(col: Color, k: float) -> void:
 	var m = body_mesh.get_surface_override_material(0)
 	if m is ShaderMaterial:
 		m.set_shader_parameter("pal", pal)
-		m.set_shader_parameter("skin_tint", Color(col.r, col.g, col.b, clampf(k, 0.0, 1.0)))   # gövde, kollar, eller, ayaklar (ten dokulu: pal[0] etkilemiyordu)
+		ten_yaz(m, "skin_tint", Color(col.r, col.g, col.b, clampf(k, 0.0, 1.0)))   # gövde, kollar, eller, ayaklar (ten dokulu: pal[0] etkilemiyordu)
 	# yüz derisi ayrı malzeme (vroid): kendi tint'i aynı oranda boyanır, yoksa yüz normal kalıp göze batıyordu
 	if face_skin_mat:
 		if not face_skin_mat.has_meta("base_tint"):
@@ -2560,7 +2881,7 @@ func _surface_flags(g: Dictionary) -> int:
 func _cloth_mat(layer: int) -> ShaderMaterial:
 	var g = _geo_for(look["gender"])
 	var mat = ShaderMaterial.new()
-	mat.shader = load("res://shaders/toon.gdshader")
+	mat.shader = load("res://shaders/toon_palette.gdshader" if Game.dx11 else "res://shaders/toon.gdshader")   # DirectX 11: palet kipi ayrı dosyada (derleme süresi)
 	mat.set_shader_parameter("rim_amount", 0.45)
 	mat.set_shader_parameter("spec_amount", 0.1 if layer == 0 else 0.0)
 	mat.set_shader_parameter("palette_mode", true)
@@ -2622,7 +2943,7 @@ func _cloth_mat(layer: int) -> ShaderMaterial:
 	mat.set_shader_parameter("scalp_cut", _scalp_cut())
 	# kesim bölgesi atılmaz, saç rengine boyanır: ense delik görünmez (arkası görünüyordu), saç arasından kel deri de görünmez
 	if not look.get("hair_style", "") in ["kel", "mohikan"] and look.get("hair") is Color:
-		mat.set_shader_parameter("scalp_col", look["hair"])
+		mat.set_shader_parameter("scalp_col", sac2_renk(look) if String(look.get("sac2", "")) == "dip" else look["hair"])   # dipler boyalıysa kafa derisi de o renk
 	materials.append(mat)
 	return mat
 
@@ -3436,6 +3757,7 @@ func _skinned_mesh(g: Dictionary, verts: PackedVector3Array, custom: PackedFloat
 	arr[Mesh.ARRAY_INDEX] = all_i
 	var m = ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, _surface_flags(g))
+	MeshArr.ilistir(m, 0, arr, true)
 	m.set_meta("vs", all_v)   # köşeler elde: üstüne oturan kalıp ekran kartından geri okumasın
 	return m
 
@@ -3581,6 +3903,9 @@ func _dyn_garment(shell: MeshInstance3D, key: String) -> void:
 func dyn_set_cloth(mi: MeshInstance3D) -> void:
 	if OS.get_environment("CW_NODYNSET") != "":
 		return
+	if mi != null and mi.mesh is ArrayMesh and mi.mesh.has_meta("salla") and body_mesh != null and body_mesh.skin != null:
+		_salla_bagla(mi)
+		return
 	if mi == null or not (mi.mesh is ArrayMesh) or not mi.mesh.has_meta("dyn") or body_mesh == null or body_mesh.skin == null:
 		return
 	var rg: Array = mi.mesh.get_meta("dyn")
@@ -3630,6 +3955,74 @@ func dyn_set_cloth(mi: MeshInstance3D) -> void:
 	var dn = Dangle.make_ext(skel, hb, defs)
 	add_child(dn)
 	_dangles.append(dn)
+
+
+## Sallanan kumaşı hazır gelen kıyafet (plan/blender/kiyafet/salla.py): pelerin / palto eteği dilimleri ve kuşak, halat, atkı uçları.
+## Zincirler ve köşe ağırlıkları modelle birlikte pişmiş; burada yalnız kemikler eklenir. Kıyafetin kendi modeli değişmez
+## (sallanma kapalıyken ve kalabalıkta o kullanılır), ağırlığı değişmiş kopya kıyafet başına bir kez kurulur.
+func _salla_bagla(mi: MeshInstance3D) -> void:
+	var s: Dictionary = mi.mesh.get_meta("salla")
+	for z in s["zincir"]:
+		if skel.find_bone(z["kok"]) < 0:
+			return
+	var base_skin: Skin = mi.skin if mi.skin != null else body_mesh.skin
+	var nb := base_skin.get_bind_count()
+	var ck := "salla|%d|%d" % [nb, mi.mesh.get_instance_id()]
+	if not _gdyn_cache.has(ck):
+		var arr: Array = MeshArr.get_arrays(mi.mesh, 0)
+		var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var ii: PackedInt32Array = s["i"]
+		var ib: PackedInt32Array = s["b"]
+		var iw: PackedFloat32Array = s["w"]
+		if bones.size() != (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4:
+			return
+		for j in ii.size():
+			var o := ii[j] * 4
+			for k in 4:
+				var b := ib[j * 4 + k]
+				bones[o + k] = b if b < 1000 else nb + b - 1000
+				weights[o + k] = iw[j * 4 + k]
+		arr[Mesh.ARRAY_BONES] = bones
+		arr[Mesh.ARRAY_WEIGHTS] = weights
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		MeshArr.ilistir(m, 0, arr)
+		for k in mi.mesh.get_meta_list():
+			if not k in ["_arr", "_lean", "salla", "dyn"]:
+				m.set_meta(k, mi.mesh.get_meta(k))
+		_gdyn_cache[ck] = m
+	var flip_i := FLIP.affine_inverse()
+	var skin: Skin = base_skin.duplicate()
+	var kokler := {}
+	for z in s["zincir"]:   # nokta sırası = bağ sırası (n0 artan)
+		var pts_s := PackedVector3Array()
+		var b0 := -1
+		for q in z["pts"]:
+			var sp: Vector3 = flip_i * (q as Vector3)
+			var bi := skel.get_bone_count()
+			skel.add_bone("dyn%d" % bi)
+			skel.set_bone_rest(bi, Transform3D(Basis.IDENTITY, sp))
+			skel.set_bone_pose_position(bi, sp)
+			skin.add_bind(bi, Transform3D(Basis.IDENTITY, -sp) * flip_i)
+			if b0 < 0:
+				b0 = bi
+			pts_s.append(sp)
+		var d: Dictionary = z.duplicate()
+		d["pts"] = pts_s
+		d["b0"] = b0
+		if d.has("dis"):   # etek dilimi: bacak kumaşı bu yöne iter
+			d["dis"] = flip_i.basis * Vector3(d["dis"][0], 0.0, d["dis"][1])
+		if not kokler.has(z["kok"]):
+			kokler[z["kok"]] = []
+		kokler[z["kok"]].append(d)
+	mi.mesh = _gdyn_cache[ck]
+	mi.skin = skin
+	for kok in kokler:
+		var dn := Dangle.make_ext(skel, skel.find_bone(kok), kokler[kok])
+		add_child(dn)
+		_dangles.append(dn)
+	_etekli = _etekli or s["zincir"].any(func(z): return z.has("dis"))
 
 
 static func _build_dyn_garment(mesh: ArrayMesh, center: Vector3, root_y: float, nb: int, stiff: float, sel := PackedInt32Array(), fade := 0.05) -> Dictionary:
@@ -7328,7 +7721,7 @@ func _garments(g: Dictionary) -> void:
 	var hs = look.get("head_style")
 	if hs == "kapuson" or HeadV2.hooded(hs):
 		# kapüşonun omuz etek kısmı (gövdeye derili): boyundan omuz başına açılan kumaş; kafa kısmı hood()
-		var hk = "kapuson_etek_" + String(look.get("hood", ""))
+		var hk = "kapuson_etek_" + (String(look["hood"]) if look.get("hood") is String else "")
 		_garment(hk, func(): return _loft(g, 1, neck + 0.05, neck - 0.1, 9, func(p): return p.y > neck - 0.17 and absf(p.x) < ua * 1.05,
 			func(t, _a): return 0.03 + t * 0.045, 10, func(t, ang): return t < 0.35 and absf(wrapf(ang - PI * 0.5, -PI, PI)) < 0.5))
 	var fs = look.get("face_style")
@@ -8687,6 +9080,7 @@ func _accessories() -> void:
 			var by = band_ring[0]
 			_helmet_shell(hg, by + 0.004, 0.1, 0.012)
 			hair_mask_plane(Vector3.UP, Vector3(0, by - 0.01, 0))
+			hair_mask_plane(Vector3(0, 0, -1), Vector3(0, 0, skull_c.z - 0.02))   # ense kumaşı: arkadaki saç başlığın içinde kalır
 			var fr = _ring_r_at(PI * 0.5)
 			var mk = MB.new()
 			var cp = Vector3(skull_c.x, by + 0.045, skull_c.z + fr + 0.016)
@@ -9030,6 +9424,11 @@ func set_mouth(open: float) -> void:
 		if _mouth != null:
 			_mouth.visible = false
 		return
+	if face_mi != null and is_instance_valid(face_mi) and face_mi.mesh != null and face_mi.mesh.has_meta("sekil"):
+		face_mi.set_instance_shader_parameter("ifade", Vector4(clampf(open, 0.0, 1.0) * 0.8, 0, 0, 0))
+		if _mouth != null:
+			_mouth.visible = false
+		return
 	var ts := talk_shape()
 	if ts >= 0:   # gövde ifade denetçisi yoksa da yüzün kendi dudağı açılır
 		face_mi.set_blend_shape_value(ts, clampf(open, 0.0, 1.0) * 0.8)
@@ -9235,7 +9634,7 @@ func _hair_pump() -> void:
 
 static func _hair_lock_static() -> void:   # test yardımcısı: bekleyen işi bitir (sonuç atılır)
 	if _hair_job >= 0:
-		WorkerThreadPool.wait_for_task_completion(_hair_job)
+		preload("res://scripts/core/main_wait.gd").task(_hair_job)
 		_hair_job = -1
 		_hair_job_res = []
 
@@ -9243,7 +9642,7 @@ static func _hair_lock_static() -> void:   # test yardımcısı: bekleyen işi b
 func _hair_lock() -> void:
 	if _hair_job >= 0:
 		var _a = Time.get_ticks_usec()
-		WorkerThreadPool.wait_for_task_completion(_hair_job)
+		preload("res://scripts/core/main_wait.gd").task(_hair_job)
 		if PROF: print("PROF  lock wait %.0f" % [(Time.get_ticks_usec() - _a) / 1000.0])
 		_hair_job = -1
 		if _hair_job_res.size() == 3 and _hair_job_res[0] is ArrayMesh:
@@ -9949,10 +10348,52 @@ func _head_radial() -> PackedFloat32Array:
 	return g
 
 
+## Hazır (parça) saç: bant saçın kalınlığının bir kısmını ezip üstüne oturur (deriye göre kurulunca saç boğuluyor, üstte şapka gibi
+## kalıyordu). Alında az, yanlarda ve arkada çok. Yön başına bant hizasındaki saç köşelerinin %80 dış değeri.
+var _vh_src: Array = []   # [saç ağı, ağ -> model, anahtar]
+static var _vh_rings := {}
+func _vh_wrapped_ring(rad: PackedFloat32Array, p0: Vector3, B := Basis.IDENTITY) -> PackedFloat32Array:
+	var ck := "%s|%s|%s|%d" % [_vh_src[2], str(p0.snappedf(0.001)), str(B.y.snappedf(0.01)), rad.size()]
+	if _vh_rings.has(ck):
+		return (_vh_rings[ck] as PackedFloat32Array).duplicate()
+	var X: Transform3D = Transform3D(B, p0).affine_inverse() * (_vh_src[1] as Transform3D)   # bandın düzlemine
+	var nb := 24
+	var outs := []
+	for k in nb:
+		outs.append([])
+	for si in (_vh_src[0] as Mesh).get_surface_count():
+		for v in (MeshArr.get_arrays(_vh_src[0], si)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			var q := X * v
+			if absf(q.y) < 0.022:
+				var d := Vector2(q.x, q.z)
+				outs[int((atan2(d.y, d.x) + PI) / TAU * nb) % nb].append(d.length())
+	var bins := rad.size()
+	var add := PackedFloat32Array()
+	add.resize(nb)
+	for k in nb:
+		var a: Array = outs[k]
+		if a.size() > 3:
+			a.sort()
+			var ang := (k + 0.5) / nb * TAU - PI
+			var on := smoothstep(0.35, 0.9, (B * Vector3(cos(ang), 0, sin(ang))).z)   # alın
+			add[k] = clampf((float(a[int(a.size() * 0.8)]) - rad[int((k + 0.5) / nb * bins) % bins]) * lerpf(0.62, 0.25, on), 0.0, lerpf(0.024, 0.006, on))
+	for it in 2:
+		var s2 := add.duplicate()
+		for k in nb:
+			s2[k] = add[(k + nb - 1) % nb] * 0.25 + add[k] * 0.5 + add[(k + 1) % nb] * 0.25
+		add = s2
+	for k in bins:
+		var f := (k + 0.5) / bins * nb - 0.5
+		var i := int(floor(f))
+		rad[k] += lerpf(add[posmod(i, nb)], add[posmod(i + 1, nb)], f - i)
+	_vh_rings[ck] = rad.duplicate()
+	return rad
+
+
 func _hair_wrapped_ring(by: float) -> PackedFloat32Array:
 	var rad: PackedFloat32Array = (band_ring[1] as PackedFloat32Array).duplicate()
 	if _anime_hair_vs.is_empty():
-		return rad
+		return _vh_wrapped_ring(rad, Vector3(skull_c.x, by, skull_c.z)) if not _vh_src.is_empty() else rad
 	var bins = rad.size()
 	var hr = PackedFloat32Array()
 	hr.resize(bins)
@@ -10035,7 +10476,7 @@ func _hitai_head(bc: Color) -> void:
 	band_ring = [band_ring[0], _hair_wrapped_ring(by)]
 	_hitai("Head", Vector3(skull_c.x, by, skull_c.z), band_ring[1], bc, 0.036, 0.037, 0.6, 0.008, Vector3(0.22, -1.0, -0.62))
 	# saç maskesi: bant yüksekliğinde (öndeki eğim dahil) bandın dışına taşan saç kesilir -> bant saçın üstünde
-	hair_mask_band(by - 0.004, 0.046, 0.008)
+	hair_mask_band(by - 0.004, 0.036 if _hitai_tpl().has("bant") else 0.046, 0.008)   # kalıp bandı 3,1 cm: maske bant boyunda
 	band_ring = keep
 
 
@@ -10066,6 +10507,104 @@ const BAND_WEAR_NAMES := {"alin": "Alında", "kakashi": "Göze Eğik", "kakashi_
 	"yamato": "Yanak Korumalı (Yamato/Hashirama)", "tobirama": "Geniş Plaka (Tobirama)", "jiraiya": "Boynuzlu 油 (Jiraiya)", "kisame": "Yukarı Bakan (Kisame)",
 	"hiruzen": "Savaş Miğferi (Hiruzen)", "kankuro": "Kulaklı Başlık (Kankurō)", "kakuzu": "Başlık + Maske (Kakuzu)", "baki": "Yarım Peçe (Baki)",
 	"neji": "Uzun Bağlı (Neji)", "choji": "Kulak Bezli (Chōji)"}
+
+
+## Alın koruyucu Blender kalıbı (plan/blender/assets/hitai.py → data/band/hitai.bin): bant şeridi + köy başına kazınmış plaka
+const HITAI_PAD := 0.0025   # bez başa / saça sarılı: halkadan 2,5 mm dışarıda (saç maskesi halka + 2 mm'de keser)
+static var _hitai_tpl_c := {}
+static var _hitai_tpl_m := Mutex.new()
+static func _hitai_tpl() -> Dictionary:
+	_hitai_tpl_m.lock()
+	if _hitai_tpl_c.is_empty():
+		_hitai_tpl_c["_"] = true
+		var f := FileAccess.open("res://data/band/hitai.bin", FileAccess.READ)
+		if f != null:
+			var hd = JSON.parse_string(f.get_line())
+			var base := f.get_position()
+			if hd is Dictionary:
+				_hitai_tpl_c["pw"] = float(hd["pw"])
+				_hitai_tpl_c["ph"] = float(hd["ph"])
+				_hitai_tpl_c["olcu"] = hd.get("olcu", {})
+				for ad in hd["parca"]:
+					var e: Array = hd["parca"][ad]
+					var nv := int(e[1]); var ni := int(e[2])
+					f.seek(base + int(e[0]))
+					var V := f.get_buffer(nv * 12).to_float32_array()
+					var N := f.get_buffer(nv * 12).to_float32_array()
+					var C := f.get_buffer(nv * 16).to_float32_array()
+					var I := f.get_buffer(ni * 4).to_int32_array()
+					_hitai_tpl_c[ad] = [V, N, C, I]
+	_hitai_tpl_m.unlock()
+	return _hitai_tpl_c
+
+
+## halka yarıçapı açıda doğrusal ara değerli (eski r_at basamaklı: ince kalıpta basamak görünür)
+static func _hitai_r(rad: PackedFloat32Array, ang: float) -> float:
+	var bins := rad.size()
+	var u := (wrapf(ang, -PI, PI) + PI) / TAU * bins - 0.5
+	var i0 := int(floor(u)); var t := u - i0
+	return lerpf(rad[posmod(i0, bins)], rad[posmod(i0 + 1, bins)], t)
+
+
+## kalıbı halkaya sarar. bant: x = açı; plaka: x = yay boyu (ön ortadan sağa +), xs ile açıya çevrilir. pad: halkadan dışa pay
+func _hitai_wrap(t: Array, tf: Dictionary, pad: float, ys: float, xs: float, xa: float, bc: Color, tint: bool) -> ArrayMesh:
+	var V: PackedFloat32Array = t[0]; var N: PackedFloat32Array = t[1]; var C: PackedFloat32Array = t[2]
+	var nv := V.size() / 3
+	var P := PackedVector3Array(); P.resize(nv)
+	var NN := PackedVector3Array(); NN.resize(nv)
+	var CC := PackedColorArray(); CC.resize(nv)
+	var cen: Vector3 = tf["cen"]; var pb: Basis = tf["pb"]; var rad: PackedFloat32Array = tf["rad"]
+	var tilt: float = tf["tilt"]; var back: float = tf["back"]
+	for i in nv:
+		var x := V[i * 3]; var y := V[i * 3 + 1]; var z := V[i * 3 + 2]
+		var ang := x if xa > 0.0 else PI * 0.5 - x * xs   # bant: x zaten açı (ön +PI/2); plaka: yay boyundan açı
+		var sa := sin(ang); var ca := cos(ang)
+		var r := _hitai_r(rad, ang) + pad + z
+		var dy := y * ys - tilt * maxf(0.0, sa) - back * (1.0 - sa) * 0.5
+		P[i] = cen + pb * Vector3(ca * r, dy, sa * r)
+		var R := Vector3(ca, 0.0, sa); var Tg := Vector3(-sa, 0.0, ca) * (1.0 if xa > 0.0 else -1.0)
+		NN[i] = (pb * (Tg * N[i * 3] + Vector3.UP * N[i * 3 + 1] + R * N[i * 3 + 2])).normalized()
+		var c := Color(C[i * 4], C[i * 4 + 1], C[i * 4 + 2])
+		CC[i] = Color(bc.r * c.r, bc.g * c.g, bc.b * c.b) if tint else c
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = P
+	arr[Mesh.ARRAY_NORMAL] = NN
+	arr[Mesh.ARRAY_COLOR] = CC
+	var I: PackedInt32Array = t[3]
+	var IR := PackedInt32Array(); IR.resize(I.size())
+	for k in range(0, I.size(), 3):   # Godot önyüzü saat yönü
+		IR[k] = I[k]; IR[k + 1] = I[k + 2]; IR[k + 2] = I[k + 1]
+	arr[Mesh.ARRAY_INDEX] = IR
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+
+## kalıbı gövdeye derili ekler (boyun / bel / kol / kuşak): ağırlık her açı dilimi için halkadaki en yakın beden köşesinden
+func _hitai_sk_add(t: Array, p0: Vector3, B: Basis, ring: PackedFloat32Array, pad: float, ys: float, xs: float, xa: float, bc: Color, tint: bool) -> void:
+	var V: PackedFloat32Array = t[0]; var N: PackedFloat32Array = t[1]; var C: PackedFloat32Array = t[2]; var I: PackedInt32Array = t[3]
+	var nv := V.size() / 3
+	var base := (_sk["ov"] as PackedVector3Array).size()
+	var jc := {}
+	for i in nv:
+		var x := V[i * 3]; var y := V[i * 3 + 1]; var z := V[i * 3 + 2]
+		var ang := x if xa > 0.0 else PI * 0.5 - x * xs
+		var sa := sin(ang); var ca := cos(ang)
+		var r0 := _hitai_r(ring, ang)
+		var R := (B * Vector3(ca, 0.0, sa)).normalized(); var U := B.y.normalized()
+		var Tg := (B * Vector3(-sa, 0.0, ca)).normalized() * (1.0 if xa > 0.0 else -1.0)
+		_sk["ov"].append(p0 + R * (r0 + pad + z) + U * (y * ys))
+		_sk["on"].append((Tg * N[i * 3] + U * N[i * 3 + 1] + R * N[i * 3 + 2]).normalized())
+		var c := Color(C[i * 4], C[i * 4 + 1], C[i * 4 + 2])
+		_sk["oc"].append(Color(bc.r * c.r, bc.g * c.g, bc.b * c.b) if tint else c)
+		var bi := posmod(int(floor((wrapf(ang, -PI, PI) + PI) / TAU * 48.0)), 48)
+		if not jc.has(bi):
+			jc[bi] = _sk_nearest(p0 + R * r0)
+		var j: int = jc[bi]
+		_sk["ob"].append_array(_sk["b"][j]); _sk["ow"].append_array(_sk["w"][j])
+	for k in range(0, I.size(), 3):
+		_sk["oi"].append_array(PackedInt32Array([base + I[k], base + I[k + 2], base + I[k + 1]]))
 
 
 ## Eğik düzlemde kafa (+ saç) çevresi: B yerel X/Z düzlemi bant düzlemi, Y normali; bins açı (yerel atan2(z, x) + PI)
@@ -10145,6 +10684,15 @@ func _plane_ring_head(p0: Vector3, B: Basis, bins := 48, over_hair := false) -> 
 	return sm
 
 
+## Kafada eğik bant (göze eğik, yukarı bakan): hazır saçta saçın üstüne oturur ve onu kendi eğiminde sıkar
+func _egik_halka(p0: Vector3, B: Basis, h: float) -> PackedFloat32Array:
+	var r := _plane_ring_head(p0, B)
+	if _anime_hair_vs.is_empty() and not _vh_src.is_empty():
+		r = _vh_wrapped_ring(r, p0, B)
+		_bant_sik(p0, B, r, h)
+	return r
+
+
 ## Gövdede eğik düzlem çevresi (bel, kol, kuşak): düzleme yakın gövde köşeleri, p0'dan rmax içi
 static var _prb_cache := {}
 ## Aynı beden + aynı giysi parçaları + aynı düzlem -> aynı halka: her boyun / bel bantlı kişide tüm gövde ve giysi kabukları
@@ -10219,6 +10767,22 @@ func _band_skinned(p0: Vector3, B: Basis, ring: PackedFloat32Array, bc: Color, h
 	var bins = ring.size()
 	var r_at = func(ang: float) -> float: return ring[int(floor((wrapf(ang, -PI, PI) + PI) / TAU * bins)) % bins]
 	var wd = B.y.normalized()
+	var tpl := _hitai_tpl()
+	var pkey := "plaka_%s%s" % [str(look.get("village", "")), "_k" if str(look.get("band_style", "")) == "slashed" else ""]
+	if tpl.has("bant") and tpl.has(pkey):   # Blender kalıbı (alın bandıyla aynı bez + kazınmış plaka), gövdeye derili
+		_hitai_sk_add(tpl["bant"], p0, B, ring, 0.003, h, 0.0, 1.0, bc, true)
+		_hitai_sk_add(tpl[pkey], p0, B, ring, 0.0046, h * 1.03 / float(tpl["ph"]), 2.0 * a_half / float(tpl["pw"]), 0.0, Color.WHITE, false)
+		_sk_end({})
+		if tails != Vector3.ZERO and tail_bone != "":
+			var back0 = -PI * 0.5
+			var ob0 = (B * Vector3(cos(back0), 0, sin(back0))).normalized()
+			var kp0 = p0 + ob0 * (r_at.call(back0) + 0.008)
+			var rv0 = MB.new()
+			rv0.add("sphere", kp0, Vector3(0.022, 0.018, 0.010), bc.darkened(0.08), Vector3.ZERO, 7)
+			_mesh_on(tail_bone, rv0.build(LazyFx.g("Props").toon()), Transform3D.IDENTITY)
+			for sx in [-1.0, 1.0]:
+				dangle_strip(tail_bone, kp0 + Vector3(0.006 * sx, -0.004, 0) + ob0 * 0.004, Vector3(tails.x * sx, tails.y, tails.z), 0.14, 0.028, bc, 0.16, Vector3(1, 0, 0), 0.003)
+		return
 	var pts = []; var outs = []
 	var n = 48
 	for k in n:
@@ -10339,18 +10903,19 @@ func _band_wear(bc: Color, wear: String) -> void:
 			match wear:
 				"kakashi":   # ref kakashi_4/5: sol gözü örten, sola doğru inen eğik bant; plaka gözün üstüne kaymış
 					B = Basis(Vector3.UP, deg_to_rad(-22.0)) * Basis(Vector3(0, 0, 1), deg_to_rad(20.0))
-					p0 = Vector3(skull_c.x, eye_center_model.y + 0.012, skull_c.z)
+					p0 = Vector3(skull_c.x, eye_center_model.y + 0.002, skull_c.z)   # bant gözü örter (kalıp bandı 3,1 cm: eski yükseklikte göz açıkta kalıyordu)
 				"kakashi_sag":   # aynısının aynası: öbür gözü örter
 					B = Basis(Vector3.UP, deg_to_rad(22.0)) * Basis(Vector3(0, 0, 1), deg_to_rad(-20.0))
-					p0 = Vector3(skull_c.x, eye_center_model.y + 0.012, skull_c.z)
+					p0 = Vector3(skull_c.x, eye_center_model.y + 0.002, skull_c.z)   # bant gözü örter (kalıp bandı 3,1 cm: eski yükseklikte göz açıkta kalıyordu)
 				"zabuza":   # ref zabuza_3/5: başın yanına yatık takılmış; plaka şakakta, bant karşı tarafta yukarı çıkar
 					B = Basis(Vector3.UP, deg_to_rad(-75.0)) * Basis(Vector3(1, 0, 0), deg_to_rad(-24.0))
 					p0 = Vector3(skull_c.x, band_ring[0] + 0.02, skull_c.z)
 				"sakura":   # ref sakura_0/2/4: saç bandı gibi tepeden geçer, plaka tepe-önde, arkada saçın altından enseye iner
 					B = Basis(Vector3(1, 0, 0), deg_to_rad(-58.0))
 					p0 = skull_c + Vector3(0, 0.0, -0.005)
-			var ring = _plane_ring_head(p0, B, 48, wear in BAND_OVER_HAIR)
-			_hitai("Head", p0, ring, bc, 0.036, ph, 0.6, 0.0, Vector3(-0.22 if wear == "kakashi_sag" else 0.22, -1.0, -0.62), true, 0.15 if wear != "sakura" else 0.1, 0.03, 0.004, 0.0, B)
+			var ustte: bool = wear in BAND_OVER_HAIR
+			var ring = _plane_ring_head(p0, B, 48, true) if ustte else _egik_halka(p0, B, 0.046)
+			_hitai("Head", p0, ring, bc, 0.036, ph, 0.6, 0.0, Vector3(-0.22 if wear == "kakashi_sag" else 0.22, -1.0, -0.62), true, 0.15 if wear != "sakura" else 0.1, 0.03, 0.011 if _anime_hair_vs.is_empty() and not ustte else 0.004, 0.0, B)
 		"bel":   # ref Ino / Gai: belde kemer gibi, plaka önde
 			var hp = _bp("Hips")
 			var sp = _bp("Spine")
@@ -10396,12 +10961,12 @@ func _band_wear(bc: Color, wear: String) -> void:
 		"tobirama":   # ref tobirama_3/4/5: alnı şakaklara kadar saran geniş, uzun plaka
 			_band_ring_full()
 			var by: float = band_ring[0] + 0.01
-			_hitai("Head", Vector3(skull_c.x, by, skull_c.z), _tilted_ring(by, BAND_DROP) if not _anime_hair_vs.is_empty() else band_ring[1], bc, 0.04, 0.046, 1.15, 0.0, Vector3(0.22, -1.0, -0.62), true, 0.15, 0.03, 0.011, BAND_DROP if not _anime_hair_vs.is_empty() else 0.0)
+			_hitai("Head", Vector3(skull_c.x, by, skull_c.z), _alin_halka(by, 0.056), bc, 0.04, 0.046, 1.15, 0.0, Vector3(0.22, -1.0, -0.62), true, 0.15, 0.03, 0.011, BAND_DROP if not _anime_hair_vs.is_empty() else 0.0)
 		"jiraiya":   # ref jiraiya_2/3/4: büyük plaka, ortada 油, tepede iki küçük boynuz
 			_band_ring_full()
 			var by: float = band_ring[0] + 0.012
 			_band_kanji = "油"
-			_hitai("Head", Vector3(skull_c.x, by, skull_c.z), _tilted_ring(by, BAND_DROP) if not _anime_hair_vs.is_empty() else band_ring[1], bc, 0.04, 0.056, 0.62, 0.0, Vector3(0.22, -1.0, -0.62), true, 0.15, 0.03, 0.011, BAND_DROP if not _anime_hair_vs.is_empty() else 0.0)
+			_hitai("Head", Vector3(skull_c.x, by, skull_c.z), _alin_halka(by, 0.064), bc, 0.04, 0.056, 0.62, 0.0, Vector3(0.22, -1.0, -0.62), true, 0.15, 0.03, 0.011, BAND_DROP if not _anime_hair_vs.is_empty() else 0.0)
 			_band_kanji = ""
 			var fr = _ring_r_at(PI * 0.5)
 			var mk = MB.new()
@@ -10413,7 +10978,8 @@ func _band_wear(bc: Color, wear: String) -> void:
 			_band_ring_full()
 			var B = Basis(Vector3(1, 0, 0), deg_to_rad(-16.0))
 			var p0 = Vector3(skull_c.x, band_ring[0] + 0.012, skull_c.z)
-			_hitai("Head", p0, _plane_ring_head(p0, B), bc, 0.036, 0.04, 0.62, 0.0, Vector3(0.22, -1.0, -0.62), true, 0.15, 0.03, 0.004, 0.0, B)
+			var kr = _egik_halka(p0, B, 0.05)
+			_hitai("Head", p0, kr, bc, 0.036, 0.04, 0.62, 0.0, Vector3(0.22, -1.0, -0.62), true, 0.15, 0.03, 0.011 if _anime_hair_vs.is_empty() else 0.004, 0.0, B)
 		"hiruzen":
 			_hiruzen_helmet(bc)
 		"kankuro":   # ref kankuro: başı ve yanakları saran siyah kapüşon, tepede iki kedi kulağı, alında plaka
@@ -10421,6 +10987,7 @@ func _band_wear(bc: Color, wear: String) -> void:
 			var by = band_ring[0]
 			_helmet_shell(Color(0.09, 0.09, 0.11), by + 0.02, 0.24, 0.02, 0.0, 0.16)
 			hair_mask_plane(Vector3.UP, Vector3(0, by, 0))
+			hair_mask_plane(Vector3(0, 0, -1), Vector3(0, 0, skull_c.z + 0.05))   # yanı ve arkayı başlık örter: saç içinde kalır, yalnız perçem görünür
 			_hitai("Head", Vector3(skull_c.x, by + 0.012, skull_c.z), band_ring[1], bc, 0.036, 0.037, 0.6, 0.0, Vector3.ZERO, true, 0.0, 0.0, 0.03)
 			var tp = by
 			for q in _body_vs():
@@ -10435,6 +11002,7 @@ func _band_wear(bc: Color, wear: String) -> void:
 			var by = band_ring[0]
 			_helmet_shell(Color(0.2, 0.2, 0.22), by + 0.02, 0.26, 0.02, 0.0, 0.17)
 			hair_mask_plane(Vector3.UP, Vector3(0, by, 0))
+			hair_mask_plane(Vector3(0, 0, -1), Vector3(0, 0, skull_c.z + 0.05))   # yanı ve arkayı başlık örter: saç içinde kalır, yalnız perçem görünür
 			_hitai("Head", Vector3(skull_c.x, by + 0.012, skull_c.z), band_ring[1], bc, 0.036, 0.037, 0.6, 0.0, Vector3.ZERO, true, 0.0, 0.0, 0.03)
 			var fr = _ring_r_at(PI * 0.5)
 			var mk = MB.new()
@@ -10452,7 +11020,7 @@ func _band_wear(bc: Color, wear: String) -> void:
 		"neji":   # ref neji_0/3: alında, arkada belden aşağı uzun sarkan iki bağ
 			_band_ring_full()
 			var by: float = band_ring[0] + 0.01
-			_hitai("Head", Vector3(skull_c.x, by, skull_c.z), _tilted_ring(by, BAND_DROP) if not _anime_hair_vs.is_empty() else band_ring[1], bc, 0.036, 0.037, 0.6, 0.0, Vector3(0.12, -1.0, -0.3), true, 0.34, 0.03, 0.011, BAND_DROP if not _anime_hair_vs.is_empty() else 0.0)
+			_hitai("Head", Vector3(skull_c.x, by, skull_c.z), _alin_halka(by, 0.046), bc, 0.036, 0.037, 0.6, 0.0, Vector3(0.12, -1.0, -0.3), true, 0.34, 0.03, 0.011, BAND_DROP if not _anime_hair_vs.is_empty() else 0.0)
 		"choji":   # ref choji_0/1 (Part 1): alında plaka, şakaklardan kulakları örterek sarkan iki uzun bez
 			_hitai_head(bc)
 			_band_ring_full()
@@ -10470,8 +11038,8 @@ func _hitai_bandana(cc: Color) -> void:
 	_band_ring_full()
 	var by: float = band_ring[0] + 0.01
 	_hitai("Head", Vector3(skull_c.x, by, skull_c.z), band_ring[1], cc, 0.036, 0.037, 0.6, 0.008, Vector3(0.22, -1.0, -0.62))
-	head_cap(cc, by + 0.016, 0.07)
-	hair_mask_band(by - 0.004, 0.046, 0.008)
+	head_cap(cc, by + 0.008, 0.07, 0.04, HITAI_PAD - 0.001)   # bez kenarı bandın hizasında: arada basamak / boşluk kalmasın
+	hair_mask_band(by - 0.004, 0.036 if _hitai_tpl().has("bant") else 0.046, 0.008)   # kalıp bandı 3,1 cm: maske bant boyunda
 	# bezin altından öne taşan saç (kâkülün bant altında kalan şeridi, şakaklarda düz kesilmiş kalın tutamlar) toplanır:
 	# bandanada saç yalnız kulak hizasının arkasından, enseden çıkar
 	hair_mask_plane(Vector3(0, 0, 1), Vector3(0, 0, skull_c.z + 0.012))
@@ -11062,31 +11630,54 @@ func _hitai(bone: String, cen: Vector3, rad: PackedFloat32Array, bc: Color, bh: 
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n = 48
 	var cloth = bc
-	for k in n:
+	var tpl := _hitai_tpl()
+	var tpl_ok := tpl.has("bant")
+	var tf := {"cen": cen, "pb": pb, "rad": rad, "tilt": tilt_amt, "back": back_drop}
+	if tpl_ok:   # Blender kalıbı (plan/blender/assets/hitai.py): dolgulu kesit, ip dikişi, arkada kıvrım; halka aynı oturma ölçüsünden
+		var thin0 = not _anime_hair_vs.is_empty()
+		var tpad: float = (rpad - 0.008) if rpad > 0.02 else HITAI_PAD   # başlık / bez üstüne takılan (Baki, Kankurō, Kakuzu) bant o kabuğun dışında kalır
+		var cm := _hitai_wrap(tpl["bant"], tf, tpad, bh * 0.86, 0.0, 1.0, bc, true)
+		var cmi = _mesh_on(bone, cm, Transform3D.IDENTITY)
+		cmi.material_override = LazyFx.g("Props").toon()
+	for k in (0 if tpl_ok else n):   # kalıpta kapak yok: bant başa sarılı tek kat bez (kullanıcı: "altı dolu değil, bez")
 		var a0 = float(k) / n * TAU - PI
 		var a1 = float(k + 1) / n * TAU - PI
 		var thin = not _anime_hair_vs.is_empty()   # anime saçı bandın altında kafaya bastırılır: bant ince kumaş (kullanıcı: kalın bant = "kap")
-		var pad = 0.004 if thin else rpad
+		var pad = 0.004 if thin else (minf(rpad, 0.007) if tpl_ok else rpad)
 		var ro0 = r_at.call(a0) + pad; var ro1 = r_at.call(a1) + pad
-		var depth = 0.004 if thin else 0.045   # eski saçlarda içe kalın: kesilen saçın yerinde boşluk görünmesin
+		var depth = 0.004 if thin else (0.010 if tpl_ok else 0.045)   # kalıpta kapak kısa: arkadan kalın dudak gibi görünüyordu   # eski saçlarda içe kalın: kesilen saçın yerinde boşluk görünmesin
 		var ri0 = ro0 - depth; var ri1 = ro1 - depth
+		var bq: float = bh * 0.86 if tpl_ok else bh
 		var quads = [
-			[p_of.call(a0, ro0, -bh * 0.5), p_of.call(a1, ro1, -bh * 0.5), p_of.call(a1, ro1, bh * 0.5), p_of.call(a0, ro0, bh * 0.5), cloth],
-			[p_of.call(a0, ro0, bh * 0.5), p_of.call(a1, ro1, bh * 0.5), p_of.call(a1, ri1, bh * 0.5), p_of.call(a0, ri0, bh * 0.5), cloth.darkened(0.12)],
-			[p_of.call(a0, ri0, -bh * 0.5), p_of.call(a1, ri1, -bh * 0.5), p_of.call(a1, ro1, -bh * 0.5), p_of.call(a0, ro0, -bh * 0.5), cloth.darkened(0.25)]]
-		for q in quads:
+			[p_of.call(a0, ro0, -bq * 0.5), p_of.call(a1, ro1, -bq * 0.5), p_of.call(a1, ro1, bq * 0.5), p_of.call(a0, ro0, bq * 0.5), cloth],
+			[p_of.call(a0, ro0, bq * 0.5), p_of.call(a1, ro1, bq * 0.5), p_of.call(a1, ri1, bq * 0.5), p_of.call(a0, ri0, bq * 0.5), cloth.darkened(0.12)],
+			[p_of.call(a0, ri0, -bq * 0.5), p_of.call(a1, ri1, -bq * 0.5), p_of.call(a1, ro1, -bq * 0.5), p_of.call(a0, ro0, -bq * 0.5), cloth.darkened(0.25)]]
+		for q in (quads.slice(1) if tpl_ok else quads):   # kalıp varken yalnız eski saçta içe kalın kapaklar
 			for i in [0, 1, 2, 0, 2, 3]:
 				st.set_color(q[4])
 				st.add_vertex(q[i])
-	st.generate_normals()
-	var bmi = _mesh_on(bone, MeshArr.commit(st), Transform3D.IDENTITY)
-	bmi.material_override = LazyFx.g("Props").toon()
+	if not tpl_ok:
+		st.generate_normals()
+		var bmi = _mesh_on(bone, MeshArr.commit(st), Transform3D.IDENTITY)
+		bmi.material_override = LazyFx.g("Props").toon()
 	if PROF: print("PROFB kumas %.0f" % [(Time.get_ticks_usec() - _hq2) / 1000.0]); _hq2 = Time.get_ticks_usec()
 	var rv = MB.new()
 	var front = PI * 0.5
 	var plate_off = 0.0055 if not _anime_hair_vs.is_empty() else 0.013   # ince bantta plaka bandın yüzüne yapışık (kalın banttaki 1.3 cm havada kalıyordu)
 	var rp = func(ang: float) -> float: return r_at.call(ang) + plate_off
-	if plate:
+	var pkey := "plaka_%s%s%s" % [str(look.get("village", "")), "_k" if str(look.get("band_style", "")) == "slashed" else "", "_g" if a_half > 0.9 else ""]
+	if _band_kanji == "油":
+		pkey = "plaka_abura"
+	var tpl_plate: bool = plate and (_band_kanji == "" or pkey == "plaka_abura") and tpl.has(pkey)
+	if tpl_plate:   # Blender kalıbı: pahlı çelik, dört perçin, arma levhaya KAZINMIŞ (resmi köy arması)
+		var poff: float = ((rpad - 0.008) if rpad > 0.02 else HITAI_PAD) + 0.0016   # ince kumaş (en kalın 1,3 mm) + saçtan 7 mm: plaka kumaşın dışında
+		var r0: float = _hitai_r(rad, front) + poff
+		var ol: Array = tpl["olcu"].get(pkey, [tpl["pw"], tpl["ph"]])
+		var pw0: float = float(ol[0]) - 0.0
+		var pm := _hitai_wrap(tpl[pkey], tf, poff, ph * 0.86 / float(ol[1]), 2.0 * a_half / pw0, 0.0, Color.WHITE, false)
+		var pmi2 = _mesh_on(bone, pm, Transform3D.IDENTITY)
+		pmi2.material_override = LazyFx.g("Props").toon()
+	elif plate:
 		# --- metal plaka: alnın kavsini izleyen yay (önde ±0.5 rad), pahlı kenar
 		var steel = Color(0.78, 0.8, 0.85)
 		var ps = SurfaceTool.new()
@@ -11132,7 +11723,7 @@ func _hitai(bone: String, cen: Vector3, rad: PackedFloat32Array, bc: Color, bh: 
 		rv.add("sphere", kp, Vector3(0.026, 0.024, 0.016), cloth.darkened(0.08), Vector3.ZERO, 7)
 	_mesh_on(bone, rv.build(LazyFx.g("Props").toon()), Transform3D.IDENTITY)
 	if PROF: print("PROFB plaka %.0f" % [(Time.get_ticks_usec() - _hq2) / 1000.0]); _hq2 = Time.get_ticks_usec()
-	if plate and _band_kanji != "":   # Jiraiya: köy arması yerine 油
+	if plate and _band_kanji != "" and not tpl_plate:   # Jiraiya: köy arması yerine 油 (kalıp yoksa yazı)
 		var kl = Label3D.new()
 		kl.text = _band_kanji
 		kl.font = LazyFx.g("KageAttire")._font()
@@ -11145,7 +11736,7 @@ func _hitai(bone: String, cen: Vector3, rad: PackedFloat32Array, bc: Color, bh: 
 		var kdir = (pb * Vector3(0, 0, 1)).normalized()
 		kl.transform = Transform3D(Basis.looking_at(-kdir, pb * Vector3.UP), kp0)
 		_mesh_on(bone, ArrayMesh.new(), Transform3D.IDENTITY).add_child(kl)
-	elif plate:
+	elif plate and not tpl_plate:
 		# kazınmış arma: plakanın kavsine oturan dokulu şerit
 		var ss = SurfaceTool.new()
 		ss.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -11258,8 +11849,9 @@ var _hm_slabs: Array = []    # [Vector4(y0, y1, rx, rz), Vector2(cx, cz)]
 var _hm_planes: Array = []   # Vector4(n, d): dot(n, p) > d kesilir
 
 
-func hair_mask_slab(y0: float, y1: float, c: Vector2, rx: float, rz: float, tilt := 0.0) -> void:
-	_hm_slabs.append([Vector4(y0, y1, rx, rz), c, tilt])
+const BANT_SIK := 0.055   # bandın üstündeki saçın içeri toplandığı mesafe (m)
+func hair_mask_slab(y0: float, y1: float, c: Vector2, rx: float, rz: float, tilt := 0.0, sik := 0.0) -> void:
+	_hm_slabs.append([Vector4(y0, y1, rx, rz), c, tilt, sik, Vector2.ZERO])
 
 
 var _hm_cone := Vector4.ZERO
@@ -11276,8 +11868,47 @@ func hair_mask_plane(n: Vector3, through: Vector3) -> void:
 
 
 ## Başlık bandı için: kafa çevresi yarıçapları (band_ring) ölçüsünde elips, y'de h yüksekliğinde dilim
+var _hm_ring := PackedFloat32Array()   # bandın çevresi (24 yön, yatay izdüşüm): saç bu çevreye toplanır
+func _hm_ring_yaz(p0: Vector3, B: Basis, rad: PackedFloat32Array, pay: float) -> void:
+	var ince := PackedFloat32Array()   # 96 yön: eğik bandın yatay izdüşümü
+	ince.resize(96)
+	ince.fill(INF)
+	for k in 192:
+		var a := (k + 0.5) / 192.0 * TAU - PI
+		var q: Vector3 = B * Vector3(cos(a), 0, sin(a)) * rad[int((k + 0.5) / 192.0 * rad.size()) % rad.size()]
+		var i := int((atan2(q.z, q.x) + PI) / TAU * 96.0) % 96
+		ince[i] = minf(ince[i], Vector2(q.x, q.z).length())
+	_hm_ring.resize(24)
+	for k in 24:
+		var en := INF   # komşu dilimlerin en darı: ara değer bandın dış yüzünü hiçbir yönde aşmasın
+		for e in range(-3, 7):
+			en = minf(en, ince[posmod(k * 4 + e, 96)])
+		_hm_ring[k] = en + pay
+
+
+## Eğik ya da düz herhangi bir bant: saçı bandın düzleminde sıkar
+func _bant_sik(p0: Vector3, B: Basis, rad: PackedFloat32Array, h: float) -> void:
+	if _hitai_tpl().has("bant"):
+		h = minf(h, 0.034)   # kalıp bandı 3,1 cm: daha geniş sıkılan saç bandın yanında ten olarak açıkta kalıyordu (Kisame)
+	_hm_ring_yaz(p0, B, rad, 0.002)
+	var n := B.y.normalized()
+	hair_mask_slab(p0.y - h * 0.5 / n.y, p0.y + h * 0.5 / n.y, Vector2(p0.x, p0.z), 1.0, 1.0, 0.0, BANT_SIK)
+	_hm_slabs[-1][4] = Vector2(-n.x / n.y, -n.z / n.y)
+
+
+## Alında duran plakalı takılışların halkası (geniş plaka, boynuzlu, uzun bağlı): hazır saçta bant saçın üstüne oturur ve onu sıkar
+func _alin_halka(by: float, h: float) -> PackedFloat32Array:
+	if not _anime_hair_vs.is_empty():
+		return _tilted_ring(by, BAND_DROP)
+	var r := _hair_wrapped_ring(by)
+	_bant_sik(Vector3(skull_c.x, by, skull_c.z), Basis.IDENTITY, r, h)
+	return r
+
+
 func hair_mask_band(y: float, h: float, pad := 0.004) -> void:
 	_band_ring_full()
+	if not band_ring.is_empty():
+		_hm_ring_yaz(Vector3(skull_c.x, y, skull_c.z), Basis.IDENTITY, band_ring[1], pad - 0.006)
 	var rx = maxf(skull_r.x, 0.06) + pad
 	var rz = maxf(skull_r.z, 0.06) + pad
 	if not band_ring.is_empty():
@@ -11289,9 +11920,9 @@ func hair_mask_band(y: float, h: float, pad := 0.004) -> void:
 		# kafa ön-arka asimetrik (arka ~2x): elips merkezi kaydırılır
 		var rf = at.call(PI * 0.5); var rb = at.call(-PI * 0.5)
 		rz = (rf + rb) * 0.5 + pad
-		hair_mask_slab(y - h * 0.5, y + h * 0.5, Vector2(skull_c.x, skull_c.z + (rf - rb) * 0.5), rx, rz)
+		hair_mask_slab(y - h * 0.5, y + h * 0.5, Vector2(skull_c.x, skull_c.z + (rf - rb) * 0.5), rx, rz, 0.0, BANT_SIK)
 		return
-	hair_mask_slab(y - h * 0.5, y + h * 0.5, Vector2(skull_c.x, skull_c.z), rx, rz)
+	hair_mask_slab(y - h * 0.5, y + h * 0.5, Vector2(skull_c.x, skull_c.z), rx, rz, 0.0, BANT_SIK)
 
 
 func _apply_hair_mask() -> void:
@@ -11307,6 +11938,13 @@ func _apply_hair_mask() -> void:
 				m.set_shader_parameter("hm_c%d" % i, _hm_slabs[i][1])
 			if i < _hm_planes.size():
 				m.set_shader_parameter("hm_plane%d" % i, _hm_planes[i])
+		if _hm_ring.size() == 24:
+			m.set_shader_parameter("hm_ring", _hm_ring)
+			m.set_shader_parameter("hm_rc", Vector2(skull_c.x, skull_c.z))
+		var pt0: Vector2 = _hm_slabs[0][4] if _hm_slabs.size() > 0 else Vector2.ZERO
+		var pt1: Vector2 = _hm_slabs[1][4] if _hm_slabs.size() > 1 else Vector2.ZERO
+		m.set_shader_parameter("hm_pt", Vector4(pt0.x, pt0.y, pt1.x, pt1.y))
+		m.set_shader_parameter("hm_press", Vector2(float(_hm_slabs[0][3]) if _hm_slabs.size() > 0 else 0.0, float(_hm_slabs[1][3]) if _hm_slabs.size() > 1 else 0.0))
 		m.set_shader_parameter("hm_tilt", Vector2(float(_hm_slabs[0][2]) if _hm_slabs.size() > 0 and (_hm_slabs[0] as Array).size() > 2 else 0.0, float(_hm_slabs[1][2]) if _hm_slabs.size() > 1 and (_hm_slabs[1] as Array).size() > 2 else 0.0))
 		if _hm_cone.w > 0.0:
 			m.set_shader_parameter("hm_cone", _hm_cone)
@@ -11334,6 +11972,7 @@ func dangle_kick(world_v: Vector3) -> void:
 # ------------------------------------------------------------------ ikincil hareket sürücüsü
 var _dangles: Array = []
 var _dangle_acc := 0.0
+var _etekli := false   # bacağın ittiği pelerin / palto eteği var
 var _dangle_fr := randi() % 6   # karakterler arasında yük dağılsın
 var _dcol_bones := []   # [kemik, yarıçap, kemik uzayı ofseti]
 var _dcol_n := -1       # küreler kurulurken iskeletin çocuk sayısı (giysi / eşya eklenince yeniden kurulur)
@@ -11591,10 +12230,29 @@ func _dcol_rebuild() -> void:
 		var at = g.origin if e[2] == null else (e[2] as Vector3)
 		if e[2] == null and e[0] in ["Spine", "Chest", "UpperChest"]:
 			at = g.origin + Vector3(0, 0.02, -0.015)
-		_dcol_bones.append([bi, e[1], g.affine_inverse() * at, e[0] in ["Head", "Neck"]])   # kafa/boyun yumuşak: kafa derisine yatık saçı itmez
+		_dcol_bones.append([bi, e[1], g.affine_inverse() * at, e[0] in ["Head", "Neck"], (1 if (e[0] as String).begins_with("Left") else 2) if (e[0] as String).ends_with("Leg") else 0])   # kafa/boyun yumuşak: kafa derisine yatık saçı itmez; son: bacak, 1 sol 2 sağ, kalçadan aşağı sırayla (pelerin / palto eteğini dışa iter)
 		if e[0] in ["Hips", "Spine", "Chest", "UpperChest"]:
 			cover.append([at, float(e[1])])
 	_dcol_bones.append_array(_garment_back_cols(cover))
+
+
+## Ekrana giden son kemik duruşları: duruş katmanlarının sonucu yalnız bu anda okunabilir (iskelet sonra ham duruşa döner)
+var _son_poz := {}
+var _son_once := {}   # bir önceki karedeki
+var _son_bagli := false
+func _son_al() -> void:
+	if _dg_asleep or skel == null:
+		_son_poz.clear()
+		_son_once.clear()
+		return
+	var esk := _son_once
+	_son_once = _son_poz
+	_son_poz = esk
+	for e in _dcol_bones:
+		_son_poz[e[0]] = skel.get_bone_global_pose(e[0])
+	for d in _dangles:
+		if is_instance_valid(d) and d.ext_root >= 0:
+			_son_poz[d.ext_root] = skel.get_bone_global_pose(d.ext_root)
 
 
 func _dangle_process(dt: float) -> void:
@@ -11624,7 +12282,7 @@ func _dangle_process(dt: float) -> void:
 	# uzaktakiler seyrek güncellenir (birikmiş süreyle)
 	_dangle_acc += dt
 	_dangle_fr += 1
-	var every = 1 if d2 < 16.0 else (2 if d2 < 100.0 else (3 if d2 < 324.0 else 4))   # 4 m içi her kare
+	var every = 1 if d2 < (100.0 if _etekli and get_parent() is Player else 16.0) else (2 if d2 < (324.0 if _etekli else 100.0) else (3 if d2 < 324.0 else 4))   # 4 m içi her kare; oyuncunun kendi pelerini / paltosu 10 m (kamera 5,5 m: seyrek hesapta bacak kumaşı deliyordu)
 	if _dangle_fr % every != 0:
 		return
 	# kalabalıkta (baskın, 20 kişilik savaş) kare başına uzak karakter bütçesi: 4 m içi her zaman, gerisi sırayla (süre birikir, kaybolmaz)
@@ -11651,11 +12309,36 @@ func _dangle_process(dt: float) -> void:
 	var sc = sxf.basis.get_scale().x
 	var cols = []
 	for e in _dcol_bones:
-		cols.append([sxf * (skel.get_bone_global_pose(e[0]) * (e[2] as Vector3)), float(e[1]) * sc, e[3]])
+		cols.append([sxf * (skel.get_bone_global_pose(e[0]) * (e[2] as Vector3)), float(e[1]) * sc, e[3], e[4] if e.size() > 4 else 0])
 	var alive = []
+	var cols_son = null   # kıyafet kumaşı: bacaklar ve kalça ekrana giden son duruşta (duruş katmanları dahil)
 	for d in _dangles:
 		if is_instance_valid(d):
-			d.step(dt, cols)
+			d.pay = 0.012 * (every - 1)
+			if d.ext_root >= 0:
+				if not _son_bagli:
+					_son_bagli = true
+					skel.skeleton_updated.connect(_son_al)
+				d.ext_son = _son_poz.get(d.ext_root)
+				if d.rest_cols.is_empty():
+					for e in _dcol_bones:
+						if e.size() > 4 and int(e[4]) > 0:
+							d.rest_cols.append([skel.get_bone_global_rest(e[0]) * (e[2] as Vector3), float(e[1]), false, int(e[4])])
+				if cols_son == null:
+					cols_son = []
+					for e in _dcol_bones:
+						var sp = _son_poz.get(e[0])
+						var yr: Vector3 = (sp if sp != null else skel.get_bone_global_pose(e[0])) * (e[2] as Vector3)
+						# koşan bacak bir karede 10 cm'den çok yol alır: kumaş bacağın bu karede varacağı yere göre itilir (kalçaya göre, yoksa baldır eteği deliyor)
+						if e.size() > 4 and int(e[4]) > 0 and _son_once.has(e[0]) and _son_once.has(d.ext_root) and d.ext_son != null:
+							var kh: Transform3D = d.ext_son
+							var y1: Vector3 = kh.affine_inverse() * yr
+							var y0: Vector3 = (_son_once[d.ext_root] as Transform3D).affine_inverse() * ((_son_once[e[0]] as Transform3D) * (e[2] as Vector3))
+							yr = kh * (y1 + (y1 - y0).limit_length(0.18))
+						cols_son.append([sxf * yr, float(e[1]) * sc, e[3], e[4] if e.size() > 4 else 0])
+				d.step(dt, cols_son)
+			else:
+				d.step(dt, cols)
 			alive.append(d)
 	_dangles = alive
 
@@ -11768,13 +12451,15 @@ func _attachments() -> void:
 		_leg_warmers(look["leg_warmers"])
 	if look.get("neck_warmer") is Color:
 		_neck_warmer(look["neck_warmer"])
+	if look.get("omori") == true:
+		load("res://scripts/combat/omori.gd").tak(self)
 
 
 # ------------------------------------------------------------------ silahlar: tutuş, kın, çekme/sokma
 ## Silah kını yeri: pouch = kunai çantası/kılıfı (görünmez), hip = sol kalçada kınlı kılıç (çapraz çekiş),
 ## back = sırtta çapraz (dev kılıçlar, sopalar), low_back = belin arkasında yatay, belt = yan kalçada asılı
 const SHEATH_OF := {"blade": "pouch", "dual": "pouch", "claw": "pouch", "sickle": "belt", "sword": "hip", "heavy": "back", "staff": "back", "chain": "belt", "fan": "back"}
-const SHEATH_ID := {"chakra_oltasi": "back", "ryujin": "belt", "kuwa": "back", "naitosodo": "belt", "hono_ken": "back", "gariando": "back", "ei_yumi": "pouch", "ei_yumi_yay": "back", "igne_tufegi": "belt", "dako": "back", "kunai_hasshaki": "back", "flail": "belt", "kusari_fubo": "belt", "cift_tirpan": "back", "kunai_to": "back", "yumi": "pouch", "sapan": "pouch", "yumi_yay": "back", "sapan_catal": "belt", "arbalet": "back", "fukiya": "back", "temari_ogi": "back", "mateki": "belt", "raijin": "belt", "tanto": "low_back", "ikiz_hancer": "low_back", "tonfa": "belt", "bashosen": "back", "yagura_sopa": "back", "kama": "back", "sai": "belt", "kiba": "back", "nodachi": "back", "kusanagi": "hip", "chokuto": "low_back", "hiraishin_kunai": "belt", "kusarigama": "back", "fuma_shuriken": "back", "kyodai_shuriken": "back", "fuma_makimono": "back"}
+const SHEATH_ID := {"chakra_oltasi": "back", "ryujin": "back", "kuwa": "back", "naitosodo": "belt", "hono_ken": "back", "gariando": "back", "ei_yumi": "pouch", "ei_yumi_yay": "back", "igne_tufegi": "belt", "dako": "back", "kunai_hasshaki": "back", "flail": "belt", "kusari_fubo": "belt", "cift_tirpan": "back", "kunai_to": "back", "yumi": "pouch", "sapan": "pouch", "yumi_yay": "back", "sapan_catal": "belt", "arbalet": "back", "fukiya": "back", "temari_ogi": "back", "mateki": "belt", "raijin": "belt", "tanto": "low_back", "ikiz_hancer": "low_back", "tonfa": "belt", "bashosen": "back", "yagura_sopa": "back", "kama": "back", "sai": "belt", "kiba": "back", "nodachi": "back", "kusanagi": "hip", "chokuto": "low_back", "hiraishin_kunai": "belt", "kusarigama": "back", "fuma_shuriken": "back", "kyodai_shuriken": "back", "fuma_makimono": "back"}
 ## Kınlı kılıçlar: [kın başı z, kın ucu z, kalınlık, genişlik] (silah uzayında, kabza 0, namlu +Z)
 const SAYA := {"kurosawa": [0.085, 1.1, 0.044, 0.062], "katana": [0.075, 0.84, 0.042, 0.06], "kokuto": [0.075, 0.84, 0.042, 0.06], "wakizashi": [0.05, 0.6, 0.04, 0.055], "nodachi": [0.1, 1.38, 0.05, 0.11],
 	"tanto": [0.06, 0.4, 0.045, 0.045], "chokuto": [0.09, 1.02, 0.042, 0.052]}
@@ -12154,7 +12839,7 @@ func _sheath_holder(kind: String, side: String, id: String, node: Node3D) -> Nod
 			# belt: yan kalçada aşağı sarkar
 			var hp = _grest(skel.find_bone("Hips")).origin
 			var b = _frame(Vector3(sx * 0.12, -1.0, 0.18), Vector3(sx, 0, 0))
-			xf = Transform3D(b, hp + Vector3(sx * 0.2, 0.1 - (0.12 if id == "raijin" else 0.0), 0.03))   # raijin kabzası kemerden aşağı sarkar
+			xf = Transform3D(b, hp + Vector3(sx * 0.2, 0.1 - (0.12 if id == "raijin" else 0.0), 0.03) - (b.z * RAIJIN_ON if id == "raijin" else Vector3.ZERO))   # raijin kabzası kemerden aşağı sarkar
 	if kind == "back" and id in ["fuma_shuriken", "kyodai_shuriken", "fuma_makimono"]:
 		# yassı shurikenler sırta düz yaslanır (yassı yüz sırttan dışarı, kürek kemiklerinin arası); parşömen sırtta çapraz
 		var ch2 = _grest(skel.find_bone("UpperChest")).origin
@@ -12287,6 +12972,9 @@ func _place_weapons() -> void:
 			tgt.add_child(n)
 			n.transform = Transform3D.IDENTITY
 			n.scale = sc
+			# savaş duruşunun sakladığı el açısı kına taşınmasın: duruş bitince geri yazılıyor, kılıç kınında 75° yan yatıyordu
+			w.erase("key_pos0")
+			w.erase("key_basis0")
 		# kılıçlar elde: yassı yatmasın — kendi ekseninde 90° (ağız aşağı), uç biraz aşağı
 		if SAYA.has(w["id"]):
 			n.transform.basis = Basis(Vector3.BACK, PI * 0.5) * Basis(Vector3.RIGHT, deg_to_rad(KATANA_TIP_DOWN)) if n.get_parent() == w["hand"] else Basis.IDENTITY
@@ -12405,7 +13093,7 @@ func _wind_air(dt: float) -> void:
 	for w in weapons:
 		if w["id"] != "ruzgar_bicak":
 			continue
-		var n: Node3D = w["node"]
+		var n: Node3D = w["node"] if is_instance_valid(w["node"]) else null
 		if not is_instance_valid(n):
 			return
 		var rib = n.get_node_or_null("WindRibbons")
@@ -13471,9 +14159,59 @@ static func _temari_fan(b: MB, stage: int) -> void:
 			b.add("cyl", P + dirf.call(deg_to_rad(ma)) * 1.0, Vector3(0.34, 0.032, 0.34), moon, Vector3(0, 0, 90), 18)
 
 
+## Blender silahları (2026-12-15, plan/blender/weapons): assets/weapons_bl/<id>.glb varsa prosedürel model yerine o.
+## Sözleşme aynı: kabza (0,0,0), namlu +Z, ölçü prosedürelle ±%3. Gövde düğümü "<id>_body" (yoksa ilk mesh);
+## düğüm dönüşümü mesh'e pişirilir. Anime boyalı doku glb içinde.
+static func bl_weapon_mesh(id: String) -> ArrayMesh:
+	var p := "res://assets/weapons_bl/%s.glb" % id
+	if not ResourceLoader.exists(p):
+		return null
+	var ps := load(p) as PackedScene
+	if ps == null:
+		return null
+	var root := ps.instantiate() as Node3D
+	var mis := root.find_children("*", "MeshInstance3D", true, false)
+	var pick: MeshInstance3D = null
+	for mi in mis:
+		if String(mi.name) == id + "_body":
+			pick = mi
+	if pick == null and not mis.is_empty():
+		pick = mis[0]
+	var out: ArrayMesh = null
+	if pick != null and pick.mesh is ArrayMesh:
+		var xf := Transform3D.IDENTITY
+		var n: Node = pick
+		while n != null and n != root:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		if xf.is_equal_approx(Transform3D.IDENTITY):
+			out = pick.mesh
+		else:
+			out = ArrayMesh.new()
+			var src := pick.mesh as ArrayMesh
+			for si in src.get_surface_count():
+				var st := SurfaceTool.new()
+				st.create_from(src, si)
+				st.set_material(src.surface_get_material(si))
+				var tmp := st.commit()
+				var st2 := SurfaceTool.new()
+				st2.append_from(tmp, 0, xf)
+				st2.set_material(src.surface_get_material(si))
+				st2.commit(out)
+	root.free()
+	return out
+
+
 static func weapon_mesh(id: String) -> ArrayMesh:
+	if id.begins_with("modw_"):   # oyuncunun kendi silahı; modeli okunamazsa taban silah
+		var mw: ArrayMesh = LazyFx.g("Modlar").silah_mesh(id)
+		return mw if mw != null else weapon_mesh(LazyFx.g("Gear").visual_id(id))
 	if _weapon_cache.has(id):
 		return _weapon_cache[id]
+	var blm := bl_weapon_mesh(id)
+	if blm != null:
+		_weapon_cache[id] = blm
+		return blm
 	var b = MB.new()
 	var steel = Color(0.72, 0.75, 0.8)
 	var dark = Color(0.12, 0.12, 0.14)
@@ -13911,6 +14649,8 @@ static func weapon_mesh(id: String) -> ArrayMesh:
 				var q = Vector3(0, sin(ang) * r + 0.012, 0.03 - (1.0 - cos(ang)) * r * 0.5 - t * 0.02)
 				b.add("sphere", q, Vector3(0.02, 0.02, 0.02) * (1.0 - t * 0.35), dk2, Vector3.ZERO, 8)
 			b.add("cyl", Vector3(0, 0, 0.04), Vector3(0.03, 0.025, 0.03), Color(0.95, 0.85, 0.4), Vector3(90, 0, 0), 10)   # ışın çıkış ağzı
+			for vi in b.verts.size():
+				b.verts[vi] += Vector3(0, 0, RAIJIN_ON)   # siper elin önünde: avuç sapın ortasını kavrar
 		"fuma_shuriken":
 			_fuma(b, false)   # fuumashuriken.png / acilmishali.png: halka göbek + 4 kavisli orak bıçak (açık)
 		"fuma_kapali":
@@ -14193,6 +14933,7 @@ static func weapon_mesh(id: String) -> ArrayMesh:
 ## Kunai (kaynak ornekkunai.png): baklava kesitli yaprak bıçak (dört yüz: üst yüzler açık çelik, alt yüzler koyu — anime ışığı),
 ## orta sırt çizgisi, kısa boyun; sıkı sarılı koyu gri sap (boğumlu sargı), sonda kalın halka. Kabza 0, uç +Z, yassı yüz ±X.
 ## Raijin ışın ağzı: kabzadan +Z boyunca uzun, ince, uca doğru incelen sarı-yeşil ışın; beyaz parlak öz + yarı saydam hale
+const RAIJIN_ON := 0.085   # Blender modeli (weapons_bl/raijin.glb) de bu kadar öne kaydırılmıştır
 static func _raijin_beam() -> Node3D:
 	var root = Node3D.new()
 	root.name = "RaijinBeam"
@@ -14219,7 +14960,7 @@ static func _raijin_beam() -> Node3D:
 		mi.mesh = cm
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.rotation_degrees = Vector3(90, 0, 0)
-		mi.position = Vector3(0, 0, 0.04 + L * 0.5)   # ışın çıkış ağzına yapışık
+		mi.position = Vector3(0, 0, 0.04 + RAIJIN_ON + L * 0.5)   # ışın çıkış ağzına yapışık
 		root.add_child(mi)
 	var light = OmniLight3D.new()
 	light.light_color = Color(1.0, 0.85, 0.3)
@@ -14300,7 +15041,7 @@ static func _svg_symbol(village: String, slashed: bool) -> ImageTexture:
 	if slashed:
 		for x in w:
 			var yy := int(h * 0.5 - (x - w * 0.5) * 0.45 * float(h) / float(w) * 2.0)
-			for t in range(-2, 3):
+			for t in range(-4, 5):
 				if yy + t >= 0 and yy + t < h:
 					img.set_pixel(x, yy + t, ink)
 	var out := ImageTexture.create_from_image(img)
@@ -14374,47 +15115,62 @@ func set_eye_color(c: Color) -> void:
 
 
 ## Canavar gözü (jinchūriki pelerini / chakra modları; BijuModes.eyes_tick): 0 kapalı; desen anime_eye / vroid_eye beast_eyes
-func set_beast_eyes(kind: int, col: Color, face := -1) -> void:
-	if eye_mat:
-		eye_mat.set_shader_parameter("beast_eyes", kind)
-		eye_mat.set_shader_parameter("beast_iris", col)
+func set_beast_eyes(kind: int, col: Color, face := -1, sol := Color(0, 0, 0, 0), sag_kapali := false) -> void:
+	_goz_ozel.y = kind
+	_parlama_tazele()
+	_goz_yuzey()
+	_goz_ayar("beast_eyes", kind)
+	_goz_ayar("beast_iris", col)
+	_goz_ayar("kapali_r", 1.0 if sag_kapali else 0.0)
+	if face_mi != null and is_instance_valid(face_mi):   # kapağı gerçek örgü olan yüz: proto_body ifade sürücüsü okur
+		if sag_kapali:
+			face_mi.set_meta("sag_kapali", true)
+		elif face_mi.has_meta("sag_kapali"):
+			face_mi.remove_meta("sag_kapali")
+	_goz_ayar("beast_iris_l", sol if sol.a > 0.0 else col)
+	_goz_ayar("beast_isik", 1.3 if sol.a > 0.0 and kind > 0 else 0.0)
 	if face_skin_mat:
-		face_skin_mat.set_shader_parameter("beast_face", face if face >= 0 else (1 if kind > 0 else 0))
+		face_skin_mat.set_shader_parameter("beast_face", maxi(face, 0))
 
 
 ## Sağ/sol göz ayrı desen (sağ göz = karakterin sağı = model -X)
 ## Sennin modu görünümü: 0 yok, 1 kurbağa, 2 yılan, 3 sümüklüböcek (göz bebeği + yüz izleri)
 func set_sage(kind: int) -> void:
-	if eye_mat:
-		eye_mat.set_shader_parameter("sage_eyes", kind)
+	_goz_ozel.x = kind
+	_parlama_tazele()
+	_goz_yuzey()
+	_goz_ayar("sage_eyes", kind)
 	if body_mesh:
 		var m = body_mesh.get_surface_override_material(0)
 		if m is ShaderMaterial:
-			m.set_shader_parameter("sage_marks", kind)
+			ten_yaz(m, "sage_marks", kind)
 
 
 func set_dojutsu_eyes(kind_r: int, lvl_r: int, kind_l: int, lvl_l: int, veins := false) -> void:
 	_eye_kinds = Vector2i(kind_r, kind_l)
 	_set_eye_trails(kind_r, kind_l)
+	_parlama_tazele()
 	if sclera_mat:
 		var rc = Color(0.74, 0.66, 0.92)
-		var kc = Color(0.78, 0.1, 0.1)   # Ketsuryūgan: göz akı da kan kırmızısı
-		sclera_mat.set_shader_parameter("tint_r", rc if kind_r == 6 else (kc if kind_r == 3 else Color.WHITE))
-		sclera_mat.set_shader_parameter("tint_l", rc if kind_l == 6 else (kc if kind_l == 3 else Color.WHITE))
+		# Ketsuryūgan: göz akı da kan kırmızısı; Jōgan: göz akı koyu gri (refs/goz_1223)
+		var tn := {6: rc, 3: Color(0.93, 0.16, 0.32), 8: Color(0.34, 0.34, 0.37)}
+		sclera_mat.set_shader_parameter("tint_r", tn.get(kind_r, Color.WHITE))
+		sclera_mat.set_shader_parameter("tint_l", tn.get(kind_l, Color.WHITE))
 		sclera_mat.set_shader_parameter("rings_r", 1.0 if kind_r == 6 else 0.0)
 		sclera_mat.set_shader_parameter("rings_l", 1.0 if kind_l == 6 else 0.0)
 	if eye_mat:
-		eye_mat.set_shader_parameter("dojutsu", kind_r)
-		eye_mat.set_shader_parameter("tomoe", lvl_r)
-		eye_mat.set_shader_parameter("dojutsu_l", kind_l)
-		eye_mat.set_shader_parameter("tomoe_l", lvl_l)
+		_goz_yuzey()
+		_goz_ayar("dojutsu", kind_r)
+		_goz_ayar("tomoe", lvl_r)
+		_goz_ayar("dojutsu_l", kind_l)
+		_goz_ayar("tomoe_l", lvl_l)
 		if not _ms_custom and (kind_r in [4, 5] or kind_l in [4, 5]):
 			# desen verilmemiş (NPC): kişiye özgü tek desen, iki gözde AYNI (2026-11-27, kullanıcı: "iki göz farklı kalıp saçma")
 			var dv: Array = Eyes.design_vecs(Eyes.design_seeded("%s|%s|%s|%s" % [look.get("age_seed", ""), look.get("face_id", ""), look.get("hair_style", ""), look.get("hair", "")]))
 			for sd in ["r", "l"]:
-				eye_mat.set_shader_parameter("ms_%s_a" % sd, dv[0])
-				eye_mat.set_shader_parameter("ms_%s_b" % sd, dv[1])
-				eye_mat.set_shader_parameter("ms_col_%s" % sd, dv[2])
+				_goz_ayar("ms_%s_a" % sd, dv[0])
+				_goz_ayar("ms_%s_b" % sd, dv[1])
+				_goz_ayar("ms_col_%s" % sd, dv[2])
 	if body_mesh:
 		var m = body_mesh.get_surface_override_material(0)
 		if m is ShaderMaterial:
@@ -14537,7 +15293,7 @@ func blood_tear(side: float, dur := 9.0) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if _tear_shader == null:
 		_tear_shader = Shader.new()
-		_tear_shader.code = TEAR_SH
+		_tear_shader.code = Game.sh(TEAR_SH)
 	var mt := ShaderMaterial.new()
 	mt.shader = _tear_shader
 	mi.material_override = mt
@@ -14557,7 +15313,7 @@ func set_ms_designs(right: Dictionary, left: Dictionary) -> void:
 	_ms_custom = _ms_custom or not right.is_empty() or not left.is_empty()
 	# göz ışık izi deseninin rengini alır (sağ göz -1, sol göz +1)
 	for t in _eye_trails:
-		if t is EyeTrail and is_instance_valid(t):
+		if is_instance_valid(t) and t is EyeTrail:
 			var dd: Dictionary = right if float(t.get_meta("side", -1.0)) < 0.0 else left
 			if dd.has("col"):
 				var cc: Array = dd["col"]
@@ -14568,18 +15324,18 @@ func set_ms_designs(right: Dictionary, left: Dictionary) -> void:
 		if pair[0].is_empty():
 			continue
 		var v = Eyes.design_vecs(pair[0])
-		eye_mat.set_shader_parameter("ms_%s_a" % pair[1], v[0])
-		eye_mat.set_shader_parameter("ms_%s_b" % pair[1], v[1])
-		eye_mat.set_shader_parameter("ms_col_%s" % pair[1], v[2])
+		_goz_ayar("ms_%s_a" % pair[1], v[0])
+		_goz_ayar("ms_%s_b" % pair[1], v[1])
+		_goz_ayar("ms_col_%s" % pair[1], v[2])
 		for li in Eyes.LAYER_KEYS.size():   # yerleşim + ek desen katmanları
-			eye_mat.set_shader_parameter("ms_%s_%s" % [pair[1], Eyes.LAYER_KEYS[li]], v[3 + li])
+			_goz_ayar("ms_%s_%s" % [pair[1], Eyes.LAYER_KEYS[li]], v[3 + li])
 
 
 ## Göz tekniği görünümü: 0 yok, 1 sharingan, 2 byakugan, 3 ketsuryugan, 4 mangekyō
 func set_dojutsu(kind: int, tomoe := 3) -> void:
 	if eye_mat:
-		eye_mat.set_shader_parameter("dojutsu", kind)
-		eye_mat.set_shader_parameter("tomoe", tomoe)
+		_goz_ayar("dojutsu", kind)
+		_goz_ayar("tomoe", tomoe)
 	if body_mesh:
 		var m = body_mesh.get_surface_override_material(0)
 		if m is ShaderMaterial:
@@ -14589,10 +15345,13 @@ func set_dojutsu(kind: int, tomoe := 3) -> void:
 ## Uzun ağızlı silahlar (Samehada, Kubikiribōchō, Kiba...) beklerken elin ekseninde kalınca başın önünden geçip yüzü kapatıyordu:
 ## duruştayken ağız omzun üstünden başın arkasına yatırılır; saldırıda kolla aynı hizaya döner
 ## Bekleme yönü model uzayında: [ağız yönü (+Z ön, +X karakterin solu), kalınlık ekseni ipucu]
-const REST_DIR := {"nunoboko": [Vector3(-0.35, 1.0, 0.1), Vector3(1, 0, 0)], "ei_yumi": [Vector3(0.1, -0.7, 0.7), Vector3(1, 0, 0)], "ei_yumi_yay": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "amagasa": [Vector3(0.04, 1.0, 0.1), Vector3(1, 0, 0)], "sasumata": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "yumi": [Vector3(0.1, -0.7, 0.7), Vector3(1, 0, 0)], "yumi_yay": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "sapan_catal": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "arbalet": [Vector3(0.12, -0.2, 0.97), Vector3(1, 0, 0)], "fukiya": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "kubikiribocho": [Vector3(-0.12, 0.42, -0.9), Vector3(-1, 0, 0)], "shakujo": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "kama": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "savas_cekici": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "natato": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "kuwa": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)]}   # Shakujō: dik, baş yukarıda, geniş yüzü önde
+const REST_DIR := {"nunoboko": [Vector3(-0.35, 1.0, 0.1), Vector3(1, 0, 0)], "ei_yumi": [Vector3(0.1, -0.7, 0.7), Vector3(1, 0, 0)], "ei_yumi_yay": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "amagasa": [Vector3(0.04, 1.0, 0.1), Vector3(1, 0, 0)], "sasumata": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "yumi": [Vector3(0.1, -0.7, 0.7), Vector3(1, 0, 0)], "yumi_yay": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "sapan_catal": [Vector3(0.0, 1.0, 0.12), Vector3(0, 0, 1)], "arbalet": [Vector3(0.12, -0.2, 0.97), Vector3(1, 0, 0)], "fukiya": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "kubikiribocho": [Vector3(-0.12, 0.42, -0.9), Vector3(-1, 0, 0)], "shakujo": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "kama": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "savas_cekici": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "natato": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "kuwa": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)],
+	"kongo_asa": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "bo": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "mizrak": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "jo": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "yagura_sopa": [Vector3(0.0, 1.0, 0.03), Vector3(1, 0, 0)], "ono": [Vector3(-0.12, 0.42, -0.9), Vector3(-1, 0, 0)], "kanabo": [Vector3(-0.12, 0.42, -0.9), Vector3(-1, 0, 0)], "konbo": [Vector3(-0.12, 0.42, -0.9), Vector3(-1, 0, 0)], "jidanda": [Vector3(-0.12, 0.42, -0.9), Vector3(-1, 0, 0)], "hiramekarei": [Vector3(-0.12, 0.42, -0.9), Vector3(-1, 0, 0)], "shichiseiken": [Vector3(-0.12, 0.42, -0.9), Vector3(-1, 0, 0)], "el_shuriken": [Vector3(-1.0, 0.0, 0.0), Vector3(0, 0.7, 0.7)], "kyodai_shuriken": [Vector3(-1.0, 0.0, 0.0), Vector3(0, 0.7, 0.7)], "fuma_shuriken": [Vector3(-1.0, 0.0, 0.0), Vector3(0, 0.7, 0.7)], "katoringu": [Vector3(0.08, -0.15, 0.98), Vector3(1, 0, 0)], "igne_tufegi": [Vector3(0.1, -0.2, 0.97), Vector3(1, 0, 0)], "chakra_oltasi": [Vector3(-0.1, 0.72, 0.69), Vector3(1, 0, 0)], "yelpaze": [Vector3(-0.45, 0.85, 0.25), Vector3(0, 0, 1)]}   # sopa / mızrak dik, ağır başlı silah omza yaslı geriye, dev shuriken yanda düz, tüfek öne   # Shakujō: dik, baş yukarıda, geniş yüzü önde
 static var REST_TILT_OF := {"cift_tirpan": Vector3(0, 0, -164), "samehada": Vector3(0, 0, 0), "gunbai": Vector3(0, 0, 0), "uc_tirpan": Vector3(0, 0, -164), "shibuki": Vector3(0, 0, 171.6), "kabutowari": Vector3(0, 0, 112.1)}   # tırpan: yalnız sap ekseni etrafında (bıçaklar sırtın arkasında aşağı sarkar), sap yönü kol pozundan   # gunbai: silah yumruğun içinden düz geçer; yönü kol pozu verir (w_gunbai)   # silaha özel bekleme eğimi (kafanın içinden geçmesin)
 const REST_TILT := Vector3(-25.0, -55.0, 0.0)
-const IDLE_GRIP := {"samehada": 0.3}
+const IDLE_GRIP := {"samehada": 0.3, "kama": -0.45, "savas_cekici": -0.45}   # eksi: el sapın yukarısından tutar (dipten tutunca baş tavana çıkıyordu)
+## Kısa ama bekleme yönü olan silahlar (boy eşiğine takılmasın)
+const REST_KISA := ["el_shuriken", "kyodai_shuriken", "fuma_shuriken", "yelpaze", "igne_tufegi", "katoringu"]
 ## kalın saplar: kabza avucun derinine (parmaklar sarabilsin; eskiden sap parmakların önünden geçiyordu) — tutucu uzayında
 const GRIP_OFF := {"samehada": Vector3(0.025, 0, 0)}
 
@@ -14607,7 +15366,7 @@ func _rest_tilt(on: bool, dt: float) -> void:
 				continue   # ölçü ana iş parçacığında alınır (_weapon_process): burada betik yükleme / mesh okuma olmaz
 			var sp = _z_span(n)
 			w["long"] = sp.y - sp.x > 0.85
-		if not w["long"]:
+		if not w["long"] and not w["id"] in REST_KISA:
 			continue
 		var sx = 1.0 if w["side"] == "Right" else -1.0
 		if REST_DIR.has(w["id"]) and on:
@@ -14618,7 +15377,7 @@ func _rest_tilt(on: bool, dt: float) -> void:
 			var tq = (par_g.inverse() * want_g).get_rotation_quaternion()
 			var q2 = n.transform.basis.get_rotation_quaternion().slerp(tq, minf(1.0, dt * 8.0))
 			n.transform.basis = Basis(q2).scaled(n.transform.basis.get_scale())
-			n.position = GRIP_OFF.get(w["id"], Vector3.ZERO)
+			n.position = GRIP_OFF.get(w["id"], Vector3.ZERO) + n.transform.basis.z.normalized() * float(IDLE_GRIP.get(w["id"], 0.0)) * n.transform.basis.get_scale().z
 			continue
 		var rt: Vector3 = REST_TILT_OF.get(w["id"], REST_TILT)
 		var tgt = Basis.from_euler(Vector3(deg_to_rad(rt.x), deg_to_rad(rt.y * sx), deg_to_rad(rt.z * sx))) if on else Basis.IDENTITY
@@ -14714,8 +15473,8 @@ func _update_shk(dt: float) -> void:
 	var L = 0.05
 	var h = minf(dt, 0.033)
 	for r in _shk:
-		var n: MeshInstance3D = r["n"]
-		var w: Node3D = r["w"]
+		var n: MeshInstance3D = r["n"] if is_instance_valid(r["n"]) else null
+		var w: Node3D = r["w"] if is_instance_valid(r["w"]) else null
 		if not is_instance_valid(n) or not is_instance_valid(w):
 			continue
 		var wx: Transform3D = w.global_transform
@@ -14842,7 +15601,7 @@ func _key_blade_sk(sk: Skeleton3D, blade: Vector3) -> void:
 	var hp: Transform3D = sk.get_bone_global_pose(hb)
 	var skb = sk.global_transform.basis
 	for w in weapons:
-		var n: Node3D = w["node"]
+		var n: Node3D = w["node"] if is_instance_valid(w["node"]) else null
 		if w["side"] != "Right" or n.get_parent() != w["hand"] or not is_instance_valid(n):
 			continue
 		var holder: Node3D = w["hand"]
@@ -14882,6 +15641,8 @@ func _key_blade_sk(sk: Skeleton3D, blade: Vector3) -> void:
 		var parb: Basis = sk.get_bone_global_pose(hpar).basis if hpar >= 0 else Basis.IDENTITY
 		var new_g: Basis = Basis(qh) * hp.basis
 		sk.set_bone_pose_rotation(hb, (parb.inverse() * new_g).get_rotation_quaternion())
+		if rev_grip:
+			z = overlay.bilek_uydur(sk, "Right", z, 1.0)
 		hp = sk.get_bone_global_pose(hb)
 		pb = (hp.basis * holder.transform.basis).orthonormalized()
 		var x = Vector3.UP.cross(z)
@@ -14931,20 +15692,20 @@ func n_in_hand(w: Dictionary) -> bool:
 
 
 func flash(amount: float) -> void:
-	hit_flash = maxf(hit_flash, amount)
+	hit_flash = maxf(hit_flash, minf(amount, 0.32))   # yalnız ten ve saç parlıyor: 0.9'da yüz bembeyaz silinip kafa boş görünüyordu
 
 
 ## Sersemleten darbe: gerçek itilip sendeleme kaydından tepki (yöne göre, sırayla farklı kayıt). Oyuncu ve NPC aynı.
 ## world_dir = darbenin itiş yönü (saldırandan kurbana). false: kayıt yok -> eski klip
 var _hr_n := 0
-func hit_stagger(world_dir: Vector3, amp: float) -> bool:
+func hit_stagger(world_dir: Vector3, amp: float, pt := Vector3.INF) -> bool:
 	if overlay == null or skel == null:
 		return false
 	var d: Vector3 = skel.global_transform.basis.orthonormalized().inverse() * world_dir
 	if Vector2(d.x, d.z).length() < 0.05:
 		d = Vector3(0, 0, -1)
 	_hr_n += 1
-	var st: Dictionary = TemelBMR.hit_react(rad_to_deg(atan2(d.x, d.z)), amp, _hr_n)
+	var st: Dictionary = TemelBMR.hit_react(rad_to_deg(atan2(d.x, d.z)), amp, _hr_n, int(_darbe_yeri(pt)[0]) if pt != Vector3.INF else -1)
 	if st.is_empty():
 		return false
 	overlay.play_keys(st, 1.0)
@@ -14953,18 +15714,46 @@ const TemelBMR = preload("res://scripts/combat/temel_bm.gd")
 
 
 ## Darbe tepkisi (dünya yönünde itiş): poz katmanında gövde/kafa savrulur
-func react(world_dir: Vector3, amp: float, head := false, up := 0.0, heavy := 0.0) -> void:
+## pt: darbenin değdiği dünya noktası (INF = bilinmiyor: gövdeye)
+func react(world_dir: Vector3, amp: float, head := false, up := 0.0, heavy := 0.0, pt := Vector3.INF) -> void:
 	if overlay == null:
 		return
 	var d = global_transform.basis.inverse() * world_dir
-	overlay.hit_react(d, amp, head, up, heavy)
+	var yer := _darbe_yeri(pt)
+	var bolge: int = 0 if head and pt == Vector3.INF else int(yer[0])
+	var yan: float = yer[1]
+	overlay.hit_react(d, amp, bolge, yan, up, heavy)
 	dangle_kick(world_dir.normalized() * (1.5 + amp * 3.0 + heavy * 4.0) + Vector3.UP * up * 2.0)
 
 
-const SHOULDER_CARRY := []   # 2026-12-06: omza yaslı taşıma kaldırıldı (el sırttan dolanıyordu); uzun saplılar asa gibi dik (w_shakujo)   # yalnız taşıma pozu omuzda; savaş duruşu ailenin gövde mekaniği
-const STANCE_ID := {"nunoboko": "w_shakujo", "kajiki_mori": "w_shakujo", "ei_yumi": "w_yumi", "kunai_hasshaki": "w_arbalet", "cift_tirpan": "w_tirpan", "amagasa": "w_shakujo", "sasumata": "w_shakujo", "yumi": "w_yumi", "sapan": "w_yumi", "arbalet": "w_arbalet", "fukiya": "w_shakujo", "shakujo": "w_shakujo", "samehada": "w_samehada", "gunbai": "w_gunbai", "raijin": "w_raijin", "uc_tirpan": "w_tirpan", "shibuki": "w_shibuki", "kabutowari": "w_kabuto", "ruzgar_bicak": "w_ruzgar", "kusanagi": "w_kusa", "kusarigama": "w_kgama", "kubikiribocho": "w_kubi", "nanato": "w_nanato", "kokuto": "w_kokuto", "kama": "w_shakujo", "savas_cekici": "w_shakujo", "natato": "w_shakujo", "kuwa": "w_shakujo"}   # uzun saplı ağır silahlar: omza yaslı taşıma (sapın dibinden tek elle yatay / kafanın yanında dik tutuluyordu, 2026-12-06)
+## Darbenin değdiği yer: [bölge (0 baş, 1 karın / göğüs, 2 omuz, 3 bacak), yana kayma -1..1]
+func _darbe_yeri(pt: Vector3) -> Array:
+	var bolge := 1
+	var yan := 0.0
+	if pt != Vector3.INF and skel != null:
+		var hi := skel.find_bone("Hips")
+		var bi := skel.find_bone("Head")
+		if hi >= 0 and bi >= 0:
+			var q: Vector3 = skel.global_transform.affine_inverse() * pt
+			var hp: Vector3 = skel.get_bone_global_pose(hi).origin
+			var bp: Vector3 = skel.get_bone_global_pose(bi).origin
+			var k := (q.y - hp.y) / maxf(0.05, bp.y - hp.y)   # 0 kalça .. 1 baş kemiği
+			yan = clampf((q.x - lerpf(hp.x, bp.x, clampf(k, 0.0, 1.0))) / maxf(0.05, bp.y - hp.y) * 4.0, -1.0, 1.0)
+			if k > 0.82:
+				bolge = 0
+			elif k < -0.18:
+				bolge = 3
+			else:
+				bolge = 2 if absf(yan) > 0.6 and k > 0.4 else 1
+	return [bolge, yan]
+
+
+## Yalnız taşıma pozu kendine özel olanlar; savaşta ailenin hazır duruşu (WeaponBM) gelir
+const SHOULDER_CARRY := ["kongo_asa", "bo", "mizrak", "jo", "yagura_sopa", "ono", "kanabo", "konbo", "jidanda", "hiramekarei", "shichiseiken", "el_shuriken", "kyodai_shuriken", "fuma_shuriken", "nodachi", "katoringu", "chakra_oltasi", "homatsu_kiseru", "fuma_makimono", "kama", "savas_cekici", "natato", "sasumata", "kajiki_mori", "kuwa"]   # 2026-12-06: omza yaslı taşıma kaldırıldı (el sırttan dolanıyordu); uzun saplılar asa gibi dik (w_shakujo)   # yalnız taşıma pozu omuzda; savaş duruşu ailenin gövde mekaniği
+const STANCE_ID := {"nunoboko": "w_shakujo", "kajiki_mori": "w_shakujo", "ei_yumi": "w_yumi", "kunai_hasshaki": "w_arbalet", "cift_tirpan": "w_tirpan", "amagasa": "w_shakujo", "sasumata": "w_shakujo", "yumi": "w_yumi", "sapan": "w_yumi", "arbalet": "w_arbalet", "fukiya": "w_shakujo", "shakujo": "w_shakujo", "samehada": "w_samehada", "gunbai": "w_gunbai", "raijin": "w_raijin", "uc_tirpan": "w_tirpan", "shibuki": "w_shibuki", "kabutowari": "w_kabuto", "ruzgar_bicak": "w_ruzgar", "kusanagi": "w_kusa", "kusarigama": "w_kgama", "kubikiribocho": "w_kubi", "nanato": "w_nanato", "kokuto": "w_kokuto", "kama": "w_shakujo", "savas_cekici": "w_shakujo", "natato": "w_shakujo", "kuwa": "w_shakujo",
+	"kongo_asa": "w_shakujo", "bo": "w_shakujo", "mizrak": "w_shakujo", "jo": "w_shakujo", "yagura_sopa": "w_shakujo", "ono": "w_kubi", "kanabo": "w_kubi", "konbo": "w_kubi", "jidanda": "w_kubi", "hiramekarei": "w_kubi", "shichiseiken": "w_kubi", "el_shuriken": "w_yan", "kyodai_shuriken": "w_yan", "fuma_shuriken": "w_yan", "nodachi": "w_sword", "katoringu": "w_arbalet", "igne_tufegi": "w_arbalet", "chakra_oltasi": "w_blade", "homatsu_kiseru": "w_blade", "fuma_makimono": "w_blade"}   # uzun saplı ağır silahlar: omza yaslı taşıma (sapın dibinden tek elle yatay / kafanın yanında dik tutuluyordu, 2026-12-06)
 ## bekleme duruşunda iki elle tutulan silahlar: sol el IK ile kabzaya, sağ elin altına (kabza ekseninde -Z)
-static var TWO_HAND_IDLE := {"kunai_hasshaki": 0.26, "arbalet": 0.3, "raijin": -0.1, "shibuki": 0.2}   # shibuki: sağ el sapın arka ucunda, sol el 0.2 önde (taramada sapa 4 mm oturdu)   # silaha özel duruş
+static var TWO_HAND_IDLE := {"kunai_hasshaki": 0.26, "arbalet": 0.3, "raijin": -0.07, "shibuki": 0.2}   # shibuki: sağ el sapın arka ucunda, sol el 0.2 önde (taramada sapa 4 mm oturdu)   # silaha özel duruş
 const STANCE_OF := {"blade": "w_blade", "dual": "w_dual", "sickle": "w_dual", "claw": "w_dual", "sword": "w_sword", "heavy": "w_shoulder", "staff": "w_shoulder", "chain": "w_dual", "fan": "w_fan"}   # kusarigama alçak tek el (omuzda bıçak kafaya değmesin)
 var stance := ""
 var _wbm := ""          # silahlı savaş duruşu kimliği ("wb:aile_duruş"; "" = yok)
@@ -15014,6 +15803,8 @@ func _rev_hold(dt: float) -> void:
 		return
 	var k0 := _rev_k
 	_rev_k = move_toward(_rev_k, want, dt * 4.0)
+	if rig:
+		rig.ters = _rev_k > 0.5
 	if (k0 < 1.0 and _rev_k >= 1.0) or (k0 > 0.0 and _rev_k <= 0.0):
 		_g_axes = {}   # blok eksenleri yeniden ölçülsün (silah ters döndü)
 	for w in weapons:
@@ -15027,6 +15818,7 @@ func _rev_hold(dt: float) -> void:
 		n.transform.basis = (Basis(Vector3.UP, PI * _rev_k) * base).scaled(sc)
 		n.position = GRIP_OFF.get(w["id"], Vector3.ZERO)
 var fstyle := ""        # dövüş tarzı (FightingStyles kimliği; "" = duruş yok): sahibi yazar
+var yer_hiz := 0.0      # yerdeki hız (m/sn, sahibi yazar): pelerin yürüyüşünün temposu
 var fight_on := false   # savaş hâlinde mi (sahibi yazar): silahsız beklerken tarzın hazır duruşuna geçer
 
 
@@ -15097,7 +15889,7 @@ func _guard_axes() -> Dictionary:
 	var out := {}
 	for w in weapons:
 		var side := String(w["side"])
-		var n: Node3D = w["node"]
+		var n: Node3D = w["node"] if is_instance_valid(w["node"]) else null
 		if out.has(side) or not is_instance_valid(n) or not n_in_hand(w) or not n.is_visible_in_tree():
 			continue
 		var box := AABB()
@@ -15193,12 +15985,55 @@ func _skel_sleep() -> void:
 		lod = maxi(lod, 0 if rk < LOD_R0 else (1 if rk < LOD_R0 + LOD_R1 else 2))
 	if lod != _lod:
 		_set_lod(lod)
+	if cam != null and not (get_parent() is Player):
+		_far_cull(cam)
+	_uz2 = cam.global_position.distance_squared_to(global_position) if cam != null else 0.0
+	if cam != null and not _uk.is_empty():
+		var ug := maxf(1.0, global_transform.basis.get_scale().y)
+		UzakKisi.adim(self, cam.global_position.distance_squared_to(global_position) / (ug * ug))
 	# çok uzaktaki (görüş dışı) kişinin animasyonu da işlemez; yaklaşınca kaldığı yerden sürer
 	if anim:
 		var r2 = 160.0 * maxf(1.0, global_transform.basis.get_scale().y)
 		var pa = Node.PROCESS_MODE_DISABLED if (cam != null and cam.global_position.distance_squared_to(global_position) > r2 * r2) else Node.PROCESS_MODE_INHERIT
 		if anim.process_mode != pa:
 			anim.process_mode = pa
+
+
+## Uzak kişi çizilmez (2026-12-30 ölçüm: kişi başına ~75 bin üçgen ve sınır yoktu; Patates'te Konoha'da karenin 2,6 milyon
+## üçgeninin ~1 milyonu 1,5-3 km ötedeki, bir pikselden küçük kişilerdi). Sınır boyla ve dürbünün görüş açısıyla büyür;
+## kişiye bağlı dev parçalar (Susanoo, kuyruklu örtü) kendi boyuyla uzaktan görünmeye devam eder.
+const CULL_DIST := 500.0          # 1,8 m boyda ~3 piksel
+const CULL_DIST_POTATO := 220.0   # yarı çözünürlükte ~3 piksel
+const CULL_MARK := 0.05           # gizleme işareti: görünme sınırı bu kadar küçük olan parça buradan gizlenmiştir
+var _culled := false
+func _far_cull(cam: Camera3D) -> void:
+	var s := maxf(1.0, global_transform.basis.get_scale().y)
+	var lim: float = (CULL_DIST_POTATO if bool(Game.settings.get("potato", false)) else CULL_DIST) * s
+	lim *= maxf(1.0, tan(deg_to_rad(35.0)) / maxf(0.01, tan(deg_to_rad(cam.fov * 0.5))))
+	if _culled:
+		lim *= 0.92   # sınırda gidip gelmesin
+	var want := cam.global_position.distance_squared_to(global_position) > lim * lim
+	if want == _culled:
+		return
+	_culled = want
+	Game.call_deferred_thread_group("far_cull", self, want)   # model iş parçacığında olabilir; göz izi gibi parçalar ana iş parçacığındadır
+
+
+## Gizleme / geri açma: YALNIZ ana iş parçacığında (Game.far_cull). Model iş parçacığından taranınca göz izi parçalarına
+## dokunulamıyor, motor hata yazıp o parçaları atlıyordu (2026-12-30).
+func _far_cull_apply(want: bool) -> void:
+	var s := maxf(1.0, global_transform.basis.get_scale().y)
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		if want:
+			if mi.visibility_range_end > 0.0 or mi.mesh == null:
+				continue
+			var sz: Vector3 = mi.get_aabb().size * mi.global_basis.get_scale()
+			if maxf(sz.x, maxf(sz.y, sz.z)) < 4.0 * s:
+				mi.visibility_range_end = CULL_MARK
+		elif mi.visibility_range_end > 0.0 and mi.visibility_range_end < CULL_MARK * 4.0:
+			mi.visibility_range_end = 0.0
+	if not want:
+		_queue_shadow_trim()   # gizliyken eklenen küçük parçalar 40 m sınırını alsın
 
 
 const LOD_R0 := 12
@@ -15249,8 +16084,35 @@ func _lod_step(dt: float) -> void:
 	_lod_acc = 0.0
 
 
+var _far_acc := 0.0
+var _far_skip := false
+var _uz2 := 0.0                # kameraya uzaklığın karesi (8 karede bir)
+const GORUNMEZ_UZ := 20.0      # bundan uzakta olup ekranda görünmeyen (kamera arkası, bina arkası) kişi hiç işlenmez
+
+
 func _process(dt: float) -> void:
 	_skel_sleep()
+	# uzak / görünmeyen köylü (2026-12-16 ölçüm: 84 kişi kare başı 14,7 ms betik): iskeleti zaten uyuyan modelin duruş katmanları
+	# hiç işlemez; 30 m ötesindekiler iki karede bir (geçen süreyle). Oyuncu ve savaşanlar her kare.
+	if _lod > 0 and not fight_on and _uz2 > GORUNMEZ_UZ * GORUNMEZ_UZ and UzakKisi.gorunmuyor(self):
+		_far_skip = true   # gölgesi de en fazla birkaç metre: ekrana düşmez; görününce kaldığı yerden sürer
+		return
+	if not _far_skip:
+		_far_acc = 0.0
+	if not (get_parent() is Player) and not fight_on:
+		if skel != null and skel.process_mode == Node.PROCESS_MODE_DISABLED:
+			_far_skip = true
+			if _lod > 0:
+				_lod_step(dt)   # uzak (LOD 3): animasyon 8 karede bir, geçen süreyle (yoksa elle kipte donar)
+			return
+		var cam0 = get_viewport().get_camera_3d()
+		if cam0 != null and cam0.global_position.distance_squared_to(global_position) > 900.0:
+			_far_acc += dt
+			if (Engine.get_process_frames() + _lod_ph) % 2 != 0:
+				_far_skip = true
+				return
+			dt = _far_acc
+	_far_skip = false
 	if _lod > 0:
 		# uzak karakter (LOD 1-2): iskelet / animasyon 2-4 karede bir ilerliyor; duruş, silah, sarkan parça hesapları da yalnız o
 		# karede biriken süreyle yapılır (eskiden her karede çalışıyordu: kalabalık köyde kare başına ~6 ms, 2026-12-17 ölçüm)
@@ -15295,6 +16157,16 @@ func _process(dt: float) -> void:
 				fon = true
 		elif fon:
 			overlay.fstance_id = fstyle if overlay.FSTANCE.has(fstyle) or not TaiStylesC.hands(fstyle).is_empty() or TaiStylesC.has("style_" + fstyle) else "temel"
+		# canavar pelerini: yürüme / koşma da canavarın kendi adımı (Blender döngüsü), tempo gerçek hızdan
+		overlay.fst_yuru = false
+		overlay.fst_hiz = 1.0
+		if not fon and fight_on and not armed and (fstyle.contains("o1") or fstyle.contains("o2")) and current in ["walk", "jog", "run", "sprint"] and overlay.key_t < 0.0 and overlay.weights.get("cast", 0.0) < 0.3 and overlay.weights.get("leap", 0.0) < 0.3:
+			var yr: Array = load("res://scripts/combat/pelerin.gd").yuru(fstyle, yer_hiz)
+			if not yr.is_empty():
+				overlay.fstance_id = yr[0]
+				overlay.fst_hiz = yr[1]
+				overlay.fst_yuru = true
+				fon = true
 		overlay.set_pose("fstance", 1.0 if fon else 0.0)
 		# Sürüm 2 canavar duruşunda hareket: dört ayak tırıs (PoseOverlay._quad_run), faz = koşu klibinin adımı
 		# Shift (ninja koşusu) da dört ayak: daha hızlı dörtnala (2026-12-08 kullanıcı: "shift ile koşma da olmalı, elleriyle koşmalı")

@@ -24,7 +24,7 @@ func _process(dt: float) -> void:
 	if get_child_count() >= MAX_GROUPS:
 		return
 	var m = Vector2(p.x, -p.z)
-	var segs = Game.road_segments_near(m, SPAWN_MAX)
+	var segs = Game.road_segments_near(m, SPAWN_MAX, true)
 	segs.shuffle()
 	for e in segs:
 		var rl: Dictionary = Game.roads[e.x]
@@ -71,6 +71,8 @@ class TravelGroup extends Node3D:
 	var dir := 1
 	var kind := "yolcu"
 	var speed := 1.5
+	var okuz := {}             # kervan: öküz (TownAnimals) ve arabası
+	var araba: Node3D = null
 	var members: Array = []   # [node, geri mesafe, yanal ofset, insan mı]
 	var done := false
 	var display := "Yolcu"
@@ -139,23 +141,12 @@ class TravelGroup extends Node3D:
 		return lk
 
 	func _add_ox_cart() -> void:
-		var od: Dictionary = LazyFx.g("TownAnimals").ox()   # detaylı yük öküzü (boynuz, hörgüç, boyunduruk, sırt örtüsü)
-		var ox: Node3D = od["root"]
-		ox.set_meta("legs", od["legs"])
-		add_child(ox)
-		members.append([ox, 0.0, 0.0, false])
-		var cart = MeshInstance3D.new()
-		var cb = MB.new()
-		var wood = Color(0.52, 0.38, 0.24)
-		cb.add("box", Vector3(0, 1.1, 0), Vector3(2.0, 0.25, 3.2), wood)
-		cb.add("box", Vector3(0, 1.7, 0.2), Vector3(1.8, 1.0, 2.4), Color(0.78, 0.7, 0.52))
-		cb.add("sphere", Vector3(0, 2.3, 0.2), Vector3(1.6, 0.6, 2.2), Color(0.85, 0.82, 0.72), Vector3.ZERO, 8)
-		for sx in [-1.0, 1.0]:
-			cb.add("cyl", Vector3(1.05 * sx, 0.7, 0), Vector3(1.4, 0.15, 1.4), wood.darkened(0.3), Vector3(0, 0, 90), 10)
-		cb.add("box", Vector3(0, 0.95, -2.3), Vector3(0.12, 0.12, 1.8), wood)
-		cart.mesh = cb.build(LazyFx.g("Props").toon())
-		add_child(cart)
-		members.append([cart, 3.6, 0.0, false])
+		okuz = LazyFx.g("TownAnimals").ox()   # yük öküzü + tenteli araba (Blender)
+		add_child(okuz["root"])
+		members.append([okuz["root"], 0.0, 0.0, false])
+		araba = LazyFx.g("TownAnimals").araba("kervan")
+		add_child(araba)
+		members.append([araba, 3.6, 0.0, false])
 
 	func talk() -> void:
 		if _hunts_rogue():   # kaçak yanına gelip konuşmaya kalktı: konuşma yok, saldırır
@@ -291,11 +282,14 @@ class TravelGroup extends Node3D:
 				w = Game.from_map(q, maxf(float(r[2]), Game.terrain_height(q.x, -q.y)))   # merdivende: basamak üstünde, yan yana değil arka arkaya
 			mem[0].global_position = w
 			mem[0].rotation.y = atan2(-f.x, f.y)
-			if mem[0].has_meta("legs"):   # öküz: adımlar (model yönü kediyle aynı: ek 180° dönüş arabaya bakmasına yol açıyordu)
-				var ph = Time.get_ticks_msec() * 0.006
-				var lg: Array = mem[0].get_meta("legs")
-				for i in lg.size():
-					(lg[i] as Node3D).rotation.x = sin(ph + (PI if i in [1, 2] else 0.0)) * 0.35
+			if mem[0] != araba and Game.player and w.distance_squared_to(Game.player.global_position) < 1600.0:
+				var okz: bool = araba != null and not mem[3]   # öküz: toynak
+				LazyFx.g("GroundMarks").yol(mem[0], w, 0.42 if okz else 0.7, 0.17 if okz else 0.09, 0.44 if okz else 0.95, 5 if okz else -1)
+		if araba != null:
+			var TA = LazyFx.g("TownAnimals")
+			TA.yuru(okuz, speed)
+			TA.egim(okuz["root"], 0.9)
+			TA.araba_git(araba)
 
 	func _process(dt: float) -> void:
 		if Game.paused:
@@ -313,6 +307,8 @@ class TravelGroup extends Node3D:
 			for mem in members:
 				if mem[3]:
 					mem[0].play("idle", 0.3)
+			if araba != null:
+				LazyFx.g("TownAnimals").cal(okuz, "otla")   # kafile durdu: öküz otlar
 			return
 		for mem in members:
 			if mem[3]:

@@ -269,7 +269,7 @@ static func _kaiho(e: Enemy, t: Node3D) -> void:
 	e.facing = atan2(-dir.x, -dir.z)
 	_say(e, "Hiramekarei: Kaihō!", Color(0.5, 0.75, 1.0))
 	FX.aura(e, Color(0.4, 0.65, 1.0), 1.2, Vector3(0, 0.9, 0), 1.0)
-	e.get_tree().create_timer(0.7).timeout.connect(func():
+	e.get_tree().create_timer(0.7).timeout.connect(Combat.if_alive([e], func():
 		if not is_instance_valid(e) or e.dead:
 			return
 		e.model.play("slash_c", 0.05, 1.0, true)
@@ -279,7 +279,7 @@ static func _kaiho(e: Enemy, t: Node3D) -> void:
 			var q = o + dir * (2.5 + k * 2.2)
 			q.y = Game.ground_height(q.x, q.z)
 			FX.impact(q + Vector3.UP * 0.6, Color(0.45, 0.7, 1.0), 1.4)
-		FX.ring(o + Vector3.UP + dir * 7.0, Color(0.45, 0.7, 1.0), 9.0, 0.4, false, dir))
+		FX.ring(o + Vector3.UP + dir * 7.0, Color(0.45, 0.7, 1.0), 9.0, 0.4, false, dir)))
 
 
 ## Shibuki — patlayıcı sıçrayış: havaya fırlayıp hedefin üstüne iner, etiket zinciri patlar
@@ -289,10 +289,10 @@ static func _blast_leap(e: Enemy, t: Node3D) -> void:
 	_say(e, "Shibuki!", Color(1.0, 0.6, 0.3))
 	var tw = e.create_tween()
 	var from = e.global_position
-	tw.tween_method(func(x: float):
+	tw.tween_method(Combat.if_alive([e], func(x: float):
 		if is_instance_valid(e):
-			e.global_position = from.lerp(land, x) + Vector3.UP * sin(x * PI) * 7.0, 0.0, 1.0, 0.75)
-	tw.tween_callback(func():
+			e.global_position = from.lerp(land, x) + Vector3.UP * sin(x * PI) * 7.0), 0.0, 1.0, 0.75)
+	tw.tween_callback(Combat.if_alive([e], func():
 		if not is_instance_valid(e) or e.dead:
 			return
 		e.model.play("slash_c", 0.02, 1.2, true)
@@ -302,7 +302,7 @@ static func _blast_leap(e: Enemy, t: Node3D) -> void:
 		Combat.hit_sphere(e, land + Vector3.UP, 4.5, {"dmg": 38.0 * e.power, "knock": 22.0, "launch": 8.0, "kind": "heavy", "element": "katon"})
 		VFX.cracks(land, 5.0)
 		if Game.world:
-			Game.world.env.add_shake(0.6))
+			Game.world.env.add_shake(0.6)))
 
 
 ## Nuibari — dikiş: iğne telle fırlar, hedefi deler, çekip bağlar
@@ -326,7 +326,7 @@ static func _smash(e: Enemy, t: Node3D) -> void:
 	var dir = _flat_dir(e.global_position, t.global_position)
 	e.model.play("slash_c", 0.05, 0.9, true)
 	_say(e, "Kabutowari!", Color(0.85, 0.8, 0.7))
-	e.get_tree().create_timer(0.35).timeout.connect(func():
+	e.get_tree().create_timer(0.35).timeout.connect(Combat.if_alive([e], func():
 		if not is_instance_valid(e) or e.dead:
 			return
 		var o = e.global_position
@@ -340,4 +340,4 @@ static func _smash(e: Enemy, t: Node3D) -> void:
 		VFX.cracks(q, 4.0)
 		VFX.debris(q + Vector3.UP * 0.3, Color(0.5, 0.45, 0.4), 14, 9.0)
 		if Game.world:
-			Game.world.env.add_shake(0.5))
+			Game.world.env.add_shake(0.5)))

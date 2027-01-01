@@ -19,12 +19,12 @@ static var _mc := {}
 # ═════════════════════════════════════════ gölgelendiriciler ═════════════════════════════════════════
 
 const SH_NOISE := """
-float rh2(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 45758.231); }
+float rh2(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float rn2(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(rh2(i), rh2(i + vec2(1.0, 0.0)), f.x), mix(rh2(i + vec2(0.0, 1.0)), rh2(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-float rh3(vec3 p) { return fract(sin(dot(p, vec3(41.3, 289.1, 97.7))) * 45758.231); }
+float rh3(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float rn3(vec3 x) {
 	vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
 	float a = mix(mix(rh3(i), rh3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(rh3(i + vec3(0.0, 1.0, 0.0)), rh3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y);
@@ -54,7 +54,7 @@ uniform vec4 glow : source_color = vec4(0.3, 0.66, 1.0, 1.0);
 uniform float power = 1.0;
 uniform float spikes = 9.0;
 uniform float sd = 0.0;
-float sh1(float x) { return fract(sin(x * 12.9898 + sd * 3.71) * 43758.5453); }
+float sh1(float x) { uint krm_h = floatBitsToUint(x) * 1597334677u; krm_h ^= floatBitsToUint(sd) * 3266489917u; krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
@@ -282,7 +282,7 @@ static func shader(key: String) -> Shader:
 		"dark":
 			body = SH_DARK
 	var s = Shader.new()
-	s.code = "shader_type spatial;\n" + String(RENDER[key]) + "\n" + SH_NOISE + "\n" + body
+	s.code = Game.sh("shader_type spatial;\n" + String(RENDER[key]) + "\n" + SH_NOISE + "\n" + body)
 	_sh[key] = s
 	return s
 
@@ -419,7 +419,7 @@ static func follow_fn(n: Node3D, off := Vector3.ZERO) -> Callable:
 
 
 ## Atanın görünen eli
-static func hand_fn(pj: PathJutsu, c: Node3D, right := true) -> Callable:
+static func hand_fn(pj, c: Node3D, right := true) -> Callable:
 	var w = weakref(c)
 	var mem = {"p": pj.hand_pos(c, right)}
 	return func() -> Vector3:
@@ -950,7 +950,7 @@ static func orb(r: float, inner: Color, glow: Color, rim: Color) -> Node3D:
 
 
 ## Elde şimşek yükü: sağ el kemiğine küçük plazma çekirdek + çevresinde çatırtı; dur sonunda söner
-static func hand_charge(pj: PathJutsu, c: Node3D, dur: float, col := RAI, s := 1.0) -> void:
+static func hand_charge(pj, c: Node3D, dur: float, col := RAI, s := 1.0) -> void:
 	var ba = pj.bone_attach(c, "RightHand")
 	if ba == null:
 		crackle(hand_fn(pj, c), 0.35 * s, dur, col, 4, 0.03)

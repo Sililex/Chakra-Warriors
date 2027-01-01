@@ -291,6 +291,22 @@ static func _back_drop(amount: float, a0 := 1.0, a1 := 2.4) -> Callable:
 	return func(th: float) -> float: return amount * smoothstep(a0, a1, absf(wrapf(th, -PI, PI)))
 
 
+## Ensesi aşağı inen başlık: saç düz kesilirse enseden başlığın dışına taşar. Saç kenar çizgisi boyunca içeri toplanır, altından yeniden açılır.
+static func _kep_sac(m, f: Fit, drop: Callable, amount: float, pad: float) -> void:
+	var rad := PackedFloat32Array()
+	rad.resize(96)
+	for k in 96:
+		var th := PI * 0.5 - ((k + 0.5) / 96.0 * TAU - PI)
+		var q := f.ring(th, f.by - float(drop.call(th)), pad)
+		rad[k] = Vector2(q.x - f.x, q.z - f.z).length()
+	m._hm_ring_yaz(Vector3(f.x, f.by, f.z), Basis.IDENTITY, rad, -0.004)
+	var on := 0.055   # kenar önde bu kadar ileride inmeye başlar
+	var egim := amount / (on + 0.085)
+	var y0 := f.by - egim * on - 0.006
+	m.hair_mask_slab(y0, y0 + amount + 0.05, Vector2(f.x, f.z), 1.0, 1.0, 0.0, 0.05)
+	m._hm_slabs[-1][4] = Vector2(0.0, egim)
+
+
 static func _put(m, mb: MB) -> MeshInstance3D:
 	return Kit._put(m, mb, Vector3.ZERO)
 
@@ -609,6 +625,7 @@ static func _migfer(m, col: Color) -> void:
 		_rivet(mb, q, f.d(th), 0.003, trim.darkened(0.3))
 	_put(m, mb)
 	m.hair_mask_plane(Vector3.UP, Vector3(0, by0 - 0.02, 0))
+	_kep_sac(m, f, drop, 0.115, 0.011)
 	m._hitai("Head", Vector3(f.x, by0 + 0.014, f.z), m.band_ring[1], col.darkened(0.06), 0.04, 0.042, 0.64, 0.004, Vector3.ZERO, true, 0.0, 0.0, 0.014)
 	# yanlarda birbirine bağlı dört zeytin levha + kulak kanadı
 	var olive := Color(0.46, 0.45, 0.3)
@@ -783,6 +800,7 @@ static func _samuray_s(m, col: Color) -> void:
 	_put_cords(mb, m, f, hw)
 	_put(m, mb)
 	m.hair_mask_plane(Vector3.UP, Vector3(0, f.by - 0.014, 0))
+	_kep_sac(m, f, drop, 0.1, 0.009)
 	# sert kenarlı yan kanatlar + püsküller
 	var lav := Color(0.62, 0.55, 0.78)
 	for s: float in [-1.0, 1.0]:

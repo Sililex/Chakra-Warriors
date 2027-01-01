@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c3iy4tjwknai"
-path="res://.godot/imported/ningame_ningame_renk.png-eca8533a83e2c405cd8cde037672016a.ctex"
+path.bptc="res://.godot/imported/ningame_ningame_renk.png-eca8533a83e2c405cd8cde037672016a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8c2ee26aec074ba6daf3e500527d4193"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/ningame/ningame_ningame_renk.png"
-dest_files=["res://.godot/imported/ningame_ningame_renk.png-eca8533a83e2c405cd8cde037672016a.ctex"]
+dest_files=["res://.godot/imported/ningame_ningame_renk.png-eca8533a83e2c405cd8cde037672016a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

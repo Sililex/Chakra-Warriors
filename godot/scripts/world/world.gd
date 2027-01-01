@@ -25,23 +25,35 @@ func build(progress: Callable = Callable()) -> void:
 	_p(progress, 0.2, "Arazi")
 	_make_sea()
 	await get_tree().process_frame
-	Game.boot_log("arazi çizildi")   # bu satır yoksa ekran kartı arazinin ilk karesinde, varsa orman kurulumunda kapanmıştır
+	Game.boot_log("arazi çizildi")   # bu satır yoksa ekran kartı arazinin ilk karesinde kapanmıştır
 	vegetation = preload("res://scripts/world/vegetation.gd").new()
 	vegetation.name = "Vegetation"
 	add_child(vegetation)
+	var manzara = preload("res://scripts/world/manzara.gd").new()   # bütün tasarlanmış doğa bölgeleri
+	manzara.name = "Manzara"
+	add_child(manzara)
+	var parsel = preload("res://scripts/world/parsel.gd").new()   # ülkelerin yol boyu kareleri
+	parsel.name = "Parsel"
+	add_child(parsel)
 	_p(progress, 0.45, "Ormanlar")
 	await get_tree().process_frame
 	var sites = Node3D.new()
 	sites.name = "Sites"
 	add_child(sites)
+	vegetation.set_process(false)   # köy kurulurken ağaç hücresi doldurulmaz: köyün bitkisiz alanları kurulum bitince belli olur
 	await BuildSites.build_all(sites)
+	vegetation.set_process(true)
+	_p(progress, 0.8, "Akademiler")
 	LazyFx.g("BuildVillageStory").build_all(sites)  # her büyük köyde hikâye binaları + Aranıyor panosu
+	_p(progress, 0.81, "Sözleşme diyarları")
 	LazyFx.g("ContractRealms").build_all(sites)  # gizli sözleşme diyarları (kurbağa/yılan/sümüklüböcek) + köy sözleşme ustaları
+	_p(progress, 0.82, "Ustaların yerleri")
 	LazyFx.g("KgPaths").build_all(sites)  # keşiş kulübesi (Hyōton), volkan krateri (Yōton), toz tapınağı (Jinton)
 	LegendPaths.build_all(sites)  # Efsane Yolları: ustaların inleri (yılan ini, demirhane...)
 	_p(progress, 0.85, "Köyler")
 	await get_tree().process_frame
 	await CharacterModel.prewarm_looks(self, func(f: float, _l: String): _p(progress, 0.85 + f * 0.05, "Ninjalar hazırlanıyor"))   # giysi önbellekleri: dövüşte ilk NPC donması olmasın
+	preload("res://scripts/actors/kiyafet_isit.gd").doldur()
 	await CharacterModel.SetEl.prewarm_missing(self, func(f: float, _l: String): _p(progress, 0.9 + f * 0.04, "Kıyafetler hazırlanıyor"))   # güncellemeden sonra ilk açılışta bir kez: oyunda kıyafet kurulumu donması olmasın
 	stream = preload("res://scripts/world/world_stream.gd").new()
 	stream.name = "WorldStream"
@@ -75,11 +87,22 @@ func _make_sea() -> void:
 	pm.subdivide_depth = 32
 	water.mesh = pm
 	var m = ShaderMaterial.new()
-	m.shader = load("res://shaders/water.gdshader")
+	if OS.get_environment("OLD_WATER") == "":
+		# yeni dünya: Blender su dokuları (dalga normali, parıltı, köpük) ile boyalı deniz
+		m.shader = load("res://shaders/water_bl.gdshader")
+		m.render_priority = -3   # önce su, sonra alçak sis, sonra saydam efektler
+		var W := "res://assets/world_bl/water/"
+		m.set_shader_parameter("wave_n", load(W + "water_wave_n.png"))
+		m.set_shader_parameter("glint_tex", load(W + "water_glint.png"))
+		m.set_shader_parameter("foam_tex", load(W + "water_foam.png"))
+		m.set_shader_parameter("flow_tex", load(W + "water_flow.png"))
+	else:
+		m.shader = load("res://shaders/water.gdshader")
+		m.render_priority = -3   # önce su, sonra alçak sis, sonra saydam efektler
 	m.set_shader_parameter("surface_displacement", 0.0)   # deniz düz; dalga normalle (göl / dere / jutsu suyu varsayılan 1)
 	water.material_override = m
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	water.custom_aabb = AABB(Vector3(-30000, -20, -30000), Vector3(60000, 40, 60000))
+	water.custom_aabb = AABB(Vector3(-60000, -20, -60000), Vector3(120000, 40, 120000))
 	add_child(water)
 
 
@@ -102,8 +125,13 @@ func _process(_dt: float) -> void:
 					break
 		water.visible = low
 	# ufuk: dev dünya için uzak kırpma düzlemi
-	if cam.far < 32000.0:
-		cam.far = 32000.0
+	# zihin dünyası dünyanın 7000 m üstünde: kapalı koridordayken aşağıdaki bütün dünya da çiziliyordu (takılma)
+	var far := 5000.0 if TailedBeasts.mind != null and c.y > 6000.0 else 32000.0
+	# odalar da köyün 1500 m üstünde: içerideyken aşağıdaki köy boşuna çiziliyordu (2026-12-27 oyuncu: "bina içinde FPS düşüyor")
+	if Interiors.inst != null and Interiors.inst.inside != "" and c.y > Game.terrain_height(c.x, c.z) + 1200.0:
+		far = 900.0
+	if cam.far < far or (far < 32000.0 and cam.far > far):
+		cam.far = far
 
 
 func get_time_of_day() -> float:

@@ -15,12 +15,19 @@ const AURA_R := 1.5
 const STREAM_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_add, shadows_disabled;
 instance uniform float fade_k = 1.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	float x = fract(UV.x * 3.0 - TIME * 1.7);
 	float w = 0.5 * smoothstep(0.0, 0.25, x) * (1.0 - smoothstep(0.45, 1.0, x));
-	if (abs(UV.y - 0.5) > w) discard;
+	ke_k *= ke_ad(abs(UV.y - 0.5), w); if (ke_k <= 0.004) { discard; }
 	ALBEDO = mix(vec3(0.55, 0.85, 1.0), vec3(1.0), x) * 1.6;
 	ALPHA = fade_k * 0.9;
+	ALPHA *= ke_k;
 }
 """
 

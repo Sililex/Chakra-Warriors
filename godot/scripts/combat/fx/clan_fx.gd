@@ -32,9 +32,14 @@ uniform vec4 core_col : source_color = vec4(1.0);
 uniform vec4 rim_col : source_color = vec4(0.6, 0.8, 1.0, 1.0);
 uniform float core_w = 0.32;
 uniform float fade = 1.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float v = abs(UV.y - 0.5) * 2.0;
-	float core = 1.0 - step(core_w, v);
+	float core = 1.0 - ke_ad(core_w, v);
 	float a = 1.0 - smoothstep(0.72, 1.0, v);
 	ALBEDO = mix(rim_col.rgb, core_col.rgb, core);
 	ALPHA = clamp(COLOR.a * a * fade * mix(rim_col.a, core_col.a, core), 0.0, 1.0);
@@ -55,6 +60,11 @@ varying vec3 opos;
 void vertex() {
 	opos = VERTEX;
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float ang = atan(opos.z, opos.x);
@@ -63,11 +73,11 @@ void fragment() {
 	float n2 = sin(ang * swirl * 2.0 - h * 2.1 + TIME * flow * 1.6 + n1 * 1.5);
 	float n = n1 * 0.6 + n2 * 0.4;
 	vec3 c = mix(shade.rgb, tint.rgb, smoothstep(-0.25, 0.25, n));
-	float wisp = step(0.82, n2 * 0.5 + 0.5 + n1 * 0.15);
+	float wisp = ke_ad(0.82, n2 * 0.5 + 0.5 + n1 * 0.15);
 	c = mix(c, vec3(1.0), wisp * 0.7);
 	float lit = dot(NORMAL, normalize(vec3(0.35, 0.75, 0.55)));
-	c = mix(c, c * shade.rgb * 0.85, form * (1.0 - step(0.05, lit)));
-	float e = step(0.74, fr);
+	c = mix(c, c * shade.rgb * 0.85, form * (1.0 - ke_ad(0.05, lit)));
+	float e = ke_ad(0.74, fr);
 	c = mix(c, edge_col.rgb, e * (1.0 - form));
 	ALBEDO = c * COLOR.rgb;
 	ALPHA = clamp(tint.a * fade * (0.7 + 0.3 * fr), 0.0, 1.0);
@@ -82,12 +92,18 @@ uniform vec4 col_out : source_color = vec4(0.6, 0.8, 1.0, 1.0);
 uniform float breakup = 0.0;
 uniform float fade = 1.0;
 uniform float seed = 0.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
 	float v = UV.y;
 	float a = smoothstep(0.0, 0.3, v) * (1.0 - smoothstep(0.8, 1.0, v));
-	float gaps = step(0.35, fract(UV.x * 18.0 + sin(UV.x * 37.0 + seed) * 0.4 + v * 0.6));
+	float gaps = hd_ken((fract(UV.x * 18.0 + sin(UV.x * 37.0 + seed) * 0.4 + v * 0.6)) - (0.35));
 	a *= mix(1.0, gaps, breakup);
-	ALBEDO = mix(col_in.rgb, col_out.rgb, step(0.55, v));
+	ALBEDO = mix(col_in.rgb, col_out.rgb, ke_ad(0.55, v));
 	ALPHA = clamp(a * fade * mix(col_in.a, col_out.a, v), 0.0, 1.0);
 }
 """
@@ -97,12 +113,17 @@ const CEL_SH := """shader_type spatial;
 render_mode cull_disabled, diffuse_toon, specular_disabled;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float emit = 0.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	vec3 nn = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = nn;
 	float fr = 1.0 - clamp(dot(nn, VIEW), 0.0, 1.0);
 	vec3 c = COLOR.rgb * tint.rgb;
-	c = mix(c, c * 0.3, step(0.8, fr));
+	c = mix(c, c * 0.3, ke_ad(0.8, fr));
 	ALBEDO = c;
 	EMISSION = c * emit;
 	ROUGHNESS = 0.9;
@@ -167,19 +188,19 @@ static func _shader(key: String) -> Shader:
 	var s = Shader.new()
 	match key:
 		"trail":
-			s.code = TRAIL_SH
+			s.code = Game.sh(TRAIL_SH)
 		"trail_add":
-			s.code = TRAIL_SH.replace("blend_mix", "blend_add")
+			s.code = Game.sh(TRAIL_SH.replace("blend_mix", "blend_add"))
 		"air":
-			s.code = AIR_SH
+			s.code = Game.sh(AIR_SH)
 		"ring":
-			s.code = RING_SH
+			s.code = Game.sh(RING_SH)
 		"ring_add":
-			s.code = RING_SH.replace("blend_mix", "blend_add")
+			s.code = Game.sh(RING_SH.replace("blend_mix", "blend_add"))
 		"cel":
-			s.code = CEL_SH
+			s.code = Game.sh(CEL_SH)
 		"hull":
-			s.code = HULL_SH
+			s.code = Game.sh(HULL_SH)
 	_shaders[key] = s
 	return s
 
@@ -1254,10 +1275,12 @@ static func kaiten(J, c: Node3D, _t: Node3D) -> void:
 	ctw.tween_callback(core.queue_free)
 	var belt_m = _trail(Color(0.76, 0.66, 0.52, 0.95), Color(0.52, 0.42, 0.31, 0.9), 0.5)
 	var skirt_m = _trail(Color(0.7, 0.6, 0.46, 0.85), Color(0.5, 0.41, 0.3, 0.6), 0.4)
+	var swk = weakref(c)
 	var swirl = func():
-		if not is_instance_valid(c):
+		var sc = swk.get_ref()
+		if not is_instance_valid(sc):
 			return
-		var o = c.global_position + Vector3.UP * 0.05
+		var o = sc.global_position + Vector3.UP * 0.05
 		for n in 3:   # kubbenin yanında eğik dönen toz kuşakları
 			var hy = R * 0.85 * (0.14 + n * 0.26)
 			var a0 = randf() * TAU
@@ -1296,11 +1319,13 @@ static func kaiten(J, c: Node3D, _t: Node3D) -> void:
 			S._k(1.1, 0.45, 0, 2, Vector3(0, 0, 1), S._a(R_OUT, L_OUT), F.LOW),
 			S._k(1.35, 0.35, 0, 4, Vector3(0, 0, 1), S._a(R_IN, L_IN), F.FIGHT)]}, 1.0)
 	var f0 = float(c.get("facing")) if c.get("facing") != null else 0.0
+	var cwk = weakref(c)
 	J._ticks(44, 0.025, func(i):
-		if is_instance_valid(c) and c.get("facing") != null:
-			c.facing = f0 + TAU * 3.0 * float(i + 1) / 44.0
-			if c.get("model") and not c is Player:
-				c.model.rotation.y = c.facing)
+		var cc = cwk.get_ref()
+		if is_instance_valid(cc) and cc.get("facing") != null:
+			cc.facing = f0 + TAU * 3.0 * float(i + 1) / 44.0
+			if cc.get("model") and not cc is Player:
+				cc.model.rotation.y = cc.facing)
 	# açılış basıncı: yerde dışa kaçan kırık toz halkası
 	var g0 = _ground(c.global_position)
 	_ring(g0 + Vector3.UP * 0.05, Vector3.UP, R * 0.9, R * 3.6, 0.72, _ringm(Color(0.8, 0.72, 0.58, 0.8), Color(0.6, 0.5, 0.38, 0.7), 0.55), 0.5)
@@ -1312,28 +1337,31 @@ static func kaiten(J, c: Node3D, _t: Node3D) -> void:
 		c.combat.action = "cast"
 		c.combat.t = -10.0
 	Sfx.play("wind", c.global_position, 1.2)
+	var cwk2 = weakref(c)
 	J._ticks(10, 0.1, func(_i):
-		if not is_instance_valid(c):
+		var cc = cwk2.get_ref()
+		if not is_instance_valid(cc):
 			return
-		c.model.rotation.y += 1.4
+		cc.model.rotation.y += 1.4
 		swirl.call()
 		if _i % 3 == 0:
-			_puffs(c.global_position + Vector3.UP * 0.15, {"n": 10, "life": 0.5, "pts": _ring_pts(R, 10), "vmin": 3.0, "vmax": 6.0, "dir": Vector3.UP,
+			_puffs(cc.global_position + Vector3.UP * 0.15, {"n": 10, "life": 0.5, "pts": _ring_pts(R, 10), "vmin": 3.0, "vmax": 6.0, "dir": Vector3.UP,
 				"spread": 30.0, "tan": 20.0, "grav": Vector3.ZERO, "damp": 2.0, "size": 1.0, "s0": 0.5, "s1": 1.2,
 				"cols": [Color(0.85, 0.78, 0.62, 1), Color(0.75, 0.68, 0.52, 0.8), Color(0.7, 0.62, 0.48, 0)]})
 		for pr in J.get_tree().get_nodes_in_group("projectiles"):
-			if pr.shooter != c and not pr.dead and pr.global_position.distance_to(c.global_position + Vector3.UP) < 4.0:
+			if pr.shooter != cc and not pr.dead and pr.global_position.distance_to(cc.global_position + Vector3.UP) < 4.0:
 				# mermiyi geri savur (sahibine döner)
-				var out = (pr.global_position - c.global_position - Vector3.UP).normalized()
+				var out = (pr.global_position - cc.global_position - Vector3.UP).normalized()
 				pr.vel = out * maxf(14.0, pr.vel.length())
-				pr.shooter = c
+				pr.shooter = cc
 				pr.homing = null
 				_glint(pr.global_position, HYUGA, 1.8, 0.14, 6)
-		Combat.hit_sphere(c, c.global_position + Vector3.UP, 3.4, {"dmg": 3.0 * m, "knock": 22.0, "launch": 4.0, "kind": "heavy"}), func():
-		if c is Player:
-			c.combat.action = ""
-		if is_instance_valid(c):   # kubbe çöker: dönüşün oyduğu dairesel krater kalır
-			var g = _ground(c.global_position)
+		Combat.hit_sphere(cc, cc.global_position + Vector3.UP, 3.4, {"dmg": 3.0 * m, "knock": 22.0, "launch": 4.0, "kind": "heavy"}), func():
+		var cc = cwk2.get_ref()
+		if is_instance_valid(cc) and cc is Player:
+			cc.combat.action = ""
+		if is_instance_valid(cc):   # kubbe çöker: dönüşün oyduğu dairesel krater kalır
+			var g = _ground(cc.global_position)
 			_mark(g, R * 1.08, 0.84, _ringm(Color(0.32, 0.25, 0.18, 0.85), Color(0.2, 0.15, 0.11, 0.9)), 3.5, 1.5)
 			_mark(g + Vector3.UP * 0.005, R * 0.84, 0.0, _ringm(Color(0.56, 0.47, 0.36, 0.0), Color(0.5, 0.41, 0.31, 0.45)), 3.5, 1.5)
 			_cracks(g, R * 1.7, 10, 5.0)
@@ -2228,16 +2256,18 @@ static func hirudora(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				var mpath = func(q: float) -> Vector3: return hp + off * (1.0 + q * 0.4) + bk * (1.4 + q * 4.5) + sd2 * sin(q * 5.0) * wob
 				_ribbon(mpath, 0.16, mane_m, 0.08, 0.0, 0.2, {"tail": 0.7, "taper": 0.9, "n": 10})
 		var last = {"p": from}
+		var pr_kutu := [pr]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(1.5, 0.15, func(_i, _k):
-			if is_instance_valid(pr):
-				var gpos = pj.gp(pr.global_position)
+			var pr_can = VFX.canli(pr_kutu)
+			if is_instance_valid(pr_can):
+				var gpos = pj.gp(pr_can.global_position)
 				_gouge(pj.gp(last["p"]), gpos, 2.2, 4.0)
-				last["p"] = pr.global_position
+				last["p"] = pr_can.global_position
 				_chunks(gpos + Vector3.UP * 0.3, 4, PathJutsu.EARTH, 8.0, 0.24, Vector3.UP, 50.0)
 				_puffs(gpos + Vector3.UP * 0.3, {"n": 6, "life": 0.8, "r": 1.4, "vmin": 2.0, "vmax": 5.0, "spread": 60.0, "flat": 0.3,
 					"grav": Vector3(0, -0.5, 0), "damp": 2.0, "size": 1.2, "s0": 0.4, "s1": 1.4,
 					"cols": [Color(0.82, 0.76, 0.64, 0.7), Color(0.66, 0.58, 0.47, 0.4), Color(0.6, 0.52, 0.42, 0)]})
-				_ring(pr.global_position, d, 1.5, 4.6, 0.82, _ringm(Color(0.95, 0.98, 1.0, 0.5), Color(0.7, 0.85, 1.0, 0.35), 0.6), 0.25), Callable())
+				_ring(pr_can.global_position, d, 1.5, 4.6, 0.82, _ringm(Color(0.95, 0.98, 1.0, 0.5), Color(0.7, 0.85, 1.0, 0.35), 0.6), 0.25), Callable())
 		pj.shake(1.0)
 		Sfx.play("wind", from, 0.5)
 		Sfx.play("roar", from, 1.3, 0.6))

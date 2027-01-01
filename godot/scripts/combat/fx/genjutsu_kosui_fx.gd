@@ -32,11 +32,18 @@ void vertex() {
 	VERTEX = v.xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	vec2 p = UV * 2.0 - 1.0;
-	if (abs(p.x) > 1.0 - p.y * p.y) discard;
+	ke_k *= ke_ad(abs(p.x), 1.0 - p.y * p.y); if (ke_k <= 0.004) { discard; }
 	ALBEDO = mix(vec3(0.93, 0.68, 0.86), vec3(0.98, 0.9, 0.7), sd);
 	ALPHA = 0.85;
+	ALPHA *= ke_k;
 }
 """
 

@@ -2,6 +2,7 @@ extends Node
 ## Kuyruklu canavarlar yöneticisi (autoload "TailedBeasts"): inler, doğma/silinme, mühürleme,
 ## jinchūriki durumu, güven (bağ), zihin dünyası. Organizasyonlar için API:
 ##   player_jinchuriki() -> String, beast_state(id), extract_from_player(), signal beast_sealed(id, how), jinchuriki_changed(id)
+const BijuBag := preload("res://scripts/core/biju_bag.gd")   # canavarla bağ
 
 signal beast_sealed(id: String, how: String)
 signal jinchuriki_changed(id: String)
@@ -9,12 +10,12 @@ signal jinchuriki_changed(id: String)
 ## inler (harita x,y). 5 arena + bölgeye uygun yerler (Shukaku çölde, Isobu gölde, Saiken bataklıkta...)
 const LAIRS := {
 	"shukaku": Vector2(-27000, -14000),
-	"isobu": Vector2(24000, -16000),
+	"isobu": Vector2(10768, -400),     # Konoha'nın doğusundaki deniz kıyısı (2026-12-25: eskiden karanın ortasındaydı)
 	"son_goku": Vector2(-26000, 27000),
 	"gyuki": Vector2(30000, 29000),
 	"matatabi": Vector2(26500, 23500),
 	"kokuo": Vector2(15900, -7100),     # açık çayır (eskiden denizin içindeydi)
-	"saiken": Vector2(-10400, 5940),    # ormandan çıkarıldı, açık alan
+	"saiken": Vector2(31440, -336),    # Mizu no Kuni bataklığı (2026-12-25: eskiden Kusa'nın dibindeydi)
 	"chomei": Vector2(-4500, 17500),    # ormandan çıkarıldı, açık alan
 	"kurama": Vector2(-9000, 33000),   # Donmuş Vadi arenası: en büyüğü için açık alan
 }
@@ -100,7 +101,18 @@ func _control_chance(id: String, lv: int, will := 0.5) -> float:
 func _host_train() -> void:
 	for id in beasts():
 		var h: Dictionary = host_of(id)
-		if h.is_empty() or host_controls(id, h):   # eski kayıt dönüşümü (ctl_v) antrenmandan ÖNCE bir kez: kazanılan kontrol yeniden zarlanmaz (#73)
+		if h.is_empty():
+			continue
+		# bağ yıllar içinde güçlenir (iradesi kadar); dost olan canavar kafesini kendisi açar (oyuncuyla aynı kural)
+		var bg := host_bond(id, h)
+		var by: float = (Aging.clock() - float(h.get("bag_t", Aging.clock()))) / Aging.YEAR
+		if not h.has("bag_t") or by >= 1.0:
+			h["bag_t"] = Aging.clock()
+			if by >= 1.0:
+				h["bag"] = clampf(bg + (2.0 + float(h.get("will", 0.5)) * 7.0 - float(HOSTILE.get(id, 0.0)) * 20.0) * by, 0.0, 100.0)
+				if float(h["bag"]) >= BijuBag.DOST:
+					h["control"] = true
+		if host_controls(id, h):   # eski kayıt dönüşümü (ctl_v) antrenmandan ÖNCE bir kez: kazanılan kontrol yeniden zarlanmaz (#73)
 			continue
 		if not h.has("since"):
 			h["since"] = Aging.clock()
@@ -125,6 +137,17 @@ func host_controls(id: String, h: Dictionary) -> bool:
 		h["control"] = r < _control_chance(id, int(h.get("level", 100)), float(h["will"]))
 		h["ctl_v"] = 2
 	return bool(h["control"])
+
+
+## NPC taşıyıcının canavarıyla bağı (0-100, oyuncuyla aynı ölçek: 60 Bağ Modu, 80 kusursuz): iradesinden ve kontrolünden doğar
+func host_bond(id: String, h: Dictionary) -> float:
+	if h.is_empty():
+		return 0.0
+	if not h.has("bag"):
+		var c := host_controls(id, h)
+		var w := float(h.get("will", 0.5))
+		h["bag"] = clampf(55.0 + w * 45.0 if c else 5.0 + w * 35.0 - float(HOSTILE.get(id, 0.0)) * 60.0, 0.0, 100.0)
+	return float(h["bag"])
 
 
 ## Yeni ya da eski kayıt: inde duran canavarların bir kısmı köylerin taşıyıcılarına geçer (Kurama hep inde başlar — en büyük av)
@@ -153,6 +176,8 @@ func _vname(vid: String) -> String:
 
 
 func _news(title: String, text: String, col := Color(1, 0.6, 0.35)) -> void:
+	if LazyFx.g("HaberAgi").beklet("canavar", text, col, title):
+		return
 	# ekranı doldurmasın: büyük başlık yok, kısa bir satır; tam metin haber listesinde
 	Hud.msg(LazyFx.g("Lang").t("Haber: ") + LazyFx.g("Lang").t(text), col.lerp(Color.WHITE, 0.3), 4.0)
 	var pr = Game.profile
@@ -243,6 +268,14 @@ func _spawn_freed(id: String, at: Vector3, h: Dictionary) -> void:
 	p.y = Game.ground_height(p.x, p.z)
 	tb.global_position = p
 	tb.home = p
+	if LazyFx.g("VillageFall").vid_at(p, 1.1) != "":   # köyün içinde koptu: sakinleşince orada gezinmez, köyün dışına yürür
+		var kv: Dictionary = Game.village(LazyFx.g("VillageFall").vid_at(p, 1.1))
+		var km: Vector3 = Game.from_map(Vector2(float(kv["x"]), float(kv["y"])))
+		var dis: Vector3 = (p - km) * Vector3(1, 0, 1)
+		dis = dis.normalized() if dis.length() > 1.0 else Vector3.FORWARD
+		tb.home = km + dis * (float(kv["r"]) * 1.5 + tb.height * 2.0)
+		tb.home.y = Game.ground_height(tb.home.x, tb.home.z)
+		tb.roam_goal = tb.home
 	spawned[id] = tb
 	FX.ring(p + Vector3.UP * 2.0, LazyFx.g("BeastModels").INFO[id]["chakra"], tb.height * 1.2, 1.0)
 	FX.aura(tb, LazyFx.g("BeastModels").INFO[id]["chakra"], tb.height * 0.4, Vector3(0, tb.height * 0.4, 0), 3.0)
@@ -343,7 +376,7 @@ func set_active(id: String) -> void:
 	Game.profile["jinchuriki"] = id
 	Hud.msg("Aktif canavar: %s" % _bname(id), LazyFx.g("BeastModels").INFO[id]["chakra"])
 	jinchuriki_changed.emit(id)
-	Game.save_game()
+	Game.save_soon()
 
 
 ## Mühür kabındaki canavarı kendi içine aktar
@@ -367,7 +400,7 @@ func jar_to_ms(id: String) -> bool:
 	Sfx.play("seal", null, 0.6)
 	Hud.banner(LazyFx.g("Lang").t("BOYUN EĞDİ"), LazyFx.g("Lang").t("%s mühür kabından çekildi ve Mangekyō'nun iradesine bağlandı. Jutsular (K) > «Bijū Kuchiyose» yuvaya koy; gözler açıkken çağır.") % _bname(id), Color(0.95, 0.15, 0.15))
 	LazyFx.g("SpecialSlots").refresh(pr)
-	Game.save_game()
+	Game.save_soon()
 	return true
 
 
@@ -385,13 +418,13 @@ func transfer_from_jar(id: String) -> void:
 	Hud.banner("AKTARILDI", "%s mühür kabından senin içine geçti. (Tab > Kuyruklu Canavarlar: aktif olanı seç)" % _bname(id), LazyFx.g("BeastModels").INFO[id]["chakra"])
 	teach_beast_arts()
 	jinchuriki_changed.emit(player_jinchuriki())
-	Game.save_game()
+	Game.save_soon()
 
 
 func trust(id := "") -> float:
 	if id == "":
 		id = player_jinchuriki()
-	return 100.0 if bool(beasts().get(id, {}).get("unbound", false)) else 0.0   # 2026-12-10: güven yok, yenen kontrol eder
+	return BijuBag.deger(id)   # 2026-12-25: bağ geri geldi, yaşananlardan ve dileklerden (BijuBag); kontrol yine zihin dünyasında
 
 
 ## Oyuncu bu canavarın chakrasını iç dövüşte (zihin dünyası) kazanıp tam kontrolü aldı mı
@@ -401,48 +434,13 @@ func bound(id := "") -> bool:
 	return id != "" and id == player_jinchuriki() and bool(beasts().get(id, {}).get("unbound", false))
 
 
-func add_trust(_amount: float, _id := "") -> void:
-	pass   # 2026-12-10 kullanıcı: güven mekaniği kaldırıldı (kontrol = zihin dünyasında canavarı yenmek)
+func add_trust(amount: float, id := "") -> void:
+	BijuBag.ekle(amount, id)
 
 
-## Güven yaşanmışlıktan gelir (2026-12-08 kullanıcı: "konuş geç sistemi istemiyorum"): konuşma küçük ve seyrek; asıl güven pelerinle
-## birlikte savaşmak, canavarın chakrasıyla ölümden dönmek, görevler. Her canavar kendi huyuna göre tartar (kanon: Kurama insanlardan
-## nefret eder, laf onu yumuşatmaz; Shukaku yıkımı sever; Gyūki ve Saiken sohbet eder, Saiken kavgadan hoşlanmaz; Kokuō onurlu iş ister).
-const TASTE := {
-	#          konuşma  pelerinle öldürme  ölümden dönüş  görev
-	"kurama":   [0.3, 1.0, 1.4, 0.4],
-	"shukaku":  [0.4, 1.4, 1.0, 0.3],
-	"matatabi": [1.2, 0.8, 1.0, 1.0],
-	"isobu":    [0.6, 0.7, 1.2, 1.0],
-	"son_goku": [0.9, 1.0, 1.2, 1.2],
-	"kokuo":    [0.9, 0.7, 1.0, 1.4],
-	"saiken":   [1.5, 0.4, 1.0, 1.2],
-	"chomei":   [1.3, 0.9, 1.0, 1.0],
-	"gyuki":    [1.8, 1.0, 1.0, 0.9],
-}
-const LIVED := {"talk": [0, 2.0], "cloak_kill": [1, 0.6], "survive": [2, 3.0], "mission": [3, 0.6]}
-
-
-func lived_trust(ev: String, n := 1.0, id := "") -> void:
-	if id == "":
-		id = player_jinchuriki()
-	if id == "" or not LIVED.has(ev):
-		return
-	var tv: Array = TASTE.get(id, [1.0, 1.0, 1.0, 1.0])
-	add_trust(float(LIVED[ev][1]) * float(tv[int(LIVED[ev][0])]) * n, id)
-
-
-## Pelerin açıkken öldürmek canavarla birlikte savaşmaktır; can %25 altındayken pelerinle kazanmak "onun chakrasıyla hayatta kaldın"
-func on_kill(_e: Node) -> void:
-	var pl = Game.player
-	if pl == null or player_jinchuriki() == "":
-		return
-	var cl = pl.combat.modes.cloak if pl.combat and pl.combat.modes else null
-	if cl == null or int(cl.level) <= 0:
-		return
-	lived_trust("cloak_kill")
-	if pl.hp < pl.max_hp * 0.25:
-		lived_trust("survive")
+## Pelerin / chakra modu açıkken öldürmek canavarla birlikte savaşmaktır (BijuBag tartar)
+func on_kill(e: Node) -> void:
+	BijuBag.on_kill(e)
 
 
 ## Canavarın chakrasından gelen kekkei genkai doğası (Rōshi'nin lavı Son Gokū'dan, Han'ın buharı Kokuō'dan)
@@ -542,7 +540,7 @@ func make_jinchuriki(id: String, quiet := false) -> void:
 	if not quiet:
 		Hud.banner("JİNCHŪRİKİ", "%s artık içinde mühürlü. [B] chakra pelerini (Tab > Modlar) • mod kapalıyken [B] basılı: zihin dünyası%s" % [LazyFx.g("BeastModels").INFO[id]["name"].split(" — ")[0], "  •  Tab > Kuyruklu Canavarlar: aktif olanı seç" if held().size() > 1 else ""], LazyFx.g("BeastModels").INFO[id]["chakra"])
 	jinchuriki_changed.emit(id)
-	Game.save_game()
+	Game.save_soon()
 
 
 ## Organizasyon (Akatsuki tarzı) canavarı söküp alırsa
@@ -574,6 +572,7 @@ func _process(dt: float) -> void:
 		return
 	tick = 0.5
 	_mind_guard()
+	BijuBag.tick(0.5)
 	if not Missions.quiet():
 		host_t -= 0.5
 	if host_t <= 0.0:
@@ -581,6 +580,7 @@ func _process(dt: float) -> void:
 		_host_events()
 		_host_train()
 	_host_npcs()
+	_village_defends(0.5)
 	var pp = Game.to_map(Game.player.global_position)
 	for id in LAIRS:
 		var st = beast_state(id)
@@ -592,7 +592,7 @@ func _process(dt: float) -> void:
 			if d < SPAWN_R + 900.0 and not warned.has(id):
 				warned[id] = true
 				var lvl = int(Game.profile.get("level", 1))
-				Hud.banner("DEVASA BİR CHAKRA", "Yakında bir Kuyruklu Canavar var: %s%s" % [LazyFx.g("BeastModels").INFO[id]["name"], "  (Güç %d+ önerilir)" % MIN_LEVEL if lvl < MIN_LEVEL else ""], Color(1, 0.4, 0.3))
+				Hud.banner("DEVASA BİR CHAKRA", LazyFx.g("Lang").t("Yakında bir Kuyruklu Canavar var: %s%s") % [LazyFx.g("BeastModels").INFO[id]["name"], LazyFx.g("Lang").t("  (Güç %d+ önerilir)") % MIN_LEVEL if lvl < MIN_LEVEL else ""], Color(1, 0.4, 0.3))
 			if d < SPAWN_R and not (spawned.has(id) and is_instance_valid(spawned[id])):
 				_spawn(id, lair)
 		# (uzaklık canavarın bulunduğu yerden: taşıyıcıdan fışkıran canavar inden uzakta olabilir)
@@ -606,7 +606,7 @@ func _process(dt: float) -> void:
 	for k in md:
 		tot += int(md[k])
 	if last_missions >= 0 and tot > last_missions:
-		lived_trust("mission", float(tot - last_missions))
+		BijuBag.olay("gorev", float(tot - last_missions))
 	last_missions = tot
 
 
@@ -676,7 +676,11 @@ func set_released(id: String) -> void:
 func release_owned(id: String) -> bool:
 	var b: Dictionary = beasts().get(id, {})
 	var st := String(b.get("state", ""))
-	if not st in ["ms_bound", "sealed_jar"]:
+	var inside: bool = id in held()
+	if not inside and not st in ["ms_bound", "sealed_jar"]:
+		return false
+	if mind != null or Interiors.inst.inside != "" or Interiors.inst.busy:
+		Hud.msg("Canavar buraya sığmaz; önce açık alana çık.", Color(0.9, 0.8, 0.6))
 		return false
 	if spawned.has(id) and is_instance_valid(spawned[id]):
 		Hud.msg("Canavar şu an dışarıda; önce geri dönmesini bekle.", Color(0.9, 0.8, 0.6))
@@ -691,11 +695,49 @@ func release_owned(id: String) -> bool:
 	(Game.profile.get("beast_ms", []) as Array).erase(id)
 	if String(Game.profile.get("beast_ms_pick", "")) == id:
 		Game.profile.erase("beast_ms_pick")
+	if inside:
+		_drop_held(id)
 	set_released(id)
+	_spawn_released(id)
 	LazyFx.g("SpecialSlots").refresh(Game.profile)
-	Hud.banner("SERBEST", LazyFx.g("Lang").t("%s inine döndü.") % String(LazyFx.g("BeastModels").INFO.get(id, {}).get("name", id)).split(" — ")[0], Color(0.7, 0.9, 1.0))
-	Game.save_game()
+	Hud.banner("SERBEST", LazyFx.g("Lang").t("%s artık özgür.") % String(LazyFx.g("BeastModels").INFO.get(id, {}).get("name", id)).split(" — ")[0], Color(0.7, 0.9, 1.0))
+	Game.save_soon()
 	return true
+
+
+## İçteki canavarın kaydı silinir (örgütün sökmesiyle ortak): başka canavar taşınıyorsa o aktif olur, pelerin kapanır
+func _drop_held(id: String) -> void:
+	var pr: Dictionary = Game.profile
+	var was := String(pr.get("jinchuriki", "")) == id
+	var hl: Array = held()
+	hl.erase(id)
+	if not was:
+		return
+	pr["jinchuriki"] = ""   # önce boşalt: held() aktif canavarı listeye geri ekliyor
+	pr["jinchuriki"] = hl[0] if not hl.is_empty() else ""
+	if hl.is_empty():
+		pr["skills"].erase("jinchuriki")
+	if Game.player and Game.player.combat and Game.player.combat.modes and Game.player.combat.modes.cloak:
+		Game.player.combat.modes.cloak.deactivate()
+	jinchuriki_changed.emit(String(pr["jinchuriki"]))
+
+
+## Bırakılan canavar hemen oyuncunun önünde, gövdesi ona değmeyecek uzaklıkta belirir (2026-12-19: "olduğu yere bıraksın")
+func _spawn_released(id: String) -> void:
+	beasts()[id].erase("unbound")   # bağ koptu: yeniden mühürlenirse kontrol yeniden kazanılır
+	var pl = Game.player
+	var b = TailedBeast.new()
+	b.setup(id)
+	get_tree().current_scene.add_child(b)
+	var p: Vector3 = pl.global_position + pl.face_dir() * (float(b.height) * 0.6 + 8.0)
+	p.y = Game.ground_height(p.x, p.z)
+	b.global_position = p
+	b.home = p
+	spawned[id] = b
+	FX.ring(p + Vector3.UP * 2.0, LazyFx.g("BeastModels").INFO[id]["chakra"], b.height * 1.2, 1.0)
+	if Game.world:
+		Game.world.env.add_shake(1.2)
+	Sfx.play("roar", p, 0.7)
 
 
 ## Çağrılacak canavar (menüden seçilir); seçili değilse / artık yoksa sırayla
@@ -760,6 +802,8 @@ func ride_toggle(pl) -> bool:
 func where_is(id: String) -> Vector3:
 	if spawned.has(id) and is_instance_valid(spawned[id]):
 		return spawned[id].global_position
+	if host_fighting(id):
+		return (host_fights[id] as Node3D).global_position   # taşıyıcı dövüşüyor: ok köydeki eski yerini değil kendisini gösterir
 	var st = beast_state(id)
 	if st in ["wild", "free"]:
 		return Game.from_map(LAIRS[id]) if LAIRS.has(id) else Vector3.INF
@@ -776,7 +820,8 @@ func where_is(id: String) -> Vector3:
 		var h: Dictionary = host_of(id)
 		var vid = String(h.get("village", ""))
 		if vid != "" and not Game.village(vid).is_empty():
-			return Exams.find_point(["training"], vid)
+			var gy: Dictionary = LazyFx.g("HaberAgi").yer(id, h)   # köyünde ya da yolda (gezer)
+			return Vector3(float(gy["x"]), Game.ground_height(float(gy["x"]), float(gy["z"])), float(gy["z"]))
 	return Vector3.INF
 
 
@@ -803,14 +848,24 @@ func fire_ball(owner_f: Node3D, from: Vector3, dir: Vector3, size: float, col: C
 	if not own:
 		var vis = LazyFx.g("BijudamaFX").ball(maxf(1.0, size * 2.0))
 		pr.add_child(vis)
-	var boom = maxf(8.0, size * 5.5)   # 2026-12-18 kullanıcı: "koskoca Bijūdama küçücük alanı etkiliyor" (eskiden 6 kat; 8.5 fazla geldi)
+	var nuk: bool = size >= 4.0   # tam canavarın topu (pelerindeki küçük toplar değil): 2026-12-30 oyuncu + kullanıcı, nükleer gibi olsun
+	if nuk:
+		dmg *= 1.6
+		pr.info["dmg"] = dmg
+	var boom = maxf(8.0, size * (9.5 if nuk else 5.5))   # 2026-12-18 kullanıcı: "koskoca Bijūdama küçücük alanı etkiliyor" (eskiden 6 kat; 8.5 fazla geldi)
 	pr.on_hit = func(pos: Vector3, _t: Node3D) -> void:
 		if own:
 			var gp := Vector3(pos.x, Game.ground_height(pos.x, pos.z), pos.z)
 			BL.fx(bid, "bijudama_blast", gp if absf(pos.y - gp.y) < boom * 0.5 else pos, Vector3(dir.x, 0.0, dir.z), 1.0, boom / (48.0 * BL.fx_k(bid, 1.0)))
 		else:
 			LazyFx.g("BijudamaFX").explode(pos, boom)
-		Combat.hit_sphere(owner_f, pos, boom, {"dmg": dmg * 0.6, "knock": 44.0, "launch": 16.0, "kind": "heavy"}, pr.hit_list)
+		var sahip = owner_f if is_instance_valid(owner_f) else null
+		if sahip == null:
+			return
+		Combat.hit_sphere(sahip, pos, boom, {"dmg": dmg * 0.6, "knock": 44.0, "launch": 16.0, "kind": "heavy", "attacker": sahip}, pr.hit_list)
+		if nuk and Game.world and Game.player and Game.player.global_position.distance_to(pos) < 700.0:
+			Game.world.env.add_shake(2.2)
+			Game.world.env.screen_flash(0.35)
 	get_tree().current_scene.add_child(pr)
 	pr.global_position = from
 	if own:
@@ -819,6 +874,11 @@ func fire_ball(owner_f: Node3D, from: Vector3, dir: Vector3, size: float, col: C
 		LazyFx.g("BijudamaFX").launch(from, dir.normalized(), maxf(1.0, size * 2.0), pr)
 	Sfx.play("roar", from, 0.7)
 	return pr
+
+
+## Dev canavarın adımı: bastığı yerdeki bina yıkılır, ağaç devrilir (kişilere hasar yok; onu pençe / tekme verir)
+func ez(kim: Node3D, at: Vector3, boy: float) -> void:
+	WorldDamage.impact(Vector3(at.x, Game.ground_height(at.x, at.z) + 1.0, at.z), boy * 0.16, {"dmg": 90.0, "kind": "heavy", "attacker": kim})
 
 
 # ------------------------------------------------------------------ etkileşimler (Progress.interact yönlendirir)
@@ -926,7 +986,7 @@ func _finish_seal(b, how: String) -> void:
 			Hud.banner("SERBEST", "%s sana uzun uzun baktı ve toprağa gömülüp kayboldu." % LazyFx.g("BeastModels").INFO[id]["name"].split(" — ")[0], Color(0.8, 0.9, 1))
 	beast_sealed.emit(id, how)
 	spawned.erase(id)
-	Game.save_game()
+	Game.save_soon()
 
 
 # ------------------------------------------------------------------ zihin dünyası (kafes, kanalizasyon)
@@ -983,6 +1043,7 @@ func enter_mindscape() -> void:
 		mind.set_meta("arrived", true)   # güvenlik ağı ancak oyuncu vardıktan sonra (kararma süresince oyuncu hâlâ yerde)
 		if pl.cam:
 			pl.cam.environment = LazyFx.g("Mindscape").env()   # göksüz karanlık kanalizasyon (kanon)
+			Game.world.env.refresh_look()   # parlaklık ayarı burada da geçerli
 		_rain(false))
 	Hud.banner("ZİHİN DÜNYASI", "Kafese yaklaş ve [F] ile konuş. Çıkmak için arkadaki ışığa git.", Color(0.6, 0.8, 0.9))
 
@@ -1006,6 +1067,8 @@ func exit_mindscape() -> void:
 func _rain(on: bool) -> void:
 	if Game.world and Game.world.env and Game.world.env.rain:
 		Game.world.env.rain.visible = on
+	if Game.world and Game.world.env and is_instance_valid(Game.world.env.clouds_bl):   # zihin dünyasında gök yok: dünyanın bulutları dövüş alanında görünüyordu
+		Game.world.env.clouds_bl.visible = on
 
 
 func _fade(mid: Callable) -> void:
@@ -1043,29 +1106,93 @@ func _mind_dialog() -> void:
 	var b: Dictionary = beasts().get(id, {})
 	var nm = LazyFx.g("BeastModels").INFO.get(id, {}).get("name", id).split(" — ")[0]
 	var bound_ok := bool(b.get("unbound", false))
-	# 2026-12-10 kullanıcı: güven yok — canavarı zihin dünyasında yenersen kontrol sende, yenmezsen değil. Her cevap penceresinde
-	# "Geri dön" durur (konuş / güç cevabı seçeneksiz açılıyordu, oyuncu zihin dünyasında mahsur kalıyordu)
+	# kontrol: zihin dünyasında yenersin ya da güven 80 olunca kafesi kendisi açar. Konuşmak güven vermez, ne düşündüğünü söyler.
+	# Her cevap penceresinde "Geri dön" durur (oyuncu zihin dünyasında mahsur kalmasın)
+	var L = LazyFx.g("Lang")
+	var g := BijuBag.deger(id)
 	var back := [{"label": "Devam", "cb": func(): _mind_dialog()}, {"label": "Geri dön", "cb": func(): exit_mindscape()}]
 	var opts = []
 	opts.append({"label": "Geri dön", "tip": "Zihin dünyasından çık.", "cb": func(): exit_mindscape()})
-	opts.append({"label": "Konuş", "cb": func():
-		Hud.dialog(nm, LINES.get(id, LINES["kurama"]).pick_random(), back)})
-	if bound_ok:
-		opts.append({"label": "Gücünü iste", "tip": "Chakran ve canın dolar.", "cb": func():
-			Game.player.chakra = Game.player.max_chakra
-			Game.player.hp = Game.player.max_hp
-			Hud.dialog(nm, "Al bakalım... ama bunu boşa harcama.", back)})
-	else:
+	if not bound_ok and g >= BijuBag.DOST:
+		opts.append({"label": "Kafesi birlikte açın", "tip": "Sana güveniyor: savaşmadan tam kontrol.", "cb": func():
+			b["unbound"] = true
+			teach_beast_arts()
+			Sfx.play("roar", null, 1.0, 0.9)
+			Hud.banner("KAFES AÇILDI", L.t("%s kapıyı içeriden itti. Artık onu tutan bir mühür yok, yanında duran bir ortağın var.") % nm, BijuBag.renk(id))
+			Game.save_soon()
+			Hud.dialog(nm, BijuBag.konusma(id), back)})
+	opts.append({"label": "Konuş", "tip": "Hakkında ne düşündüğünü söyler. Güven konuşmayla değil, yaşananlarla gelir.", "cb": func():
+		Hud.dialog(nm, L.t(String(LINES.get(id, LINES["kurama"]).pick_random())) if g < 40.0 and randf() < 0.5 else BijuBag.konusma(id), back)})
+	var dk := BijuBag.dilek(id)
+	if not dk.is_empty():
+		if String(dk["tur"]) == "ad":
+			opts.append({"label": "Ona adıyla seslen", "tip": "Gerçek adını biliyor musun?", "cb": func(): _ad_sor(id, nm, back)})
+		opts.append({"label": "Bunu yapamam", "tip": "Dileğini geri çevir: biraz kırılır, sonra başka bir şey ister.", "cb": func():
+			BijuBag.reddet(id)
+			Hud.dialog(nm, L.t("Tahmin etmiştim."), back)})
+	elif g < BijuBag.TAM:
+		opts.append({"label": "Benden ne istiyorsun?", "tip": "Bir dileğini söyler. Güveni en çok dilekleri yerine getirmek artırır.", "cb": func():
+			var cv: String = BijuBag.sor(id)
+			if cv == "":
+				_mind_dialog()
+			else:
+				Hud.dialog(nm, cv, back)})
+	opts.append({"label": "Gücünü iste", "tip": "Chakran dolar. Sana saygı duyuyorsa (güven 40) arada bir gönülden verir ve yaralarını da kapatır; yoksa zorla almış olursun, güveni düşer.", "cb": func():
+		Hud.dialog(nm, BijuBag.guc_iste(id), back)})
+	if not bound_ok:
 		var MB = load("res://scripts/world/mind_battle.gd")
 		var why: String = MB.can_try(id)
-		opts.append({"label": "Kontrol için savaş", "tip": "Kafesin ardındaki canavarla dövüş (Kurama'da önce kılığına girmiş nefretin), sonra chakrasını kafesten çek. Yenersen kontrol sende; kaybedersen bir süre deneyemezsin.", "cb": func():
+		opts.append({"label": "Kontrol için savaş", "tip": "Kafesin ardındaki canavarla dövüş (Kurama'da önce kılığına girmiş nefretin), sonra chakrasını kafesten çek. Yenersen kontrol sende; kaybedersen güveni düşer ve bir süre deneyemezsin.", "cb": func():
 			if why.begins_with("wait:"):
-				Hud.dialog(nm, "Hâlâ yaralısın... (%s dakika sonra tekrar dene)" % why.substr(5), back)
+				Hud.dialog(nm, L.t("Hâlâ yaralısın... (%s dakika sonra tekrar dene)") % why.substr(5), back)
 				return
 			var mbn = MB.new()
 			mind.add_child(mbn)
 			mbn.start(id, mind)})
-	Hud.dialog(nm, "Kafesin ardından devasa gözler sana bakıyor." + ("" if bound_ok else "\n\nChakrasını kontrol etmek için onu yenmelisin."), opts)
+	var yz: String = L.t("Kafesin ardından devasa gözler sana bakıyor." if not bound_ok else "Kafesin kapısı açık. Devasa gözler sana bakıyor.")
+	yz += "\n\n" + L.t("Güven: %d — %s") % [int(g), L.t(BijuBag.kademe_adi(g))]
+	if not dk.is_empty():
+		yz += "\n«" + BijuBag.dilek_soz(id) + "»\n" + BijuBag.dilek_yazi(id)
+	elif g < BijuBag.TAM:
+		yz += "\n" + BijuBag.dilek_durumu(id)
+	if dk.is_empty() and not bound_ok:
+		yz += "\n" + L.t("Kontrol için onu burada yenmeli ya da güvenini kazanmalısın." if g < BijuBag.DOST else "Kapıyı birlikte açmanızı bekliyor.")
+	Hud.dialog(nm, yz, opts)
+
+
+## "Bana adımla seslen" dileği: doğru ad güven kazandırır, unvanla seslenmek geri çevirmek sayılır
+func _ad_sor(id: String, nm: String, back: Array) -> void:
+	var L = LazyFx.g("Lang")
+	var adlar := [nm, "Yonbi", "Enkō no Ō"]
+	adlar.shuffle()
+	var o := []
+	for a in adlar:
+		var dogru: bool = a == nm
+		o.append({"label": String(a), "cb": func():
+			if dogru:
+				BijuBag.kayit(id)["adi_bildi"] = true
+				BijuBag.ilerle(id, 1.0)
+				Hud.dialog(nm, L.t("Evet! Babamızın bana verdiği ad bu. Onu bir insandan duymayalı ne kadar oldu..."), back)
+			else:
+				BijuBag.reddet(id)
+				Hud.dialog(nm, L.t("O benim adım değil. Sen de ötekiler gibisin."), back)})
+	Hud.dialog(nm, L.t("Söyle bakalım: ben kimim?"), o)
+
+
+## Menüye dönüş: dünyadaki canavarlar ve taşıyıcı bedenleri o oyuna aitti. Serbest kalmış canavar sonraki oyunda da ortalıkta
+## kalıyor, yenilen taşıyıcının cesedi yüzünden aynı jinchūriki yeni oyunda "dövüşüyor" sanılıp köyde çıkmıyordu.
+func clear_session() -> void:
+	for n in get_tree().get_nodes_in_group("fighters"):
+		if n is TailedBeast or n.has_meta("host_beast"):
+			n.queue_free()
+	for d in [spawned, host_npcs]:
+		for id in d:
+			if is_instance_valid(d[id]):
+				d[id].queue_free()
+		d.clear()
+	host_fights.clear()
+	warned.clear()
+	_lair_hold.clear()
 
 
 ## Köydeki jinchūriki'ler köylerinde yaşar: köye yaklaşınca antrenman alanının yanında durur (adı + canavarı başında).
@@ -1078,11 +1205,41 @@ func _host_npcs() -> void:
 			continue   # 2026-12-09 kullanıcı: "jinchūriki ile dövüştüm, yedi tane çıktı" — dövüşen taşıyıcının yerine 0.5 sn'de yenisi doğuyor, vuruş ona da değip yeni bir jinchūriki daha açıyordu
 		var npc = host_npcs.get(id)
 		var vid = String(h.get("village", ""))
-		var ok = not h.is_empty() and not h.get("rogue", false) and vid != "" and not h.has("friend") and not LazyFx.g("BeastTransfer").folk_dead(h)   # ölmüş klan üyesi taşıyıcı doğmaz (#69); dost taşıyıcı kendi dost kaydıyla dünyada (ikinci kopya yok)
+		var ok = not h.is_empty() and not LazyFx.g("Kidnap").holds_host(id, String(h.get("name", ""))) and not h.get("rogue", false) and vid != "" and not LazyFx.g("BeastTransfer").folk_dead(h)   # ölmüş klan üyesi taşıyıcı doğmaz (#69)
+		var F = LazyFx.g("Friends")
+		var fid := String(h.get("friend", ""))
+		if ok and fid != "" and F.all().has(fid):
+			# 2026-12-30 Discord: "jinchūriki ile konuşunca kayboluyor" — tanışma dost bağını yazar yazmaz köydeki bedeni siliniyordu.
+			# Köyünde tanıştığın taşıyıcı yerinde kalır; yalnız gerçekten başka yerdeyken çekilir (ikinci kopya yok)
+			var ps: String = F.post_state(fid) if F.host_beast(F.all()[fid]) != "" else "gone"   # sonradan mühürlenen dost: kendi dost hayatında
+			var standing: bool = npc != null and is_instance_valid(npc)
+			if ps == "act":
+				continue   # seninle etkinlikte: yerindeki bedeni o sahne gizler, bitince geri getirir
+			if ps == "away" and standing and (Hud.dialog_open() or npc.global_position.distance_to(pp) < 40.0):
+				ps = ""   # gözünün önünde yok olmaz: sen uzaklaşınca yola çıkar
+			if ps == "gone" and standing:
+				npc.vanish()
+				host_npcs.erase(id)
+				continue
+			ok = ps == "" and (standing or not F._on_stage(fid))
+			if ok and LazyFx.g("PlayerOrg").exists() and LazyFx.g("PlayerOrg").members().any(func(q): return String(q["name"]) == String(h.get("name", ""))):
+				ok = false   # senin örgütünde: köyde kopyası durmasın
+		else:
+			fid = ""
+			if ok and LazyFx.g("BeastTransfer").unique_name_match(id, h) == "" and LazyFx.g("HaberAgi").tanidik(id, h):   # takımında / örgütünde: köyde kopyası durmasın
+				ok = false
+			if ok and not F.inst().act.is_empty():   # yemek / idman / yürüyüşteyse zaten yanında: antrenman alanında kopyası durmasın
+				ok = LazyFx.g("BeastTransfer").unique_name_match(id, h) != String(F.inst().act["id"])
 		var v = Game.village(vid) if ok else {}
-		var near = ok and not v.is_empty() and Game.to_map(pp).distance_to(Vector2(float(v["x"]), float(v["y"]))) < float(v.get("r", 300)) * 1.2
+		var gy: Dictionary = LazyFx.g("HaberAgi").yer(id, h) if ok and not v.is_empty() else {}
+		var near = false
+		if not gy.is_empty():
+			near = Game.to_map(pp).distance_to(Vector2(float(v["x"]), float(v["y"]))) < float(v.get("r", 300)) * 1.2 if bool(gy["koy"]) \
+				else Vector2(pp.x - float(gy["x"]), pp.z - float(gy["z"])).length() < (260.0 if npc == null else 380.0)
+		if npc != null and is_instance_valid(npc) and not gy.is_empty() and String(npc.get_meta("gez_yer", "")) != String(gy["ad"]):
+			near = false   # başka yere geçti
 		if near and (npc == null or not is_instance_valid(npc)):
-			var at = Exams.find_point(["training"], vid)
+			var at = Exams.find_point(["training"], vid) if bool(gy["koy"]) else Vector3(float(gy["x"]), 0, float(gy["z"]))
 			var off = Vector3(cos(LAIRS.keys().find(id) * 0.8), 0, sin(LAIRS.keys().find(id) * 0.8)) * 9.0
 			at = Missions.open_ground(at + off, 12.0)
 			var vg = Villager.new()
@@ -1092,7 +1249,7 @@ func _host_npcs() -> void:
 				"Bana bakan gözlerden korku okuyorum. Alıştım."]
 			# tanışılmış taşıyıcı: yeniden kurulunca da aynı dost (yeniden tanışma istemez). Yalnız doğrulanabilir tek eşleşme: aynı adlı
 			# başka bir dost bu taşıyıcıya dönüşmez (#77)
-			var known_fid: String = LazyFx.g("BeastTransfer").unique_name_match(id, h)
+			var known_fid: String = fid if fid != "" else LazyFx.g("BeastTransfer").unique_name_match(id, h)
 			# 2026-12-09 Discord (Cottos): "jinchūriki yemeğe davet edince görünüşü değişiyor" — kıyafet her doğuşta zarla seçiliyordu.
 			# Tanışılmışsa kayıtlı görünüşü (yemek / ziyaret ile aynı), değilse adına bağlı sabit görünüş (her gelişte aynı kişi)
 			if known_fid != "":
@@ -1103,23 +1260,69 @@ func _host_npcs() -> void:
 				var jl = LazyFx.g("Outfits").roll("jonin", vid)
 				jl.merge({"gender": String(h.get("gender", "m")), "age": "adult", "village": vid, "npc": true}, true)
 				vg.look_extra = jl
+			if known_fid != "":
+				vg.set_meta("friend_id", known_fid)   # sahneye girmeden: isim etiketi de dostunki
 			get_tree().current_scene.add_child(vg)
 			randomize()
 			vg.global_position = at
 			vg.home = at
 			vg.goal = at
 			vg.set_meta("jinchuriki_of", id)
-			if known_fid != "":
-				vg.set_meta("friend_id", known_fid)
+			vg.set_meta("gez_yer", String(gy["ad"]))
+			if not bool(gy["koy"]):
+				vg.lines_override = [LazyFx.g("Lang").t("Bir yerde uzun kalmam. Beni arayanlar hep vardır."), LazyFx.g("Lang").t("Köyde herkes bana bakıyor. Yolda kimse kim olduğumu bilmiyor."), LazyFx.g("Lang").t("İçimdeki %s de yolculuğu seviyor galiba.") % _bname(id)]
 			host_npcs[id] = vg
 		elif not near and npc != null and is_instance_valid(npc):
 			npc.queue_free()
 			host_npcs.erase(id)
 
 
+## Köyün içinde kuduran canavar (vahşi ya da kontrolünü yitirmiş jinchūriki): köyün gerçek ninjaları ve Kage'si savunmaya çıkar.
+## Canlı köy saldırısıyla aynı kişiler (WorldDay.war_party); canavar başına bir kez, uzakta kurulmaz.
+var _def_t := 0.0
+func _village_defends(dt: float) -> void:
+	_def_t -= dt
+	if _def_t > 0.0 or Game.player == null:
+		return
+	_def_t = 2.0
+	for b in get_tree().get_nodes_in_group("tailed_beasts"):
+		if not b is TailedBeast or b.dead or b.subdued or b.ally_owner != null:
+			continue
+		# köyün içindeki serbest canavar: halk kaçışır (canavar o an dövüşmese de), savunma düşerse yenisi gelir
+		if b.global_position.distance_to(Game.player.global_position) < 320.0 and LazyFx.g("VillageFall").vid_at(b.global_position, 1.1) != "":
+			for k in get_tree().get_nodes_in_group("kalabalik"):
+				k._korkut(b.global_position, 70.0 + b.height, 8.0)
+			LazyFx.g("Friends").toren_dagit(b.global_position)
+		if Orgs.is_rogue():
+			continue   # kaçaksan köy ninjaları zaten alarmla sahnede
+		if b.has_meta("defended"):
+			var kalan := 0
+			for d0 in b.get_meta("defended"):
+				if is_instance_valid(d0) and not d0.is_dead():
+					kalan += 1
+			if kalan > 1 or Time.get_ticks_msec() < int(b.get_meta("def_ms", 0)) + 45000:
+				continue
+		var vid: String = LazyFx.g("VillageFall").vid_at(b.global_position, 1.1)
+		if vid == "" or b.global_position.distance_to(Game.player.global_position) > 320.0:
+			continue
+		var gelen := []
+		b.set_meta("def_ms", Time.get_ticks_msec())
+		for wp in WorldDay.war_party(vid, 6, false):
+			var d: Enemy = Kage._real_ninja(wp, "player")
+			get_tree().current_scene.add_child(d)
+			var a := randf() * TAU
+			d.global_position = Missions.open_ground(b.global_position + Vector3(cos(a), 0, sin(a)) * (b.height * 0.8 + 25.0), 25.0)
+			d.home = d.global_position
+			d.target = b
+			d.state = "chase"
+			gelen.append(d)
+		b.set_meta("defended", gelen)
+		Hud.banner(LazyFx.g("Lang").t("KÖY SAVUNMADA"), LazyFx.g("Lang").t("Köyün ninjaları canavarı durdurmaya geldi!"), Color(0.6, 0.85, 1.0))
+
+
 ## Köydeki jinchūriki'ye saldırı: köylü NPC gerçek jinchūriki düşmanına döner (canavarının teknikleri, pelerin aşamaları —
 ## Bingo kaçak jinchūriki'siyle aynı kurulum). Yenilince release_from_host: canavar fışkırır, mühürle ya da salıver [F].
-func attack_host(vg: Node3D) -> Enemy:
+func attack_host(vg: Node3D, alarm := false) -> Enemy:   # alarm: köy alarmıyla kendisi saldırdı (dostluk cezası yok)
 	if vg == null or not is_instance_valid(vg) or vg.is_queued_for_deletion():
 		return null
 	var id = String(vg.get_meta("jinchuriki_of", ""))
@@ -1153,12 +1356,21 @@ func attack_host(vg: Node3D) -> Enemy:
 	e.target = Game.player
 	e.state = "chase"
 	e.set_meta("host_beast", id)
+	var fid := String(vg.get_meta("friend_id", ""))
+	var F = LazyFx.g("Friends")
+	if fid != "" and F.all().has(fid):   # tanıdığın jinchūriki: öteki dostlara saldırmakla aynı sonuç
+		e.set_meta("slain_fid", fid)
+		if not alarm:
+			F.keep_peak(F.all()[fid])
+			F.all()[fid]["bond"] = -100
+			F.all()[fid]["party"] = false
+			F.log_event(F.all()[fid], "Ona saldırdın")
 	host_fights[id] = e
 	host_npcs.erase(id)
 	vg.queue_free()
 	Hud.banner("JINCHŪRIKI", "%s içindeki %s'in gücünü serbest bırakıyor!" % [String(h.get("name", "")), _bname(id)], LazyFx.g("BeastModels").INFO.get(id, {}).get("chakra", Color(1, 0.6, 0.3)))
 	if not Orgs.is_rogue():
-		LazyFx.g("Crime").commit(LazyFx.g("Crime").ATTACK, "Köyün jinchūriki'sine saldırdın", at, vid)
+		LazyFx.g("Crime").isle(LazyFx.g("Crime").ATTACK, "Köyün jinchūriki'sine saldırdın", at, vid, String(h.get("name", "")), 0.8)
 	return e
 
 

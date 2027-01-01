@@ -39,10 +39,17 @@ void vertex() {
 	float t = TIME * 7.0 + seed * 6.28;
 	VERTEX += NORMAL * (sin(t + VERTEX.y * 9.0 + VERTEX.x * 5.0) + 0.5 * sin(t * 1.7 + VERTEX.z * 13.0)) * wob;
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float f = abs(dot(normalize(NORMAL), VIEW));
-	vec3 col = mix(c_mid.rgb, c_core.rgb, step(0.7, f));
-	col = mix(c_edge.rgb, col, smoothstep(0.18, 0.28, f));
+	vec3 col = mix(c_mid.rgb, c_core.rgb, ke_ad(0.7, f));
+	col = mix(c_edge.rgb, col, hd_sm(0.18, 0.28, f));
 	float nearf = smoothstep(0.6, 2.6, -VERTEX.z);
 	ALBEDO = col;
 	ALPHA = clamp(c_mid.a * fade * nearf, 0.0, 1.0);
@@ -83,11 +90,18 @@ void vertex() {
 	VERTEX.x += (sin(t + VERTEX.y * 4.0) * 0.14 + sin(t * 1.9 + VERTEX.y * 9.0) * 0.05) * hu;
 	VERTEX.z += cos(t * 1.4 + VERTEX.y * 5.0) * 0.1 * hu;
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float f = abs(dot(normalize(NORMAL), VIEW));
 	float lick = hu + sin(TIME * 10.0 + seed * 5.0 - hu * 9.0) * 0.06;
-	vec3 col = mix(c_mid.rgb, c_core.rgb, step(0.62, f) * (1.0 - step(0.55, lick)));
-	col = mix(c_edge.rgb, col, smoothstep(0.12, 0.24, f));
+	vec3 col = mix(c_mid.rgb, c_core.rgb, ke_ad(0.62, f) * (1.0 - ke_ad(0.55, lick)));
+	col = mix(c_edge.rgb, col, hd_sm(0.12, 0.24, f));
 	float tip = 1.0 - smoothstep(0.8, 0.97, lick);
 	float nearf = smoothstep(0.6, 2.6, -VERTEX.z);
 	ALBEDO = col;
@@ -105,7 +119,7 @@ uniform vec4 c_rim : source_color = vec4(0.42, 0.95, 0.85, 1.0);
 uniform vec4 c_hot : source_color = vec4(0.92, 1.0, 1.0, 1.0);
 uniform vec4 c_veil : source_color = vec4(0.78, 1.0, 0.97, 0.2);
 varying vec3 wp;
-float hsh(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float hsh(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec3 p) {
 	vec3 i = floor(p);
 	vec3 f = fract(p);
@@ -118,11 +132,13 @@ void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	VERTEX += NORMAL * 0.012 * (1.0 + sin(TIME * 6.0 + VERTEX.y * 30.0));
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float f = abs(dot(normalize(NORMAL), VIEW));
 	float fl = vn(wp * 5.0 + vec3(0.0, -TIME * 2.4, 0.0));
 	float rim = 1.0 - smoothstep(0.3 + fl * 0.3, 0.42 + fl * 0.3, f);
-	float hot = 1.0 - smoothstep(0.12, 0.2, f);
+	float hot = 1.0 - hd_sm(0.12, 0.2, f);
 	vec3 col = mix(c_veil.rgb, c_rim.rgb, rim);
 	col = mix(col, c_hot.rgb, hot * rim);
 	float nearf = smoothstep(0.4, 1.6, -VERTEX.z);
@@ -133,7 +149,7 @@ void fragment() {
 
 ## Ortak gürültü işlevleri (aşağıdaki düzlem gölgelendiricilerine eklenir)
 const NOISE2 := """
-float hsh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hsh(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -293,7 +309,7 @@ void fragment() {
 	float inside = 1.0 - step(0.0, d);
 	float rim = 1.0 - smoothstep(0.0, 0.03 + 0.04 * open, abs(d));
 	float halo = (1.0 - smoothstep(0.0, 0.3, d)) * step(0.0, d) * 0.4 * open;
-	float stars = step(0.975, hsh(floor(UV * vec2(36.0, 80.0)) + seed));
+	float stars = step(0.975, hsh(floor(UV * vec2(36.0, 80.0)) + seed)) * (1.0 - smoothstep(0.22, 0.5, length(fract(UV * vec2(36.0, 80.0)) - 0.5)));
 	float swirl = vn(vec2(cx * 6.0 + TIME, y * 4.0 - TIME * 0.7)) * 0.25;
 	vec3 col = c_void.rgb + vec3(0.1, 0.06, 0.3) * swirl + vec3(0.8, 0.9, 1.0) * stars;
 	col = mix(col, c_glow.rgb, halo * (1.0 - inside));
@@ -318,16 +334,25 @@ instance uniform float span = 1.0;
 instance uniform float wlen = 40.0;
 varying float ly;
 void vertex() { ly = VERTEX.y; }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float ke_k = 1.0;
 	float u = ly / span;
-	if (u > reach) { discard; }
+	ke_k *= ke_ad(u, reach); if (ke_k <= 0.004) { discard; }
 	float f = abs(dot(normalize(NORMAL), VIEW));
 	float bands = step(0.6, fract(u * wlen * 0.35 - TIME * 9.0));
-	vec3 col = mix(c_mid.rgb, c_core.rgb, max(step(0.6, f), bands * step(0.3, f)));
-	col = mix(c_edge.rgb, col, smoothstep(0.1, 0.22, f));
+	vec3 col = mix(c_mid.rgb, c_core.rgb, max(ke_ad(0.6, f), bands * ke_ad(0.3, f)));
+	col = mix(c_edge.rgb, col, hd_sm(0.1, 0.22, f));
 	float nearf = smoothstep(0.6, 2.6, -VERTEX.z);
 	ALBEDO = col;
 	ALPHA = clamp(c_mid.a * fade * nearf, 0.0, 1.0);
+	ALPHA *= ke_k;
 }
 """
 
@@ -346,11 +371,16 @@ void vertex() {
 	float t = TIME * 5.0;
 	VERTEX += NORMAL * (sin(t + VERTEX.z * 14.0 + VERTEX.y * 6.0) * 0.5 + sin(t * 1.6 - VERTEX.z * 23.0 + VERTEX.x * 9.0) * 0.5) * wob;
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float f = abs(dot(normalize(NORMAL), VIEW));
 	float flow = fract(lp.z * 6.0 + lp.y * 2.0 - TIME * 1.8 + sin(lp.x * 20.0) * 0.1);
-	float streak = step(0.82, flow) * step(0.45, f);
-	vec3 col = mix(c_mid.rgb, c_core.rgb, max(step(0.78, f), streak));
+	float streak = ke_ad(0.82, flow) * ke_ad(0.45, f);
+	vec3 col = mix(c_mid.rgb, c_core.rgb, max(ke_ad(0.78, f), streak));
 	col = mix(c_edge.rgb, col, smoothstep(0.16, 0.3, f));
 	float nearf = smoothstep(0.6, 2.6, -VERTEX.z);
 	ALBEDO = col;
@@ -470,7 +500,7 @@ instance uniform vec4 tint : source_color = vec4(0.72, 0.65, 0.54, 1.0);
 instance uniform float fade = 1.0;
 instance uniform float seed = 0.0;
 varying vec3 lp;
-float hsh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hsh(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -478,12 +508,19 @@ float vn(vec2 p) {
 	return mix(mix(hsh(i), hsh(i + vec2(1.0, 0.0)), f.x), mix(hsh(i + vec2(0.0, 1.0)), hsh(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 void vertex() { lp = VERTEX; }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float f = dot(normalize(NORMAL), VIEW);
 	float n = vn(lp.xz * 3.0 + vec2(lp.y * 2.0 + seed, seed));
-	vec3 col = mix(tint.rgb * 0.72, tint.rgb * 1.08, step(0.45, f + n * 0.2));
-	col = mix(tint.rgb * 0.45, col, smoothstep(0.1, 0.22, f));
-	float keep = step(n * 0.85 + 0.1, fade);
+	vec3 col = mix(tint.rgb * 0.72, tint.rgb * 1.08, ke_ad(0.45, f + n * 0.2));
+	col = mix(tint.rgb * 0.45, col, hd_sm(0.1, 0.22, f));
+	float keep = ke_ad(n * 0.85 + 0.1, fade);
 	float nearf = smoothstep(0.6, 2.6, -VERTEX.z);
 	ALBEDO = col;
 	ALPHA = keep * nearf * tint.a;
@@ -502,7 +539,7 @@ static func _mat(key: String, code: String, prio := 0) -> ShaderMaterial:
 	if _cache.has(k):
 		return _cache[k]
 	var sh = Shader.new()
-	sh.code = code
+	sh.code = Game.sh(code)
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	m.render_priority = prio
@@ -846,14 +883,16 @@ static func _chunks(host: Node, at: Vector3, gy: float, n: int, spd: float, size
 		var spin = Vector3(randf(), randf(), randf()) * 8.0
 		var p0 = at
 		var tw = mi.create_tween()
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(x: float):
-			if not is_instance_valid(mi):
+			var mi_can = VFX.canli(mi_kutu)
+			if not is_instance_valid(mi_can):
 				return
 			var p = p0 + v * x + Vector3.DOWN * 9.0 * x * x
 			if p.y < gy + sz * 0.3:
 				p.y = gy + sz * 0.3
-			mi.global_position = p
-			mi.rotation = spin * minf(x, 0.8), 0.0, life, life)
+			mi_can.global_position = p
+			mi_can.rotation = spin * minf(x, 0.8), 0.0, life, life)
 		tw.tween_property(mi, "scale", Vector3.ONE * 0.02, 0.4)
 		tw.tween_callback(mi.queue_free)
 
@@ -890,10 +929,12 @@ static func _shards(host: Node, at: Vector3, n: int, spd: float, size: float, li
 		var p0 = at
 		var r0 = mi.rotation
 		var tw = mi.create_tween().set_parallel()
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(x: float):
-			if is_instance_valid(mi):
-				mi.global_position = p0 + v * (x - 0.35 * x * x) + Vector3.DOWN * grav * x * x
-				mi.rotation = r0 + spin * x, 0.0, life, life)
+			var mi_can = VFX.canli(mi_kutu)
+			if is_instance_valid(mi_can):
+				mi_can.global_position = p0 + v * (x - 0.35 * x * x) + Vector3.DOWN * grav * x * x
+				mi_can.rotation = r0 + spin * x, 0.0, life, life)
 		tw.tween_method(_pf(mi, "fade"), 1.0, 0.0, life * 0.5).set_delay(life * 0.5)
 		tw.chain().tween_callback(mi.queue_free)
 
@@ -913,14 +954,16 @@ static func _feathers(host: Node, at: Vector3, n: int, spread: float, life := 2.
 		var r0 = mi.rotation
 		var lf = life * randf_range(0.8, 1.2)
 		var tw = mi.create_tween().set_parallel()
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(x: float):
-			if not is_instance_valid(mi):
+			var mi_can = VFX.canli(mi_kutu)
+			if not is_instance_valid(mi_can):
 				return
 			var burst = 1.0 - pow(1.0 - minf(x / 0.35, 1.0), 2.0)
 			var p = p0 + out * burst + Vector3.DOWN * maxf(0.0, x - 0.25) * 1.1 + Vector3(sin(x * 7.0 + ph), 0.0, cos(x * 6.0 + ph)) * 0.25 * x
 			p.y = maxf(p.y, gy)
-			mi.global_position = p
-			mi.rotation = r0 + Vector3(sin(x * 6.0 + ph) * 0.8, x * 2.0, cos(x * 5.0 + ph) * 0.6), 0.0, 1.0, lf)
+			mi_can.global_position = p
+			mi_can.rotation = r0 + Vector3(sin(x * 6.0 + ph) * 0.8, x * 2.0, cos(x * 5.0 + ph) * 0.6), 0.0, 1.0, lf)
 		tw.tween_property(mi, "transparency", 1.0, lf * 0.35).set_delay(lf * 0.65)
 		tw.chain().tween_callback(mi.queue_free)
 
@@ -1244,21 +1287,23 @@ static func _pull_thread(host: Node, e: Node3D, c: Node3D, life: float) -> void:
 	host.add_child(mi)
 	var we = weakref(e)
 	var wc = weakref(c)
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var upd = func(x: float):
+		var mi_can = VFX.canli(mi_kutu)
 		var a = we.get_ref()
 		var b = wc.get_ref()
-		if a == null or b == null or not is_instance_valid(a) or not is_instance_valid(b) or not is_instance_valid(mi):
+		if a == null or b == null or not is_instance_valid(a) or not is_instance_valid(b) or not is_instance_valid(mi_can):
 			return
 		var p0 = (a as Node3D).global_position + Vector3.UP * 1.1
 		var p1 = (b as Node3D).global_position + Vector3.UP * 1.2
 		var v = p1 - p0
 		if v.length() < 0.2:
-			mi.visible = false
+			mi_can.visible = false
 			return
 		var dn = v.normalized()
 		var up = Vector3.UP if absf(dn.y) < 0.98 else Vector3.RIGHT
-		mi.global_transform = Transform3D(Basis.looking_at(dn, up) * Basis.from_scale(Vector3(0.09, 0.09, v.length())), p0)
-		mi.set_instance_shader_parameter("fade", 1.0 - x * x)
+		mi_can.global_transform = Transform3D(Basis.looking_at(dn, up) * Basis.from_scale(Vector3(0.09, 0.09, v.length())), p0)
+		mi_can.set_instance_shader_parameter("fade", 1.0 - x * x)
 	var tw = mi.create_tween()
 	tw.tween_method(upd, 0.0, 1.0, life)
 	tw.tween_callback(mi.queue_free)
@@ -1311,6 +1356,8 @@ static func tenseigan_gudodama_ame(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				return
 			var e = targets[k % targets.size()] if not targets.is_empty() else null
 			var from = c.global_position + Vector3.UP * 1.8 + offs[k]
+			if not is_instance_valid(e):
+				e = null   # bekleme sırasında silindi
 			var ball = _seeker_shot()
 			pj.shot(c, from, pj.aim_at(c, e, from), 30.0, ball, pj.inf(c, "tenseigan_gudodama_ame", 0.6, {"knock": 6.0, "kind": "heavy"}), e, false, 1.4, func(p, _h):
 				_seeker_impact(pj, host, p)))
@@ -1760,13 +1807,15 @@ static func _totsuka_pierce(pj, host: Node, p: Vector3, d: Vector3, col: Color, 
 		var p0 = p
 		var lf = randf_range(0.5, 0.8)
 		var tw = b.create_tween()
+		var b_kutu := [b]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(x: float):
-			if not is_instance_valid(b):
+			var b_can = VFX.canli(b_kutu)
+			if not is_instance_valid(b_can):
 				return
 			var q = p0 + v * x + Vector3.DOWN * 9.0 * x * x
 			q.y = maxf(q.y, g.y + 0.05)
-			b.global_position = q
-			b.scale = Vector3(s, s * (1.0 + x * 1.5), s), 0.0, lf, lf)
+			b_can.global_position = q
+			b_can.scale = Vector3(s, s * (1.0 + x * 1.5), s), 0.0, lf, lf)
 		tw.tween_callback(b.queue_free)
 	var sp2 = _decal(host, "splat", SPLAT_BODY, g, 1.6 + H * 0.06, {"c_mid": col.lightened(0.1), "c_edge": col.darkened(0.55), "fade": 1.0, "seed": randf() * 30.0})
 	sp2.rotation.y = randf() * TAU
@@ -1961,7 +2010,7 @@ static func _crow_flight(host: Node, from: Vector3, to: Vector3, n: int, dur: fl
 	var tw = MsArts._tw()
 	tw.tween_method(func(x: float):
 		for e in cs:
-			var cr: Node3D = e[0]
+			var cr: Node3D = e[0] if is_instance_valid(e[0]) else null
 			if not is_instance_valid(cr):
 				continue
 			var k = clampf((x - float(e[3])) / (1.0 - float(e[3])), 0.0, 1.0)
@@ -2008,7 +2057,7 @@ static func _genjutsu_mark(host: Node, tg: Node3D, dur: float) -> void:
 	ct.tween_method(func(x: float):
 		var n = wt.get_ref()
 		for k in crows.size():
-			var cr: Node3D = crows[k]
+			var cr: Node3D = crows[k] if is_instance_valid(crows[k]) else null
 			if not is_instance_valid(cr):
 				continue
 			if n == null or not is_instance_valid(n):
@@ -2145,11 +2194,13 @@ static func kanseitai_susanoo_kishin(pj: PathJutsu, c: Node3D, t: Node3D) -> voi
 			sn.pose({"arms": Susanoo.arm(true, Vector3.DOWN * 0.8 + d * 0.3, Vector3.DOWN) + Susanoo.arm(false, Vector3.DOWN * 0.8 + d * 0.3, Vector3.DOWN), "spine": 22.0}, 1.0, true))
 	var trail = {"n": 0}
 	var fall = (land - apex).normalized()
+	var dr_kutu := [dr]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(x: float):
+		var dr_can = VFX.canli(dr_kutu)
 		if MsArts._alive(c):
 			MsArts._blink(c, apex.lerp(land + Vector3.UP * 0.1, x))
-			if is_instance_valid(dr):
-				dr.rotate_object_local(Vector3(0, 0, 1), 0.7)
+			if is_instance_valid(dr_can):
+				dr_can.rotate_object_local(Vector3(0, 0, 1), 0.7)
 				trail["n"] += 1
 				if trail["n"] % 2 == 0:
 					var a = trail["n"] * 1.3
@@ -2157,7 +2208,7 @@ static func kanseitai_susanoo_kishin(pj: PathJutsu, c: Node3D, t: Node3D) -> voi
 					var s2 = fall.cross(s1)
 					var off = (s1 * cos(a) + s2 * sin(a)) * S * 0.9
 					var lt = 3.0 + S * 1.5
-					_streak(host, dr.global_position + off - fall * lt, fall, lt, 0.12 + S * 0.05, 0.3, col.lightened(0.5), Color.WHITE), 0.0, 1.0, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+					_streak(host, dr_can.global_position + off - fall * lt, fall, lt, 0.12 + S * 0.05, 0.3, col.lightened(0.5), Color.WHITE), 0.0, 1.0, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
 		if not MsArts._alive(c):
 			return

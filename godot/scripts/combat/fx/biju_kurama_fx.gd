@@ -12,6 +12,8 @@ render_mode unshaded, cull_disabled, depth_draw_never;
 uniform float t = 0.0;
 uniform float seed = 0.0;
 uniform vec4 col : source_color = vec4(1.0, 0.45, 0.1, 1.0);
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
@@ -22,10 +24,10 @@ void fragment() {
 	float ca = (sec + 0.5 + (off - 0.5) * 0.6) / n * 6.28318 - 3.14159;
 	float d = abs(sin(a - ca - 0.1 * sin(r * 12.0 + off * 5.0))) * r;
 	float len = mix(0.6, 1.0, off);
-	float core = (1.0 - smoothstep(0.012, 0.035, d)) * (1.0 - smoothstep(len * 0.85, len, r));
-	float edge = (1.0 - smoothstep(0.035, 0.09, d)) * (1.0 - smoothstep(len * 0.8, len, r));
+	float core = (1.0 - hd_sm(0.012, 0.035, d)) * (1.0 - smoothstep(len * 0.85, len, r));
+	float edge = (1.0 - hd_sm(0.035, 0.09, d)) * (1.0 - smoothstep(len * 0.8, len, r));
 	ALBEDO = mix(vec3(0.12, 0.04, 0.02), col.rgb * 1.2, core * (1.0 - smoothstep(0.3, 0.8, t)));
-	ALPHA = max(max(core, edge * 0.85), (1.0 - smoothstep(0.1, 0.2, r)) * 0.8) * (1.0 - smoothstep(0.75, 1.0, t));
+	ALPHA = max(max(core, edge * 0.85), (1.0 - hd_sm(0.1, 0.2, r)) * 0.8) * (1.0 - smoothstep(0.75, 1.0, t));
 }
 """
 

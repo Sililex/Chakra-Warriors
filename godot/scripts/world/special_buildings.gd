@@ -548,7 +548,7 @@ static func hospital(b: Builder, decor: Node3D, hx: float, hn: float, rng: Rando
 				"pitch": 6.0, "frame": lw, "glass": glass, "band": orange, "band_d": 0.6, "base": lilac.darkened(0.2), "props": "clinic", "seed": 44})
 	if FacadeKit.on():
 		for k in 2:   # arka bahçe: iki sıra beyaz çarşaf kurutma ipi
-			FacadeKit.props(b, hx - 22.0 + k * 16.0, hn + 25.0, 0.0, 8.0, 0.0, "clinic", Builder.seeded(hash(b.key) + k), [])
+			FacadeKit.props(b, hx - 22.0 + k * 16.0, hn + 25.0, 0.0, 8.0, 0.0, "clinic", RandomNumberGenerator.new(), [])
 			var lq = Vector2(hx - 22.0 + k * 16.0, hn + 27.0)
 			var lg = FacadeKit.ground(b, lq.x, lq.y)
 			for sx in [-1.0, 1.0]:

@@ -16,11 +16,7 @@ static var _cache := {}
 
 # ================================================================== shader parçaları
 const DNOISE := """
-float dh(vec2 p) {
-	p = fract(p * vec2(234.34, 435.345));
-	p += dot(p, p + 34.23);
-	return fract(p.x * p.y);
-}
+float dh(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float dn(vec2 p) {
 	vec2 i = floor(p);
@@ -64,6 +60,8 @@ void vertex() {
 	lp = VERTEX;
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 ld = normalize(vec3(0.42, 0.82, 0.38));
@@ -76,20 +74,20 @@ void fragment() {
 		float layer = floor(sb);
 		col *= 0.86 + 0.2 * dh(vec2(layer, seed));
 		float fb = fract(sb);
-		col = mix(col, col * 0.5, 1.0 - smoothstep(0.04, 0.09, fb));
+		col = mix(col, col * 0.5, 1.0 - hd_sm(0.04, 0.09, fb));
 	}
 	if (brick > 0.5) {
 		float row = floor(lp.y / 0.2);
 		float bx = (lp.x + lp.z) / 0.42 + mod(row, 2.0) * 0.5;
 		float my = fract(lp.y / 0.2);
 		float mx = fract(bx);
-		float mortar = max(1.0 - smoothstep(0.03, 0.07, my), 1.0 - smoothstep(0.02, 0.05, min(mx, 1.0 - mx)));
+		float mortar = max(1.0 - hd_sm(0.03, 0.07, my), 1.0 - hd_sm(0.02, 0.05, min(mx, 1.0 - mx)));
 		col *= 0.9 + 0.2 * dh(vec2(floor(bx), row + seed));
 		col = mix(col, col * 0.35, mortar);
 	}
-	float bl = smoothstep(0.56, 0.64, df(sp * 1.6 + vec2(4.2, 1.3)));
+	float bl = hd_sm(0.56, 0.64, df(sp * 1.6 + vec2(4.2, 1.3)));
 	col *= 1.0 - 0.18 * bl;
-	float spk = step(0.93, dh(floor(sp * 9.0)));
+	float spk = step(0.93, dh(floor(sp * 9.0))) * (1.0 - smoothstep(0.22, 0.5, length(fract(sp * 9.0) - 0.5)));
 	col *= 1.0 - 0.25 * spk;
 	float ty = top_y - 0.1 - n * 0.12;
 	if (lp.y > ty) {
@@ -145,14 +143,19 @@ void vertex() {
 	lp = VERTEX;
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 vd = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	vec3 ld = normalize(vec3(0.42, 0.82, 0.38));
 	float n = df(lp.xz * 3.0 + vec2(lp.y * 2.0 - TIME * 0.6, seed));
-	if (melt > 0.0 && n < melt) {
-		discard;
-	}
+	{ hd_k *= ((melt > 0.0) ? hd_ken((n) - (melt)) : 1.0); }
 	float d = dot(wn, ld) + (n - 0.5) * 0.3;
 	vec3 col = mcol * COLOR.rgb;
 	float tone = 1.0;
@@ -165,11 +168,12 @@ void fragment() {
 	col *= tone;
 	vec3 hv = normalize(ld + vd);
 	float sp = pow(max(dot(wn, hv), 0.0), 40.0);
-	float hl = step(0.55, sp + (n - 0.5) * 0.25);
+	float hl = ke_ad(0.55, sp + (n - 0.5) * 0.25);
 	col = mix(col, mcol * 1.9 + vec3(0.12), hl * 0.85);
 	float rim = 1.0 - max(dot(wn, vd), 0.0);
-	col = mix(col, col * 0.55, step(0.78, rim));
+	col = mix(col, col * 0.55, ke_ad(0.78, rim));
 	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -190,20 +194,24 @@ void vertex() {
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	float ke_k = 1.0;
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float ang = atan(p.y, p.x);
 	float lobes = 0.8 + 0.09 * sin(ang * 5.0 + seed * 6.0) + 0.05 * sin(ang * 9.0 + seed * 3.1) + 0.08 * (dn(vec2(ang * 1.6, seed)) - 0.5);
-	if (r > lobes) {
-		discard;
-	}
+	ke_k *= ke_ad(r, lobes); if (ke_k <= 0.004) { discard; }
 	float k = r / lobes;
 	float hn = df(p * 2.4 + vec2(seed * 4.0, seed));
 	float cut = fade * 1.25 - 0.15 + k * 0.25 * fade;
-	if (hn < cut) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((hn) - (cut))); }
 	vec2 ldir = normalize(vec2(-0.55, -0.75));
 	float sh = dot(p, -ldir) + (dn(p * 3.0 + vec2(seed)) - 0.5) * 0.55;
 	vec3 col = dcol * 1.06;
@@ -221,6 +229,9 @@ void fragment() {
 	float soft = 1.0 - smoothstep(0.7, 1.0, k) * 0.35;
 	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2));
 	ALPHA = 0.58 * near * soft;
+	ALPHA *= ke_k;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -333,7 +344,13 @@ vec4 puddle(vec2 p, float gr, float sd, float t) {
 	return vec4(col, 1.0);
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	vec2 p = UV * 2.0 - 1.0;
 	vec4 o = vec4(0.0);
 	if (gmode < 0.5) {
@@ -345,11 +362,10 @@ void fragment() {
 	} else {
 		o = puddle(p, grow, seed, TIME);
 	}
-	if (o.a < 0.01) {
-		discard;
-	}
+	ke_k *= ke_ad(0.01, o.a); if (ke_k <= 0.004) { discard; }
 	ALBEDO = pow(clamp(o.rgb, 0.0, 1.0), vec3(2.2));
 	ALPHA = o.a * (1.0 - fade);
+	ALPHA *= ke_k;
 }
 """
 
@@ -366,22 +382,18 @@ instance uniform vec3 base = vec3(0.46, 0.33, 0.2);
 
 DNOISE
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float x = UV.x * 2.0 - 1.0;
 	float y = UV.y;
 	float edge = 0.86 + 0.13 * dn(vec2(y * 0.7 + seed, seed));
-	if (abs(x) > edge) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((edge) - (abs(x)))); }
 	float xe = x / edge;
 	float fy = head - 0.8 * (1.0 - sqrt(max(1.0 - xe * xe, 0.0)));
-	if (y > fy) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((fy) - (y))); }
 	float n = df(vec2(x * 4.0, y * 0.9) + vec2(seed));
-	if (n < fade) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((n) - (fade))); }
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	if (wn.y < 0.0) {
 		wn = -wn;
@@ -410,6 +422,7 @@ void fragment() {
 		col = mix(col, col * vec3(1.25, 1.18, 1.08), fade);
 	}
 	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -419,7 +432,7 @@ static func _shader_mat(key: String, code: String) -> ShaderMaterial:
 	if _cache.has(key):
 		return _cache[key]
 	var sh = Shader.new()
-	sh.code = code.replace("DNOISE", DNOISE)
+	sh.code = Game.sh(code.replace("DNOISE", DNOISE))
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_cache[key] = m
@@ -524,6 +537,14 @@ static func pal(p: Vector3) -> Dictionary:
 		o["stone"] = Color(0.4, 0.4, 0.4)
 	elif Game.road_at(p.x, p.z) > 0.3:
 		o["top"] = Color(0.66, 0.55, 0.4)
+	if b < 11:   # köy dışı: ülkenin kendi toprağı
+		var k: Color = preload("res://scripts/world/terrain.gd").toprak_renk(p)
+		o["body"] = k
+		o["deep"] = k * Color(0.72, 0.68, 0.66)
+		o["mud"] = k * Color(0.60, 0.54, 0.50)
+		o["dust"] = k.lerp(Color(1.0, 0.95, 0.86), 0.45)
+		if b in [5, 9]:
+			o["top"] = k.lerp(o["top"], 0.4)
 	return o
 
 
@@ -1003,17 +1024,19 @@ static func toss(host: Node, mi: Node3D, p0: Vector3, v: Vector3, life: float, g
 	var r0 = mi.rotation
 	var stt = {"land": false}
 	var tw = mi.create_tween()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(tm: float) -> void:
-		if not is_instance_valid(mi) or stt["land"]:
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can) or stt["land"]:
 			return
 		var pos = p0 + v * tm + Vector3.DOWN * 0.5 * g * tm * tm
 		var fy = Game.jutsu_floor_at(pos).y + 0.04
 		if pos.y < fy and tm > 0.06 and v.y - g * tm < 0.0:
 			pos.y = fy
 			stt["land"] = true
-			WaterWaves.ground_on_water(pos, 0.8 + mi.scale.x, "rock")   # suya düşen taş sıçratır
-		mi.global_position = pos
-		mi.rotation = r0 + spin * tm, 0.0, life, life)
+			WaterWaves.ground_on_water(pos, 0.8 + mi_can.scale.x, "rock")   # suya düşen taş sıçratır
+		mi_can.global_position = pos
+		mi_can.rotation = r0 + spin * tm, 0.0, life, life)
 	tw.tween_callback(func():
 		if is_instance_valid(mi):
 			var t2 = mi.create_tween()
@@ -1251,14 +1274,14 @@ instance uniform vec3 mcol = vec3(0.42, 0.28, 0.16);
 
 DNOISE
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float ang = atan(p.y, p.x);
 	float edge = grow * (0.84 + 0.1 * dn(vec2(ang * 2.2 + seed, seed)) + 0.03 * sin(ang * 9.0 + seed));
-	if (r > edge) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((edge) - (r))); }
 	float k = r / max(edge, 0.001);
 	float sw = TIME * 0.1 * (1.3 - k) + seed;
 	float cs = cos(sw);
@@ -1284,13 +1307,12 @@ void fragment() {
 		col = mcol * 0.4;
 	}
 	float hn = df(p * 4.0 + vec2(seed * 3.0));
-	if (fade > 0.0 && hn < fade) {
-		discard;
-	}
+	{ hd_k *= ((fade > 0.0) ? hd_ken((hn) - (fade)) : 1.0); }
 	if (fade > 0.0) {
 		col = mix(col, col * vec3(1.3, 1.22, 1.1), fade);
 	}
 	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -1343,13 +1365,9 @@ uniform float cell = 7.0;
 
 varying vec3 lp;
 
-float sh31(vec3 p) {
-	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
-}
+float sh31(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
-vec3 sh33(vec3 p) {
-	return fract(sin(vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
-}
+vec3 sh33(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; uint krm_i = (krm_h ^ 2654435769u) * 2246822519u; krm_i ^= krm_i >> 15u; uint krm_j = (krm_i ^ 1640531527u) * 3266489917u; krm_j ^= krm_j >> 14u; return vec3(float(krm_h >> 8u) / 16777216.0, float(krm_i >> 8u) / 16777216.0, float(krm_j >> 8u) / 16777216.0); }
 
 vec4 vor(vec3 p) {
 	vec3 i = floor(p);
@@ -1382,7 +1400,14 @@ void vertex() {
 	VERTEX += NORMAL * 0.006 / s;
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec4 v = vor(lp * cell);
 	float edge = v.y - v.x;
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -1390,9 +1415,7 @@ void fragment() {
 	float wob = sin(lp.x * 23.0 + lp.z * 17.0) * 0.04 + (v.z - 0.5) * 0.08;
 	vec3 col = tint;
 	if (smode < 0.5) {
-		if (lp.y > spread + wob) {
-			discard;
-		}
+		{ hd_k *= (hd_ken((spread + wob) - (lp.y))); }
 		col = tint * (0.86 + 0.24 * v.z);
 		if (d < 0.3) {
 			col *= 0.72;
@@ -1410,9 +1433,7 @@ void fragment() {
 		}
 	} else if (smode < 1.5) {
 		float r = length(lp - vec3(0.0, 1.25, 0.0));
-		if (r > spread + wob * 2.0) {
-			discard;
-		}
+		{ hd_k *= (hd_ken((spread + wob * 2.0) - (r))); }
 		col = tint * (0.9 + 0.2 * v.z);
 		float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 		if (d < 0.2) {
@@ -1421,16 +1442,14 @@ void fragment() {
 		if (edge < 0.055) {
 			col = tint * 2.3 + vec3(0.05);
 		}
-		float band = step(0.94, sin((lp.y + lp.x * 0.4) * 26.0 + v.w * 6.0)) * step(0.35, d) * step(fr, 0.55);
+		float band = ke_ad(0.94, sin((lp.y + lp.x * 0.4) * 26.0 + v.w * 6.0)) * ke_ad(0.35, d) * ke_ad(fr, 0.55);
 		col = mix(col, vec3(0.6, 0.58, 0.56), band * 0.75);
 		if (fr > 0.84) {
 			col *= 0.5;
 		}
 	} else if (smode < 2.5) {
 		bool stone = v.z < fill;
-		if (!stone && edge > 0.045) {
-			discard;
-		}
+		{ hd_k *= ((!stone) ? hd_ken((0.045) - (edge)) : 1.0); }
 		col = tint * 0.32;
 		if (stone && edge >= 0.045) {
 			col = tint * (0.85 + 0.25 * v.w);
@@ -1440,9 +1459,7 @@ void fragment() {
 		}
 	} else {
 		float drip = sh31(floor(vec3(lp.x * 26.0, 0.0, lp.z * 26.0))) * 0.22;
-		if (lp.y > drain - drip) {
-			discard;
-		}
+		{ hd_k *= (hd_ken((drain - drip) - (lp.y))); }
 		col = tint * (0.88 + 0.22 * v.z);
 		if (d < 0.3) {
 			col *= 0.74;
@@ -1455,6 +1472,7 @@ void fragment() {
 		}
 	}
 	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -1664,14 +1682,19 @@ void vertex() {
 	sn = normalize((MODELVIEW_MATRIX * vec4(TANGENT, 0.0)).xyz);
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	float fr = 1.0 - clamp(abs(dot(normalize(sn), VIEW)), 0.0, 1.0);
 	float k = smoothstep(0.4, 0.8, fr) * gpow;
-	if (k < 0.01) {
-		discard;
-	}
+	ke_k *= ke_ad(0.01, k); if (ke_k <= 0.004) { discard; }
 	ALBEDO = gcol * k;
 	ALPHA = k;
+	ALPHA *= ke_k;
 }
 """
 
@@ -1694,31 +1717,30 @@ instance uniform vec3 soil = vec3(0.56, 0.43, 0.3);
 
 DNOISE
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float x = UV.x * 2.0 - 1.0;
 	float y = UV.y;
-	if (y > open) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((open) - (y))); }
 	float w = (0.3 + 0.32 * dn(vec2(y * 1.4 + seed, seed)) + 0.08 * sin(y * 7.0 + seed)) * gape * (1.0 - fade);
 	w *= clamp((open - y) * 1.2, 0.0, 1.0);
 	float lip = w + (0.14 + 0.08 * dn(vec2(y * 3.0, seed + 4.0))) * (1.0 - fade);
 	float ax = abs(x);
-	if (ax > lip) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((lip) - (ax))); }
 	vec3 col = soil;
 	if (ax < w) {
 		float k = ax / max(w, 0.001);
 		col = mix(vec3(0.03, 0.022, 0.018), soil * 0.3, smoothstep(0.6, 1.0, k));
 	} else {
-		float cl = step(0.5, df(vec2(x * 8.0, y * 3.0) + vec2(seed)));
+		float cl = hd_ken((df(vec2(x * 8.0, y * 3.0) + vec2(seed))) - (0.5));
 		col = soil * (cl > 0.5 ? 1.12 : 0.82);
 		if (ax > lip - 0.03) {
 			col = soil * 0.4;
 		}
 	}
 	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2));
+	if (hd_k < 0.5) { discard; }
 }
 """
 

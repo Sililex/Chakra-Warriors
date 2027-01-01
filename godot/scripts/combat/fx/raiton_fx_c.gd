@@ -104,7 +104,7 @@ const MODE_WATER := "render_mode unshaded, cull_disabled, depth_draw_opaque, sha
 static func _shader(key: String, mode: String, body: String) -> Shader:
 	if not _shc.has(key):
 		var s = Shader.new()
-		s.code = "shader_type spatial;\n" + mode + "\n" + L.SH_NOISE + "\n" + body
+		s.code = Game.sh("shader_type spatial;\n" + mode + "\n" + L.SH_NOISE + "\n" + body)
 		_shc[key] = s
 	return _shc[key]
 
@@ -281,22 +281,26 @@ static func jibashi(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	L.converge(hf, 1.4, 0.24, PURPLE, 14, 0.025)
 	L.crackle(hf, 0.3, 0.3, PURPLE, 4, 0.03, 0.05)
 	var stt = {"on": false}
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(1.0, 0.06, func(i, _k):
-		if not pj.live(c) or i < 4:
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var tt_can = VFX.canli(tt_kutu)
+		if not pj.live(c_can) or i < 4:
 			return
-		var from = pj.hand_pos(c, true)
+		var from = pj.hand_pos(c_can, true)
 		if not stt["on"]:
 			stt["on"] = true
-			_jibashi_mass(pj, c, tt, 0.74)
+			_jibashi_mass(pj, c_can, tt_can, 0.74)
 			L.light(from, PURPLE, 6.0, 12.0, 0.8)
 		if i == 14:
-			var d = pj.aim_at(c, _safe(tt), from)
+			var d = pj.aim_at(c_can, _safe(tt_can), from)
 			for k in 3:
 				var q = from + d * (5.0 + k * 6.0)
 				if _near_ground(q, 3.0):
 					L.scorch(L.floor_at(q), 1.0 + k * 0.4, PURPLE, 4.0, 0.8)
 		if i % 3 == 0:
-			Combat.hit_zone(c, c.global_position, pj.aim_at(c, _safe(tt), from), 20.0, 6.0, 3.0, pj.inf(c, "raiton_jibashi", 0.3, {"knock": 4.0, "kind": "light", "element": "raiton", "stun": 0.3})), Callable())
+			Combat.hit_zone(c_can, c_can.global_position, pj.aim_at(c_can, _safe(tt_can), from), 20.0, 6.0, 3.0, pj.inf(c_can, "raiton_jibashi", 0.3, {"knock": 4.0, "kind": "light", "element": "raiton", "stun": 0.3})), Callable())
 	Sfx.play("thunder", c.global_position, 0.9)
 
 
@@ -435,9 +439,11 @@ static func _panther_aura(pj: PathJutsu, pr: Node3D, s: float) -> void:
 		L.draw(im, dm, stt["polys"], 1.0, L.cam_pos())
 		return true)
 	L.crackle(L.follow_fn(pr, Vector3.DOWN * 0.3), 0.45 * s, 2.0, WHITE, 3, 0.02, 0.07, pr)
+	var pr_kutu := [pr]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(2.0, 0.16, func(_i, _k):
-		if L.alive(pr):
-			var g = L.floor_at(pr.global_position)
+		var pr_can: Node3D = VFX.canli(pr_kutu)
+		if L.alive(pr_can):
+			var g = L.floor_at(pr_can.global_position)
 			L.scorch(g + L.hdir() * 0.3 * s, 0.32 * s, BEDGE, 2.0, 0.3), Callable())
 
 
@@ -1019,7 +1025,7 @@ static func reflex(f: Node3D, info: Dictionary) -> bool:
 		return false
 	f.set_meta("rai_reflex_t", Game.now() + 0.6)   # art arda değil: bir sıçrama sonrası kısa ara
 	var atk = info.get("attacker")
-	var from: Vector3 = (atk as Node3D).global_position if atk is Node3D and is_instance_valid(atk) else f.global_position - Vector3.FORWARD
+	var from: Vector3 = (atk as Node3D).global_position if is_instance_valid(atk) and atk is Node3D else f.global_position - Vector3.FORWARD
 	var v: Vector3 = f.global_position - from
 	v.y = 0.0
 	var side := Vector3(-v.z, 0, v.x).normalized() * (1.0 if randf() < 0.5 else -1.0)
@@ -1027,7 +1033,7 @@ static func reflex(f: Node3D, info: Dictionary) -> bool:
 		side = Vector3.RIGHT
 	var p0: Vector3 = f.global_position
 	var p1: Vector3 = p0 + side * 2.6 - v.normalized() * 0.6
-	p1.y = Game.ground_height(p1.x, p1.z)
+	p1.y = Game.ayak_yeri(p1)
 	f.global_position = PlayerCombat.safe_dest(f, p0, p1)
 	L.bolt(p0 + Vector3.UP, f.global_position + Vector3.UP, RAIKAGE, 0.09, 0.18, 2)
 	L.bolt(p0 + Vector3.UP * 0.4, f.global_position + Vector3.UP * 0.4, RAI, 0.05, 0.14, 1)

@@ -5,7 +5,7 @@ extends RefCounted
 ## toplanır. Danışman haber verir ve makamı işaretler. Salonda Kage koltuğuna oturunca toplantı başlar: gündemin her maddesinde
 ## ilgili klan başı (otururken) konuşur, öbürleri maddenin kendilerine etkisine göre başını sallar ya da kollarını kavuşturup
 ## itiraz eder; kararından sonra oylama: çoğunluk karşıysa ısrar (karşı çıkanlar kırılır) ya da konseye uy (dert açık kalır).
-const SEASON := 112.5   # dünya saati (450 = 1 yıl)
+const SEASON := Aging.YEAR / 4.0   # 2026-12-25: yıl 450'den 2400'e uzatılmış, konsey 112 sn'de kalmıştı (iki dakikada bir çağırıyordu)
 const SEATS := 6        # kanon Konoha klan konseyi: Shikaku, Inoichi, Chōza, Hiashi, Tsume, Shibi
 
 static var live := {}   # süren toplantı: {vid, nodes: {clan: düğüm}, elders: [düğüm]}
@@ -143,12 +143,20 @@ static func open_meeting(vid: String, room: Node) -> void:
 	Interact.items = Interact.items.filter(func(x): return String(x.get("kind", "")) != "council_seat")
 	pl.input_locked = maxf(pl.input_locked, 1.0)
 	_anim_all("sit")
+	if Interiors.inst != null and Interiors.inst.inside == "konsey":
+		await pl.seat_at(Interiors.inst.L(0, 0.0, 16.6), PI)   # masanın başındaki Kage koltuğu
 	var items: Array = agenda(vid)
 	if not elders.is_empty():
 		_say(elders[0], L.t("Konsey açıldı. Gündemde %d madde var.") % items.size() if not items.is_empty() else L.t("Konsey açıldı. Bu mevsim klanların önemli bir derdi yok; köy huzurlu."))
 		await room.get_tree().create_timer(2.5).timeout
 	for a in items:
+		if not is_instance_valid(room):
+			break
 		await _item(vid, String(a["clan"]), a["e"], room)
+	if not is_instance_valid(room):   # toplantı sürerken salon kapandı
+		live = {}
+		pl.seat_up()
+		return
 	var w := seated(vid).filter(func(c): return int(CP().rec(vid, c).get("plot", 0)) == 1 and CP().rec(vid, c).get("watch", false))
 	for c in w:
 		if not elders.is_empty():
@@ -161,8 +169,10 @@ static func open_meeting(vid: String, room: Node) -> void:
 	_anim_all("yes")
 	if not elders.is_empty():
 		_say(elders[0], L.t("Konsey dağıldı. Bir sonraki toplantı gelecek mevsim."))
-	await room.get_tree().create_timer(2.0).timeout
+	await Game.get_tree().create_timer(3.0).timeout
 	_anim_all("sit")
+	pl.seat_up()
+	Hud.msg(L.t("Konsey bitti. Masadan kalktın; kapıdan çıkabilirsin."), Color(1, 0.88, 0.6), 6.0)
 	d["next"] = Aging.clock() + SEASON
 	d["called"] = false
 	live = {}
@@ -196,7 +206,9 @@ static func _item(vid: String, c: String, e: Dictionary, room: Node) -> void:
 		opts.append({"label": L.t(String(o[1])), "cb": func(): done[1] = key; done[0] = true})
 	Hud.dialog(who, CI().text(vid, c, e), opts)
 	while not done[0]:
-		await room.get_tree().create_timer(0.2).timeout
+		await Game.get_tree().create_timer(0.2).timeout
+		if not is_instance_valid(room):
+			return
 		if not Hud.dialog_open() and not done[0]:
 			Hud.dialog(who, CI().text(vid, c, e), opts)
 	var key: String = done[1]
@@ -224,15 +236,19 @@ static func _item(vid: String, c: String, e: Dictionary, room: Node) -> void:
 			{"label": L.t("Kararımda ısrar ediyorum"), "cb": func(): dd[1] = true; dd[0] = true},
 			{"label": L.t("Konseyin kararına uyuyorum"), "cb": func(): dd[1] = false; dd[0] = true}])
 		while not dd[0]:
-			await room.get_tree().create_timer(0.2).timeout
+			await Game.get_tree().create_timer(0.2).timeout
+			if not is_instance_valid(room):
+				return
+			if not Hud.dialog_open() and not dd[0]:
+				dd[0] = true   # pencereyi kapattı: kararı geçerli
 		apply = dd[1]
 		if apply:
 			for oc in no:
-				CP().change(vid, oc, -6)
+				CP().change(vid, oc, -6, L.t("Konseyde oyunu çiğnedin"))
 	if apply:
 		var r: String = CI().resolve(vid, c, int(e["id"]), key)
 		for oc in yes:
-			CP().change(vid, oc, 2)
+			CP().change(vid, oc, 2, L.t("Konseyde aynı yanda durdunuz"))
 		Hud.dialog(L.t("Konsey"), (r if r != "" else "...") + ("\n" + L.t("(%d evet, %d karşı)") % [yes.size(), no.size()]), [])
 	else:
 		Hud.dialog(L.t("Konsey"), L.t("Karar ertelendi. %s klanının derdi açık kalıyor.") % CP().cn(c), [])
@@ -252,5 +268,9 @@ static func _anim_all(a: String) -> void:
 
 
 static func _say(n: Node, t: String) -> void:
-	if n != null and is_instance_valid(n):
+	if n == null or not is_instance_valid(n):
+		return
+	if n.has_method("say"):
+		n.say(t, 3.8)
+	else:
 		Combat.popup_text(n.global_position + Vector3.UP * 1.9, t, Color(1.0, 0.92, 0.75))

@@ -146,16 +146,20 @@ static func grip(who: Node3D, h: Node3D, dur: float) -> void:
 	Sfx.play("clink", h.global_position + Vector3.UP, 0.75, 0.7)
 	var last = {"k": 0.0}
 	var tw = who.create_tween()
+	var who_kutu := [who]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var h_kutu := [h]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(k: float):
+		var h_can = VFX.canli(h_kutu)
+		var who_can: Node3D = VFX.canli(who_kutu)
 		var dt = (k - float(last["k"])) * dur
 		last["k"] = k
-		if int(who.get_meta("sas_tok", 0)) != tok or not is_instance_valid(h) or h.is_dead():
+		if int(who_can.get_meta("sas_tok", 0)) != tok or not is_instance_valid(h_can) or h_can.is_dead():
 			return
-		var hp: Vector3 = h.global_position
-		var to = who.global_position + _face(who) * HOLD_D
+		var hp: Vector3 = h_can.global_position
+		var to = who_can.global_position + _face(who_can) * HOLD_D
 		to.y = hp.y
-		h.global_position = PlayerCombat.safe_dest(h, hp, hp.move_toward(to, 16.0 * dt))
-		(h as CharacterBody3D).velocity = Vector3.ZERO, 0.0, 1.0, dur)
+		h_can.global_position = PlayerCombat.safe_dest(h_can, hp, hp.move_toward(to, 16.0 * dt))
+		(h_can as CharacterBody3D).velocity = Vector3.ZERO, 0.0, 1.0, dur)
 	tw.tween_callback(func():
 		if int(who.get_meta("sas_tok", 0)) == tok:
 			who.set_meta("sas_held", 0))
@@ -165,15 +169,17 @@ static func grip(who: Node3D, h: Node3D, dur: float) -> void:
 static func _drive(who: Node3D, dist: float, dur: float) -> void:
 	var last = {"k": 0.0}
 	var tw = who.create_tween()
+	var who_kutu := [who]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(k: float):
+		var who_can: Node3D = VFX.canli(who_kutu)
 		var dk = k - float(last["k"])
 		last["k"] = k
-		var p: Vector3 = who.global_position
-		var f = _face(who)
-		var block = _held(who)
-		if block != null and _wall_ahead(who, block, f, 0.8):
+		var p: Vector3 = who_can.global_position
+		var f = _face(who_can)
+		var block = _held(who_can)
+		if block != null and _wall_ahead(who_can, block, f, 0.8):
 			return   # rakip duvara dayandı: itiş durur
-		who.global_position = PlayerCombat.safe_dest(who, p, p + f * dist * dk), 0.0, 1.0, dur)
+		who_can.global_position = PlayerCombat.safe_dest(who_can, p, p + f * dist * dk), 0.0, 1.0, dur)
 
 
 static func _wall_ahead(who: Node3D, h: Node3D, f: Vector3, d: float) -> bool:
@@ -187,7 +193,7 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 	key = "mat:" + key
 	if not _c.has(key):
 		var s = Shader.new()
-		s.code = code
+		s.code = Game.sh(code)
 		var m = ShaderMaterial.new()
 		m.shader = s
 		_c[key] = m
@@ -211,9 +217,11 @@ static func blast_fx(p: Vector3, f: Vector3) -> void:
 	root.add_child(st)
 	st.global_position = p
 	var tw = st.create_tween()
+	var st_kutu := [st]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(v: float):
-		if is_instance_valid(st):
-			st.set_instance_shader_parameter("prog", v), 0.0, 1.0, 0.3)
+		var st_can = VFX.canli(st_kutu)
+		if is_instance_valid(st_can):
+			st_can.set_instance_shader_parameter("prog", v), 0.0, 1.0, 0.3)
 	tw.tween_callback(st.queue_free)
 	if not _c.has("spark"):
 		var b = BoxMesh.new()
@@ -238,8 +246,10 @@ static func blast_fx(p: Vector3, f: Vector3) -> void:
 	root.add_child(mi)
 	mi.global_transform = Transform3D.IDENTITY
 	var t2 = mi.create_tween()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	t2.tween_method(func(t: float):
-		if not is_instance_valid(mi):
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can):
 			return
 		for i in n:
 			var d: Vector3 = dirs[i][0]
@@ -313,7 +323,7 @@ static func on_hit(who: Node3D, i: int, h: Node3D) -> void:
 		4:
 			if _fits(h):
 				var p = who.global_position + f * HOLD_D
-				p.y = Game.ground_height(p.x, p.z) + 0.05
+				p.y = Game.ayak_yeri(p) + 0.05
 				h.global_position = PlayerCombat.safe_dest(h, h.global_position, p)
 				(h as CharacterBody3D).velocity = Vector3.ZERO
 				grip(who, h, 1.0)

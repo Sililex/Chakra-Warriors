@@ -149,10 +149,12 @@ static func raiju_tsuiga(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		L.crackle(L.follow_fn(pr, Vector3.UP * 0.2), 1.0, 2.0, RAI, 5, 0.04, 0.06, pr)
 		_streamers(pr, RAI, 2.0)
 		# patiler yerde küçük yanık + kısa ark bırakır
+		var pr_kutu := [pr]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(2.0, 0.14, func(_i, _k):
-			if L.alive(pr):
-				var g = L.floor_at(pr.global_position)
-				if pr.global_position.y - g.y < 1.6:
+			var pr_can = VFX.canli(pr_kutu)
+			if L.alive(pr_can):
+				var g = L.floor_at(pr_can.global_position)
+				if pr_can.global_position.y - g.y < 1.6:
 					L.scorch(g + L.hdir() * 0.25, 0.35, RAI, 2.5, 0.5)
 					L.bolt(g + Vector3.UP * 0.05, g + L.hdir() * 0.8 + Vector3.UP * 0.05, RAI, 0.03, 0.15, 0, 0.3, 0.05, 3), Callable()))
 	Sfx.play("chidori", c.global_position, 1.2)
@@ -226,11 +228,13 @@ static func ikazuchi_unagi(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	pj.st(tt, "bind", 2.0)
 	_eel(pj, c, tt, 2.0)
 	L.body_arcs(tt, 2.0, GOLD, 3, 0.035)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(2.0, 0.4, func(_i, _k):
-		if pj.live(tt):
-			L.flash(tt.global_position + Vector3.UP, 1.5, GOLD, 0.12, 7.0)
-			L.sparks(tt.global_position + Vector3.UP, 8, YEL, 6.0, 0.3)
-			tt.take_hit(pj.inf(c, "raiton_ikazuchi_unagi", 0.25, {"knock": 0.0, "kind": "light", "element": "raiton"})), Callable())
+		var tt_can = VFX.canli(tt_kutu)
+		if pj.live(tt_can):
+			L.flash(tt_can.global_position + Vector3.UP, 1.5, GOLD, 0.12, 7.0)
+			L.sparks(tt_can.global_position + Vector3.UP, 8, YEL, 6.0, 0.3)
+			tt_can.take_hit(pj.inf(c, "raiton_ikazuchi_unagi", 0.25, {"knock": 0.0, "kind": "light", "element": "raiton"})), Callable())
 	Sfx.play("thunder", tt.global_position, 1.5)
 
 
@@ -566,12 +570,16 @@ static func raijin_tate(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	tw.tween_callback(ring.queue_free)
 	_shield_web(ring, orbs, EMAG)
 	L.flash(ring.global_position, 2.0, EMAG, 0.15, 6.0)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var ring_kutu := [ring]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(5.0, 0.06, func(_i, _k):
-		if not (pj.live(c) and is_instance_valid(ring)):
+		var ring_can = VFX.canli(ring_kutu)
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not (pj.live(c_can) and is_instance_valid(ring_can)):
 			return
 		for pr in pj.get_tree().get_nodes_in_group("projectiles"):
-			if pr.get("shooter") != c and pr.global_position.distance_to(ring.global_position) < 2.0:
-				var near = ring.global_position
+			if pr.get("shooter") != c_can and pr.global_position.distance_to(ring_can.global_position) < 2.0:
+				var near = ring_can.global_position
 				var best = 99.0
 				for o in orbs:
 					if is_instance_valid(o) and o.global_position.distance_to(pr.global_position) < best:
@@ -732,9 +740,11 @@ static func raitoningu_sutoreto(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var d = pj._jump_at(c, tt, 0.0, 20.0 if tt else 5.0)
 	pj.busy(c, 0.5)
 	L.speed_lines(c, d, 0.22, Color(0.7, 0.85, 1.0))
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(0.18, 0.045, func(_i, _k):
-		if pj.live(c):
-			L.scorch(L.floor_at(c.global_position), 0.3, RAI, 2.0, 0.3), Callable())
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if pj.live(c_can):
+			L.scorch(L.floor_at(c_can.global_position), 0.3, RAI, 2.0, 0.3), Callable())
 	pj.after(0.18, func():
 		if not pj.live(c):
 			return
@@ -986,8 +996,10 @@ static func _rod_strike(pj: PathJutsu, p: Vector3, h: Node3D, d: Vector3) -> voi
 	if d.length() > 0.01:
 		planted.look_at(planted.global_position + d, Vector3.UP if absf(d.normalized().y) < 0.95 else Vector3.RIGHT)
 	pj.free_after(1.5, planted)
+	var h_kutu := [h]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(1.5, 0.08, func(_i, _k):
-		var q = h.global_position + Vector3.UP if h and pj.live(h) else p
+		var h_can: Node3D = VFX.canli(h_kutu)
+		var q = h_can.global_position + Vector3.UP if h_can and pj.live(h_can) else p
 		var e = q + Vector3(randf_range(-2.5, 2.5), randf_range(-1, 2.5), randf_range(-2.5, 2.5))
 		L.bolt(q, e, RAI, 0.1, 0.12, 2)
 		if randf() < 0.25:
@@ -1211,8 +1223,10 @@ static func kaminari_shibari(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	pj.st(tt, "bind", 3.0)
 	_cage(pj, tt, 3.0, RAI)
 	L.body_arcs(tt, 3.0, RAI, 3, 0.03)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(3.0, 0.5, func(_i, _k):
-		if pj.live(tt):
-			L.flash(tt.global_position + Vector3.UP * 1.1, 0.9, RAI, 0.08, 6.0)
-			tt.take_hit(pj.inf(c, "raiton_kaminari_shibari", 0.2, {"knock": 0.0, "kind": "light", "element": "raiton"})), Callable())
+		var tt_can = VFX.canli(tt_kutu)
+		if pj.live(tt_can):
+			L.flash(tt_can.global_position + Vector3.UP * 1.1, 0.9, RAI, 0.08, 6.0)
+			tt_can.take_hit(pj.inf(c, "raiton_kaminari_shibari", 0.2, {"knock": 0.0, "kind": "light", "element": "raiton"})), Callable())
 	Sfx.play("thunder", tt.global_position, 1.3)

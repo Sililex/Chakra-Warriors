@@ -52,7 +52,9 @@ void vertex() {
 	float w = sin(VERTEX.y * 9.0 + atan(VERTEX.x, VERTEX.z) * 5.0) * 0.03 * thin;
 	VERTEX += NORMAL * w;
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.6);
 	float band = smoothstep(0.7, 1.5, lp.y + 0.12 * sin(atan(lp.x, lp.z) * 2.0));
 	vec3 belly = vec3(0.92, 0.42, 0.68);
@@ -60,7 +62,12 @@ void fragment() {
 	ALBEDO = mix(belly, top, band) + rim * 0.22;
 	float scale = 0.5 + 0.5 * sin(lp.y * 46.0) * sin(atan(lp.x, lp.z) * 22.0);
 	ALPHA = k * mix(1.0, 0.42 + 0.3 * scale + rim * 0.3, thin);
-	ALPHA_SCISSOR_THRESHOLD = 0.04;
+	
+
+	hd_k *= hd_ken(ALPHA - 0.04);
+	if (hd_k < 0.5) { discard; }
+	ALPHA = 1.0;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }
 """
 
@@ -175,10 +182,9 @@ static func _snip(pj, c: Node3D, tt: Node3D) -> void:
 static func _take(pj, c: Node3D, tt: Node3D) -> void:
 	var enemy_like = tt is Enemy and not (tt is Boss)
 	var dur = 7.0 if enemy_like else 1.8
-	var old = tt.get("team")
+	var sid := 0
 	if enemy_like:
-		tt.team = c.team
-		tt.target = null
+		sid = Combat.sway(tt, String(c.team), dur + 0.5)
 	else:
 		pj.st(tt, "bind", dur)
 	pj.st(tt, "stun", 0.3)
@@ -206,13 +212,16 @@ static func _take(pj, c: Node3D, tt: Node3D) -> void:
 			if is_instance_valid(l):
 				l.queue_free()
 		if enemy_like and pj.live(tt):
-			tt.team = old
-			tt.target = null
+			Combat.unsway(tt, sid)
 			pj.st(tt, "stun", 0.8)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(dur, 0.1, func(_i: int, _u: float) -> void:
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var tt_can: Node3D = VFX.canli(tt_kutu)
 		if over["v"]:
 			return
-		if not pj.live(c) or not pj.live(tt) or (c.has_method("has_status") and (c.has_status("stun") or c.has_status("bind"))):
+		if not pj.live(c_can) or not pj.live(tt_can) or (c_can.has_method("has_status") and (c_can.has_status("stun") or c_can.has_status("bind"))):
 			release.call(), release)
 
 
@@ -409,14 +418,18 @@ static func _swallow(pj, c: Node3D, tt: Node3D, at: Vector3, root: Node3D) -> vo
 		if pj.live(tt):
 			pj.st(tt, "stun", 0.35)
 		_shed(pj, belly, root, at)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(hold, 0.4, func(_i: int, _u: float) -> void:
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var tt_can: Node3D = VFX.canli(tt_kutu)
 		if done["v"]:
 			return
-		if not pj.live(tt) or not tt.has_status("bind") or not pj.live(c):
+		if not pj.live(tt_can) or not tt_can.has_status("bind") or not pj.live(c_can):
 			free_him.call()
 			return
-		tt.global_position = at + Vector3.UP * 0.1
-		pj.hit(c, at + Vector3.UP, 0.8, pj.inf(c, "ribashiburu", 0.17, {"knock": 0.0, "kind": "light", "hitstop": 0.0, "pierce_guard": true, "melee": false})), free_him)
+		tt_can.global_position = at + Vector3.UP * 0.1
+		pj.hit(c_can, at + Vector3.UP, 0.8, pj.inf(c_can, "ribashiburu", 0.17, {"knock": 0.0, "kind": "light", "hitstop": 0.0, "pierce_guard": true, "melee": false})), free_him)
 
 
 ## Şişmiş karın: alttan geniş damla
@@ -438,9 +451,11 @@ static func _belly_mesh() -> Mesh:
 static func _shed(pj, belly: MeshInstance3D, root: Node3D, at: Vector3) -> void:
 	Sfx.play("wind", at, 1.5, 0.6)
 	if is_instance_valid(belly):
+		var belly_kutu := [belly]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		var set_thin = func(v: float) -> void:
-			if is_instance_valid(belly):
-				belly.set_instance_shader_parameter("thin", v)
+			var belly_can = VFX.canli(belly_kutu)
+			if is_instance_valid(belly_can):
+				belly_can.set_instance_shader_parameter("thin", v)
 		var tw = belly.create_tween()
 		tw.set_parallel(true)
 		tw.tween_method(set_thin, 0.0, 1.0, 0.35)
@@ -476,8 +491,10 @@ static func kawara_shuriken(pj, c: Node3D, t: Node3D) -> void:
 		pj.free_after(2.6, x)
 	Sfx.play("earth", c.global_position, 1.6, 0.5)
 	var orbit = {"a": 0.0}
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(1.5, 0.03, func(i: int, _u: float) -> void:
-		if not pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not pj.live(c_can):
 			return
 		orbit["a"] += 0.09 + minf(i * 0.004, 0.13)
 		var lift = smoothstep(0.0, 18.0, float(i))
@@ -488,7 +505,7 @@ static func kawara_shuriken(pj, c: Node3D, t: Node3D) -> void:
 			var a2 = TAU * k / n + orbit["a"]
 			var r = lerpf(2.6, 1.75, lift)
 			var y = lerpf(0.04, 1.25 + 0.3 * sin(a2 * 2.0 + float(i) * 0.1), lift)
-			x2.global_position = pj.gp(c.global_position) + Vector3(cos(a2) * r, y, sin(a2) * r)
+			x2.global_position = pj.gp(c_can.global_position) + Vector3(cos(a2) * r, y, sin(a2) * r)
 			x2.rotation = Vector3(float(i) * 0.09 + k, -a2, float(i) * 0.14))
 	for k in n:
 		pj.after(0.62 + k * 0.07, func() -> void:

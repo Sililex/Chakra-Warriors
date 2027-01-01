@@ -51,7 +51,17 @@ static func use(who: Node3D) -> bool:
 		if not Buffs.has("juin1"):
 			Hud.msg("Seishingan için önce Lanetli Mühür açık olmalı.", Color(0.85, 0.55, 1.0))
 			return false
-		Game.profile["seishingan_left"] = left() - 1
+		var yut := func():   # hap ikinci aşamayı uyandırır
+			if not is_instance_valid(who) or who.is_dead() or left() <= 0:
+				return
+			Game.profile["seishingan_left"] = left() - 1
+			Z.eat(who, _jar(), func():
+				_awaken(who))
+		if LazyFx.g("JuinGorunum").secildi_mi():
+			yut.call()
+		else:
+			LazyFx.g("JuinGorunum").sec(yut)   # biçim daha seçilmediyse bir kez sorulur
+		return true
 	Z.eat(who, _jar(), func():
 		_awaken(who))
 	return true
@@ -60,8 +70,6 @@ static func use(who: Node3D) -> bool:
 static func _awaken(who: Node3D) -> void:
 	var pj = PathJutsu.get_pinst()
 	pj.p_juin_ni_no_dankai(who, null)   # oyunun gerçek 2. aşaması: biçim, güç, kendi can bedeli
-	if not who is Player and who.has_method("add_buff"):
-		who.add_buff("juin2", 18.0, {})
 	if who.has_meta("seishin_on"):
 		return
 	who.set_meta("seishin_on", true)

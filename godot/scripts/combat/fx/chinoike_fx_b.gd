@@ -22,22 +22,27 @@ uniform vec4 shine : source_color = vec4(0.95, 0.42, 0.32, 1.0);
 uniform float flow_v = 1.4;
 uniform vec2 near_d = vec2(1.2, 3.4);
 instance uniform float fade_k = 1.0;
-float hsh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hsh(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hsh(i), hsh(i + vec2(1.0, 0.0)), f.x), mix(hsh(i + vec2(0.0, 1.0)), hsh(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float fr = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
 	float n = vn(UV * vec2(18.0, 2.2) + vec2(0.0, -TIME * flow_v));
-	float band = step(0.7, n) * (1.0 - step(0.8, n));
+	float band = ke_ad(0.7, n) * (1.0 - ke_ad(0.8, n));
 	float rust = vn(UV * vec2(9.0, 5.0) + vec2(TIME * 0.2, 0.0));
 	vec3 col = mix(lite.rgb, deep.rgb, smoothstep(0.2, 0.7, fr));
 	col = mix(col, shine.rgb, band * 0.7 * (1.0 - fr));
-	col = mix(col, vec3(0.42, 0.18, 0.08), step(0.78, rust) * 0.35);
-	col = mix(col, vec3(0.07, 0.015, 0.015), step(0.86, fr));
+	col = mix(col, vec3(0.42, 0.18, 0.08), ke_ad(0.78, rust) * 0.35);
+	col = mix(col, vec3(0.07, 0.015, 0.015), ke_ad(0.86, fr));
 	ALBEDO = col;
 	ALPHA = 0.93 * fade_k * smoothstep(near_d.x, near_d.y, -VERTEX.z);
 }
@@ -50,11 +55,13 @@ instance uniform vec4 tint = vec4(1.0, 0.2, 0.2, 1.0);
 instance uniform float fade_k = 1.0;
 instance uniform float ring_k = 0.0;
 uniform vec2 near_d = vec2(0.35, 1.4);
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	float r = length(q);
 	float disc = 1.0 - smoothstep(0.0, 1.0, r);
-	float ring = smoothstep(0.72, 0.86, r) * (1.0 - smoothstep(0.9, 1.0, r));
+	float ring = smoothstep(0.72, 0.86, r) * (1.0 - hd_sm(0.9, 1.0, r));
 	float m = mix(disc * disc, ring, ring_k);
 	ALBEDO = mix(tint.rgb, vec3(1.0), disc * disc * disc * (1.0 - ring_k) * 0.6);
 	ALPHA = clamp(m * tint.a * fade_k * smoothstep(near_d.x, near_d.y, -VERTEX.z), 0.0, 1.0);
@@ -67,9 +74,14 @@ render_mode unshaded, cull_disabled, depth_draw_never, blend_add;
 instance uniform vec4 tint = vec4(0.35, 0.62, 1.0, 1.0);
 instance uniform float fade_k = 1.0;
 instance uniform float dash_n = 12.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float s = fract(UV.x * dash_n - TIME * 1.6);
-	float d = step(0.2, s);
+	float d = ke_ad(0.2, s);
 	float core = 1.0 - abs(UV.y * 2.0 - 1.0);
 	ALBEDO = mix(tint.rgb, vec3(1.0), core * core * 0.75);
 	ALPHA = clamp(d * smoothstep(0.0, 0.45, core) * tint.a * fade_k, 0.0, 1.0);
@@ -82,10 +94,15 @@ render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 instance uniform float fade_k = 1.0;
 instance uniform float sd = 0.0;
 uniform vec2 near_d = vec2(0.5, 1.6);
-float h2(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1)) + sd * 17.0) * 15731.7); }
+float h2(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h ^= floatBitsToUint(sd) * 3266489917u; krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	vec2 q = abs(UV * 2.0 - 1.0);
-	float edge = step(0.86, max(q.x, q.y));
+	float edge = ke_ad(0.86, max(q.x, q.y));
 	float blot = step(0.55, h2(floor(UV * 5.0) + floor(TIME * 6.0)));
 	vec3 col = mix(vec3(1.0, 0.9, 0.86), vec3(0.55, 0.38, 0.36), blot * 0.6);
 	col = mix(col, vec3(0.75, 0.08, 0.08), edge);
@@ -99,7 +116,7 @@ static func _sh(key: String, code: String) -> Shader:
 	var k = "sh:" + key
 	if not _c.has(k):
 		var s = Shader.new()
-		s.code = code
+		s.code = Game.sh(code)
 		_c[k] = s
 	return _c[k]
 
@@ -156,9 +173,11 @@ static func _fade(gi: GeometryInstance3D, delay: float, t: float) -> void:
 		return
 	var tw = gi.create_tween()
 	tw.tween_interval(delay)
+	var gi_kutu := [gi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(v: float):
-		if is_instance_valid(gi):
-			gi.set_instance_shader_parameter("fade_k", v), 1.0, 0.0, t)
+		var gi_can = VFX.canli(gi_kutu)
+		if is_instance_valid(gi_can):
+			gi_can.set_instance_shader_parameter("fade_k", v), 1.0, 0.0, t)
 	tw.tween_callback(gi.queue_free)
 
 
@@ -449,8 +468,7 @@ static func genjutsu_ketsuryugan(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	if weak:
 		# beyin yıkama: kısa süre senin safına geçer, en yakın dostuna saldırır
 		var dur = 4.0 * gm
-		var old = tt.team
-		tt.team = c.team
+		Combat.sway(tt, String(c.team), dur, func(): pj.st(tw.get_ref(), "stun", 1.0))
 		var jl: Array = tt.arch.get("jutsu", []) if tt.get("arch") else []
 		if jl.is_empty():
 			pj.hit(tt, others[0].global_position + Vector3.UP, 1.5, pj.inf(c, id, 1.0, {"knock": 6.0, "kind": "heavy"}))
@@ -458,11 +476,6 @@ static func genjutsu_ketsuryugan(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			Jutsu.execute(tt, jl.pick_random(), others[0])
 		Combat.popup_text(tt.global_position + Vector3.UP * 2.6, "Beyni yıkandı!", Color(1.0, 0.35, 0.35))
 		_dream_ring(pj, tt, dur, true)
-		pj.after(dur, func():
-			var y = tw.get_ref()
-			if y != null and is_instance_valid(y):
-				y.team = old
-				pj.st(y, "stun", 1.0))
 		return
 	var d2 = 3.0 * gm
 	pj.st(tt, "stun", d2)

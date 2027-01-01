@@ -4,15 +4,15 @@ extends RefCounted
 ## iliştirilmiş noktalardır: çarpışma, mühür noktası, teknik çıkışı ve Susanoo/kum gibi sistemler bunlarla çalışır.
 
 ## canavar -> [glb yolu, modelin kafa tepesi yüksekliği (m)]
-const GLB := {"shukaku": ["res://assets/chars/bijuu/shukaku/shukaku.glb", 47.3], "matatabi": ["res://assets/chars/bijuu/matatabi/matatabi.glb", 40.14],
-	"isobu": ["res://assets/chars/bijuu/isobu/isobu.glb", 33.0],
-	"son_goku": ["res://assets/chars/bijuu/son_goku/son_goku.glb", 51.7],
-	"saiken": ["res://assets/chars/bijuu/saiken/saiken.glb", 43.6],
-	"chomei": ["res://assets/chars/bijuu/chomei/chomei.glb", 44.44],
-	"kokuo": ["res://assets/chars/bijuu/kokuo/kokuo.glb", 42.4],
-	"gyuki": ["res://assets/chars/bijuu/gyuki/gyuki.glb", 47.47],
-	"kurama": ["res://assets/chars/bijuu/kurama/kurama.glb", 36.69],
-	"jubi": ["res://assets/chars/bijuu/jubi/jubi.glb", 70.0],
+const GLB := {"shukaku": ["res://assets/chars/bijuu/shukaku/shukaku.glb", 49.3], "matatabi": ["res://assets/chars/bijuu/matatabi/matatabi.glb", 42.0],
+	"isobu": ["res://assets/chars/bijuu/isobu/isobu.glb", 34.2],
+	"son_goku": ["res://assets/chars/bijuu/son_goku/son_goku.glb", 73.0],
+	"saiken": ["res://assets/chars/bijuu/saiken/saiken.glb", 87.0],
+	"chomei": ["res://assets/chars/bijuu/chomei/chomei.glb", 118.0],
+	"kokuo": ["res://assets/chars/bijuu/kokuo/kokuo.glb", 88.0],
+	"gyuki": ["res://assets/chars/bijuu/gyuki/gyuki.glb", 82.0],
+	"kurama": ["res://assets/chars/bijuu/kurama/kurama.glb", 64.0],
+	"jubi": ["res://assets/chars/bijuu/jubi/jubi.glb", 164.0],
 	"jubi2": ["res://assets/chars/bijuu/jubi/jubi_form2.glb", 102.99],
 	"jubi3": ["res://assets/chars/bijuu/jubi/jubi_form3.glb", 120.99],
 	"jubi4": ["res://assets/chars/bijuu/jubi/jubi_shinju.glb", 123.0]}   # Tanrı Ağacı: On Kuyruk'un ~2.2 katı boyda (model tepe kemiği 270 m)
@@ -48,6 +48,108 @@ static func has(id: String) -> bool:
 	return GLB.has(id) and ResourceLoader.exists(String(GLB[id][0])) and OS.get_environment(id.to_upper() + "_BL") != "0"
 
 
+## Canavar boyasının iki yüzü de çizen hâli: ağız içi ve kıvrım altları tek kat yüzey, tek yüzlü boyada boş görünüyor
+static var _cift: Shader = null
+static func _cift_yuz() -> Shader:
+	if _cift == null:
+		_cift = Shader.new()
+		_cift.code = Game.sh((load("res://shaders/beast.gdshader") as Shader).code.replace("cull_back", "cull_disabled"))
+	return _cift
+
+
+## Saiken'in ıslak sümük derisi: model yapımcısının bakışa göre gezen inci parıltısı oyunun canavar boyasına eklenir
+static var _inci_sh: Shader = null
+static func _inci() -> Shader:
+	if _inci_sh == null:
+		_inci_sh = Shader.new()
+		_inci_sh.code = Game.sh(_cift_yuz().code.replace("\r\n", "\n").replace("	ALBEDO = mix(c, vec3(1.0), hit_flash);", """	vec3 pn = normalize(NORMAL);
+	vec3 pr = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, pn);
+	float pe = 1.0 - clamp(abs(dot(pn, VIEW)), 0.0, 1.0);
+	float pf = 0.195 * smoothstep(0.965, 0.985, dot(pr, normalize(vec3(-0.59, 0.75, 0.61)))) + 0.145 * smoothstep(0.98, 0.992, dot(pr, normalize(vec3(0.84, 0.37, 0.06))));
+	c += vec3(0.835, 0.968, 1.0) * (pf + 0.182 * pow(pe, 3.9)) * smoothstep(0.125, 0.59, dot(c, vec3(0.2126, 0.7152, 0.0722)));
+	c = mix(c, vec3(0.0095, 0.0083, 0.036), 0.63 * pow(pe, 18.0));
+	ALBEDO = mix(c, vec3(1.0), hit_flash);"""))
+	return _inci_sh
+
+
+## Chōmei: model yapımcısının parıltıları (cilalı kabuk, kökten uca akan ışıklı kanat, parlayan göz) oyunun canavar boyasına eklenir
+static var _kabuk_sh: Shader = null
+static func _kabuk() -> Shader:
+	if _kabuk_sh == null:
+		_kabuk_sh = Shader.new()
+		_kabuk_sh.code = Game.sh(_cift_yuz().code.replace("\r\n", "\n").replace("varying vec3 lp;", "uniform int part = 0;\nvarying vec3 lp;").replace("	ALBEDO = mix(c, vec3(1.0), hit_flash);", """	vec3 pn = normalize(NORMAL);
+	float pe = 1.0 - clamp(abs(dot(pn, VIEW)), 0.0, 1.0);
+	vec3 isik = vec3(0.0);
+	if (part == 0) {
+		vec3 pr = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, pn);
+		float g = 0.094 * smoothstep(0.937, 0.984, dot(pr, normalize(vec3(-0.5, 0.69, 0.61)))) + 0.065 * smoothstep(0.967, 0.996, dot(pr, normalize(vec3(0.76, 0.44, -0.09))));
+		c += vec3(0.58, 0.83, 1.0) * smoothstep(0.023, 0.167, c.b) * (g + 0.096 * pow(pe, 3.7));
+		c = mix(c, vec3(0.007, 0.017, 0.056), 0.54 * pow(pe, 16.0));
+	} else if (part == 1) {
+		float nb = pow(0.5 + 0.5 * cos(0.105 * length(lp - vec3(0.0, 37.0, -22.0)) - 3.14159 * TIME), 4.0);
+		isik = vec3(0.103, 0.061, 0.016) * smoothstep(0.22, 0.75, c.r) * (nb + 0.48 * pow(pe, 2.0));
+	} else {
+		isik = (c * 0.6 + vec3(0.52, 0.23, 0.05) * (0.75 + 0.25 * sin(6.28318 * TIME + lp.x * 0.63))) * smoothstep(0.21, 0.92, c.r);
+	}
+	ALBEDO = mix(c, vec3(1.0), hit_flash);""").replace("EMISSION = vec3(hit_flash) * 0.6;", "EMISSION = vec3(hit_flash) * 0.6 + isik;"))
+	return _kabuk_sh
+
+
+## Gyūki ve Kurama: model yapımcısının koyu dış hattı, üst kenara vuran sıcak ışık ve nabız gibi atan göz parıltısı oyunun canavar boyasına eklenir
+static var _kenar_sh: Shader = null
+static func _kenar() -> Shader:
+	if _kenar_sh == null:
+		_kenar_sh = Shader.new()
+		_kenar_sh.code = Game.sh(_cift_yuz().code.replace("\r\n", "\n").replace("varying vec3 lp;", "uniform int part = 0;\nuniform bool tilki = false;\nvarying vec3 lp;").replace("	ALBEDO = mix(c, vec3(1.0), hit_flash);", """	vec3 pn = normalize(NORMAL);
+	float pe = 1.0 - clamp(abs(dot(pn, VIEW)), 0.0, 1.0);
+	vec3 isik = vec3(0.0);
+	if (part == 2) {
+		float nb = 0.47 + 0.15 * cos(TIME * 3.141593);
+		isik = tilki ? vec3(0.51, 0.038, 0.012) * nb * smoothstep(0.095, 0.48, c.r) * (1.0 - smoothstep(0.18, 0.5, c.g)) : vec3(0.64, 0.27, 0.36) * nb * smoothstep(0.34, 0.91, c.r);
+	} else {
+		float ust = clamp(dot(mat3(INV_VIEW_MATRIX) * pn, normalize(vec3(0.56, 0.73, 0.39))), 0.0, 1.0);
+		c += (tilki ? vec3(0.58, 0.33, 0.105) : vec3(0.354, 0.141, 0.052)) * pow(ust, 2.9) * pow(pe, 1.4);
+		c = tilki ? mix(c, vec3(0.026, 0.005, 0.013), 0.99 * pow(pe, 3.53)) : mix(c, vec3(0.039, 0.012, 0.028), 0.95 * pow(pe, 4.9));
+	}
+	ALBEDO = mix(c, vec3(1.0), hit_flash);""").replace("EMISSION = vec3(hit_flash) * 0.6;", "EMISSION = vec3(hit_flash) * 0.6 + isik;"))
+	return _kenar_sh
+
+
+## Matatabi'nin mavi alev gövdesi: model yapımcısının boyaları (akan gövde alevi, alev dilleri, siyah desen)
+static func _mavi_alev(m3: MeshInstance3D) -> void:
+	const AD := "res://assets/chars/bijuu/matatabi/"
+	m3.extra_cull_margin = 32.0
+	for si in m3.mesh.get_surface_count():
+		var sm: Material = m3.mesh.surface_get_material(si)
+		var n := String(sm.resource_name) if sm != null else ""
+		var m := ShaderMaterial.new()
+		if n == "BodyFire" or n == "FaceFire":
+			m.shader = load(AD + "blue_fire.gdshader")
+			m.set_shader_parameter("face", n == "FaceFire")
+			m.set_shader_parameter("opacity", 0.92 if n == "FaceFire" else 0.8)
+			m.render_priority = -3 if n == "FaceFire" else -4
+		elif n == "Licks":
+			m.shader = load(AD + "wisps.gdshader")
+			m.render_priority = 2
+			m3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			m.shader = load(AD + "ink.gdshader")
+		if n != "Ink" and n != "Portrait":
+			m.set_shader_parameter("currents", load(AD + "currents.png"))
+		m3.set_surface_override_material(si, m)
+	if String(m3.name) == "Beast":   # yarı saydam gövde gölge düşürmez: aynı ağ yalnız gölge için bir kez daha
+		m3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var g := MeshInstance3D.new()
+		g.name = "fire_shadow"
+		g.mesh = m3.mesh
+		g.skin = m3.skin
+		g.material_override = StandardMaterial3D.new()
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		g.extra_cull_margin = 32.0
+		m3.get_parent().add_child(g)
+		g.skeleton = NodePath("..")
+
+
 static func build(r: BeastRig, root: Node3D, id: String) -> void:
 	var inst: Node3D = (load(String(GLB[id][0])) as PackedScene).instantiate()
 	inst.name = "BL_" + id
@@ -67,23 +169,35 @@ static func build(r: BeastRig, root: Node3D, id: String) -> void:
 		if String(m3.name).contains("lava_armor"):
 			m3.visible = false   # Yōton no Yoroi zırhı: teknikte açılır (biçim anahtarı armor_on)
 			continue
+		if id == "matatabi":
+			_mavi_alev(m3)
+			continue
+		if id == "shukaku" and String(m3.name) in ["Mask", "Maw"]:
+			m3.set_meta("beast_head", true)
 		for si in m3.mesh.get_surface_count():
 			var sm = m3.mesh.surface_get_material(si)
 			if not (sm is BaseMaterial3D) or (sm as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 				continue   # saydam katman (alev, ışık) kendi malzemesiyle kalır
 			var bm := ShaderMaterial.new()
-			bm.shader = load("res://shaders/beast.gdshader")
+			bm.shader = _inci() if id == "saiken" else _kabuk() if id == "chomei" else _kenar() if id in ["gyuki", "kurama", "jubi"] else _cift_yuz() if id in ["shukaku", "isobu", "son_goku", "kokuo", "saiken", "chomei", "gyuki", "kurama"] else load("res://shaders/beast.gdshader")
 			# Blender modelinin sümük parıltısı kendi dokusunda: oyunun "parlak sümük" yüzeyi (eski model içindi) plastik gösteriyordu
 			bm.set_shader_parameter("surface", 1 if id == "saiken" else BeastModels.SURFACE.get(id, 1))
 			bm.set_shader_parameter("clean", true)   # Blender'daki temiz hâliyle (çağrılarla aynı): üstüne leke / kenar çizgisi / üçüncü gölge bandı yok
-			bm.set_shader_parameter("sat_fix", {"kurama": 1.0, "son_goku": 1.0, "matatabi": 1.0, "chomei": 1.0, "isobu": 1.0, "shukaku": 0.95}.get(id, 0.85))   # canlı renkliler solmasın
-			bm.set_shader_parameter("shadow_tint", Color(0.8, 0.6, 0.52) if id in ["kurama", "son_goku"] else Color(0.74, 0.8, 0.72) if id == "chomei" else sh_tint.lerp(Color(0.8, 0.77, 0.85), 0.8))
+			bm.set_shader_parameter("sat_fix", {"kurama": 1.0, "son_goku": 1.0, "kokuo": 1.0, "saiken": 1.0, "matatabi": 1.0, "chomei": 1.0, "isobu": 1.0, "shukaku": 0.95, "gyuki": 1.0, "jubi": 1.0}.get(id, 0.85))   # canlı renkliler solmasın
+			bm.set_shader_parameter("shadow_tint", Color(0.8, 0.6, 0.52) if id in ["kurama", "son_goku"] else Color(0.72, 0.76, 0.86) if id == "chomei" else sh_tint.lerp(Color(0.8, 0.77, 0.85), 0.8))
+			if id == "chomei":
+				bm.set_shader_parameter("part", {"Sunwings": 1, "Streamer": 1, "Lantern": 2}.get(String(m3.name), 0))
+			elif id in ["gyuki", "kurama", "jubi"]:
+				bm.set_shader_parameter("tilki", id != "gyuki")
+				bm.set_shader_parameter("part", 2 if String(m3.name) in ["Eyes", "Eye"] else 0)
 			bm.set_shader_parameter("stroke", 0.2)
 			bm.set_shader_parameter("use_tint", true)
 			bm.set_shader_parameter("tint", (sm as BaseMaterial3D).albedo_color)
 			if (sm as BaseMaterial3D).albedo_texture != null:
 				bm.set_shader_parameter("use_tex", true)
 				bm.set_shader_parameter("tex", (sm as BaseMaterial3D).albedo_texture)
+			if id in ["shukaku", "isobu", "son_goku", "kokuo", "saiken", "chomei", "gyuki", "kurama", "jubi"]:
+				bm.set_shader_parameter("vcol", true)   # gölge / leke boyası köşe renginde
 			m3.set_surface_override_material(si, bm)
 	var sk: Skeleton3D = sks[0]
 	var ap: AnimationPlayer = aps[0]
@@ -117,7 +231,7 @@ static func build(r: BeastRig, root: Node3D, id: String) -> void:
 		r.arms.append({"sh": att.call("upper_arm." + sd[0]), "el": att.call("forearm." + sd[0]), "hand": att.call("hand." + sd[0]), "side": sd[1]})
 		r.legs.append({"hip": att.call("thigh." + sd[0]), "kn": att.call("shin." + sd[0]), "foot": att.call("foot." + sd[0]), "side": sd[1], "front": false, "slide": 1.0})
 	# kuyruklar: tek kuyruk tail_01.. ; çok kuyruk tail_a_01.., tail_b_01.. (her kuyrukta en çok 12 halka, iliştirme 3'te bir)
-	for pre in ["tail_", "tail_a_", "tail_b_", "tail_c_", "tail_d_", "tail_e_", "tail_f_", "tail_g_", "tail_h_", "tail_i_"]:
+	for pre in ["tail_", "tail_a_", "tail_b_", "tail_c_", "tail_d_", "tail_e_", "tail_f_", "tail_g_", "tail_h_", "tail_i_", "tail_j_"]:
 		var segs := []
 		for i in range(1, 13):
 			var bn: String = pre + "%02d" % i
@@ -126,17 +240,17 @@ static func build(r: BeastRig, root: Node3D, id: String) -> void:
 		if not segs.is_empty():
 			r.tails.append(segs)
 			r.tail_cfg.append({"yaw": 0.0, "pitch": 0.0, "amp": 0.0, "phase": 0.0, "style": "sand", "root": segs[0], "s_amp": 0.0, "s_yaw": 0.0})
-	if id != "shukaku":
+	if true:
 		# kutular kemiğin kendi noktasında (eksen bağımsız küp), gövde boyunca omurga kemikleri
 		for bn in ["hips", "spine", "spine_01", "spine_02", "chest"]:
 			if sk.find_bone(bn) >= 0:
 				var nd: Node3D = r.hips if bn == "hips" else (r.chest if bn == "chest" else att.call(bn))
-				r._collider(nd, Vector3.ZERO, Vector3.ONE * (32.0 if id == "isobu" else 20.0) * s)   # Isobu: top gibi iri gövde
-		r._collider(r.head, Vector3.ZERO, Vector3(15.0, 15.0, 15.0) * s)
+				r._collider(nd, Vector3.ZERO, Vector3.ONE * (70.0 if id == "jubi" else 32.0 if id in ["isobu", "shukaku", "son_goku", "kokuo", "saiken", "chomei"] else 20.0) * s)   # Isobu: top gibi iri gövde
+		r._collider(r.head, Vector3.ZERO, Vector3(15.0, 15.0, 15.0) * s * (3.0 if id == "jubi" else 1.0))
 		for a in r.arms:
-			r._collider(a["el"], Vector3.ZERO, Vector3(7.0, 12.0, 7.0) * s)
+			r._collider(a["el"], Vector3.ZERO, Vector3(7.0, 12.0, 7.0) * s * (2.3 if id == "jubi" else 1.0))
 		for l in r.legs:
-			r._collider(l["kn"], Vector3.ZERO, Vector3(7.0, 12.0, 7.0) * s)
+			r._collider(l["kn"], Vector3.ZERO, Vector3(7.0, 12.0, 7.0) * s * (2.3 if id == "jubi" else 1.0))
 		for wp in [[r.head, Vector3(0, 4.0, 0)], [r.chest, Vector3(0, 8.0, 0)], [r.hips, Vector3(0, 8.0, 0)]]:
 			r._weak(wp[0], wp[1])
 			r.weak_points.back().scale = Vector3.ONE / s
@@ -174,7 +288,7 @@ static func fx_has(id: String, n: String) -> bool:
 
 
 ## efektlerin üretildiği model boyu (model sonradan değişse de efekt kendi ölçüsünde kalır)
-const FXH := {"kurama": 38.46}
+const FXH := {"kurama": 38.46, "gyuki": 47.47, "isobu": 33.0, "shukaku": 47.3, "matatabi": 40.14, "son_goku": 51.7, "kokuo": 42.4, "saiken": 43.6, "chomei": 44.44, "jubi": 70.0}
 
 
 static func fx_k(id: String, s: float) -> float:
@@ -247,7 +361,7 @@ static var _core_sh: Shader = null
 static func _ball_core(inst: Node3D) -> void:
 	if _core_sh == null:
 		_core_sh = Shader.new()
-		_core_sh.code = """shader_type spatial;
+		_core_sh.code = Game.sh("""shader_type spatial;
 render_mode unshaded, cull_back;
 uniform sampler2D tex : source_color, hint_default_black;
 uniform vec4 core : source_color = vec4(0.06, 0.015, 0.11, 1.0);
@@ -258,7 +372,7 @@ void fragment() {
 	float f = pow(1.0 - abs(dot(gn, VIEW)), 3.0);
 	vec3 swirl = core.rgb + t * vec3(0.16, 0.07, 0.22);
 	ALBEDO = mix(swirl, rim.rgb * 1.5, f);
-}"""
+}""")
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		var m3 := mi as MeshInstance3D
 		for si in m3.mesh.get_surface_count():

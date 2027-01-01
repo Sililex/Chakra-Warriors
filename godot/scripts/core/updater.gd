@@ -54,12 +54,12 @@ func _on_info(result: int, code: int, _h: PackedStringArray, body: PackedByteArr
 	var tag = String(d.get("tag_name", ""))
 	if not newer(tag, Game.version) or get_parent().mode != "menu":
 		return   # yanıt gelene dek oyuna / karakter yaratmaya girildiyse araya girme, sonraki açılışta sorulur
-	var total := 0
+	var hazir := false   # paket yüklenmiş mi
 	for a in d.get("assets", []):
 		var n = String(a.get("name", ""))
 		if n.begins_with("ChakraWarriors_") and n.ends_with(".zip"):
-			total = int(a.get("size", 0))
-	if total == 0:
+			hazir = true
+	if not hazir:
 		return
 	var notes = String(d.get("body", "")).replace("**", "").replace("### ", "").replace("## ", "").strip_edges()   # markdown işaretleri pencerede çıplak görünmesin
 	if notes.length() > 600:

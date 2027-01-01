@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bphbdmcom0pk7"
-path="res://.godot/imported/fx_patlama_fx_yanik.png-5233b47e1c759b12d129e4b104dfaafa.ctex"
+path.bptc="res://.godot/imported/fx_patlama_fx_yanik.png-5233b47e1c759b12d129e4b104dfaafa.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5600094ae56ee9a61ababbd76b830615"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/gamaken/fx_patlama_fx_yanik.png"
-dest_files=["res://.godot/imported/fx_patlama_fx_yanik.png-5233b47e1c759b12d129e4b104dfaafa.ctex"]
+dest_files=["res://.godot/imported/fx_patlama_fx_yanik.png-5233b47e1c759b12d129e4b104dfaafa.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

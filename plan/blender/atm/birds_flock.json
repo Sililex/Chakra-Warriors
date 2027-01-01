@@ -1,0 +1,89 @@
+{
+ "effect": "birds_flock",
+ "desc": "Kuş sürüsü: gökte geniş döngü, çırp-süzül ritmi (1.2 sn çırpma 4.5 Hz, 0.8 sn süzülme), dönüşe yatış; çatı mahyasında tüneyen kuşlar sırayla havalanır (7 Hz hızlı çırpma, 30 derece tırmanış).",
+ "meshes": [
+  {
+   "glb": "_tmp/assets/glb/atm_bird.glb",
+   "tris": 34,
+   "size_m": [
+    0.5,
+    0.365,
+    0.0792
+   ],
+   "desc": "kuş",
+   "uv2": "kanat ağırlığı (x) + taraf (y)",
+   "name": "bird"
+  }
+ ],
+ "particles": {
+  "flock": {
+   "count": [
+    6,
+    18
+   ],
+   "flocks_max": 4,
+   "height_m": [
+    15,
+    80
+   ],
+   "loop_radius_m": [
+    25,
+    140
+   ],
+   "speed_ms": [
+    7,
+    11
+   ],
+   "flap_hz": 4.5,
+   "flap_deg": 50,
+   "glide": {
+    "flap_s": 1.2,
+    "glide_s": 0.8
+   },
+   "bank_deg": 20
+  },
+  "perch": {
+   "per_roof": [
+    3,
+    8
+   ],
+   "takeoff": "oyuncu 8 m'ye yaklaşınca / jutsu patlamasında 0.1-0.3 sn arayla",
+   "takeoff_flap_hz": 7,
+   "climb_deg": 30,
+   "return_s": [
+    30,
+    60
+   ]
+  },
+  "wing_anim": "UV2.x kanat ağırlığı -> köşe gölgelendiricisi: kanat açısı = flap * UV2.x^0.8 * sin(2pi f t + faz), taraf UV2.y",
+  "colors": [
+   "#2e2e33",
+   "#4a3f36",
+   "#6b6b70"
+  ]
+ },
+ "where_when": {
+  "where": "tüm açık alanlar; köyde çatılar",
+  "time": "gündüz (gece görünmez)",
+  "weather": "açık / bulutlu; yağmurda tüneyenler yok"
+ },
+ "lod": {
+  "full_m": 120,
+  "cull_m": 300
+ },
+ "fps_budget": {
+  "typical_on_screen": 40,
+  "max": 80
+ },
+ "logic": "Kuş çatı mahyasından / ağaçtan havalanır, oyuncu yaklaşınca kaçar; gökte sürü dolaşır, yere inmez.",
+ "godot": {
+  "file": "godot/scripts/world/ambience.gd",
+  "node": "_flock() (3 kutu MB kuş)",
+  "replaces": "kutu kuş -> atm_bird + kanat köşe gölgelendiricisi; tünek için wildlife.gd çatı noktaları"
+ },
+ "preview": {
+  "video": "Ekran görüntüleri/2026-12-14/assets/atm_birds_flock.mp4",
+  "sheet": "Ekran görüntüleri/2026-12-14/assets/atm_birds_flock.png",
+  "builder": "plan/blender/atm_effects.py"
+ }
+}

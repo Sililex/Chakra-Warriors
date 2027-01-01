@@ -3,6 +3,7 @@ extends Node3D
 ## (tohum = parça koordinatı). Yakında tam model, uzakta LOD; Ateş Ülkesi'nde 40-70 m'lik dallı dev ağaçlar.
 ## Oyuncunun çevresindeki ağaçlara gerçek çarpışma: gövde + dev orman ağaçlarında dallar -> dallarda koşulur.
 
+const PARSEL := preload("res://scripts/world/parsel.gd")
 const CH := 256.0
 const NEAR_FULL := 420.0      # tam model görünürlüğü
 const FAR_R := 2300.0         # en uzak parça
@@ -25,7 +26,7 @@ const TREE_KEEP := 0.25
 const DENS := {2: [0.0125, [9, 9, 9, 9, 9, 0, 0, 8, 10, 10, 12, 6, 13, 14, 15, 18, 19, 15]], 4: [0.0035, [2, 2, 0, 8, 10, 16, 19, 14, 15]],
 	5: [0.0032, [4, 11, 1, 8, 19, 17, 19, 15, 19]], 6: [0.0035, [0, 8, 6, 12, 12, 15, 15, 16, 18]], 7: [0.007, [0, 9, 8, 12, 12, 10, 15, 15, 18, 13, 19, 15, 12, 12, 12, 15]],
 	8: [0.0055, [1, 1, 1, 1, 4, 20, 20, 20, 17]], 9: [0.0045, [1, 1, 4, 11, 8, 19, 20, 1]], 10: [0.0045, [2, 2, 0, 8, 10, 16, 16, 14, 13]],
-	3: [0.0024, [3, 3, 4, 11, 17, 17, 17, 17, 4, 3]], 1: [0.0012, [7, 8, 15, 7]]}
+	3: [0.0024, [3, 3, 3, 17, 17, 17, 17, 3]], 1: [0.0012, [7, 8, 15, 7]]}
 
 var meshes = {}
 var lods = {}
@@ -48,7 +49,7 @@ var _mutex := Mutex.new()
 ## Kapanışta süren üretim işlerini bekle (yoksa iş parçacığı silinmiş oyun verisine erişip hata veriyordu)
 func finish_tasks() -> void:
 	for key in tasks.keys():
-		WorkerThreadPool.wait_for_task_completion(tasks[key][0])
+		preload("res://scripts/core/main_wait.gd").task(tasks[key][0])
 	tasks.clear()
 
 
@@ -82,10 +83,17 @@ func _ready() -> void:
 			var_count[t] = LazyFx.g("Props").FLOWER_KINDS
 		lods[t] = LazyFx.g("Props").vegetation_lod(t)
 		fars[t] = LazyFx.g("Props").vegetation_far(t)
+	if load("res://scripts/world/flora_bl.gd").enabled():
+		_use_flora_bl()
 	for t in CONVEX:
 		convex[t] = []
 		for v in meshes[t]:
 			convex[t].append((v[0] as ArrayMesh).create_convex_shape(true, true))
+	# planlı köylerin çevresindeki eski rastgele bitki kalktı (Kumo'da ekran kartının üçte biriydi): bitki köy planından ve karelerden
+	for l in Game.world_info["landmarks"]:
+		if l.get("par", false):   # parsel içine kurulan özel yer (plan/parsel.py): bitkisi parselin kendi bitkisi
+			continue
+		_kalan.append(Vector3(float(l["x"]), float(l["y"]), float(l["r"]) * 1.25))
 	# köy çevresi orman halkaları + özel ormanlar
 	for v in Game.world_info["villages"]:
 		if v["id"] in ["konoha", "kusa", "taki", "tani"]:
@@ -117,6 +125,7 @@ func _ready() -> void:
 	for k in 70:
 		var sb = StaticBody3D.new()
 		sb.collision_layer = 1
+		sb.add_to_group("dal_govde")
 		var cs = CollisionShape3D.new()
 		cs.shape = CylinderShape3D.new()
 		cs.set_meta("cyl", cs.shape)
@@ -225,6 +234,15 @@ func _cdist(k: Vector2i, pc: Vector2) -> float:
 	return Vector2((k.x + 0.5) * CH, (k.y + 0.5) * CH).distance_to(pc)
 
 
+## Konoha, Suna ve Sonun Vadisi çevresi (kalan yerler): harita koordinatı
+var _kalan: Array = []
+func _kalan_yer(x: float, y: float) -> bool:
+	for k in _kalan:
+		if Vector2(x - k.x, y - k.y).length() < k.z:
+			return true
+	return false
+
+
 ## İş parçacığında: parçanın bitkilerini deterministik üretir -> holder["buf"][tip] = MultiMesh tamponu
 func _generate(key: Vector2i, detail: bool, holder: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -244,6 +262,10 @@ func _generate(key: Vector2i, detail: bool, holder: Dictionary) -> void:
 		var pick := rng.randf()
 		var sc_r := rng.randf()
 		var yaw := rng.randf() * TAU
+		if Game._man_icinde(x, z) or PARSEL.icinde(x, z):
+			continue   # tasarlanmış bölgenin bitkisi kendi planından
+		if not _kalan_yer(x, -z):
+			continue   # eski haritanın rastgele bitkisi silindi: her bölgenin bitkisi kendi planıyla gelir
 		var b := Game.biome_at(x, z)
 		var row = DENS.get(b)
 		var dens := 0.0
@@ -384,27 +406,57 @@ func _generate(key: Vector2i, detail: bool, holder: Dictionary) -> void:
 var _trunk_cache := {}   # parça -> ağaç listesi (görev/olay noktası seçimi için; parça kurulu olmasa da deterministik üretilir)
 ## (x, z) çevresinde pad mesafede ağaç gövdesi var mı (dev orman ağaçlarının kök yayılımı dahil)
 func trunk_near(x: float, z: float, pad := 2.0) -> bool:
+	var c0 := Vector2i(floori((x - pad) / TRUNK_CELL), floori((z - pad) / TRUNK_CELL))
+	var c1 := Vector2i(floori((x + pad) / TRUNK_CELL), floori((z + pad) / TRUNK_CELL))
+	var last := Vector2i(1 << 30, 0)
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
-			var key = Vector2i(floori((x + dx * 30.0) / CH), floori((z + dz * 30.0) / CH))
-			var trees: Array
-			if chunks.has(key) and chunks[key]["detail"]:
-				trees = chunks[key]["trees"]
-			else:
-				if not _trunk_cache.has(key):
-					var h := {}
-					_generate(key, true, h)
-					_trunk_cache[key] = h.get("trees", [])
-				trees = _trunk_cache[key]
-			for tr in trees:
-				var t: int = int(tr[5])
-				var r0: float = float(radii.get(t, 0.0))
-				var r: float = r0 * float(tr[3])   # çarpışma silindiriyle aynı: yarıçap x ölçek (dev ağaçta ölçeksiz alınıyordu -> eşyalar gövdeye düşüyordu)
-				if t in [9, 5]:
-					r = maxf(r * 1.6, r0 * 3.2) + 1.5   # dev ağaç kökleri gövdeden dışarı yayılır
-				if Vector2(float(tr[0]) - x, float(tr[2]) - z).length() < r + pad:
-					return true
+			var key := Vector2i(floori((x + dx * 30.0) / CH), floori((z + dz * 30.0) / CH))
+			if key == last:
+				continue
+			last = key
+			var grid := _trunk_cells(key)
+			for cx in range(c0.x, c1.x + 1):
+				for cz in range(c0.y, c1.y + 1):
+					for tr in grid.get(Vector2i(cx, cz), []):
+						if Vector2(tr.x - x, tr.y - z).length() < tr.z + pad:
+							return true
 	return false
+
+
+const TRUNK_CELL := 8.0
+var _trunk_grid := {}   # parça -> [kaynak ağaç listesi, boyu, {hücre: [Vector3(x, z, gövde yarıçapı)]}]
+## Parçanın gövdeleri hücrelere dizili: her sorguda yüzlerce ağacı gezmek nokta başına 0.1-0.3 ms tutuyordu
+func _trunk_cells(key: Vector2i) -> Dictionary:
+	var trees: Array
+	if chunks.has(key) and chunks[key]["detail"]:
+		trees = chunks[key]["trees"]
+	else:
+		if not _trunk_cache.has(key):
+			var h := {}
+			_generate(key, true, h)
+			_trunk_cache[key] = h.get("trees", [])
+		trees = _trunk_cache[key]
+	var e: Array = _trunk_grid.get(key, [])
+	if not e.is_empty() and is_same(e[0], trees) and int(e[1]) == trees.size():
+		return e[2]
+	var g := {}
+	for tr in trees:
+		var t: int = int(tr[5])
+		var r0: float = float(radii.get(t, 0.0))
+		var r: float = r0 * float(tr[3])   # çarpışma silindiriyle aynı: yarıçap x ölçek (dev ağaçta ölçeksiz alınıyordu -> eşyalar gövdeye düşüyordu)
+		if t in [9, 5]:
+			r = maxf(r * 1.6, r0 * 3.2) + 1.5   # dev ağaç kökleri gövdeden dışarı yayılır
+		var tx := float(tr[0])
+		var tz := float(tr[2])
+		for cx in range(floori((tx - r) / TRUNK_CELL), floori((tx + r) / TRUNK_CELL) + 1):
+			for cz in range(floori((tz - r) / TRUNK_CELL), floori((tz + r) / TRUNK_CELL) + 1):
+				var c := Vector2i(cx, cz)
+				if not g.has(c):
+					g[c] = []
+				g[c].append(Vector3(tx, tz, r))
+	_trunk_grid[key] = [trees, trees.size(), g]
+	return g
 
 
 func _install(key: Vector2i, detail: bool, holder: Dictionary) -> void:
@@ -436,14 +488,18 @@ func _install(key: Vector2i, detail: bool, holder: Dictionary) -> void:
 		if pv.size() >= 3 and pv[1] != null and not t in SMALL:
 			# hazır model: yakında tam detay, orta mesafede basitleştirilmiş, en uzakta çok basit kopya
 			var full_end = (75.0 if t in [0, 1, 2, 8, 6] else (110.0 if t == 9 else 140.0)) * view
+			if _flora_bl:
+				full_end = 45.0 * view   # Blender ağacı ~12k üçgen: tam model yakında, ötesi seyreltilmiş taç
 			# yapraklı ağaçlarda orta kopya (seyreltilmiş yaprak kartları) 260 m'ye kadar; ötesi opak vekil
 			var mid_end = (260.0 if t in [0, 1] else 420.0) * view
+			if _flora_bl:
+				mid_end = 170.0 * view
 			var a = _mmi(node, pv[0], buf, n, 0.0, full_end)
 			# gölgeyi tam model değil basit kopya atar (yaprak alfa-kesme + binlerce üçgen x 4 gölge katmanı GPU'yu boğuyordu)
 			a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if not t in [8, 10, 12, 14, 15, 18, 19]:
 				# yapraklı ağaçlar: gölge opak vekilden (alfa-kesmeli yaprak gölgesi 4 katmanda çok pahalı)
-				var sh = _mmi(node, _proxy(t) if t in PROXY_T else pv[2], buf, n, 0.0, full_end)
+				var sh = _mmi(node, _proxy(t) if t in PROXY_T and not _flora_bl else pv[2], buf, n, 0.0, full_end)
 				sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			var m2 = _mmi(node, pv[1], buf, n, full_end, mid_end)
 			m2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -451,11 +507,11 @@ func _install(key: Vector2i, detail: bool, holder: Dictionary) -> void:
 				# uzak: 420-1000 m arası pakete ait basit kopya (tümü), ötesi sadece büyük ağaçlar için seyreltilmiş ucuz vekil
 				var far_a = FAR_A * view
 				# yapraklı ağaçlarda uzak kopya opak vekil (yaprak kartları uzakta pahalı ve basitleştirince bozuluyor)
-				var m3 = _mmi(node, _proxy(t) if t in PROXY_T else pv[2], buf, n, mid_end, far_a if t in PROXY_T else FAR_A * 0.75 * view)
+				var m3 = _mmi(node, _proxy(t) if t in PROXY_T and not _flora_bl else pv[2], buf, n, mid_end, far_a if t in PROXY_T else FAR_A * 0.75 * view)
 				m3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if t in PROXY_T:
 					var sub := _subsample(buf, n, 3)
-					var m4 = _mmi(node, _proxy(t), sub, sub.size() / 16, far_a, FAR_R * 1.2 * view)
+					var m4 = _mmi(node, pv[2] if _flora_bl else _proxy(t), sub, sub.size() / 16, far_a, FAR_R * 1.2 * view)
 					m4.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		else:
 			var a = _mmi(node, pv[0], buf, n, 0.0, near_end if has_lod or t in SMALL else FAR_R * 1.2 * view)
@@ -700,3 +756,49 @@ func _set_limbs(sb: StaticBody3D, t: int, v: int, s: float) -> void:
 		k += 1
 
 
+## YENİ DÜNYA (2026-12-16): türlerin görünüşü Blender modellerinden (FloraBL.MAP): [tam, orta (seyreltilmiş taç), uzak]. Dal
+## çarpışması yok (Blender dalı görünür veride yok -> görünmez dal olmasın), gövde yarıçapı modelin kendi gövdesinden.
+var _flora_bl := false
+func _use_flora_bl() -> void:
+	_flora_bl = true
+	var FB = load("res://scripts/world/flora_bl.gd")
+	for t in FB.MAP:
+		var lst: Array = []
+		for nm in FB.MAP[t]:
+			var ms: Array = FB.meshes(nm)
+			if ms.is_empty():
+				continue
+			var uz = load("res://scripts/world/manzara.gd").uzak(nm)
+			var far = uz if uz != null else ms[1]   # uzak / gölge kopyası da Blender modelinden (yordamsal eski ağaç kalmasın)
+			(ms[0] as ArrayMesh).set_meta("limbs", [])
+			lst.append([ms[0], ms[1], far])
+		if lst.is_empty():
+			continue
+		if t == 9:
+			var dg: Array = FB.meshes("tree_deathforest_giant_a")
+			var keep2 = meshes[9][2] if (meshes[9] as Array).size() > 2 else lst[0]
+			var e2 = [dg[0], dg[1], load("res://scripts/world/manzara.gd").uzak("tree_deathforest_giant_a")] if not dg.is_empty() else keep2
+			if e2 is Array and (e2 as Array).size() >= 1 and e2[0] is ArrayMesh:
+				(e2[0] as ArrayMesh).set_meta("limbs", [])
+			var normal := lst.slice(0, 2)
+			var rest := lst.slice(2)
+			lst = normal + [e2] + rest
+			var_count[t] = normal.size()
+		else:
+			var_count[t] = lst.size()
+		meshes[t] = lst
+		# gövde yarıçapı: opak yüzeylerin yerden 0,4-1,4 m arası köşeleri
+		if radii.get(t, 0.0) > 0.0 and not t in CONVEX:
+			var m: ArrayMesh = lst[0][0]
+			var rmax := 0.0
+			var cnt := 0
+			for si in m.get_surface_count():
+				var mat := m.surface_get_material(si)
+				if mat is StandardMaterial3D and (mat as StandardMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+					continue
+				for v in (m.surface_get_arrays(si)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+					if v.y > 0.4 and v.y < 1.4:
+						rmax = maxf(rmax, Vector2(v.x, v.z).length())
+						cnt += 1
+			if cnt > 8:
+				radii[t] = clampf(rmax * 0.85, 0.15, 4.0)

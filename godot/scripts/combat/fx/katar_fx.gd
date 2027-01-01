@@ -64,7 +64,7 @@ static func _streaks(list: Array, life: float) -> void:
 		b.size = Vector3(0.02, 0.008, 1.0)
 		_c["mesh"] = b
 		var s = Shader.new()
-		s.code = STREAK_SH
+		s.code = Game.sh(STREAK_SH)
 		var m = ShaderMaterial.new()
 		m.shader = s
 		_c["mat"] = m
@@ -85,8 +85,10 @@ static func _streaks(list: Array, life: float) -> void:
 	root.add_child(mi)
 	mi.global_transform = Transform3D.IDENTITY
 	var tw = mi.create_tween()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(t: float):
-		if not is_instance_valid(mi):
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can):
 			return
 		for i in n:
 			var e: Array = list[i]
@@ -125,12 +127,14 @@ static func _run_through(who: Node3D, dmg: float) -> void:
 	var done: Array = []
 	var last = {"k": 0.0}
 	var tw = who.create_tween()
+	var who_kutu := [who]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(k: float):
+		var who_can: Node3D = VFX.canli(who_kutu)
 		var dk = k - float(last["k"])
 		last["k"] = k
-		var p: Vector3 = who.global_position
-		who.global_position = PlayerCombat.safe_dest(who, p, p + f * D * dk)
-		var hits = Combat.hit_sphere(who, who.global_position + Vector3.UP * 1.05 + f * 0.5, 1.05, {"dmg": dmg * 1.55, "knock": 2.0, "stun": 0.45, "kind": "heavy", "bleed": 3.0, "hitstop": 0.09, "melee": true}, done)
+		var p: Vector3 = who_can.global_position
+		who_can.global_position = PlayerCombat.safe_dest(who_can, p, p + f * D * dk)
+		var hits = Combat.hit_sphere(who_can, who_can.global_position + Vector3.UP * 1.05 + f * 0.5, 1.05, {"dmg": dmg * 1.55, "knock": 2.0, "stun": 0.45, "kind": "heavy", "bleed": 3.0, "hitstop": 0.09, "melee": true}, done)
 		done.append_array(hits)
 		for h in hits:
 			if h.has_method("apply_status"):

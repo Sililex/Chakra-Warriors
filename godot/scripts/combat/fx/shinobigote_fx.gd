@@ -251,17 +251,21 @@ static func _shadow(who: Node3D, tg) -> void:
 	var T = 0.34
 	var HOLD = 0.75
 	var im = ImmediateMesh.new()
+	var tg_w = weakref(tg)   # yakalanan düğüm silinince motor her karede uyarı basıyordu
+	var who_w = weakref(who)
 	var fn = func(dt: float) -> bool:
+		var tg_ = tg_w.get_ref()
+		var who_ = who_w.get_ref()
 		s["t"] += dt
 		var t: float = s["t"]
-		if t >= T + HOLD or not is_instance_valid(who):
+		if t >= T + HOLD or not is_instance_valid(who_):
 			return true
-		var end: Vector3 = U.chest(tg) if U.alive(tg) else who.global_position + who.face_dir() * 12.0
+		var end: Vector3 = U.chest(tg_) if U.alive(tg_) else who_.global_position + who_.face_dir() * 12.0
 		var k = clampf(t / T, 0.0, 1.0)
 		var d = end - from
 		d.y = 0.0
 		var L = minf(d.length(), 15.0)
-		var f = d.normalized() if d.length() > 0.05 else who.face_dir()
+		var f = d.normalized() if d.length() > 0.05 else who_.face_dir()
 		var side = f.cross(Vector3.UP).normalized()
 		im.clear_surfaces()
 		im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
@@ -277,10 +281,10 @@ static func _shadow(who: Node3D, tg) -> void:
 		im.surface_end()
 		if k >= 1.0 and not bool(s["hit"]):
 			s["hit"] = true
-			if U.alive(tg) and d.length() <= 15.5:
-				if tg.has_method("apply_status"):
-					tg.apply_status("bind", 1.1)
-				Combat.popup_text(tg.global_position + Vector3.UP * 2.3, "Kagemane!", Color(0.7, 0.72, 0.8))
+			if U.alive(tg_) and d.length() <= 15.5:
+				if tg_.has_method("apply_status"):
+					tg_.apply_status("bind", 1.1)
+				Combat.popup_text(tg_.global_position + Vector3.UP * 2.3, "Kagemane!", Color(0.7, 0.72, 0.8))
 		return false
 	var root = Kit.ticker(Vector3.ZERO, fn)
 	var mi = MeshInstance3D.new()

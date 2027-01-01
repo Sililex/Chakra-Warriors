@@ -586,6 +586,7 @@ func _blood_decal(p: Vector3, r: float, life := 100.0) -> Node3D:
 		mi.cull_mask = 1 | 2   # 2: köy zemini/çimen örtüleri ve yapılar (Builder meshleri katman 2: kan orada görünmüyordu)
 		mi.upper_fade = 0.3
 		mi.lower_fade = 0.3
+		mi.normal_fade = 0.65   # yalnız yere yakın yüzeyler: içinde duran kişinin bacakları düz kırmızıya boyanıyordu
 		get_tree().current_scene.add_child(mi)
 	mi.texture_albedo = _puddle(randi())
 	mi.modulate = Color(0.4, 0.01, 0.025, 0.97)
@@ -794,14 +795,12 @@ func speed_lines(pos: Vector3, dir: Vector3) -> void:
 		"spread": 12.0, "radius": 0.8, "damp": 1.0, "colors": [Color(1, 1, 1, 0.8), Color(0.8, 0.9, 1, 0)]})
 
 
-## Vuruş kıvılcımı: sivri yıldız + kıvılcım çizgileri + küçük halka
+## Vuruş kıvılcımı: yalnız kıvılcım (sivri yıldız + halka çizgi roman patlaması gibi duruyordu, kullanıcı 2026-12-24 kaldırttı)
 func hit_spark(pos: Vector3, col := Color(1.0, 0.85, 0.4), s := 1.0) -> void:
 	if not seen(pos, 2.0 * s + 1.0):
 		return
 	burst(pos, {"amount": int(14 * s), "life": 0.28, "tex": tex_spark, "size": 1.5 * s, "vmin": 8, "vmax": 16 * s,
 		"damp": 6.0, "colors": [Color(1, 1, 1, 1), col, Color(col.r, col.g, col.b, 0)]})
-	VFX.star(pos, col, 1.5 * s, 0.14)
-	VFX.shockwave(pos, col.lightened(0.3), 2.6 * s, 0.2, false)
 
 
 func impact(pos: Vector3, col: Color, s := 1.0) -> void:
@@ -851,10 +850,12 @@ func chakra_aura(parent: Node3D, col := Color(0.3, 0.62, 1.0), s := 1.0, light :
 	var tw = node.create_tween()
 	tw.tween_method(func(v: float): mat.set_shader_parameter("k", v), 0.0, 0.55, 0.5)   # yumuşak: %55 yoğunluk (tam güç "mod gibi" aşırı duruyordu)
 	var tt = Game.safe_loops(node.create_tween())
+	var parent_kutu := [parent]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tt.tween_method(func(v: float):
+		var parent_can = VFX.canli(parent_kutu)
 		mat.set_shader_parameter("t", v)
-		if is_instance_valid(parent):
-			mat.set_shader_parameter("base_y", parent.global_position.y), 0.0, 100.0, 100.0)
+		if is_instance_valid(parent_can):
+			mat.set_shader_parameter("base_y", parent_can.global_position.y), 0.0, 100.0, 100.0)
 	var sp = GPUParticles3D.new()
 	sp.amount = int(10 * s)
 	sp.lifetime = 0.9

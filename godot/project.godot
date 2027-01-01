@@ -1,40 +1,36 @@
-; Chakra Warriors - Godot projesi
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
 config_version=5
 
+[animation]
+
+warnings/check_invalid_track_paths=false
+
 [application]
+
 config/name="Chakra Warriors"
+run/main_scene="res://scenes/main.tscn"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/ChakraWarriors"
+config/features=PackedStringArray("4.7", "Forward Plus")
+run/flush_stdout_on_print=true
+boot_splash/bg_color=Color(0.0784, 0.0667, 0.0588, 1)
+boot_splash/image="res://boot_splash.png"
 config/icon="res://icon_cw.png"
 config/windows_native_icon="res://icon_cw.ico"
-config/use_custom_user_dir=true
-config/custom_user_dir_name="Godot/app_userdata/Shinobi Yolu"
-run/main_scene="res://scenes/main.tscn"
-boot_splash/image="res://boot_splash.png"
-boot_splash/bg_color=Color(0.0784, 0.0667, 0.0588, 1)
-run/flush_stdout_on_print=true
 run/flush_stdout_on_print.release=true
-config/features=PackedStringArray("4.7", "Forward Plus")
-
-[display]
-window/size/viewport_width=1600
-window/size/viewport_height=900
-window/stretch/mode="canvas_items"
-window/stretch/aspect="expand"
-
-[physics]
-3d/physics_engine="Jolt Physics"
-common/physics_interpolation=true
-
-[rendering]
-
-rendering_device/d3d12/max_resource_descriptors=1000000
-lights_and_shadows/directional_shadow/size=2048
-textures/default_filters/anisotropic_filtering_level=4
-anti_aliasing/quality/msaa_3d=2
-lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
-occlusion_culling/use_occlusion_culling=true
 
 [autoload]
 
+AssetPack="*res://scripts/core/asset_pack.gd"
+OneCopy="*res://scripts/core/one_copy.gd"
+HizliTur="*res://scripts/core/hizli_tur.gd"
 Game="*res://scripts/core/game.gd"
 Data="*res://scripts/core/data.gd"
 Sfx="*res://scripts/core/sfx.gd"
@@ -60,31 +56,67 @@ WorldDamage="*res://scripts/world/world_damage.gd"
 ClanWorld="*res://scripts/core/clan_world.gd"
 Encounters="*res://scripts/core/world_encounters.gd"
 
+[debug]
+
+file_logging/enable_file_logging=true
+file_logging/max_log_files=200
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
 [editor_plugins]
+
 enabled=PackedStringArray("res://addons/godot_ai_bridge/plugin.cfg")
+
+[importer_defaults]
+
+scene={
+"meshes/generate_lods": false
+}
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+jolt_physics_3d/limits/max_bodies=65536
+common/physics_interpolation=true
+
+[rendering]
+
+rendering_device/d3d12/max_resource_descriptors=1000000
+rendering_device/d3d12/max_sampler_descriptors=2048
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+textures/default_filters/anisotropic_filtering_level=4
+anti_aliasing/quality/msaa_3d=2
+limits/global_shader_variables/buffer_size=524288
+occlusion_culling/use_occlusion_culling=true
 
 [shader_globals]
 
+g_odak={
+"type": "vec4",
+"value": Vector4(0, -10000, 0, 0)
+}
 push0={
 "type": "vec4",
 "value": Vector4(0, -10000, 0, 0)
 }
-
 push1={
 "type": "vec4",
 "value": Vector4(0, -10000, 0, 0)
 }
-
 push2={
 "type": "vec4",
 "value": Vector4(0, -10000, 0, 0)
 }
-
 push3={
 "type": "vec4",
 "value": Vector4(0, -10000, 0, 0)
 }
-
 g_night={
 "type": "float",
 "value": 0.0
@@ -97,18 +129,31 @@ g_shade={
 "type": "float",
 "value": 1.0
 }
-
+g_wet={
+"type": "float",
+"value": 0.0
+}
 g_ripples={
 "type": "sampler2D",
 "value": ""
 }
-
+g_dx_amb={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+g_dx_fog={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 g_ripple_n={
 "type": "float",
 "value": 0.0
 }
-
-[debug]
-
-file_logging/enable_file_logging=true
-file_logging/max_log_files=200
+g_iz={
+"type": "sampler2D",
+"value": ""
+}
+g_iz_n={
+"type": "float",
+"value": 0.0
+}

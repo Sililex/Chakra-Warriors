@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cm0hmohhcg0ee"
-path="res://.godot/imported/fx_siper_fx_kt_catlak.png-3b63e25627c068dad598782b28ab5bdb.ctex"
+path.bptc="res://.godot/imported/fx_siper_fx_kt_catlak.png-3b63e25627c068dad598782b28ab5bdb.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ddf898a9107c6c7ecef26c58bd55aabd"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/ningame/fx_siper_fx_kt_catlak.png"
-dest_files=["res://.godot/imported/fx_siper_fx_kt_catlak.png-3b63e25627c068dad598782b28ab5bdb.ctex"]
+dest_files=["res://.godot/imported/fx_siper_fx_kt_catlak.png-3b63e25627c068dad598782b28ab5bdb.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

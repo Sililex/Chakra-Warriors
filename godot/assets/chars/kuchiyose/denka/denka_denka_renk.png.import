@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cx8btobk34g1"
-path="res://.godot/imported/denka_denka_renk.png-ec7ef5c08be5f1023ab8ad0da0b3285b.ctex"
+path.bptc="res://.godot/imported/denka_denka_renk.png-ec7ef5c08be5f1023ab8ad0da0b3285b.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f3094b65e58ffc71dccf0420f8e90f89"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/denka/denka_denka_renk.png"
-dest_files=["res://.godot/imported/denka_denka_renk.png-ec7ef5c08be5f1023ab8ad0da0b3285b.ctex"]
+dest_files=["res://.godot/imported/denka_denka_renk.png-ec7ef5c08be5f1023ab8ad0da0b3285b.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

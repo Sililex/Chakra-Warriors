@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1y340svj4qln"
-path="res://.godot/imported/fx_siper_fx_gb_kaya.png-0feb67e4e328df2a0696be440265e2de.ctex"
+path.bptc="res://.godot/imported/fx_siper_fx_gb_kaya.png-0feb67e4e328df2a0696be440265e2de.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "743235e3ce54639c4c9014b5795154a6"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/genbu/fx_siper_fx_gb_kaya.png"
-dest_files=["res://.godot/imported/fx_siper_fx_gb_kaya.png-0feb67e4e328df2a0696be440265e2de.ctex"]
+dest_files=["res://.godot/imported/fx_siper_fx_gb_kaya.png-0feb67e4e328df2a0696be440265e2de.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

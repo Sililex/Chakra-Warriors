@@ -4,6 +4,7 @@ extends RefCounted
 ## Kanon bedeller: jinchūriki pelerini (kontrolsüz: bedeni yakar, öfke krizi; kontrollü: chakra yer), Sekiz Kapı (bedeni yırtar: can),
 ## Sennin Modu (doğa enerjisi tükenir), mod jutsuları (kendi süresi + bekleme), Baryon Modu (bitince canavar bitkin düşer).
 ## AI eşitliği: NPC'ler aynı mod jutsularını kendi jutsu listesinden atar (süre / bekleme aynı), jinchūriki NPC pelerini EnemyJin.
+const BijuBag := preload("res://scripts/core/biju_bag.gd")   # canavarla bağ
 
 ## Mod olan jutsular (yuvaya takılmaz; eski kayıtlarda yuvadakiler buraya geçer)
 const MODE_JUTSU := ["kyubi_chakura_modo", "barion_modo", "cho_modo", "yoton_chakura_modo", "sennin_modo", "hakuja_sennin_modo",
@@ -131,6 +132,8 @@ static func _lock_core(id: String) -> String:
 				return "Kurama'nın jinchūriki'si olmalısın."
 			if not TailedBeasts.bound("kurama"):
 				return "Önce Kurama'nın chakrasını zihin dünyasında savaşarak al (mod kapalıyken [B] basılı: zihin dünyası)."
+			if TailedBeasts.trust("kurama") < BijuBag.LINK:
+				return LazyFx.g("Lang").t("Kurama ile bağın bu moda yetmiyor: güven %d / %d.") % [int(TailedBeasts.trust("kurama")), int(BijuBag.LINK)]
 			return ""
 		"biju":
 			if jin == "" or jin == "raiju":
@@ -162,7 +165,9 @@ static func _lock_core(id: String) -> String:
 		return LazyFx.g("Lang").t("Baryon'dan sonra Kurama dinleniyor (%d dk).") % int(ceil(rest_left("baryon", "kurama") / 60.0))
 	if id in ["kyubi_chakura_modo", "barion_modo"] and rest_left("rest", "kurama") > 0.0:
 		return LazyFx.g("Lang").t("Kurama bitkin, chakrasını veremiyor (%d sn).") % int(ceil(rest_left("rest", "kurama")))
-	if id in ["rikudo_sennin_modo", "rikudo_senjutsu"] and not rikudo_ok():
+	if id == "rikudo_sennin_modo" and not rikudo_ok(id):
+		return "Yalnız On Kuyruk'un jinchūriki'si açabilir."
+	if id == "rikudo_senjutsu" and not rikudo_ok():
 		return "Altı Yol gücü gerekir: On Kuyruk'un jinchūriki'si ol ya da canavarının chakrasını alıp Sennin Modunu öğren."
 	if id == "kyubi_chakura_modo" and not TailedBeasts.bound("kurama"):
 		return "Kurama'nın chakrasını zihin dünyasında savaşarak almalısın."
@@ -204,6 +209,8 @@ static func is_on(id: String) -> bool:
 			return m.sage
 		"biju_chakra", "biju_link", "biju_baryon":
 			return LazyFx.g("BijuModes").tier == ["biju_chakra", "biju_link", "biju_baryon"].find(id) + 1
+		"tsukuyomi_mode":
+			return Game.now() < float(m.p.get_meta("tsuku_modu", 0.0))
 	var bn := buff_of(id)
 	return bn != "" and Buffs.has(bn)
 
@@ -266,10 +273,10 @@ static func watch(c: Node, buff: String, dur: float, dt: float, tick := Callable
 static func _fx_hosts(c: Node) -> Array:
 	var out: Array = [c]
 	var m = c.get("model")
-	if m is Node and is_instance_valid(m):
+	if is_instance_valid(m) and m is Node:
 		out.append(m)
 		var sk = m.get("skel")
-		if sk is Node and is_instance_valid(sk):
+		if is_instance_valid(sk) and sk is Node:
 			out.append(sk)
 	return out
 
@@ -290,7 +297,7 @@ static func fx_new(c: Node, snap: Dictionary) -> Array:
 		return out
 	var m = c.get("model")
 	var keep: Array = []
-	if m is Node and is_instance_valid(m):
+	if is_instance_valid(m) and m is Node:
 		keep.append(m)
 	for h in _fx_hosts(c):
 		for ch in h.get_children():
@@ -316,7 +323,8 @@ static func fx_kill(nodes: Array) -> void:
 const BUFF_OF := {"kyubi_chakura_modo": "kyubi_chakura", "barion_modo": "barion", "cho_modo": "cho_modo", "yoton_chakura_modo": "yoton_chakura",
 	"sennin_modo": "sennin_modo", "hakuja_sennin_modo": "hakuja", "rikudo_sennin_modo": "rikudo_sennin", "rikudo_senjutsu": "rikudo_senjutsu",
 	"senninka": "senninka", "jugo_ofke": "jugo_senninka", "juin_ni_no_dankai": "juin2", "tenseigan_chakura_modo": "tenseigan_modo",
-	"hoshigaki_gyojin": "gyojin", "raiton_chakura_modo": "raiton_chakura_modo", "raiton_armor": "raiton_armor"}
+	"hoshigaki_gyojin": "gyojin", "raiton_chakura_modo": "raiton_chakura_modo", "raiton_armor": "raiton_armor",
+	"raigeki_no_yoroi": "raigeki_no_yoroi", "doton_iwa_no_yoroi": "iwa_no_yoroi", "sanmai_no_shinka": "sanmai_no_shinka"}
 static func buff_of(id: String) -> String:
 	return String(BUFF_OF.get(id, ""))
 
@@ -325,6 +333,8 @@ static func buff_of(id: String) -> String:
 static func tap() -> void:
 	var m = _m()
 	if m == null:
+		return
+	if _avatardan_in(m):
 		return
 	var id := selected()
 	if id == "":
@@ -348,8 +358,8 @@ static func tap() -> void:
 				return
 			# kanon: kontrol edemediğin canavarın chakrasını isteyerek ancak 3 kuyruğa dek çekersin; 4. kuyruk / Sürüm 2 yalnız
 			# öfkeyle sızar (can düştükçe kendiliğinden, BeastCloak._untamed_tick) — 2026-12-08 kullanıcı: "4'ten sonra göte giriyor"
-			if nx >= 4 and not TailedBeasts.bound(m.cloak.beast_id()) and nx > int(m.cloak.leak_lvl):
-				Hud.msg("Kontrol edemediğin canavarın chakrasını isteyerek daha fazla çekemezsin: ötesi yalnız öfkeyle sızar (canın azaldıkça).", m.cloak.chakra_col(), 3.0)
+			if nx >= 4 and not TailedBeasts.bound(m.cloak.beast_id()) and nx > int(m.cloak.leak_lvl) and TailedBeasts.trust() < float(BeastCloak.SAFE_TRUST[mini(nx, 6)]):
+				Hud.msg(LazyFx.g("Lang").t("Kontrol edemediğin canavarın chakrasını isteyerek daha fazla çekemezsin (güven %d / %d): ötesi yalnız öfkeyle sızar, canın azaldıkça.") % [int(TailedBeasts.trust()), int(BeastCloak.SAFE_TRUST[mini(nx, 6)])], m.cloak.chakra_col(), 3.0)
 				return
 			m.cloak.set_level(nx)
 		"kurama_link":
@@ -396,6 +406,8 @@ static func _avatar(m) -> void:
 	if m.cloak == null or m.cloak.beast_id() == "" or m.cloak.max_level() < 6:
 		Hud.msg("Canavarının tam bedenine geçemezsin.", Color(1, 0.7, 0.45), 2.5)
 		return
+	if not _close_others("biju"):
+		return
 	var BM = LazyFx.g("BijuModes")
 	if BM.tier > 0:
 		BM.stop()
@@ -415,28 +427,164 @@ static func any_on() -> bool:
 
 
 static func hold() -> void:
-	_close(_kur(selected()))
-
-
-## Modlar üst üste binmez (2026-12-08 kullanıcı + Discord: "Sennin Modu + Chakra Modu saçma, her biri kendi doruğu"):
-## yeni mod açılırken açık olan öteki mod kapanır; kapatılamayan (Baryon, Ölüm Kapısı, kontrolsüz pelerin) açıkken yeni mod açılmaz
-static func _close_others(id: String) -> bool:
 	var m = _m()
+	if m != null and m.cloak != null and m.cloak.level == 6 and m.cloak.ride_id == "":
+		_close("biju")   # canavar bedenindeyken basılı B: hangi mod seçili olursa olsun hepsi söner
+		return
+	var s := selected()
+	if s != "" and is_on(s):
+		_close(_kur(s))
+		return
+	for o in all_ids():   # seçili mod kapalı ama başka biri açık: açık olan söner
+		if is_on(o):
+			_close(_kur(o))
+			return
+	if m != null and m.cloak != null and m.cloak.level > 0:
+		_close("cloak")
+
+
+## Canavar bedenindeyken B'ye dokun: insan bedenine, chakra moduna dön (2026-12-25 oyuncu: "tekrar basınca her şey kapanıyor").
+## Bağı yeten Bağ Modu'na iner, yetmeyen pelerine.
+static func _avatardan_in(m) -> bool:
+	if m.cloak == null or m.cloak.level != 6 or m.cloak.ride_id != "" or m.cloak.rampage_t > 0.0 or m.cloak.leak_lvl > 0:
+		return false
+	var kur: bool = m.cloak.beast_id() == "kurama"
+	if lock_reason("kurama_link" if kur else "biju_link") == "":
+		if kur:
+			m.cloak.set_meta("link", true)
+			m.cloak.set_level(5)
+		else:
+			m.cloak.set_level(0)
+			LazyFx.g("BijuModes").start(2)
+	else:
+		m.cloak.set_level(4 if m.cloak.max_level() >= 4 else 1)
+	return true
+
+
+## Hangi mod hangisiyle birlikte açık kalır (2026-12-31 kullanıcının verdiği liste, 23 mod; iki yönlü). Listede olmayan çift
+## birbirini kapatır. Oyuncu ve NPC aynı tablo.
+const SIRA := {"sage": 1, "sennin_modo": 1, "hakuja_sennin_modo": 2, "rikudo_sennin_modo": 3, "rikudo_senjutsu": 4, "jugo_ofke": 5,
+	"senninka": 6, "juin_ni_no_dankai": 7, "tsukuyomi_mode": 8, "tenseigan_chakura_modo": 9, "hoshigaki_gyojin": 10,
+	"raiton_chakura_modo": 11, "raiton_armor": 12, "raigeki_no_yoroi": 13, "doton_iwa_no_yoroi": 14, "sanmai_no_shinka": 15,
+	"cloak": 16, "biju": 17, "biju_chakra": 18, "kyubi_chakura_modo": 18, "biju_link": 19, "kurama_link": 19,
+	"biju_baryon": 20, "barion_modo": 20, "gates": 21, "cho_modo": 22, "yoton_chakura_modo": 23}
+const BIRLIKTE := {1: [9, 11, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23],
+	2: [9, 11, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23],
+	3: [11, 12, 13, 14, 23],
+	4: [9, 11, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23],
+	5: [11, 12, 13, 14, 16, 18, 19, 21, 22, 23],
+	6: [11, 12, 13, 14, 16, 18, 19, 21, 22, 23],
+	7: [11, 12, 13, 14, 16, 18, 19, 21, 22, 23],
+	9: [1, 2, 4, 16, 18, 19, 21],
+	10: [11, 12, 13, 14, 16, 23],
+	11: [1, 2, 3, 4, 5, 6, 7, 10, 16, 18, 19, 21, 22],
+	12: [1, 2, 3, 4, 5, 6, 7, 10, 16, 18, 19, 21, 22],
+	13: [1, 2, 3, 4, 5, 6, 7, 10, 16, 18, 19, 21, 22],
+	14: [1, 2, 3, 4, 5, 6, 7, 10, 16, 18, 19, 21, 22],
+	16: [1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 21, 22, 23],
+	17: [1, 2, 4],
+	18: [1, 2, 4, 5, 6, 7, 9, 11, 12, 13, 14, 21, 22, 23],
+	19: [1, 2, 4, 5, 6, 7, 9, 11, 12, 13, 14, 21, 22, 23],
+	21: [1, 2, 4, 5, 6, 7, 9, 11, 12, 13, 14, 16, 18, 19, 23],
+	22: [1, 2, 4, 5, 6, 7, 11, 12, 13, 14, 16, 18, 19, 23],
+	23: [1, 2, 3, 4, 5, 6, 7, 10, 16, 18, 19, 21, 22]}
+
+
+static func uyar(a: String, b: String) -> bool:
+	return int(SIRA.get(b, 0)) in BIRLIKTE.get(int(SIRA.get(a, 0)), [])
+
+
+## Açık olan modlar (oyuncu)
+static func acik() -> Array:
+	var o: Array = []
+	for i in all_ids():
+		if is_on(i):
+			o.append(_kur(i))
+	return o
+
+
+static func kapanir(id: String) -> bool:
+	var m = _m()
+	return not (id in ["biju_baryon", "barion_modo", "tsukuyomi_mode"] or (id == "gates" and m != null and m.gates >= 8)
+		or (id in ["cloak", "biju", "kurama_link"] and m != null and m.cloak != null and m.cloak.leak_lvl > 0))
+
+
+## Modlar sekmesi: bu modla birlikte açılabilenlerin adları
+static func birlikte_yazi(id: String) -> String:
+	var ad: Array = []
+	for o in all_ids():
+		if o != "sennin_modo" and uyar(_kur(id), _kur(o)) and not name_of(o) in ad:
+			ad.append(name_of(o))
+	return "" if ad.is_empty() else ", ".join(PackedStringArray(ad))
+
+
+## NPC'nin açık modları (aynı tablo)
+static func npc_acik(e) -> Array:
+	var o: Array = []
+	for id in BUFF_OF:
+		if e.buffs.has(BUFF_OF[id]):
+			o.append(id)
+	if e.has_meta("biju_mode"):
+		o.append(["biju_chakra", "biju_link", "biju_baryon"][clampi(int(e.get_meta("biju_mode")[1]) - 1, 0, 2)])
+	var jl := int(e.get_meta("jin_lvl", 0))
+	if jl > 0:
+		o.append("biju" if jl >= 6 else "cloak")
+	if LazyFx.g("PathJutsu").gate_level(e) > 0:
+		o.append("gates")
+	if Game.now() < float(e.get_meta("tsuku_modu", 0.0)):
+		o.append("tsukuyomi_mode")
+	return o
+
+
+## NPC bu mod tekniğini şimdi açabilir mi: açık modların hepsiyle uyuşmalı
+static func npc_uyar(e, id: String) -> bool:
+	if not is_mode_jutsu(id):
+		return true
+	for k in npc_acik(e):
+		if k == id and id == "jugo_ofke":
+			continue   # ikinci aşama
+		if not uyar(k, id):
+			return false
+	return true
+
+
+## NPC canavar chakrasına geçerken uyuşmayan mod teknikleri söner (oyuncudaki geçişle aynı)
+static func npc_kapat(e, id: String) -> void:
+	for b in BUFF_OF:
+		if e.buffs.has(BUFF_OF[b]) and not uyar(b, id):
+			e.buffs.erase(BUFF_OF[b])
+	LazyFx.g("ModGorunum").ayikla(e)
+
+
+## NPC'de de her fazladan mod chakra yer; chakrası biterse mod teknikleri söner
+static func npc_yuk(e, dt: float) -> void:
+	var n := npc_acik(e).size()
+	if n < 2 or not "chakra" in e:
+		return
+	e.chakra = float(e.chakra) - (n - 1) * (3.0 + float(e.max_chakra) * 0.015) * dt
+	if e.chakra <= 0.0:
+		e.chakra = 0.0
+		for b in BUFF_OF:
+			if e.buffs.has(BUFF_OF[b]):
+				e.buffs.erase(BUFF_OF[b])
+				npc_buff_ended(e, BUFF_OF[b])
+		LazyFx.g("ModGorunum").ayikla(e)
+
+
+## Yeni mod açılırken onunla uyuşmayan açık modlar kapanır; kapatılamayan (Baryon, Ölüm Kapısı, kontrolsüz pelerin) uyuşmuyorsa yeni mod açılmaz
+static func _close_others(id: String) -> bool:
+	var kapat: Array = []
 	for o in all_ids():
 		var k := _kur(o)
-		if k == id or not is_on(o):
+		if k == id or not is_on(o) or uyar(k, id):
 			continue
 		if k in ["cloak", "biju"] and id in ["cloak", "biju", "kurama_link"]:
 			continue   # pelerin kademeleri aynı sistem: set_level geçişi yapar
-		# kanon istisnası (Naruto: Kurama Sennin Modu; 2026-12-17 Discord): Sennin modu jinchūriki bağ / chakra moduyla birlikte
-		# açık kalır. Öteki modlar yine birbirini kapatır; üst üste açık modun chakra bedeli _stack_tick'te
-		var tied := ["kurama_link", "kyubi_chakura_modo", "biju_chakra", "biju_link"]
-		if (k == "sage" and id in tied) or (k in tied and id == "sage"):
-			continue
-		var stuck: bool = k in ["biju_baryon", "barion_modo"] or (k == "gates" and m != null and m.gates >= 8) 			or (k in ["cloak", "biju", "kurama_link"] and m != null and m.cloak != null and m.cloak.leak_lvl > 0)
-		if stuck:
-			Hud.msg("%s açıkken başka mod açılamaz." % name_of(o), Color(1, 0.7, 0.45), 2.5)
+		if not kapanir(k):
+			Hud.msg(Lang.t("%s açıkken bu mod açılamaz.") % name_of(o), Color(1, 0.7, 0.45), 2.5)
 			return false
+		kapat.append(k)
+	for k in kapat:
 		_close(k)
 	return true
 
@@ -532,9 +680,9 @@ static func migrate_slots(pr: Dictionary) -> void:
 ## Açık modun düz vuruş kombosu (dövüş tarzı): mod açıkken silahsız kombo onun tarzına döner (oyuncu + NPC aynı tablo)
 ##   canavar pelerini / Kyūbi / Baryon -> canavarın tarzı, Kapılar -> Gōken, Sennin -> kurbağa kata, Hakuja -> yılan,
 ##   Rikudō -> Gudōdama küreleri, Jūgo / Lanet mührü 2 -> Senninka, Raiton zırhı -> Yotsuki nintaijutsu, Chō modu -> Akimichi
-const BUFF_STYLE := {"kyubi_chakura_modo": "style_jin_kurama", "barion_modo": "style_jin_kurama", "cho_modo": "style_akimichi",
+const BUFF_STYLE := {"kyubi_chakura_modo": "style_kuy_kurama", "barion_modo": "style_bar_kurama", "cho_modo": "style_akimichi",
 	"sennin_modo": "style_gama", "hakuja_sennin_modo": "style_yilan", "rikudo_sennin_modo": "style_jubi", "rikudo_senjutsu": "style_jubi",
-	"senninka": "style_jugo", "jugo_ofke": "style_jugo", "juin_ni_no_dankai": "style_jugo",
+	"senninka": "style_jugo", "jugo_ofke": "style_jugo",
 	"raiton_chakura_modo": "style_yotsuki", "raiton_armor": "style_yotsuki"}
 
 
@@ -543,26 +691,56 @@ static func player_style() -> String:
 	if m == null:
 		return ""
 	if m.cloak != null and m.cloak.level >= 1 and m.cloak.level <= 5:
+		if not bool(m.cloak.get_meta("link", false)) and LazyFx.g("Pelerin").var_mi(m.cloak.beast_id()):
+			return LazyFx.g("Pelerin").tarz(m.cloak.beast_id(), m.cloak.level)
 		return "style_jin_" + String(m.cloak.beast_id())
 	var BM = LazyFx.g("BijuModes")
+	if BM.tier in [1, 2] and LazyFx.g("KuyrukMod").kombolu(BM.bid):   # kuyrukların da vurduğu kombo
+		return "style_kuy_" + String(BM.bid)
+	if BM.tier == 3 and LazyFx.g("KuyrukMod").BARY.has(BM.bid):   # Baryon: her canavarın kendi kombosu
+		return "style_bar_" + String(BM.bid)
 	if BM.tier > 0:
 		return "style_jubi" if BM.bid == "jubi" else "style_jin_" + String(BM.bid)
 	if m.gates > 0:
-		return "style_kapi"
+		return LazyFx.g("KapiGorunum").tarz(m.gates)   # dört kademe: 1-3 / 4-6 / 7 / 8
+	if p_kapi(m) > 0:   # Hachimon Tonkō tekniğiyle açılan kapılar da aynı kombo
+		return LazyFx.g("KapiGorunum").tarz(p_kapi(m))
 	if m.sage:
 		# 2026-12-09 Discord (23shot): yılan sözleşmesiyle açılan Sennin'de yakın dövüş kurbağa katasıydı -> yılan sanatı
 		return "style_yilan" if String(m.sage_kind) == "yılan" else "style_gama"
+	if Buffs.has("juin2") and m.p != null and m.p.has_meta("juin_bicim"):   # lanetli mührün beş biçimi, beş ayrı kombo
+		return LazyFx.g("JuinGorunum").tarz(m.p)
+	if LazyFx.g("ModGorunum").tarz(m.p) != "":
+		return LazyFx.g("ModGorunum").tarz(m.p)
 	for id in BUFF_STYLE:
 		if Buffs.has(buff_of(id)):
 			return String(BUFF_STYLE[id])
 	return ""
 
 
+static func p_kapi(m) -> int:
+	return LazyFx.g("PathJutsu").gate_level(m.p) if m.p != null and m.p.has_meta("gates") else 0
+
+
 static func npc_style(e) -> String:
+	if e.has_meta("gates"):
+		var kg: int = LazyFx.g("PathJutsu").gate_level(e)
+		if kg > 0:
+			return LazyFx.g("KapiGorunum").tarz(kg)
 	if e.arch.has("beast") and int(e.get_meta("jin_lvl", 0)) >= 1 and int(e.get_meta("jin_lvl", 0)) <= 5:
+		if not String((e.get_meta("jin_look", {}) as Dictionary).get("key", "")).contains("/true/") and LazyFx.g("Pelerin").var_mi(String(e.arch["beast"])):
+			return LazyFx.g("Pelerin").tarz(String(e.arch["beast"]), int(e.get_meta("jin_lvl", 0)))
 		return "style_jin_" + String(e.arch["beast"])
+	if e.has_meta("biju_mode") and int(e.get_meta("biju_mode")[1]) <= 2 and LazyFx.g("KuyrukMod").kombolu(String(e.get_meta("biju_mode")[0])):
+		return "style_kuy_" + String(e.get_meta("biju_mode")[0])
+	if e.has_meta("biju_mode") and LazyFx.g("KuyrukMod").BARY.has(String(e.get_meta("biju_mode")[0])):
+		return "style_bar_" + String(e.get_meta("biju_mode")[0])
 	if e.has_meta("biju_mode"):
 		return "style_jin_" + String(e.get_meta("biju_mode")[0])
+	if e.has_meta("juin_bicim"):
+		return LazyFx.g("JuinGorunum").tarz(e)
+	if LazyFx.g("ModGorunum").tarz(e) != "":
+		return LazyFx.g("ModGorunum").tarz(e)
 	for id in BUFF_STYLE:
 		if e.buffs.has(buff_of(id)):
 			return String(BUFF_STYLE[id])
@@ -572,7 +750,9 @@ static func npc_style(e) -> String:
 ## Mod kapanınca bedel (kanon: Kyūbi örtüsü / Kapılar / Sennin sonrası Naruto, Gai, Lee yere çöker): kısa bitkinlik —
 ## yavaş, zayıf vuruş, zayıf jutsu. Mod değiştirmek (pelerinden Bağ Moduna geçmek) bitkinlik vermez; NPC aynı (Fighter.buff bitişi).
 # 2026-12-09 kullanıcı: "mod bitkinliği çok az, en az 1 dk… 5 dk falan yap, debufflarını da arttır"
-const TIRED_S := {"cloak": 180.0, "kurama_link": 240.0, "biju": 300.0, "gates": 300.0, "sage": 150.0, "barion_modo": 360.0, "biju_chakra": 180.0, "biju_link": 240.0, "biju_baryon": 360.0}
+const TIRED_S := {"cloak": 180.0, "kurama_link": 240.0, "biju": 300.0, "gates": 300.0, "sage": 0.0, "sennin_modo": 0.0, "barion_modo": 360.0, "biju_chakra": 180.0, "biju_link": 240.0, "biju_baryon": 360.0,
+	"raigeki_no_yoroi": 0.0, "doton_iwa_no_yoroi": 0.0, "sanmai_no_shinka": 0.0, "tsukuyomi_mode": 0.0}   # kısa zırhlar: bedeli tekniğin kendisi
+const KISA := ["raigeki_no_yoroi", "doton_iwa_no_yoroi", "sanmai_no_shinka", "tsukuyomi_mode"]
 const TIRED_MODS := {"speed": 0.6, "melee": 0.65, "jutsu": 0.7}
 static var _was := {}
 static var _acc := 0.0
@@ -582,7 +762,7 @@ static var _acc := 0.0
 ## (elle, süre dolunca ya da chakra bitince) bu kadar sn açılmaz. Oyuncu ve NPC aynı. Baryon'un ayrıca canavar uykusu var.
 const REOPEN_S := {"cloak": 30.0, "gates": 45.0, "sage": 45.0, "biju": 90.0, "biju_chakra": 60.0, "biju_link": 90.0, "biju_baryon": 180.0,
 	"kurama_link": 90.0, "kyubi_chakura_modo": 60.0, "barion_modo": 180.0, "rikudo_sennin_modo": 120.0, "rikudo_senjutsu": 120.0,
-	"juin_ni_no_dankai": 90.0, "tenseigan_chakura_modo": 90.0}
+	"juin_ni_no_dankai": 90.0, "tenseigan_chakura_modo": 90.0, "raigeki_no_yoroi": 0.0, "doton_iwa_no_yoroi": 0.0, "sanmai_no_shinka": 0.0, "tsukuyomi_mode": 0.0}
 const REOPEN_DEF := 60.0
 static var _reopen := {}
 
@@ -603,7 +783,72 @@ static func reopen_left(id: String) -> float:
 
 
 static func tired_for(id: String) -> float:
+	# Sennin Modu (2026-12-25 oyuncu isteği): doğa enerjisi bedeni terk eder, beden çökmez; yalnız yılan bilgeliği bedeni zorlar
+	if id == "sage" and _m() != null and String(_m().sage_kind) == "yılan":
+		return 90.0
 	return float(TIRED_S.get(id, 180.0))
+
+
+## Sekiz Kapı yorgunluğu (2026-12-27 oyuncu isteği, kanon): Gai 1-5'i yorulmadan açar, bedel 6'dan başlar; çocuk Lee'yi ilk kapı
+## bile tüketir. Bedenin alıştığı kapı sayısı taijutsu ustalığından, tavanı yaştan gelir. Oyuncu ve NPC aynı.
+const KAPI_TAI := [30.0, 45.0, 60.0, 75.0, 90.0]
+const KAPI_YAS := [[14.0, 0], [16.0, 2], [18.0, 4]]   # bu yaştan küçükse en çok bu kadar; 18'den sonra 5
+
+
+static func kapi_tai(c: Node) -> float:
+	if c == null or c == Game.player:
+		return Mastery.get_v(Game.profile, "taijutsu")
+	return LazyFx.g("Stats").npc_avg_mastery(float(c.get("level")) if c.get("level") != null else 1.0)
+
+
+static func kapi_yas(c: Node) -> float:
+	if c == null or c == Game.player:
+		return Aging.years(Game.profile) if Game.profile.has("born_t") else 20.0
+	var md = c.get("model")
+	var lk = md.get("look") if md != null and is_instance_valid(md) else null
+	if not lk is Dictionary:
+		return 20.0
+	if lk.has("years"):
+		return float(lk["years"])
+	return float({"child": 10.0, "teen": 14.0, "young": 17.0}.get(String(lk.get("age", "adult")), 20.0))
+
+
+static func kapi_yas_tavan(y: float) -> int:
+	for k in KAPI_YAS:
+		if y < float(k[0]):
+			return int(k[1])
+	return KAPI_TAI.size()
+
+
+## Yorulmadan açılabilen en yüksek kapı (0-5)
+static func kapi_alisik(c: Node = null) -> int:
+	var tai := kapi_tai(c)
+	var n := 0
+	for t in KAPI_TAI:
+		if tai >= float(t):
+			n += 1
+	return mini(n, kapi_yas_tavan(kapi_yas(c)))
+
+
+## Kapılar kapanınca bitkinlik (sn): alışkın olunan kapılar yormaz, üstündeki her kapı uzatır
+static func kapi_yorgun(c: Node, g: int) -> float:
+	var asan := g - kapi_alisik(c)
+	return 0.0 if asan <= 0 else 90.0 + 30.0 * float(asan)
+
+
+static func _kapi_bekleme(g: int) -> float:
+	return reopen_s("gates") if kapi_yorgun(null, g) > 0.0 else 10.0
+
+
+## Modlar sekmesindeki satır
+static func kapi_bilgi() -> String:
+	var n := kapi_alisik()
+	var s: String = Lang.t("Bedenin şu an hiçbir kapıya alışkın değil: her kapı seni yorar.") if n == 0 else Lang.t("Bedenin %d. kapıya kadar alışkın: o kapılar kapanınca yorulmazsın.") % n
+	if n >= KAPI_TAI.size():
+		return s + " " + Lang.t("6, 7 ve 8. kapı herkesi yorar.")
+	if kapi_tai(null) >= float(KAPI_TAI[n]):
+		return s + " " + Lang.t("Sıradaki kapı için büyümen gerek: bedenin henüz genç.")
+	return s + " " + Lang.t("Sıradaki kapı için taijutsu ustalığı %d gerekir.") % int(KAPI_TAI[n])
 
 
 static func _fatigue_watch(dt: float) -> void:
@@ -613,13 +858,16 @@ static func _fatigue_watch(dt: float) -> void:
 	_acc = 0.0
 	var now := {}
 	var any := false
+	var m0 = _m()
+	# Bağ Modu'ndan canavarın bedenine geçmek modu kapatmaz: bitkinlik ve yeniden açma beklemesi ancak hepsi sönünce başlar
+	var beden: bool = m0 != null and m0.cloak != null and m0.cloak.level == 6 and bool(m0.cloak.get_meta("avatar", false))
 	for id in all_ids():
-		now[id] = is_on(id)
+		now[id] = is_on(id) or (beden and _kur(id) in ["kurama_link", "biju_link"])
 		any = any or bool(now[id])
 	for id in now:
 		if bool(_was.get(id, false)) and not bool(now[id]):
 			var kid := _kur(id)
-			_reopen[kid] = Game.now() + reopen_s(kid)
+			_reopen[kid] = Game.now() + (_kapi_bekleme(int(_was.get("_gate_max", 1))) if id == "gates" else reopen_s(kid))
 			if Data.jutsu.has(kid) and Game.player and Game.player.combat:
 				var cdd: Dictionary = Game.player.combat.cooldowns
 				cdd[kid] = maxf(float(cdd.get(kid, 0.0)), reopen_s(kid))
@@ -627,7 +875,15 @@ static func _fatigue_watch(dt: float) -> void:
 		if bool(_was.get(id, false)) and not bool(now[id]) and not any:
 			var d := tired_for(id)
 			if id == "gates":
-				d = 90.0 + 30.0 * float(_was.get("_gate_max", 1))   # 8. kapı ~5,5 dk
+				d = kapi_yorgun(null, int(_was.get("_gate_max", 1)))
+				if d <= 0.0:
+					Hud.msg(Lang.t("Kapılar kapandı: bedenin bu kapılara alışkın, yorulmadın."), Color(0.7, 1, 0.75), 3.0)
+					break
+			if id in KISA:
+				continue
+			if d <= 0.0:
+				Hud.msg(Lang.t("%s kapandı: doğa enerjisi bedenini terk etti.") % name_of(id), Color(0.8, 1, 0.8), 3.0)
+				break
 			Buffs.add("mode_tired", d, TIRED_MODS)
 			Hud.msg(Lang.t("%s kapandı: beden bitkin (%d sn).") % [name_of(id), int(d)], Color(1, 0.7, 0.45), 4.0)
 			break
@@ -644,7 +900,9 @@ static func npc_buff_ended(f, bname: String) -> void:
 		return
 	for id in BUFF_OF:
 		if String(BUFF_OF[id]) == bname:
-			f.add_buff("mode_tired", tired_for(id), TIRED_MODS)
+			var yor := float(TIRED_S.get(id, 180.0))
+			if yor > 0.0:
+				f.add_buff("mode_tired", yor, TIRED_MODS)
 			var jc = f.get("jcd")
 			if jc is Dictionary:   # yeniden açma beklemesi oyuncuyla aynı
 				jc[id] = maxf(float(jc.get(id, 0.0)), Game.now() + reopen_s(id))
@@ -652,9 +910,11 @@ static func npc_buff_ended(f, bname: String) -> void:
 
 
 ## Kanon: Altı Yol gücü On Kuyruk'u bedenine alan (Obito, Madara) ya da canavarıyla tek olmuş bir Sennin'e (Naruto) gelir
-static func rikudo_ok() -> bool:
+static func rikudo_ok(id := "") -> bool:
 	if bool(Game.profile.get("jubi_jinchuriki", false)):
 		return true
+	if id == "rikudo_sennin_modo":   # 2026-12-30 oyuncu: Altı Yol Bilge Modu canavar güveniyle açılınca On Kuyruk'u almak boşa gidiyordu; Naruto'nun yolu Rikudō Senjutsu
+		return false
 	var jin: String = TailedBeasts.player_jinchuriki()
 	if jin == "" or jin == "raiju" or not TailedBeasts.bound(jin):
 		return false

@@ -30,7 +30,7 @@ static func pr() -> Dictionary:
 static func spareable(e: Enemy, info: Dictionary) -> bool:
 	if not info.get("attacker") is Player or e.team != "enemy" or e.has_meta("yielded"):
 		return false
-	if e.has_meta("village_guard") or e.has_meta("kage_of"):
+	if e.has_meta("village_guard") or e.has_meta("kage_of") or e.has_meta("host_beast") or not String(e.get_meta("faction", "")) in ["", "rogue", "akatsuki", "bandit"]:   # köy tarafındaki herkes (Discord 2026-12-21: baskında her öldürmede pencere açılıyordu)
 		return false   # köyünü savunan ninja pes etmez (2026-11-28: çöküp "pes" eden klan ninjası ölmüyor, köy saldırısı bitmiyordu)
 	# dövüşü kazanmakta olan pes etmez: rakibinin canı (oran olarak) kendisininkinden azsa bitirmeye oynar
 	var atk: Player = info.get("attacker")
@@ -217,8 +217,7 @@ static func options(id: String) -> Array:
 			Hud.dialog(String(f["name"]), "%s\n\n%s" % [m[1], m[2]], [])
 			f["motive_known"] = 2})
 	if not Orgs.is_rogue():
-		if b >= 85:
-			opts.append({"label": "Köye dönmeye ikna et (af)", "cb": func(): _pardon_offer(id)})
+		opts.append_array(pardon_opts(id))
 		if b >= 70:
 			opts.append({"label": "Birlikte kaçalım...", "cb": func():
 				Hud.dialog(String(f["name"]), "Ciddi misin? Bandını çizersen geri dönüş yok. %s seni de Bingo Kitabı'na yazdırır." % kt, [
@@ -259,9 +258,9 @@ static func campfire(id: String) -> void:
 	lines.append("Yıldızlar güzel değil mi? Köyde onlara hiç bakmazdım." if night else "Gece olunca ateşi söndürmem gerekiyor. Duman uzaktan görünür.")
 	for i in lines.size():
 		var txt = lines[i]
-		me.get_tree().create_timer(0.8 + i * 3.0).timeout.connect(func():
+		me.get_tree().create_timer(0.8 + i * 3.0).timeout.connect(Combat.if_alive([n], func():
 			if is_instance_valid(n):
-				n.say(txt, 3.0))
+				n.say(txt, 3.0)))
 	me.get_tree().create_timer(12.5).timeout.connect(func():
 		Friends.add_bond(id, 4 + (2 if night else 0))
 		Friends.log_event(f, "Kamp ateşinin başında konuştunuz")
@@ -346,6 +345,22 @@ func job_done(m: Dictionary, ok: bool) -> void:
 	Hud.dialog(String(f["name"]), "Seninle iş yapmak... güvenli hissettiriyor. Bunu kimseye söylemem.", [])
 
 
+## Af seçeneği. Kage isen karar senin: güvenen kaçağı (30+) oracıkta affedersin. Değilsen Kage'nin şartı var (güven 85, af görevi).
+static func pardon_opts(id: String) -> Array:
+	var b := int(Friends.all()[id].get("bond", 0))
+	if Orgs.is_rogue():
+		return []
+	if Kage.is_kage():
+		if b < 30:
+			return []
+		return [{"label": LazyFx.g("Lang").t("Seni affediyorum, köyüne dön (Kage affı)"), "cb": func():
+			_pardon(id)
+			Hud.dialog(String(Friends.all()[id]["name"]), LazyFx.g("Lang").t("Bunu... beklemiyordum. Bandımı yeniden bağlayacağım, %s. Pişman olmayacaksın.") % Progress.kage_title(Progress.home()), [])}]
+	if b < 85:
+		return []
+	return [{"label": "Köye dönmeye ikna et (af)", "cb": func(): _pardon_offer(id)}]
+
+
 ## Kurtuluş: Kage af görevi (eski çetesini birlikte dağıtırsanız köye döner)
 static func _pardon_offer(id: String) -> void:
 	var f: Dictionary = Friends.all()[id]
@@ -362,20 +377,38 @@ static func _pardon_offer(id: String) -> void:
 
 func pardon_done(m: Dictionary, ok: bool) -> void:
 	var id = String(m.get("fid", ""))
-	if not ok or not Friends.all().has(id):
-		return
+	if ok and Friends.all().has(id):
+		_pardon(id)
+
+
+## Af: dost kaydı, dünyadaki kaydı, kıyafeti ve Bingo Kitabı birlikte temizlenir
+static func _pardon(id: String) -> void:
 	var f: Dictionary = Friends.all()[id]
 	f["rogue"] = false
 	f["status"] = ""
+	if f.get("look_home") is Dictionary and String(f["look_home"].get("band_style", "")) != "slashed":
+		f["look"] = f["look_home"]   # kaçmadan önceki köy kıyafeti
+	f.erase("look_home")
 	if f.get("look") is Dictionary and String(f["look"].get("band_style", "")) == "slashed":
 		f["look"]["band_style"] = "head"   # affedildi: yeni bant (çizik bant kaçak sayılıyor)
 	f["party"] = false
 	f["village"] = Progress.home()
 	f["title"] = "Affedilmiş ninja"
+	f["waiting"] = false
 	f.erase("lair")
+	f.erase("home")   # kampı / tanıştığınız yol: artık köyde yaşıyor
+	if String(f.get("site", "")).begins_with("hideout_"):
+		f.erase("site")
+	var wid := String(f.get("wid", ""))
 	for be in Missions._bingo()["list"]:
-		if String(be.get("friend_id", "")) == id:
+		if String(be.get("status", "")) != "dead" and (String(be.get("friend_id", "")) == id or (wid != "" and String(be.get("person_id", "")) == wid)):
 			be["status"] = "pardoned"
+			be["tracked"] = false
+			for bn in Missions._bb_spawned.get(int(be["id"]), []):
+				if is_instance_valid(bn):
+					bn.queue_free()   # sahadaki düşman kopyası da kalkar
+			Missions._bb_spawned.erase(int(be["id"]))
+	WorldDay.friend_sync(f)
 	Friends.add_bond(id, 15)
 	Friends.log_event(f, "Kage tarafından affedildi, köye döndü")
 	Hud.banner("AF", "%s yeniden köyün bir ninjası. Bandını sana gösterdi." % f["name"], Color(0.7, 1.0, 0.75))
@@ -440,9 +473,11 @@ static func tick() -> void:
 					Missions._rep(Progress.home(), 20)
 					Hud.banner("TESLİM", "%s ANBU tarafından yakalandı. Sana bakışını unutamıyorsun." % rf["name"], Color(0.8, 0.8, 0.9))},
 				{"label": "Asla. (Köyden kaçarsın)", "cb": func():
-					Orgs.defect()
-					rf["party"] = true
-					Hud.banner("KAÇAK", "%s ile birlikte artık sen de bir kaçaksın." % rf["name"], Color(1, 0.5, 0.4))}])
+					Orgs.ihanet_sor("Köyüne ihanet etmiş sayılacaksın: kaçak ninja olursun, av-ninjaları peşine düşer ve adın Bingo Kitabı'na yazılır.", "Evet, köyden kaç", func():
+						Orgs.defect()
+						rf["party"] = true
+						Hud.banner("KAÇAK", "%s ile birlikte artık sen de bir kaçaksın." % rf["name"], Color(1, 0.5, 0.4)),
+						func(): fl["rogue_seen"] = 3)}])
 
 
 ## İhanet (yaşam olayı): güveni düşük kaçak seni av ninjalarına satar

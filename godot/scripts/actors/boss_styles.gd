@@ -164,10 +164,10 @@ static func _illusion(e: Enemy, t: Node3D, p2: bool) -> void:
 		c.target = t
 		c.state = "chase"
 		FX.smoke_puff(pp + Vector3.UP, 0.9, 12)
-		e.get_tree().create_timer(9.0).timeout.connect(func():
+		e.get_tree().create_timer(9.0).timeout.connect(Combat.if_alive([c], func():
 			if is_instance_valid(c) and not c.dead:
 				FX.smoke_puff(c.global_position + Vector3.UP, 0.9, 12)
-				c.queue_free())
+				c.queue_free()))
 	# kendisi yer değiştirir
 	var bp = t.global_position + Vector3(randf_range(-8, 8), 0, randf_range(-8, 8))
 	bp.y = Game.jutsu_floor_at(bp).y
@@ -179,7 +179,7 @@ static func _illusion(e: Enemy, t: Node3D, p2: bool) -> void:
 static func _rush(e: Enemy, t: Node3D, p2: bool) -> void:
 	Combat.popup_text(e.global_position + Vector3.UP * 2.4, "Konoha Senpū!" if not p2 else "Asa Kujaku!", Color(1, 0.75, 0.4))
 	for k in (3 if not p2 else 5):
-		e.get_tree().create_timer(k * 0.18).timeout.connect(func():
+		e.get_tree().create_timer(k * 0.18).timeout.connect(Combat.if_alive([e, t], func():
 			if not is_instance_valid(e) or e.dead or not is_instance_valid(t):
 				return
 			var dir = (t.global_position - e.global_position)
@@ -189,7 +189,7 @@ static func _rush(e: Enemy, t: Node3D, p2: bool) -> void:
 			e.global_position = t.global_position - dir * 1.3
 			e.model.play(["jab", "cross", "hook"][k % 3], 0.03, 1.8, true)
 			FX.hit_spark(t.global_position + Vector3.UP * 1.2, Color(1, 0.8, 0.5), 0.9)
-			Combat.hit_sphere(e, t.global_position + Vector3.UP * 1.1, 1.3, {"dmg": 9.0 * e.power, "knock": 4.0 if k < 2 else 8.0, "launch": 0.0 if k < 2 else 7.0, "kind": "heavy" if k >= 2 else "light", "dir": dir}))
+			Combat.hit_sphere(e, t.global_position + Vector3.UP * 1.1, 1.3, {"dmg": 9.0 * e.power, "knock": 4.0 if k < 2 else 8.0, "launch": 0.0 if k < 2 else 7.0, "kind": "heavy" if k >= 2 else "light", "dir": dir})))
 
 
 ## Mühür ustası: hedefin etrafına patlayıcı etiketler, 1.2 sn sonra patlar (kaçmak gerek)
@@ -201,12 +201,12 @@ static func _tag_trap(e: Enemy, t: Node3D, n: int) -> void:
 		var q = c0 + Vector3(cos(ang), 0, sin(ang)) * 3.0
 		q.y = Game.jutsu_floor_at(q).y
 		FX.ring(q + Vector3.UP * 0.1, Color(1, 0.6, 0.2), 1.6, 1.2)
-		e.get_tree().create_timer(1.2).timeout.connect(func():
+		e.get_tree().create_timer(1.2).timeout.connect(Combat.if_alive([e], func():
 			if not is_instance_valid(e):
 				return
 			FX.impact(q + Vector3.UP * 0.5, Color(1, 0.55, 0.2), 1.4)
 			Sfx.play("boom", q, 1.1, 0.6)
-			Combat.hit_sphere(e, q + Vector3.UP * 0.6, 2.6, {"dmg": 14.0 * e.power, "knock": 10.0, "launch": 5.0, "kind": "heavy"}))
+			Combat.hit_sphere(e, q + Vector3.UP * 0.6, 2.6, {"dmg": 14.0 * e.power, "knock": 10.0, "launch": 5.0, "kind": "heavy"})))
 
 
 ## Patlatıcı: hedefe süzülen kil kuşlar, çarpınca patlar
@@ -224,12 +224,12 @@ static func _clay_birds(e: Enemy, t: Node3D, n: int) -> void:
 		mi.global_position = from
 		var tw = mi.create_tween()
 		var dur = 1.0 + k * 0.2
-		tw.tween_method(func(u: float):
+		tw.tween_method(Combat.if_alive([t], func(u: float):
 			if is_instance_valid(t):
 				var aim = t.global_position + Vector3.UP
 				mi.global_position = from.lerp(aim, u) + Vector3.UP * sin(u * PI) * 3.0
 				if mi.global_position.distance_to(aim) > 0.05:
-					mi.look_at(aim), 0.0, 1.0, dur)
+					mi.look_at(aim)), 0.0, 1.0, dur)
 		tw.tween_callback(func():
 			var at = mi.global_position
 			mi.queue_free()

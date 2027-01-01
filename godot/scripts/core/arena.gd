@@ -408,7 +408,7 @@ func _physics_process(_dt: float) -> void:
 		duel.foe["hp"] = clampf(foe.hp / maxf(1.0, foe.max_hp), 0.0, 1.0)
 		duel.foe["ck"] = clampf(foe.chakra / maxf(1.0, foe.max_chakra), 0.0, 1.0)
 		duel.foe["bars"] = foe.sub_bars
-		if foe.dead and not over:
+		if Combat.out(foe) and not over:
 			over = true
 			wins += 1
 			_end("KAZANDIN", Color(0.5, 1.0, 0.5))

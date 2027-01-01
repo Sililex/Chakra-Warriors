@@ -5,7 +5,7 @@ uniform float strength = 0.0;
 uniform vec4 col : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform float density = 90.0;
 
-float hash(float x) { return fract(sin(x * 91.3) * 47453.5453); }
+float hash(float x) { uint krm_h = floatBitsToUint(x) * 1597334677u; krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 void fragment() {
 	vec2 p = (UV - 0.5) * vec2(SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x, 1.0);

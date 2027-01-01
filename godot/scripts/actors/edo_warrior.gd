@@ -9,6 +9,8 @@ var tgt: Node3D = null
 var cd := 0.0
 var crumbled := 0.0
 var jutsu_cd := 3.0
+var kendi := false   # insan kuklası: belirme ve bitiş jutsunun kendi kodunda
+var olay := Callable()
 
 
 static func edo_look(i: int) -> Dictionary:
@@ -26,6 +28,8 @@ func _ready() -> void:
 	super._ready()
 	if team == "":
 		team = "player"
+	if kendi:
+		return
 	FX.burst(global_position + Vector3.UP, {"amount": 24, "life": 0.7, "size": 0.5, "vmin": 2, "vmax": 6,
 		"colors": [Color(0.9, 0.88, 0.8), Color(0.5, 0.45, 0.4, 0)]})
 
@@ -69,6 +73,13 @@ func vanish() -> void:
 	if dead:
 		return
 	dead = true
+	if kendi:
+		if olay.is_valid():
+			olay.call()
+		remove_from_group("fighters")
+		set_physics_process(false)
+		get_tree().create_timer(1.0, false).timeout.connect(queue_free)
+		return
 	FX.smoke_puff(global_position + Vector3.UP, 1.0, 14)
 	FX.dust(global_position, 1.0)
 	queue_free()

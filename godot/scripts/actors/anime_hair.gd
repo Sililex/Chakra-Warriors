@@ -108,7 +108,7 @@ static func _surf(yaw_deg: float, pitch_deg: float, k := 1.0) -> Vector3:
 static var lock := Mutex.new()
 ## bk: arka açı uzatma (back_k, back_k2) bu kurulum için — kilidin içinde verilir, arka plandaki başka kafa saçına sızmaz
 static func build(style: String, c: Vector3, r: Vector3, banded := false, band_y := -INF, grid := PackedFloat32Array(), band_drop := 0.0, bk := Vector2.ZERO) -> ArrayMesh:
-	lock.lock()
+	preload("res://scripts/core/main_wait.gd").lock(lock)
 	var ob := Vector2(back_k, back_k2)
 	if bk != Vector2.ZERO:
 		back_k = bk.x; back_k2 = bk.y

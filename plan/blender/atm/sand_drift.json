@@ -1,0 +1,127 @@
+{
+ "effect": "sand_drift",
+ "desc": "Çöl rüzgârı: yerden 0-0.9 m yükseklikte, rüzgâr yönünde akan ince kum ŞERİTLERİ (dalgalanan 3B şerit mesh) + sıçrayarak ilerleyen kum taneleri (saltasyon: alçak parabol zıplamalar).",
+ "meshes": [
+  {
+   "glb": "_tmp/assets/glb/atm_sand_ribbon.glb",
+   "tris": 48,
+   "size_m": [
+    1.6,
+    0.1894,
+    0.012
+   ],
+   "desc": "yerde akan kum şeridi",
+   "uv2": null,
+   "name": "sand_ribbon"
+  },
+  {
+   "glb": "_tmp/assets/glb/atm_sand_grain.glb",
+   "tris": 20,
+   "size_m": [
+    0.0123,
+    0.0102,
+    0.0089
+   ],
+   "desc": "sıçrayan kum tanesi",
+   "uv2": null,
+   "name": "sand_grain"
+  }
+ ],
+ "particles": {
+  "ribbon": {
+   "calm_count": 60,
+   "storm_count": 300,
+   "cap": 300,
+   "lifetime_s": [
+    1.2,
+    2.0
+   ],
+   "speed_ms": [
+    5.0,
+    8.0
+   ],
+   "height_m": [
+    0.03,
+    0.9
+   ],
+   "wave": {
+    "amp_m": 0.06,
+    "wavelength_m": 1.2,
+    "speed": "rüzgârla aynı (dalga şerit boyunca akar)"
+   },
+   "fade": "uçlarda en daralır, ömür başı/sonu alfa 0",
+   "alpha": 0.55,
+   "scale": [
+    0.7,
+    1.3
+   ]
+  },
+  "grain": {
+   "calm_count": 200,
+   "storm_count": 800,
+   "cap": 800,
+   "hop_vz_ms": [
+    1.2,
+    2.4
+   ],
+   "hop_vx_ms": [
+    3.0,
+    6.0
+   ],
+   "gravity": 9.8,
+   "hop_height_m": "0.07-0.3",
+   "lifetime_s": [
+    1.5,
+    3.0
+   ]
+  },
+  "ribbon_roll_deg": [
+   20,
+   57
+  ],
+  "colors": {
+   "ribbon": [
+    "#dba361",
+    "#cc9452",
+    "#ebb875"
+   ],
+   "grain": [
+    "#dbb276",
+    "#c89c62"
+   ]
+  },
+  "storm_extra": "kum fırtınasında mevcut sis rengi (environment.gd kum pusu) + görüş 60 m"
+ },
+ "where_when": {
+  "villages": [
+   "suna"
+  ],
+  "biomes": [
+   3,
+   13
+  ],
+  "time": "her saat (gece daha az: x0.6)",
+  "weather": "her zaman hafif; 'kum fırtınası'nda storm_count"
+ },
+ "lod": {
+  "full_m": 20,
+  "cull_m": 35,
+  "note": "şerit yalnız yere yakın; kamera 6 m üstündeyse x0.5"
+ },
+ "fps_budget": {
+  "typical_on_screen": 260,
+  "max": 1100,
+  "note": "saydam şerit dolgu maliyeti: 2560'ta şerit sayısını 300'ü geçirme"
+ },
+ "logic": "Kum yalnız çöl zemininde, rüzgârın geldiği yandan, yere yakın akar; yapı içinde (Interiors) yok.",
+ "godot": {
+  "file": "godot/scripts/world/ambience.gd",
+  "node": "sand + sand_grit (_wind_streaks)",
+  "replaces": "iki çapraz dörtgen + tex_soft kartı -> atm_sand_ribbon (köşe gölgelendiricisinde sin dalgası) + atm_sand_grain (gravity 9.8, initial Y 1.2-2.4 -> zıplama; collision_mode HIDE_ON_CONTACT yerine BOUNCE 0.4)"
+ },
+ "preview": {
+  "video": "Ekran görüntüleri/2026-12-14/assets/atm_sand_drift.mp4",
+  "sheet": "Ekran görüntüleri/2026-12-14/assets/atm_sand_drift.png",
+  "builder": "plan/blender/atm_effects.py"
+ }
+}

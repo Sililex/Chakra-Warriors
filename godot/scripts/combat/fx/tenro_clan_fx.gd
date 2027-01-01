@@ -17,12 +17,14 @@ shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 instance uniform float i_t = 0.0;
 instance uniform float i_bend = 0.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 p = UV;
 	float y = p.y - 0.5 - i_bend * (p.x - 0.5) * (p.x - 0.5) * 1.6;   // yay
 	float w = mix(0.03, 0.2, p.x);                                     // kuyruk ince, baş kalın
 	float body = smoothstep(w, w * 0.25, abs(y));
-	float head = smoothstep(0.0, 0.35, p.x) * (1.0 - smoothstep(0.92, 1.0, p.x));
+	float head = smoothstep(0.0, 0.35, p.x) * (1.0 - hd_sm(0.92, 1.0, p.x));
 	float sweep = smoothstep(i_t * 1.6 - 0.6, i_t * 1.6, p.x);        // iz baştan kuyruğa söner
 	vec3 col = mix(vec3(0.95, 0.88, 0.72), vec3(1.0), smoothstep(w * 0.6, 0.0, abs(y)));
 	ALBEDO = col;
@@ -38,10 +40,12 @@ instance uniform float i_t = 0.0;
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
-	float rays = max(smoothstep(0.06, 0.0, abs(p.x)) * smoothstep(1.0, 0.0, abs(p.y)), smoothstep(0.06, 0.0, abs(p.y)) * smoothstep(1.0, 0.0, abs(p.x)));
+	float rays = max(hd_sm(0.06, 0.0, abs(p.x)) * smoothstep(1.0, 0.0, abs(p.y)), hd_sm(0.06, 0.0, abs(p.y)) * smoothstep(1.0, 0.0, abs(p.x)));
 	float core = smoothstep(0.25, 0.0, r);
 	float a = max(core, rays * (1.0 - i_t)) * (1.0 - smoothstep(0.5, 1.0, i_t));
 	ALBEDO = mix(vec3(0.7, 0.85, 1.0), vec3(1.0), core);
@@ -54,7 +58,7 @@ static func _mats() -> void:
 		return
 	var mk := func(code: String) -> ShaderMaterial:
 		var sh := Shader.new()
-		sh.code = code
+		sh.code = Game.sh(code)
 		var m := ShaderMaterial.new()
 		m.shader = sh
 		return m
@@ -147,7 +151,8 @@ static func _streak(c: Node3D, at: Vector3, fw: Vector3, k: int) -> void:
 	q.global_transform = Transform3D(Basis(xdir, ydir, zdir), at - fw * 0.6)
 	q.set_instance_shader_parameter("i_bend", [0.4, -0.5, 0.7, -0.3, 0.5, -0.7, 0.3, -0.4, 0.0][k % 9])
 	var tw := q.create_tween()
-	tw.tween_method(func(v: float): if is_instance_valid(q): q.set_instance_shader_parameter("i_t", v), 0.0, 1.0, 0.22)
+	var q_k := [q]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+	tw.tween_method(func(v: float): if is_instance_valid(VFX.canli(q_k)): VFX.canli(q_k).set_instance_shader_parameter("i_t", v), 0.0, 1.0, 0.22)
 	tw.tween_callback(q.queue_free)
 
 
@@ -161,113 +166,29 @@ const SWIRL := """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 instance uniform float i_t = 0.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float a = atan(p.y, p.x);
 	// girdap yayları (ilk yarı) -> iç içe genişleyen halkalar (ikinci yarı)
-	float sw = smoothstep(0.06, 0.0, abs(fract((a / 6.2831) * 3.0 + r * 1.6 - TIME * 2.5) - 0.5) - 0.42) * smoothstep(1.0, 0.3, r) * smoothstep(0.05, 0.25, r);
+	float sw = hd_sm(0.06, 0.0, abs(fract((a / 6.2831) * 3.0 + r * 1.6 - TIME * 2.5) - 0.5) - 0.42) * smoothstep(1.0, 0.3, r) * smoothstep(0.05, 0.25, r);
 	float ringk = clamp((i_t - 0.4) / 0.6, 0.0, 1.0);
 	float rings = 0.0;
 	for (int k = 0; k < 3; k++) {
 		float rr = fract(ringk * 1.2 + float(k) * 0.33) * 0.95;
-		rings += smoothstep(0.035, 0.0, abs(r - rr)) * (1.0 - rr);
+		rings += hd_sm(0.035, 0.0, abs(r - rr)) * (1.0 - rr);
 	}
 	float core = smoothstep(0.18, 0.0, r) * ringk;
 	float a1 = mix(sw, rings + core, smoothstep(0.35, 0.55, i_t));
 	ALBEDO = mix(vec3(0.25, 0.55, 1.0), vec3(0.85, 0.95, 1.0), clamp(rings + core, 0.0, 1.0));
-	ALPHA = clamp(a1, 0.0, 1.0) * (1.0 - smoothstep(0.9, 1.0, i_t));
+	ALPHA = clamp(a1, 0.0, 1.0) * (1.0 - hd_sm(0.9, 1.0, i_t));
 }
 """
 
 static func tenro_kaken(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
-	_mats()
-	if _swirl_mat == null:
-		var sh := Shader.new()
-		sh.code = SWIRL
-		_swirl_mat = ShaderMaterial.new()
-		_swirl_mat.shader = sh
-	var tt = pj.tg(c, t, 14.0)
-	pj.busy(c, 1.6)
-	if tt != null and c.has_method("face_to"):
-		c.face_to(tt.global_position)
-	pj.anim(c, "cast_in", 1.0)
-	var host: Node = _scene(c)
-	var hand: Node3D = pj.bone_attach(c, "RightHand")
-	var fw: Vector3 = pj.fwd(c, tt)
-	# 1-2) avuçta mavi chakra girdabı + halkalar (0.0-0.55 sn)
-	var sw := _quad(Vector2(2.6, 2.6), _swirl_mat)
-	host.add_child(sw)
-	var pos_at := func() -> Vector3:
-		return (hand.global_position if hand != null and is_instance_valid(hand) else c.global_position + Vector3.UP * 1.3) + fw * 0.35
-	sw.global_transform = Transform3D(Basis.looking_at(fw, Vector3.UP), pos_at.call())
-	var tk := [0.0]
-	pj.every(0.6, 0.02, func(_i, _k):
-		tk[0] += 0.02
-		if is_instance_valid(sw):
-			sw.global_position = pos_at.call()
-			sw.set_instance_shader_parameter("i_t", tk[0] / 0.6)
-			sw.scale = Vector3.ONE * (0.6 + tk[0] * 1.2), func():
-		if is_instance_valid(sw):
-			sw.queue_free())
-	Sfx.play("chakra", c.global_position, 1.1, 0.6)
-	# 3) halkalar alev kütlesine döner, öne alev bıçağı uzanır (0.55 sn)
-	var blade := Node3D.new()
-	pj.after(0.55, func():
-		if not pj.live(c):
-			return
-		host.add_child(blade)
-		blade.global_transform = Transform3D(Basis.looking_at(fw, Vector3.UP), pos_at.call())
-		var ball: MeshInstance3D = KatonLib.lump_mi(0.55, KatonLib.PAL_FIRE, 1.15, 1.2)
-		blade.add_child(ball)
-		ball.scale = Vector3(1.0, 1.0, 1.0)
-		for k in 5:   # bıçak: öne uzanan, uca doğru incelen topak dizisi (Katon topağı) + üstünden yalayan alev dili
-			var lm: MeshInstance3D = KatonLib.lump_mi(0.42 - k * 0.06, KatonLib.PAL_FIRE, 1.2, 1.4)
-			blade.add_child(lm)
-			lm.position = Vector3(0, 0, -0.45 - k * 0.42)
-			lm.scale = Vector3(1.0, 0.8, 1.6)
-		var tg: MeshInstance3D = KatonLib.tongue_mi(2.4, 0.5, Vector3.FORWARD * -1.0 + Vector3.UP * 0.3, KatonLib.PAL_FIRE, 5, 0.0, 1.2)
-		blade.add_child(tg)
-		tg.position = Vector3(0, 0.05, -0.2)
-		blade.scale = Vector3(0.2, 0.2, 0.2)
-		var tw := blade.create_tween()
-		tw.tween_property(blade, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK)
-		KatonLib.light(host, blade.global_position, Color(1.0, 0.55, 0.2), 4.0, 8.0, 1.1)
-		Sfx.play("fire", c.global_position, 0.9, 0.9))
-	pj.every(1.1, 0.02, func(_i, _k):
-		if is_instance_valid(blade) and blade.is_inside_tree():
-			blade.global_position = pos_at.call()
-			if int(Time.get_ticks_msec() / 60) % 3 == 0:
-				KatonLib.fire_puff(host, blade.global_position + blade.global_transform.basis.z * -randf_range(0.5, 2.0), 0.1, 0.26, 0.3, Vector3.UP * 2.0, KatonLib.PAL_FIRE, 1.15, 0.7), func():
-		if is_instance_valid(blade):
-			blade.queue_free())
-	# 4) atılış + saplama (0.8 sn): hedefin dibine, göğse; alev sırttan fışkırır, beden yanar
-	pj.after(0.8, func():
-		if not pj.live(c):
-			return
-		pj.anim(c, "cross", 1.8)
-		var dest: Vector3 = (tt.global_position - fw * 1.2) if pj.live(tt) else c.global_position + fw * 4.0
-		var tw := c.create_tween()
-		tw.tween_property(c, "global_position", Vector3(dest.x, c.global_position.y, dest.z), 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		pj.after(0.13, func():
-			if not pj.live(c):
-				return
-			var chest: Vector3 = c.global_position + fw * 1.3 + Vector3.UP * 1.25
-			var m: float = Jutsu._mult(c) * Jutsu._elem_bonus(c, "katon")
-			var hits: Array = pj.hit(c, chest, 1.4, pj.inf(c, "tenro_kaken", 1.4 * m, {"knock": 0.0, "launch": 0.0, "kind": "heavy", "pierce_guard": true, "burn": 6.0, "hitstop": 0.12, "element": "katon", "dir": fw}))
-			pj.shake(0.4)
-			Sfx.play("hit_blade", chest, 0.8, 0.9)
-			for e in hits:
-				var back: Vector3 = e.global_position + Vector3.UP * 1.2 + fw * 0.4
-				for k in 6:   # sırttan fışkıran alev
-					KatonLib.fire_puff(host, back, 0.25, 0.7 + k * 0.1, 0.55, fw * randf_range(4.0, 7.0) + Vector3(randf_range(-1, 1), randf_range(0.5, 2.5), randf_range(-1, 1)), KatonLib.PAL_FIRE, 1.2, 0.5)
-				_body_burn(pj, e, KatonLib.PAL_FIRE, 1.4)
-				# 5) yanan hedef bıçakla uzağa savrulur (0.45 sn sonra)
-				pj.after(0.45, func():
-					if pj.live(e):
-						e.take_hit(pj.inf(c, "tenro_kaken", 0.25 * m, {"knock": 18.0, "launch": 7.0, "kind": "heavy", "element": "katon", "burn": 3.0, "dir": fw}))
-						for k2 in 4:
-							KatonLib.fire_puff(host, e.global_position + Vector3.UP, 0.2, 0.5, 0.6, fw * 9.0 + Vector3.UP * 3.0, KatonLib.PAL_FIRE, 1.2, 0.5))))
+	preload("res://scripts/combat/fx/katon_g10.gd").tenro_kaken(pj, c, t)
 
 
 ## Beden alevi (Katon dili): hedefin çevresinde dikey alev dilleri + bedenden kopan topaklar (dur sn); pal = Katon paleti
@@ -278,12 +199,14 @@ static func _body_burn(pj: PathJutsu, e: Node3D, pal: float, dur: float, scale :
 	for i in 8:
 		var a := TAU * i / 8.0
 		KatonLib.tongue(host, KatonLib.floor_at(e.global_position + Vector3(cos(a), 0, sin(a)) * R), hgt * randf_range(0.9, 1.3), maxf(0.45, R * 0.5), dur, Vector3.UP, Vector3.ZERO, pal, 3, 1.25)
+	var e_kutu := [e]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(dur, 0.07, func(_i, _k):
-		if not is_instance_valid(e):
+		var e_can = VFX.canli(e_kutu)
+		if not is_instance_valid(e_can):
 			return
 		for q in 2:
 			var a := TAU * randf()
-			KatonLib.fire_puff(host, e.global_position + Vector3(cos(a) * R * 0.6, randf_range(0.3, hgt), sin(a) * R * 0.6), 0.15 * R, 0.42 * R, 0.45, Vector3.UP * 2.8, pal, 1.2, 0.6), Callable())
+			KatonLib.fire_puff(host, e_can.global_position + Vector3(cos(a) * R * 0.6, randf_range(0.3, hgt), sin(a) * R * 0.6), 0.15 * R, 0.42 * R, 0.45, Vector3.UP * 2.8, pal, 1.2, 0.6), Callable())
 
 
 # ================================================================== Katon: Gōka Tenrō
@@ -313,33 +236,20 @@ static func katon_goka_tenro(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		c.face_to(tt.global_position)
 	pj.anim(c, "jump", 1.4)
 	var tw := c.create_tween()
+	var c_k := [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 	tw.tween_method(func(v: float):
-		if is_instance_valid(c):
-			c.global_position = p0.lerp(land, v) + Vector3.UP * (sin(v * PI) * top * 0.6 + v * maxf(0.0, hgt * 0.35 - 1.0)), 0.0, 1.0, 0.45).set_trans(Tween.TRANS_SINE)
+		var c_g: Node3D = VFX.canli(c_k)
+		if is_instance_valid(c_g):
+			c_g.global_position = p0.lerp(land, v) + Vector3.UP * (sin(v * PI) * top * 0.6 + v * maxf(0.0, hgt * 0.35 - 1.0)), 0.0, 1.0, 0.45).set_trans(Tween.TRANS_SINE)
 	# avuçta kızıl girdap (yolda)
 	var hand: Node3D = pj.bone_attach(c, "RightHand")
-	pj.every(0.45, 0.04, func(_i, _k):
-		if hand != null and is_instance_valid(hand):
-			KatonLib.fire_puff(host, hand.global_position, 0.08, 0.3, 0.25, Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 1.5, CR, 1.2, 0.7), Callable())
+	preload("res://scripts/combat/fx/katon_g7.gd").goka_avuc(hand)
 	pj.after(0.47, func():
 		if not pj.live(tt) or not pj.live(c):
 			return
 		pj.anim(c, "push", 1.6)
 		var chest: Vector3 = tt.global_position + Vector3.UP * hgt * 0.55
-		KatonLib.flash_ball(host, chest - fw * tr * 0.6, 0.6 + tr * 0.3, CR)
-		# temastan dışa kızıl ışın çizgileri (Katon kızıl topak dizileri, dışa fırlar)
-		for k in 10:
-			var dv := Vector3(randf_range(-1, 1), randf_range(-0.3, 1.0), randf_range(-1, 1)).normalized()
-			for j in 3:
-				KatonLib.fire_puff(host, chest + dv * (0.3 + j * 0.5), 0.12, 0.3 - j * 0.06, 0.35, dv * (10.0 + j * 4.0), CR, 1.25, 0.8)
-		# bütün gövde kızıl alev lekeleriyle kaplanır + ekran kızıl
-		_body_burn(pj, tt, CR, 1.8, 1.0 + tr * 0.4)
-		pj.every(1.2, 0.05, func(_i, _k):
-			if not is_instance_valid(tt):
-				return
-			for q in 3:
-				var off := Vector3(randf_range(-1, 1), randf_range(0.1, 1.0), randf_range(-1, 1))
-				KatonLib.fire_puff(host, tt.global_position + Vector3(off.x * tr * 1.2, off.y * hgt, off.z * tr * 1.2), 0.2 * (0.6 + tr), 0.55 * (0.6 + tr), 0.4, Vector3.UP * 1.5, CR, 1.25, 0.7), Callable())
+		preload("res://scripts/combat/fx/katon_g7.gd").goka_damga(pj, tt, chest, fw, tr, hgt)
 		if c is Player or (Game.player != null and Game.player.global_position.distance_to(chest) < 25.0):
 			_red_screen(c, 0.42, 0.6)
 		Sfx.play("fire", chest, 0.55, 1.0)
@@ -410,76 +320,11 @@ static func suppress(tt: Node) -> void:
 # ================================================================== Kuchiyose: Sōtō Kaenken (Hōzuki Kalesi bekçi köpeği)
 ## Kanon (Narutopedia "Hōzuki Castle's Ninken"; Mui / Mujō / Benga): müdürden müdüre geçen çağrı. Dev ama çok hızlı, iki bağımsız baş,
 ## ağızlardan güçlü alev, kayayı yarıp geçer, kokudan iz sürer -> önce çağıranın Tenrō damgası vurduğu kaçağın peşine düşer.
-const HOUND_DEF := {"name": "Hōzuki no Bannin", "model": "hozuki_hound", "h": 5.0, "hp": 1100.0, "role": "giant", "dmg": 45.0, "speed": 24.0,
+const HOUND_DEF := {"name": "Hōzuki no Bannin", "model": "hozuki_hound", "h": 8.0, "hp": 1100.0, "role": "giant", "dmg": 45.0, "speed": 24.0,
 	"lines": ["Kokusu burnumda. Zindandan kaçan olmaz.", "İki ağzım da aç!"]}
 
 static func kuchiyose_sototo_kaenken(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
-	_mats()
-	pj.busy(c, 0.8)
-	for s in c.get_tree().get_nodes_in_group("summons"):   # tek bekçi: eskisi döner
-		if s.get("owner_f") == c and String(s.def.get("model", "")) == "hozuki_hound":
-			s.dismiss()
-	var fw: Vector3 = pj.fwd(c, t)
-	var pos: Vector3 = pj.gp(c.global_position + fw * 4.5)
-	# avuç yere: ateşten mühür halkası, alev dilleri yükselir, köpek içinden çıkar
-	pj.anim(c, "push", 1.4)
-	var host: Node = _scene(c)
-	KatonLib.scorch(host, pos, 3.4, 5.0)
-	for k in 12:
-		var a := TAU * k / 12.0
-		KatonLib.tongue(host, KatonLib.floor_at(pos + Vector3(cos(a), 0, sin(a)) * 2.6), randf_range(2.0, 2.8), 0.7, 1.0, Vector3.UP, Vector3.ZERO, KatonLib.PAL_FIRE, 3, 1.2)
-	pj.after(0.3, func(): KatonLib.fire_burst(host, pos + Vector3.UP * 1.4, 0.8, 2.6, 0.7, 10, KatonLib.PAL_FIRE))
-	Sfx.play("fire", pos, 0.7, 0.9)
-	pj.after(0.35, func():
-		if not pj.live(c):
-			return
-		var sm = Summon.new()
-		sm.contract = "köpek"
-		sm.tier = 1
-		sm.def = HOUND_DEF.duplicate(true)
-		sm.owner_f = c
-		sm.team = c.team
-		_scene(c).add_child(sm)
-		sm.global_position = pos
-		sm.facing = c.facing if c.get("facing") != null else 0.0
-		pj.shake(0.5)
-		Sfx.play("boom", pos, 0.7)
-		sm.say(HOUND_DEF["lines"].pick_random(), 3.0)
-		# iz sürme: çağıranın damgaladığı (kaçan) hedef önce
-		var prey: Node3D = null
-		for f in c.get_tree().get_nodes_in_group("fighters"):
-			var rc = (f.get_meta("tenro") if f.has_meta("tenro") else null)
-			if rc is Dictionary and rc.get("by") == c and pj.live(f):
-				prey = f
-		if prey == null and pj.live(t):
-			prey = t
-		if prey != null:
-			sm.tgt = prey)
-
-
-## Bekçinin iki ağzından ateş: her başın ağzından hedefe doğru akan alev dilleri; yol boyunca vurur, yakar
-static func hound_breath(s: Node3D, tgt: Node3D, dmg: float) -> void:
-	_mats()
-	var parts: Dictionary = s.get("parts")
-	if parts == null or not parts.has("root"):
-		return
-	var to: Vector3 = (tgt.global_position + Vector3.UP) if tgt != null and is_instance_valid(tgt) else s.global_position + s.face_dir() * 14.0
-	var froms: Array = []
-	for hd in parts.get("heads", []):   # her baş kendi ağzından (baş o an nereye bakıyorsa)
-		if is_instance_valid(hd):
-			froms.append((hd as Node3D).global_transform * (parts.get("mouth_local", Vector3.ZERO) as Vector3))
-	if froms.is_empty():
-		froms.append((parts["root"] as Node3D).global_transform * (parts.get("mouth", Vector3.UP) as Vector3))
-	var host: Node = _scene(s)
-	for from in froms:
-		var dir: Vector3 = (to - from).normalized()
-		for k in 10:   # ağızdan akan Katon seli: topaklar sırayla doğup hedefe akar, büyüyüp söner
-			var d0: float = 0.6 + k * 0.25
-			s.get_tree().create_timer(k * 0.04).timeout.connect(func():
-				KatonLib.fire_puff(host, from + dir * d0, 0.35, 1.3 + k * 0.08, 0.55, dir * 16.0 + Vector3.UP * 1.5, KatonLib.PAL_FIRE, 1.2, 0.55))
-		for k in 6:
-			Combat.hit_sphere(s, from + dir * (2.0 + k * 2.4), 1.6, {"dmg": dmg * 0.35, "knock": 2.0, "kind": "light", "element": "katon", "burn": 3.0, "dir": dir})
-	Sfx.play("fire", s.global_position, 0.7, 1.0)
+	preload("res://scripts/combat/fx/katon_g10.gd").sototo(pj, c, t)
 
 
 # ================================================================== Tenrō Kai (damga çözme)
@@ -526,7 +371,8 @@ static func tenro_kai(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 			var tw := e.create_tween()
 			tw.set_parallel(true)
 			tw.tween_property(e, "global_position", st0 + Vector3(randf_range(-0.4, 0.4), randf_range(1.0, 1.8), randf_range(-0.4, 0.4)), 0.7)
-			tw.tween_method(func(v: float): if is_instance_valid(e): e.set_instance_shader_parameter("i_t", v), 0.0, 1.0, 0.7)
+			var e_k := [e]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+			tw.tween_method(func(v: float): if is_instance_valid(VFX.canli(e_k)): VFX.canli(e_k).set_instance_shader_parameter("i_t", v), 0.0, 1.0, 0.7)
 			tw.chain().tween_callback(e.queue_free)
 		Combat.popup_text(f.global_position + Vector3.UP * 2.3, LazyFx.g("Lang").t("Mühür çözüldü"), Color(1.0, 0.75, 0.45))
 	Sfx.play("fire", c.global_position, 1.5, 0.4)
@@ -539,68 +385,7 @@ const WHIP_N := 16
 const WHIP_LEN := 13.0
 
 static func katon_enben(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
-	_mats()
-	pj.busy(c, 0.9)
-	var tt = pj.tg(c, t, WHIP_LEN + 1.0)
-	if tt != null and c.has_method("face_to"):
-		c.face_to(tt.global_position)
-	pj.anim(c, "slash_b", 1.3)
-	var fw: Vector3 = pj.fwd(c, tt)
-	var side: Vector3 = fw.cross(Vector3.UP).normalized()
-	var host: Node = _scene(c)
-	var hit_done := {}
-	var m: float = Jutsu._mult(c) * Jutsu._elem_bonus(c, "katon")
-	var tk := [0.0]
-	var DUR := 0.7
-	var wrapped := [false]
-	var whip := [null]
-	pj.every(DUR, 0.02, func(_i, _k):
-		tk[0] += 0.02
-		if not pj.live(c):
-			return
-		var u: float = tk[0] / DUR
-		var hand: Vector3 = c.global_position + Vector3.UP * 1.3 + fw * 0.5
-		var sweep: float = lerpf(-1.1, 1.1, smoothstep(0.1, 0.75, u))
-		var pts: Array = [hand]
-		for k in WHIP_N:
-			var s: float = float(k + 1) / WHIP_N
-			var a: float = sweep - s * 0.55 * sin(u * PI)   # uç geriden gelir (dalga)
-			var reach: float = WHIP_LEN * s * smoothstep(0.0, 0.25, u + s * 0.05) * (1.0 - smoothstep(0.82, 1.0, u) * s)
-			pts.append(hand + (fw * cos(a) - side * sin(a)) * reach + Vector3.UP * (sin(s * 6.0 + u * 12.0) * 0.3 - s * 0.7))
-		# kırbaç gövdesi: tek parça opak Katon alev şeridi (KatonLib.strip + ribbon malzemesi, çapraz çift yüz), her karede eğriye yeniden kurulur;
-		# elde kalın, uca doğru incelir; uçtan küçük topaklar kopar
-		var pv := PackedVector3Array(pts)
-		var wd := PackedFloat32Array()
-		for k2 in pv.size():
-			wd.append(lerpf(1.0, 0.25, float(k2) / (pv.size() - 1)))
-		if whip[0] == null:
-			whip[0] = KatonLib.ribbon_mi(pv, 0.55, KatonLib.PAL_FIRE, {"hint": Vector3.UP, "twin": true, "flow": 7.0, "tiles": 6.0, "rag": 0.45, "heat": 1.3, "widths": wd})
-			KatonLib.put(host, whip[0], Vector3.ZERO)
-			(whip[0] as Node3D).global_transform = Transform3D.IDENTITY
-		else:
-			(whip[0] as MeshInstance3D).mesh = KatonLib.strip(pv, 0.55, Vector3.UP, true, wd)
-		(whip[0] as MeshInstance3D).set_instance_shader_parameter("fade", 1.0 - smoothstep(0.8, 1.0, u))
-		if int(tk[0] * 50.0) % 3 == 0:
-			KatonLib.fire_puff(host, pts[pts.size() - 1], 0.12, 0.28, 0.25, Vector3.UP * 1.2, KatonLib.PAL_FIRE, 1.2, 0.7)
-		if u > 0.12:
-			for k in range(4, pts.size(), 3):
-				var p: Vector3 = pts[k]
-				var s: float = float(k) / (pts.size() - 1)
-				for e in pj.enemies_near(c, p, 1.4):
-					if not hit_done.has(e):
-						hit_done[e] = true
-						e.take_hit(pj.inf(c, "katon_enben", 0.45 * m, {"knock": 3.0, "kind": "heavy", "burn": 4.0, "dir": (e.global_position - c.global_position).normalized()}))
-						# tek hedefe dolanma: ucu değen hedef kullanıcıya çekilir (kanon kırbaç)
-						if e == tt and not wrapped[0] and s > 0.6:
-							wrapped[0] = true
-							var to: Vector3 = c.global_position + fw * 2.0
-							var tw: Tween = e.create_tween()
-							tw.tween_property(e, "global_position", Vector3(to.x, e.global_position.y, to.z), 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-							pj.st(e, "stun", 0.6), func():
-		if whip[0] != null and is_instance_valid(whip[0]):
-			(whip[0] as Node).queue_free())
-	Sfx.play("whoosh", c.global_position, 0.8, 0.8)
-	Sfx.play("fire", c.global_position + fw * 4.0, 1.1, 0.7)
+	preload("res://scripts/combat/fx/katon_g5.gd").enben(pj, c, t)
 
 
 # ================================================================== Katon: Tenka (mühürle tutuşturma)
@@ -617,22 +402,12 @@ static func katon_tenka(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	if c.has_method("face_to"):
 		c.face_to(tt.global_position)
 	var at: Vector3 = pj.gp(tt.global_position)
-	# kıvılcım: önce tek parlak nokta, sonra ayak dibinden yükselen alev dilleri
-	var sp := _quad(Vector2(0.7, 0.7), _point_mat)
-	_scene(c).add_child(sp)
-	sp.global_position = tt.global_position + Vector3.UP * 1.0
-	var tw0 := sp.create_tween()
-	tw0.tween_method(func(v: float): if is_instance_valid(sp): sp.set_instance_shader_parameter("i_t", v), 0.0, 1.0, 0.2)
-	tw0.tween_callback(sp.queue_free)
+	var K8 = preload("res://scripts/combat/fx/katon_g8.gd")
+	K8.tenka_nokta(_scene(c), tt.global_position + Vector3.UP * 1.0)
 	pj.after(0.12, func():
 		if not pj.live(tt):
 			return
-		var host: Node = _scene(c)
-		KatonLib.scorch(host, at, 1.4, 3.0)
-		for k in 6:
-			var a := TAU * k / 6.0
-			KatonLib.tongue(host, KatonLib.floor_at(at + Vector3(cos(a), 0, sin(a)) * 0.55), randf_range(1.8, 2.4), 0.5, 1.0, Vector3.UP, Vector3.ZERO, KatonLib.PAL_FIRE, 3, 1.2)
-		KatonLib.fire_burst(host, at + Vector3.UP * 0.8, 0.3, 1.1, 0.5, 6, KatonLib.PAL_FIRE)
+		K8.tenka_alev(_scene(c), at, tt)
 		var m: float = Jutsu._mult(c) * Jutsu._elem_bonus(c, "katon")
 		tt.take_hit(pj.inf(c, "katon_tenka", 0.35 * m, {"knock": 0.5, "kind": "light", "burn": 7.0}))
 		Sfx.play("fire", at, 1.3, 0.8))
@@ -656,15 +431,19 @@ static var _feather_mat: ShaderMaterial = null
 const FEATHER_SH := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float x = UV.x * 2.0 - 1.0;
 	float y = UV.y;
 	float w = sin(y * 3.14159) * 0.95;
-	if (abs(x) > w) discard;
-	float vane = step(0.5, fract((y + abs(x) * 0.35) * 14.0));
+	{ hd_k *= (hd_ken((w) - (abs(x)))); }
+	float vane = hd_ken((fract((y + abs(x) * 0.35) * 14.0)) - (0.5));
 	vec3 c = mix(vec3(0.08, 0.07, 0.1), vec3(0.18, 0.15, 0.22), vane * 0.6);
-	c = mix(c, vec3(0.5, 0.45, 0.5), smoothstep(0.08, 0.0, abs(x)));
+	c = mix(c, vec3(0.5, 0.45, 0.5), hd_sm(0.08, 0.0, abs(x)));
 	ALBEDO = c;
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -672,14 +451,17 @@ void fragment() {
 const VOID_SH := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
-	if (r > 1.0) discard;   // oval ağız (dudak halkasının içi)
+	{ hd_k *= (hd_ken((1.0) - (r))); }   // oval ağız (dudak halkasının içi)
 	float a = atan(p.y, p.x) + TIME * 2.5 - r * 6.0;
 	float arms = 0.5 + 0.5 * sin(a * 3.0);
 	vec3 c = mix(vec3(0.02, 0.0, 0.04), vec3(0.32, 0.1, 0.42), arms * smoothstep(1.0, 0.2, r) * 0.7);
 	ALBEDO = c;
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -736,7 +518,7 @@ static func gokuraku_no_hako(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	_mats()
 	if _void_mat == null:
 		var sh := Shader.new()
-		sh.code = VOID_SH
+		sh.code = Game.sh(VOID_SH)
 		_void_mat = ShaderMaterial.new()
 		_void_mat.shader = sh
 	var mc: float = float(c.get("max_chakra")) if c.get("max_chakra") != null else 0.0
@@ -794,11 +576,15 @@ static func gokuraku_no_hako(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		tc.tween_property(box, "global_position", at - Vector3.UP * 7.0, 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tc.tween_callback(box.queue_free)
 	pj.after(1.0, func():
+		var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+		var box_kutu := [box]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(BOX_DUR, 0.1, func(_i, _k):
+			var box_can = VFX.canli(box_kutu)
+			var c_can: Node3D = VFX.canli(c_kutu)
 			tk[0] += 0.1
-			if not is_instance_valid(box):
+			if not is_instance_valid(box_can):
 				return
-			if not pj.live(c):   # aracı öldü: kutu kapanır
+			if not pj.live(c_can):   # aracı öldü: kutu kapanır
 				close.call()
 				tk[0] = BOX_DUR + 1.0
 				return
@@ -806,21 +592,21 @@ static func gokuraku_no_hako(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				sat.position = sat.position.lerp(Vector3(0, 10.5 + sin(tk[0] * 3.0) * 0.6, 0), 0.2)
 				sat.rotation.y += 0.05
 			# bedel: kutu açık kaldıkça chakra emer; biterse çılgın (kimse kontrol etmiyor)
-			if c.get("chakra") != null:
-				c.chakra = maxf(0.0, float(c.chakra) - mc * 0.012)
-			var berserk: bool = c.get("chakra") != null and float(c.chakra) <= 1.0
+			if c_can.get("chakra") != null:
+				c_can.chakra = maxf(0.0, float(c_can.chakra) - mc * 0.012)
+			var berserk: bool = c_can.get("chakra") != null and float(c_can.chakra) <= 1.0
 			var center: Vector3 = at + Vector3.UP * 2.0
-			for f in c.get_tree().get_nodes_in_group("fighters"):
-				if not pj.live(f) or f == box:
+			for f in c_can.get_tree().get_nodes_in_group("fighters"):
+				if not pj.live(f) or f == box_can:
 					continue
 				var dv: Vector3 = center - f.global_position
 				var d := dv.length()
 				if d > BOX_R:
 					continue
-				var foe: bool = Combat.hostile(c, f)
+				var foe: bool = Combat.hostile(c_can, f)
 				if not foe and not berserk:
 					continue
-				if f == c and not berserk:
+				if f == c_can and not berserk:
 					continue
 				if f.get("size") != null and float(f.get("size")) >= 2.5:
 					continue   # dev canavar çekilmez (kutu kendinden büyüğü yutamaz)
@@ -831,13 +617,13 @@ static func gokuraku_no_hako(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				var dh: float = Vector2(dv.x, dv.z).length()   # kutu katı: çekilen duvarın dibinde kalır (yarı genişlik 3 m + gövde)
 				if dh < 4.4 and not captured.has(f):
 					captured[f] = true
-					_box_swallow(pj, c, f, foe and not berserk)
+					_box_swallow(pj, c_can, f, foe and not berserk)
 			# Satori'nin işi (kanon): düşmanı yakalayıp kutuya atmak — dalar, pençeyle kapar, kutunun ağzına bırakır
 			grab_t[0] -= 0.1
 			if grab_t[0] <= 0.0 and not bool(sat.get_meta("busy", false)):
 				var prey: Node3D = null
 				var pd := 24.0
-				for e in pj.enemies_near(c, center, 24.0):
+				for e in pj.enemies_near(c_can, center, 24.0):
 					if captured.has(e) or (e.get("size") != null and float(e.get("size")) >= 2.5):
 						continue
 					var dd2: float = e.global_position.distance_to(center)
@@ -847,20 +633,20 @@ static func gokuraku_no_hako(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				if prey != null:
 					grab_t[0] = 2.6
 					captured[prey] = true
-					_satori_grab(pj, c, box, sat, prey, at, berserk)
+					_satori_grab(pj, c_can, box_can, sat, prey, at, berserk)
 			# Satori'nin tüy atışı (kanon Feather Launching): en yakın düşmana tüy yağmuru
 			feather_t[0] -= 0.1
 			if feather_t[0] <= 0.0:
 				feather_t[0] = 1.2
 				var near: Node3D = null
 				var bd := 30.0
-				for e in pj.enemies_near(c, center, 30.0):
+				for e in pj.enemies_near(c_can, center, 30.0):
 					var dd: float = e.global_position.distance_to(center)
 					if dd < bd:
 						bd = dd
 						near = e
 				if near != null:
-					_feathers(pj, c, sat.global_position, near)
+					_feathers(pj, c_can, sat.global_position, near)
 			, close))
 
 
@@ -869,9 +655,13 @@ static func _satori_grab(pj: PathJutsu, c: Node3D, box: Node3D, sat: Node3D, pre
 	sat.set_meta("busy", true)
 	var home: Vector3 = sat.position
 	var tw := sat.create_tween()
+	var prey_kutu := [prey]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var sat_kutu := [sat]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(v: float):
-		if is_instance_valid(prey) and is_instance_valid(sat):
-			sat.global_position = (box.global_transform * home).lerp(prey.global_position + Vector3.UP * 3.0, v), 0.0, 1.0, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		var prey_can = VFX.canli(prey_kutu)
+		var sat_can = VFX.canli(sat_kutu)
+		if is_instance_valid(prey_can) and is_instance_valid(sat_can):
+			sat_can.global_position = (box.global_transform * home).lerp(prey_can.global_position + Vector3.UP * 3.0, v), 0.0, 1.0, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
 		if pj.live(prey):
 			pj.st(prey, "bind", 1.2)
@@ -879,12 +669,16 @@ static func _satori_grab(pj: PathJutsu, c: Node3D, box: Node3D, sat: Node3D, pre
 	var mouth: Vector3 = at + Vector3.UP * 2.0 + (box.global_transform.basis.z * -3.4)
 	var from := [Vector3.ZERO]
 	tw.tween_callback(func(): if is_instance_valid(prey): from[0] = prey.global_position)
+	var prey_kutu2 := [prey]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var sat_kutu2 := [sat]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(v: float):
-		if not is_instance_valid(prey) or not is_instance_valid(sat):
+		var prey_can = VFX.canli(prey_kutu2)
+		var sat_can = VFX.canli(sat_kutu2)
+		if not is_instance_valid(prey_can) or not is_instance_valid(sat_can):
 			return
 		var p: Vector3 = (from[0] as Vector3).lerp(mouth, v) + Vector3.UP * sin(v * PI) * 4.0
-		prey.global_position = p
-		sat.global_position = p + Vector3.UP * 3.0, 0.0, 1.0, 0.6).set_trans(Tween.TRANS_SINE)
+		prey_can.global_position = p
+		sat_can.global_position = p + Vector3.UP * 3.0, 0.0, 1.0, 0.6).set_trans(Tween.TRANS_SINE)
 	tw.tween_callback(func():
 		if pj.live(prey) and pj.live(c):
 			_box_swallow(pj, c, prey, not berserk and Combat.hostile(c, prey)))
@@ -900,6 +694,7 @@ static func _box_swallow(pj: PathJutsu, c: Node3D, f: Node3D, convert: bool) -> 
 	if not pj.live(f):
 		return
 	var keep: Vector3 = f.global_position
+	var side := String(c.team)   # kutuyu açan bu arada ölse / silinse de içindeki onun safında çıkar
 	f.visible = false
 	pj.st(f, "stun", 2.2)
 	Combat.popup_text(keep + Vector3.UP * 2.4, LazyFx.g("Lang").t("Kutuya çekildi!"), Color(0.75, 0.55, 0.95))
@@ -910,21 +705,15 @@ static func _box_swallow(pj: PathJutsu, c: Node3D, f: Node3D, convert: bool) -> 
 		if not pj.live(f):
 			return
 		if convert and not boss and f is Enemy and not f is Player:
-			f.team = c.team
-			f.target = null
-			Combat.popup_text(f.global_position + Vector3.UP * 2.6, LazyFx.g("Lang").t("Kutudan müttefik olarak çıktı"), Color(0.8, 0.6, 1.0))
-			pj.after(30.0, func():
-				if pj.live(f):
-					f.team = "enemy"
-					f.target = null
-					pj.st(f, "stun", 2.0)))
+			Combat.sway(f, side, 30.0, func(): pj.st(f, "stun", 2.0))
+			Combat.popup_text(f.global_position + Vector3.UP * 2.6, LazyFx.g("Lang").t("Kutudan müttefik olarak çıktı"), Color(0.8, 0.6, 1.0)))
 
 
 ## Satori'nin tüyleri: hedefe doğru uçan kara tüyler; delip geçer
 static func _feathers(pj: PathJutsu, c: Node3D, from: Vector3, tt: Node3D) -> void:
 	if _feather_mat == null:
 		var fsh := Shader.new()
-		fsh.code = FEATHER_SH
+		fsh.code = Game.sh(FEATHER_SH)
 		_feather_mat = ShaderMaterial.new()
 		_feather_mat.shader = fsh
 	for k in 6:

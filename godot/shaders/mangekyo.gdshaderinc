@@ -272,6 +272,51 @@ float ms_layer(float ink, vec2 q, vec4 a, vec4 b, vec4 c, float t) {
 	if (b.y > 2.5) l = l * (1.0 - ms_ink(p / 0.9, a, bb, t));   // 3: kontur (şeklin yalnız kenarı)
 	return (b.y < 1.5 || b.y > 2.5) ? max(ink, l) : min(ink, 1.0 - l);
 }
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+// DirectX 11: aşağıdaki ms_full ile aynı sonuç, ms_ink tek yerden çağrılır. DX11 derleyicisi işlevleri çağrıldığı yere kopyalar:
+// 10 kopya ilk derlemeyi 20 sn'ye çıkarıyordu.
+float ms_full(vec2 q0, vec4 a, vec4 b, vec4 c, vec4 a2, vec4 b2, vec4 c2, vec4 a3, vec4 b3, vec4 c3, float t) {
+	vec2 q = q0;
+	if (ms_morph > 0.001 && ms_morph < 0.999) {
+		float m = ms_morph;
+		float r = length(q);
+		if (r >= smoothstep(0.42, 1.0, m) * 1.15) {
+			float spin = t * 0.6 + m * m * 42.0;
+			float tk = 0.0;
+			for (int k = 0; k < 3; k++) {
+				if (tomoe_ink(q, spin + float(k) * 6.2831 / 3.0)) tk = 1.0;
+			}
+			if (abs(r - 0.55) < 0.03) tk = max(tk, 0.6);
+			return tk;
+		}
+		float u = clamp((m - 0.42) / 0.58, 0.0, 1.0);
+		float rot = (1.0 - u) * (1.0 - u) * 9.0;
+		q = vec2(q0.x * cos(rot) - q0.y * sin(rot), q0.x * sin(rot) + q0.y * cos(rot));
+	}
+	float ink = 0.0;
+	float l = 0.0;
+	int n = b3.y > 0.5 ? 5 : (b2.y > 0.5 ? 3 : 1);   // 0: ana desen, 1-2: ikinci katman (2: kontur içi), 3-4: üçüncü katman
+	for (int i = 0; i < n; i++) {
+		vec4 la = i == 0 ? a : (i < 3 ? a2 : a3);
+		vec4 lb = i == 0 ? b : (i < 3 ? b2 : b3);
+		vec4 lc = i == 0 ? c : (i < 3 ? c2 : c3);
+		bool rim = i == 2 || i == 4;
+		if ((i > 0 && lb.y < 0.5) || (rim && lb.y <= 2.5)) continue;
+		vec2 p = ms_xf(q, lc);
+		float v = ms_ink(rim ? p / 0.9 : p, la, i == 0 ? lb : vec4(lb.x, 0.0, 0.0, lb.w), t);
+		if (i == 0) {
+			ink = (b.z > 0.5 && length(p) > 1.0) ? 1.0 : v;
+		} else if (rim) {
+			ink = max(ink, l * (1.0 - v));
+		} else if (lb.y > 2.5) {
+			l = v;
+		} else {
+			ink = lb.y < 1.5 ? max(ink, v) : min(ink, 1.0 - v);
+		}
+	}
+	return ink;
+}
+#else
 float ms_whole(vec2 q, vec4 a, vec4 b, vec4 c, vec4 a2, vec4 b2, vec4 c2, vec4 a3, vec4 b3, vec4 c3, float t) {
 	float ink = ms_ink(ms_xf(q, c), a, b, t);
 	if (b.z > 0.5 && length(ms_xf(q, c)) > 1.0) ink = 1.0;   // ters renkli ana desen küçülünce dışı da siyah kalsın
@@ -296,3 +341,4 @@ float ms_full(vec2 q, vec4 a, vec4 b, vec4 c, vec4 a2, vec4 b2, vec4 c2, vec4 a3
 	if (abs(r - 0.55) < 0.03) ink = max(ink, 0.6);
 	return ink;
 }
+#endif

@@ -9,12 +9,12 @@ var _worst := 0.0
 
 
 func _ready() -> void:
-	var src = ProjectSettings.globalize_path("user://kayitlar/kayit_1.json")
-	DirAccess.copy_absolute(src, ProjectSettings.globalize_path("user://kayitlar/kayit_97.json"))
+	var src = ProjectSettings.globalize_path("user://saves/save_1.json")
+	DirAccess.copy_absolute(src, ProjectSettings.globalize_path("user://saves/save_97.json"))
 	await get_tree().process_frame
 	var at = OS.get_environment("LL_AT")
 	if at != "":
-		var p97 = ProjectSettings.globalize_path("user://kayitlar/kayit_97.json")
+		var p97 = ProjectSettings.globalize_path("user://saves/save_97.json")
 		var d = JSON.parse_string(FileAccess.get_file_as_string(p97))
 		var v = Game.village(at)
 		var c = Game.from_map(Vector2(v["x"], v["y"] + float(v.get("r", 400)) + 300.0))

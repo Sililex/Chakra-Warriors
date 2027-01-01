@@ -23,12 +23,16 @@ const CLOTH_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled;
 instance uniform float prog = 1.0;
 instance uniform float wet = 0.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
-	if (UV.x > prog) discard;
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	{ hd_k *= (hd_ken((prog) - (UV.x))); }
 	float e = abs(UV.y * 2.0 - 1.0);
 	vec3 c = FRONT_FACING ? vec3(0.95, 0.92, 0.8) : vec3(0.74, 0.7, 0.58);
 	c = mix(c, c * vec3(0.62, 0.68, 0.76), wet);
-	ALBEDO = mix(c, vec3(0.08, 0.07, 0.06), smoothstep(0.93, 0.97, e));   // kaynaktaki siyah kenar çizgisi
+	ALBEDO = mix(c, vec3(0.08, 0.07, 0.06), hd_sm(0.93, 0.97, e));   // kaynaktaki siyah kenar çizgisi
+	if (hd_k < 0.5) { discard; }
 }
 """
 

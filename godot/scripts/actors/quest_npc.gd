@@ -17,6 +17,8 @@ var line := ""                # sabit replik (Missions.on_quest_talk ele almazsa
 var label3d: Label3D
 var nav := {}                 # NpcNav durumu (engelden dolaşma, takılma)
 var stuck_n := 0
+var reroute := false          # escort: takıldı, Missions bulunduğu yerden yeni yol arasın
+var _rr_i := -1               # yeni yolun istendiği nokta: aynı yerde ikinci takılışta sıçrar
 var hold_anim := ""           # beklerken oynatılacak animasyon (pusu sırasında sinme: "crouch")
 
 
@@ -106,7 +108,7 @@ func _walk_to(target: Vector3, dt: float) -> Vector3:
 func _hop_to(q: Vector3) -> void:
 	stuck_n = 0
 	q = Missions.open_ground(q, 6.0)
-	q.y = Game.ground_height(q.x, q.z)
+	q.y = Game.ayak_yeri(q)
 	FX.smoke_puff(global_position + Vector3.UP, 0.6, 8)
 	global_position = q
 	velocity = Vector3.ZERO
@@ -126,6 +128,16 @@ func _physics_process(dt: float) -> void:
 		return
 	var pl = Game.player
 	var dpl = global_position.distance_to(pl.global_position)
+	if dpl > 60.0 and grounded and mode not in ["escort", "follow", "kid", "cower", "leave", "march"]:
+		return   # uzakta yalnız duran kişi: yerinde, hareket adımı ve duruş denetimi gerekmez
+	if mode != "cower" and Hud.talking_to(self):
+		step_move(Vector3.ZERO, dt, false)
+		var yuz: Vector3 = pl.global_position - global_position
+		facing = lerp_angle(facing, atan2(-yuz.x, -yuz.z), minf(1.0, dt * 8.0))
+		model.rotation.y = facing
+		if model.current != "talk" or model.anim_progress() > 0.98:
+			model.play("idle", 0.25)
+		return
 	match mode:
 		"escort":
 			if path_i >= path.size() or dpl > 16.0 or wait > 0.0:
@@ -141,7 +153,7 @@ func _physics_process(dt: float) -> void:
 				return
 			# engelden (bina, sur, çit, ağaç) dolaş; yine de ilerleyemezse duvarın ardına geç (eskiden duvara takılıp kalıyordu)
 			step_move(LazyFx.g("NpcNav").steer(self, v.normalized(), dt) * speed, dt)
-			model.play("walk", 0.2)
+			model.play("jog" if speed > 4.5 else "walk", 0.2)
 			if LazyFx.g("NpcNav").stuck(self, path[path_i], dt):
 				stuck_n += 1
 				if stuck_n >= 2:
@@ -150,8 +162,14 @@ func _physics_process(dt: float) -> void:
 						stuck_n = 0
 						path_i += 1
 						LazyFx.g("NpcNav").reset(self)
+					elif _rr_i != path_i:
+						# önce çevresinden dolaşan yol; düz ileri sıçramak kişiyi kayanın içine sokuyordu
+						stuck_n = 0
+						_rr_i = path_i
+						reroute = true
 					else:
-						_hop_to(global_position + v.normalized() * minf(v.length(), 8.0))
+						_rr_i = -1
+						_hop_to(path[path_i])   # denetlenmiş açık nokta
 		"follow":
 			var v = pl.global_position - global_position
 			v.y = 0

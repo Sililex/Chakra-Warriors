@@ -101,7 +101,7 @@ static func hissatsu_hyoso(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	L.glints(pj, at, {"n": 24, "r": 4.8, "smin": 0.2, "smax": 0.4, "life": 0.6})
 	pj.after(0.55, func():
 		for s in spikes:
-			var sp: Node3D = s[0]
+			var sp: Node3D = s[0] if is_instance_valid(s[0]) else null
 			if not is_instance_valid(sp):
 				continue
 			var q: Vector3 = s[1]
@@ -211,8 +211,10 @@ static func hyoton_suishoheki(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				L.debris(pj, bp, {"n": 7, "s": 0.5, "r": 1.0, "v": 4.0, "up": 3.0, "life": 1.2})
 				L.chips(pj, bp, {"n": 12, "r": 1.0})
 			wall.queue_free())
+	var wall_kutu := [wall]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(6.5, 0.1, func(_i, _k):
-		if not is_instance_valid(wall):
+		var wall_can = VFX.canli(wall_kutu)
+		if not is_instance_valid(wall_can):
 			return
 		for p in pj.get_tree().get_nodes_in_group("projectiles"):
 			if p.get("shooter") != c and absf((p.global_position - at).dot(d)) < 1.0 and absf((p.global_position - at).dot(side)) < 3.8 and p.global_position.y < at.y + 4.5:
@@ -351,7 +353,7 @@ static func _koku_seg_mesh() -> ArrayMesh:
 static func _koku_body(pj: PathJutsu, pr: Projectile) -> void:
 	var root = Node3D.new()
 	L.put(pj, root, pr.global_position)
-	var n = 15
+	var n = 24
 	var segs: Array = []
 	for i in n:
 		var mi = L.imi(_koku_seg_mesh(), {"pal": L.BLACK, "outline": true, "ow": 0.05, "alpha": 0.95, "near": 3.0})
@@ -365,8 +367,10 @@ static func _koku_body(pj: PathJutsu, pr: Projectile) -> void:
 	var s0 = {"dead": -1.0, "head": pr.global_position, "mk": 0.0, "burst": false}
 	var sp = 1.15
 	var total = 2.4 + 0.8
+	var root_kutu := [root]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var upd = func(tn: float):
-		if not is_instance_valid(root):
+		var root_can = VFX.canli(root_kutu)
+		if not is_instance_valid(root_can):
 			return
 		var p = wpr.get_ref()
 		if p != null and is_instance_valid(p) and not p.dead:
@@ -401,11 +405,11 @@ static func _koku_body(pj: PathJutsu, pr: Projectile) -> void:
 				sg.global_position = q
 				var f = (a - b).normalized()
 				var bs = Basis.looking_at(f, Vector3.UP if absf(f.y) < 0.97 else Vector3.RIGHT)
-				sg.global_basis = bs.scaled(Vector3.ONE * lerpf(0.95, 0.3, float(i) / (n - 1)) * maxf(0.05, k))
+				sg.global_basis = bs.scaled(Vector3.ONE * lerpf(0.95, 0.3, float(i) / (n - 1)) * lerpf(0.6, 1.0, k))
 				var lim = float(n - i) / n
 				sg.set_instance_shader_parameter("fade", clampf((k - (1.0 - lim) * (1.0 - k)) , 0.0, 1.0))
 				i += 1
-				need += sp
+				need += sp * lerpf(1.0, 0.32, float(i) / n)   # aralık halkanın boyuyla küçülür: kuyruk kopuk boncuk olmaz
 				continue
 			acc += lab
 			a = b
@@ -447,7 +451,7 @@ static func hyoton_roga_nadare(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				wolf.position.y = -0.85
 				w.add_child(wolf)
 				var target: Node3D = tt
-				if not foes.is_empty():
+				if not foes.is_empty() and is_instance_valid(foes[k % foes.size()]):
 					target = foes[k % foes.size()]
 				var from = pj.gp(c.global_position + d * 1.8 + side * (k - 2.5) * 1.4) + Vector3.UP * 0.85
 				var pr = pj.shot(c, from, (d + side * (k - 2.5) * 0.12).normalized(), 19.0 + (k % 3) * 1.5, w, pj.inf(c, "hyoton_roga_nadare", 0.9, {"knock": 5.0, "kind": "heavy", "element": "hyoton", "bleed": 3.0, "slow": 2.5}), target, false, 2.6,
@@ -494,7 +498,7 @@ static func _run(model: Node3D, ph: float, amp: float) -> void:
 		return
 	var legs: Array = model.get_meta("legs", [])
 	for lg in legs:
-		var n: Node3D = lg[0]
+		var n: Node3D = lg[0] if is_instance_valid(lg[0]) else null
 		if is_instance_valid(n):
 			n.rotation.x = sin(ph + float(lg[1])) * amp
 	var tl = (model.get_meta("tail") if model.has_meta("tail") else null)
@@ -606,14 +610,16 @@ static func hyoton_ikkaku_hakugei(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		var dur = 1.35
 		var arc = func(k: float) -> Vector3:
 			return start.lerp(land, k) + Vector3.UP * (sin(k * PI) * 11.0 - 4.0)
+		var wh_kutu := [wh]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		var w_tick = func(_i, k):
-			if not is_instance_valid(wh):
+			var wh_can = VFX.canli(wh_kutu)
+			if not is_instance_valid(wh_can):
 				return
 			var p: Vector3 = arc.call(k)
 			var nx: Vector3 = arc.call(minf(1.0, k + 0.02))
-			wh.global_position = p
+			wh_can.global_position = p
 			if nx.distance_to(p) > 0.01:
-				wh.look_at(nx, Vector3.UP)
+				wh_can.look_at(nx, Vector3.UP)
 			if randf() < 0.12:
 				L.chips(pj, p + Vector3(randf_range(-3, 3), randf_range(-1.5, 1.5), randf_range(-3, 3)), {"n": 5, "r": 0.5, "vmin": 1.0, "vmax": 3.0, "smin": 0.8, "smax": 1.4})
 			if k > 0.86 and not hit_done["v"]:
@@ -651,11 +657,13 @@ static func hyoton_ikkaku_hakugei(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 							L.debris(pj, bp + Vector3.UP, {"n": 6, "s": 0.45, "r": 0.8, "v": 3.0, "up": 3.0})
 							L.chips(pj, bp + Vector3.UP * 1.5, {"n": 10, "r": 0.8})
 							blk.queue_free())
+		var wh_kutu2 := [wh]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		var w_done = func():
-				if is_instance_valid(wh):
+				var wh_can = VFX.canli(wh_kutu2)
+				if is_instance_valid(wh_can):
 					L.debris(pj, land + Vector3.UP * 1.5, {"n": 16, "s": 0.8, "r": 3.0, "v": 6.0, "up": 5.0, "life": 1.4})
 					L.chips(pj, land + Vector3.UP * 2.0, {"n": 30, "r": 3.0, "vmin": 3.0, "vmax": 9.0, "smin": 1.0, "smax": 1.8})
-					wh.queue_free()
+					wh_can.queue_free()
 		pj.every(dur, 1.0 / 60.0, w_tick, w_done))
 	Sfx.play("clink", c.global_position, 0.6)
 
@@ -904,20 +912,22 @@ static func hyoton_jisarenhyo(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			Sfx.play("clink", tt.global_position, 0.7)
 		Jutsu.jutsu_cast.connect(surge)
 		var wt = weakref(tt)
-		var wc = weakref(c)
+		var wc = Combat.weak(c)
 		var j_tick = func(_i, _k):
 			var e = wt.get_ref()
 			var cc = wc.get_ref()
 			if e != null and cc != null and pj.live(e) and pj.live(cc):
 				e.take_hit(pj.inf(cc, "hyoton_jisarenhyo", 0.1, {"knock": 0.0, "kind": "light", "element": "hyoton", "pierce_guard": true}))
+		var motes_kutu := [motes]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		var j_done = func():
+				var motes_can = VFX.canli(motes_kutu)
 				if Jutsu.jutsu_cast.is_connected(surge):
 					Jutsu.jutsu_cast.disconnect(surge)
 				for ba in bits:
 					if is_instance_valid(ba):
 						ba.queue_free()
-				if is_instance_valid(motes):
-					motes.queue_free()
+				if is_instance_valid(motes_can):
+					motes_can.queue_free()
 		pj.every(dur, 1.0, j_tick, j_done))
 	Sfx.play("clink", c.global_position, 0.8)
 
@@ -947,13 +957,17 @@ static func hyoton_tsubame_fubuki(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		var st0 = {"a": a0}
 		# sürü: atanın çevresinde dönen halka (kırlangıçlar dönüş yönüne bakar, kanatlar çırpar, gövde hafif yatar)
 		var tw = bird.create_tween()
+		var c_k := [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+		var bird_kutu := [bird]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(u: float):
-			if not is_instance_valid(bird) or not pj.live(c):
+			var bird_can = VFX.canli(bird_kutu)
+			var c_g: Node3D = VFX.canli(c_k)
+			if not is_instance_valid(bird_can) or not pj.live(c_g):
 				return
 			st0["a"] = a0 + u * 5.0
 			var o = Vector3(cos(st0["a"]), 0, sin(st0["a"]))
-			bird.global_position = c.global_position + o * r * minf(1.0, u * 4.0 + 0.2) + Vector3.UP * h
-			bird.look_at(bird.global_position + Vector3(-sin(st0["a"]), 0, cos(st0["a"])), Vector3.UP)
+			bird_can.global_position = c_g.global_position + o * r * minf(1.0, u * 4.0 + 0.2) + Vector3.UP * h
+			bird_can.look_at(bird_can.global_position + Vector3(-sin(st0["a"]), 0, cos(st0["a"])), Vector3.UP)
 			sw.rotation.z = sin(u * 40.0 + k) * 0.35
 			_flap(sw, u * 60.0 + k), 0.0, 1.0, 0.35 + k * 0.035)
 		tw.tween_callback(func():

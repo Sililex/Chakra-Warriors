@@ -31,7 +31,7 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
-	if active and node != null and is_instance_valid(node) and node.is_inside_tree():
+	if active and node != null and is_instance_valid(node) and node.is_inside_tree() and int(node.get_meta("iz_sus", 0)) < Time.get_ticks_msec():   # iz_sus: teknik kendi izini çiziyor
 		var xf = node.global_transform
 		var b = xf * Vector3(0, 0, z0)
 		var tp = xf * Vector3(0, 0, z1)

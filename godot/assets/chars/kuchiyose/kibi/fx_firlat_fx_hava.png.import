@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://divx1ejj7rgjn"
-path="res://.godot/imported/fx_firlat_fx_hava.png-3907bec852e186625fdaa66ad261564a.ctex"
+path.bptc="res://.godot/imported/fx_firlat_fx_hava.png-3907bec852e186625fdaa66ad261564a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6de98adebb22339d9a817ed7ab752ca9"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/kibi/fx_firlat_fx_hava.png"
-dest_files=["res://.godot/imported/fx_firlat_fx_hava.png-3907bec852e186625fdaa66ad261564a.ctex"]
+dest_files=["res://.godot/imported/fx_firlat_fx_hava.png-3907bec852e186625fdaa66ad261564a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

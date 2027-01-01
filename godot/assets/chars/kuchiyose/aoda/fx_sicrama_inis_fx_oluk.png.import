@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d4lkscx7oo1ww"
-path="res://.godot/imported/fx_sicrama_inis_fx_oluk.png-e53844dcdff155f71ca213be65ef7e94.ctex"
+path.bptc="res://.godot/imported/fx_sicrama_inis_fx_oluk.png-e53844dcdff155f71ca213be65ef7e94.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "50b8ebee8f746a1497e2829e4015492e"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/aoda/fx_sicrama_inis_fx_oluk.png"
-dest_files=["res://.godot/imported/fx_sicrama_inis_fx_oluk.png-e53844dcdff155f71ca213be65ef7e94.ctex"]
+dest_files=["res://.godot/imported/fx_sicrama_inis_fx_oluk.png-e53844dcdff155f71ca213be65ef7e94.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

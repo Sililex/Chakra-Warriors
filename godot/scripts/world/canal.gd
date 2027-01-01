@@ -232,14 +232,14 @@ static func _water() -> ShaderMaterial:
 	if _mat == null:
 		_mat = ShaderMaterial.new()
 		var sh = Shader.new()
-		sh.code = """
+		sh.code = Game.sh("""
 shader_type spatial;
 render_mode cull_disabled, specular_schlick_ggx;
 // kanal suyu: akış yönünde kayan dalga çizgileri, kenarlarda açık köpük, hafif saydam
 #include "res://shaders/water_ripples.gdshaderinc"
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y); }
 void fragment() {
@@ -267,6 +267,6 @@ void fragment() {
 	SPECULAR = 0.35;
 	ALPHA = 0.88;
 }
-"""
+""")
 		_mat.shader = sh
 	return _mat

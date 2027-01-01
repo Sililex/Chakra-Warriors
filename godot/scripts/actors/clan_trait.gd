@@ -8,6 +8,7 @@ extends Node
 
 var clan := ""
 var eye_kind := 0
+var arena := false   # köy turnuvası: oyuncunun düşmesine hakem (KoyTurnuva) karar verir, maç takımla sürer
 var duel := false:
 	set(v):
 		duel = v
@@ -29,6 +30,20 @@ func _duel_meta() -> void:
 		p.set_meta("ct_duel", true)
 	elif p.has_meta("ct_duel"):
 		p.remove_meta("ct_duel")
+
+
+## Dostça düello rakibi yapar. Klanlı kişinin kendi ClanTrait'i zaten vardır: ikincisi eklenince adı değişiyor, galibiyet yanlış
+## düğüme bağlanıp hiç sayılmıyordu (2026-12-25: sabah antrenmanında Hyūga / Yuki rakip yenilince sonuç gelmiyordu).
+static func duello(e: Node) -> ClanTrait:
+	var t := e.get_node_or_null("ClanTrait") as ClanTrait
+	if t == null:
+		t = ClanTrait.new()
+		t.name = "ClanTrait"
+		t.duel = true
+		e.add_child(t)
+	t.duel = true
+	e.set_meta("spare", true)   # tek ağır darbeyle canı bitse de ölmez, pes eder (rakip dünyadaki gerçek kişi)
+	return t
 
 
 func _enter_tree() -> void:
@@ -63,7 +78,9 @@ func _physics_process(dt: float) -> void:
 			_yield()
 			return
 		var pl = Game.player
-		if pl != null and is_instance_valid(pl) and f.target == pl and pl.hp < pl.max_hp * 0.25:
+		if pl != null and is_instance_valid(pl) and f.target == pl:
+			pl.set_meta("bout_t", Game.now())   # dövüş sürdükçe sahibi belli olmayan darbe, yanık, zehir de öldürmez
+		if not arena and pl != null and is_instance_valid(pl) and f.target == pl and pl.hp < pl.max_hp * 0.25:
 			_player_lost(pl)
 			return
 	cd -= dt
@@ -204,7 +221,7 @@ func _bone_spikes(t: Node3D) -> void:
 		var a := randf() * TAU
 		var r := randf_range(0.0, 2.6) if i > 0 else 0.0
 		var p := c + Vector3(cos(a) * r, 0, sin(a) * r)
-		p.y = Game.ground_height(p.x, p.z) - 0.2
+		p.y = Game.ayak_yeri(p) - 0.2
 		var sp := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
 		cm.top_radius = 0.0
@@ -259,10 +276,10 @@ func _shadow_bind(t: Node3D) -> void:
 	tw.tween_method(func(k: float):
 		strip.scale = Vector3(1, 1, maxf(0.01, L * k))
 		strip.global_position = Vector3(a.x, Game.ground_height(mid.x, mid.z) + 0.05, a.z).lerp(Vector3(mid.x, Game.ground_height(mid.x, mid.z) + 0.05, mid.z), k), 0.0, 1.0, 0.5)
-	tw.tween_callback(func():
+	tw.tween_callback(Combat.if_alive([t], func():
 		if is_instance_valid(t) and t.global_position.distance_to(b) < 4.0 and t.has_method("apply_status"):
 			t.apply_status("bind", 2.2)
-			Combat.popup_text(t.global_position + Vector3.UP * 2.0, "Gölgen bağlandı!", Color(0.6, 0.6, 0.7)))
+			Combat.popup_text(t.global_position + Vector3.UP * 2.0, "Gölgen bağlandı!", Color(0.6, 0.6, 0.7))))
 	tw.tween_interval(2.2)
 	tw.tween_callback(strip.queue_free)
 
@@ -275,7 +292,7 @@ func _body_slam(t: Node3D) -> void:
 	var base: Vector3 = m.scale
 	var tw := m.create_tween()
 	tw.tween_property(m, "scale", base * 2.6, 0.35).set_trans(Tween.TRANS_BACK)
-	tw.tween_callback(func():
+	tw.tween_callback(Combat.if_alive([t], func():
 		if not is_instance_valid(t):
 			return
 		var land := t.global_position
@@ -284,7 +301,7 @@ func _body_slam(t: Node3D) -> void:
 		VFX.cracks(land, 5.0)
 		if Game.world:
 			Game.world.env.add_shake(0.6)
-		Combat.hit_sphere(f, land + Vector3.UP, 3.2, {"dmg": 22.0 * f.power, "knock": 16.0, "launch": 4.0, "kind": "heavy", "hitstop": 0.1}))
+		Combat.hit_sphere(f, land + Vector3.UP, 3.2, {"dmg": 22.0 * f.power, "knock": 16.0, "launch": 4.0, "kind": "heavy", "hitstop": 0.1})))
 	tw.tween_interval(1.4)
 	tw.tween_property(m, "scale", base, 0.3)
 
@@ -296,15 +313,15 @@ func _swarm(t: Node3D) -> void:
 	var cloud := FX.burst(from, {"amount": 60, "life": 1.6, "add": false, "size": 0.12, "vmin": 1, "vmax": 3, "gravity": Vector3.ZERO,
 		"colors": [Color(0.05, 0.05, 0.04, 1), Color(0.1, 0.1, 0.08, 0)]})
 	var tw := create_tween()
-	tw.tween_method(func(k: float):
+	tw.tween_method(Combat.if_alive([cloud, t], func(k: float):
 		if is_instance_valid(cloud) and is_instance_valid(t):
-			cloud.global_position = from.lerp(t.global_position + Vector3.UP, k), 0.0, 1.0, 0.7)
-	tw.tween_callback(func():
+			cloud.global_position = from.lerp(t.global_position + Vector3.UP, k)), 0.0, 1.0, 0.7)
+	tw.tween_callback(Combat.if_alive([t], func():
 		if is_instance_valid(t):
 			Combat.hit_sphere(f, t.global_position + Vector3.UP, 1.6, {"dmg": 6.0 * f.power, "knock": 0.0, "kind": "light"})
 			_juken(t, 18.0)
 			if t.has_method("apply_status"):
-				t.apply_status("slow", 3.0))
+				t.apply_status("slow", 3.0)))
 
 
 # ------------------------------------------------------------------ düello

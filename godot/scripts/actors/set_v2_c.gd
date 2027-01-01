@@ -8,7 +8,7 @@ const SETS := ["ss_orman_zirh_genc", "ss_pembe_ceket", "ss_pembe_genc", "ss_pemb
 	"ss_sahil_gok", "ss_sahil_hibiskus", "ss_sakaci", "ss_samuray_kuro", "ss_sari_simsek", "ss_sari_simsek_genc", "ss_savas_reisi", "ss_savas_reisi2",
 	"ss_savas_reisi3", "ss_savas_reisi_genc", "ss_seytan", "ss_sigara_jonin", "ss_silah_ustasi", "ss_simsek_kiyafet", "ss_sis_striker",
 	"ss_sis_striker_beyaz", "ss_sis_striker_siyah", "ss_siyah_ceket", "ss_siyah_tulum", "ss_sokak", "ss_son_savas", "ss_soylu_pelerin", "ss_su_elbise",
-	"ss_su_zirh", "ss_suna_genin", "ss_tas_yasli", "ss_tatli", "ss_tatli_baklava", "ss_tatli_kultur", "ss_tavsan_tanri", "ss_tavsan_tanri2",
+	"ss_su_zirh", "ss_tas_yasli", "ss_tatli", "ss_tatli_baklava", "ss_tatli_kultur", "ss_tavsan_tanri", "ss_tavsan_tanri2",
 	"ss_tehlike_ceket", "ss_turuncu_ceket", "ss_turuncu_esofman", "ss_turuncu_genc", "ss_turuncu_maske", "ss_yaprak_striker", "ss_yaprak_striker_kovboy",
 	"ss_yaprak_striker_matador", "ss_yaz", "ss_yedi_kanat", "ss_yelpaze", "ss_yelpaze_b", "ss_yelpaze_cocuk", "ss_yelpaze_genc", "ss_yelpaze_genc2",
 	"ss_yelpaze_kilic", "ss_yelpaze_kolsuz", "ss_yelpaze_takim", "ss_yelpaze_yirtik", "ss_yelpaze_zirh", "ss_yemek", "ss_yeni_nesil", "ss_yeni_nesil2",

@@ -7,6 +7,7 @@ extends RefCounted
 ## Görsel bu dosyada sıfırdan: alevden oni yüzü kendi gölgelendiricisiyle (yarı saydam kızıl alev başı, parlayan çekik gözler,
 ## çatık kaşlar, dişli açık ağız, tepeden yükselen alev dilleri) + Katon'un kendi alev çekirdeği (KatonLib) içte. Ortak efekt yok.
 
+const K7 = preload("res://scripts/combat/fx/katon_g7.gd")   # görünen her şey: Blender modelleri
 const N := 12          # fener sayısı
 const WAVES := 3       # sürü
 const HOVER := 1.35    # süzülme + yüz alma süresi
@@ -25,7 +26,7 @@ instance uniform float i_face = 0.0;
 instance uniform float i_fade = 1.0;
 instance uniform float i_seed = 0.0;
 
-float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float h21(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float n2(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), u.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), u.x), u.y);
@@ -39,6 +40,8 @@ void vertex() {
 	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float fc = max(face, i_face);
 	float fd = fade * i_fade;
@@ -81,7 +84,7 @@ void fragment() {
 	float mouth = 1.0 - smoothstep(0.6, 1.0, length(m * vec2(2.3, 4.2 + 2.4 * jag)));
 	float lip = (1.0 - smoothstep(0.6, 1.0, length(m * vec2(2.1, 3.6)))) - mouth;
 	float fang = clamp(lip, 0.0, 1.0);
-	float cheek = (1.0 - smoothstep(0.0, 0.04, abs(length((uv - vec2(0.0, -0.12)) * vec2(1.2, 1.0)) - 0.44))) * smoothstep(0.1, -0.35, uv.y) * 0.6;
+	float cheek = (1.0 - hd_sm(0.0, 0.04, abs(length((uv - vec2(0.0, -0.12)) * vec2(1.2, 1.0)) - 0.44))) * smoothstep(0.1, -0.35, uv.y) * 0.6;
 	vec3 c2 = col;
 	c2 = mix(c2, vec3(0.28, 0.02, 0.01), max(brow, cheek * 0.6) * fc);
 	c2 = mix(c2, vec3(0.12, 0.0, 0.0), mouth * fc);
@@ -98,7 +101,7 @@ void fragment() {
 static func _mat() -> ShaderMaterial:
 	if _face_mat == null:
 		var sh := Shader.new()
-		sh.code = FACE_SHADER
+		sh.code = Game.sh(FACE_SHADER)
 		_face_mat = ShaderMaterial.new()
 		_face_mat.shader = sh
 		_quad = QuadMesh.new()
@@ -108,22 +111,10 @@ static func _mat() -> ShaderMaterial:
 
 ## Bir fener: kameraya dönük yarı saydam alev oni yüzü (kaynaktaki gibi opak top yok); uçarken arkasından Katon alev izi dökülür
 static func _lantern(seed: float) -> Node3D:
-	var root := Node3D.new()
-	var face := MeshInstance3D.new()
-	face.name = "Face"
-	face.mesh = _quad
-	face.material_override = _mat()
-	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	face.set_instance_shader_parameter("i_seed", seed)
-	face.set_instance_shader_parameter("i_face", 0.0)
-	face.scale = Vector3.ONE * 1.5
-	face.position = Vector3(0, 0.15, 0)
-	root.add_child(face)
-	return root
+	return K7.fener(seed)
 
 
 static func katon_onidoro(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
-	_mat()
 	pj.busy(c, HOVER + 0.3)
 	var m: float = Jutsu._mult(c) * Jutsu._elem_bonus(c, "katon")
 	var tt = pj.tg(c, t, 40.0)
@@ -145,11 +136,15 @@ static func katon_onidoro(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		lans.append({"n": ln, "off": off, "a": a, "r": r, "bob": randf() * TAU})
 	# süzülme: çevresinde yavaşça döner, inip kalkar; son aşamada oni yüzü belirir
 	var tk := [0.0]
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(HOVER, 0.05, func(_i, _k):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var tt_can = VFX.canli(tt_kutu)
 		tk[0] += 0.05
-		var ctr: Vector3 = c.global_position if pj.live(c) else base
+		var ctr: Vector3 = c_can.global_position if pj.live(c_can) else base
 		for L in lans:
-			var ln: Node3D = L["n"]
+			var ln: Node3D = L["n"] if is_instance_valid(L["n"]) else null
 			if not is_instance_valid(ln):
 				continue
 			var a2: float = float(L["a"]) + tk[0] * 0.55
@@ -157,9 +152,16 @@ static func katon_onidoro(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			if tk[0] > 0.7:
 				ln.global_position = ln.global_position.lerp(ctr + Vector3(cos(a2) * float(L["r"]), float(L["off"].y) + bob, sin(a2) * float(L["r"])), 0.35)
 			var fc := clampf((tk[0] - 0.35) / 0.5, 0.0, 1.0)
-			var face: MeshInstance3D = ln.get_node_or_null("Face")
-			if face:
-				face.set_instance_shader_parameter("i_face", fc))
+			K7.fener_yuz(ln, fc)
+			var yn := Vector3.FORWARD
+			if tt_can != null and is_instance_valid(tt_can):
+				yn = tt_can.global_position - ln.global_position
+			elif is_instance_valid(c_can):
+				yn = ctr + c_can.face_dir() * 20.0 - ln.global_position
+			yn.y *= 0.3
+			if yn.length() > 0.5:
+				ln.look_at(ln.global_position + yn, Vector3.UP),
+		func(): pass)
 	# 2) sürüler: dörderli üç dalga hedefe; her fener güdümlü mermi, çarptığında büyük alev
 	for w in WAVES:
 		pj.after(HOVER + w * 0.42, func():
@@ -175,7 +177,7 @@ static func katon_onidoro(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				if idx >= lans.size():
 					break
 				var L: Dictionary = lans[idx]
-				var ln: Node3D = L["n"]
+				var ln: Node3D = L["n"] if is_instance_valid(L["n"]) else null
 				if not is_instance_valid(ln):
 					continue
 				_launch(pj, c, aim_t, ln, m, w))
@@ -200,27 +202,21 @@ static func _launch(pj: PathJutsu, c: Node3D, tgt, ln: Node3D, m: float, wave: i
 	ln.get_parent().remove_child(ln)
 	pr.add_child(ln)
 	ln.position = Vector3.ZERO
-	var st := {}
-	pr.on_tick = func(p: Projectile, dt: float) -> void:
-		KatonLib.fireball_tick(pj, ln, p.global_position, p.vel, 0.32, st, dt, KatonLib.PAL_CRIMSON)   # arkadan dökülen kızıl alev izi
+	K7.fener_iz(pr)
+	pr.on_tick = func(p: Projectile, _dt: float) -> void:
+		if p.vel.length() > 0.1 and absf(p.vel.normalized().y) < 0.98:
+			ln.look_at(ln.global_position + p.vel, Vector3.UP)
 	pr.on_hit = func(pos: Vector3, _tg: Node3D) -> void:
 		_burst(pj, c, pos, m)
 
 
 ## Çarpma: kanon "her ateş topu çarptığı anda büyük bir alev": yükselen alev sütunu + açılan kızıl kütle + yanık + yakındakileri yakar
 static func _burst(pj: PathJutsu, c: Node3D, pos: Vector3, m: float) -> void:
-	KatonLib.fireball_impact(pj, pos, 1.05, KatonLib.PAL_CRIMSON)
 	var g := KatonLib.floor_at(pos)
 	var near_ground: bool = pos.y - g.y < 2.6
 	var base := g if near_ground else pos
-	# büyük alev: yerden yükselen dil demeti (yere yakınsa), havada ise yukarı kabaran kütle
-	for k in 5:
-		var a := TAU * k / 5.0 + randf() * 0.5
-		var off := Vector3(cos(a), 0, sin(a)) * randf_range(0.2, 0.9)
-		KatonLib.tongue(pj, base + off, randf_range(2.6, 4.2), randf_range(0.9, 1.4), randf_range(0.7, 1.0), (Vector3.UP + off * 0.2).normalized(), Vector3.UP * 1.5, KatonLib.PAL_CRIMSON if k % 2 == 0 else KatonLib.PAL_FIRE, 7, 1.25)
-	KatonLib.mass(pj, base + Vector3.UP * 1.4, 0.4, 1.6, 0.8, Vector3.UP * 3.0, KatonLib.PAL_FIRE, 1.3, 1.2)
+	K7.fener_carp(pj, g, base, near_ground)
 	if near_ground:
-		KatonLib.scorch(pj, g, 2.4, 10.0)
 		GroundFX.add(g + Vector3.UP * 0.12, "burning", 1.6, 4.0)
 	if pj.live(c):
 		pj.hit(c, base + Vector3.UP * 1.0, 2.6, pj.inf(c, "katon_onidoro", 0.35, {"knock": 4.0, "launch": 2.5, "kind": "light", "burn": 1.5}))

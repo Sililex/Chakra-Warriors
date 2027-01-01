@@ -34,6 +34,45 @@ var lamp_e: Array = []
 var blankets: Array = []
 var dishes: Node3D
 var steam: CPUParticles3D
+var kucuk := false            # Konoha / Suna dışındaki 8 x 8 m ev: ocak ve futonlar kendi modelinden, yerleri aşağıda
+var ocak := Vector2.ZERO      # ocağın / kesme tahtasının önünde durulan yer (x, derinlik) ve bakış
+var tahta := Vector2.ZERO
+var ocak_yon := PI * 0.5
+const PARCA := "res://assets/world_bl/interiors/oda/"
+const YATAK := {"ame": Vector2(3.3, 0.29), "iwa": Vector2(2.95, 0.29)}   # yüksek yataklar: x, futona göre fazladan yükseklik
+
+
+func _yatak() -> Vector2:
+	return YATAK.get(I._door_vid(), Vector2(W * 0.5 - 1.2, 0.0)) if kucuk else Vector2(W * 0.5 - 1.2, 0.0)
+
+
+func _parca(ad: String, x: float, d: float, yaw := 0.0, olcek := 1.0) -> void:
+	var n: Node3D = (load(PARCA + ad + ".glb") as PackedScene).instantiate()
+	add_child(n)
+	n.global_position = I.L(x, 0.0, d)
+	n.rotation.y = yaw
+	n.scale = Vector3(olcek, 1.0, olcek)
+	load("res://scripts/world/villages_bl.gd").vcol_fix(n)
+
+
+## Evin aile eşyası (2027-01-01): yeni ev modelinde ocak ve eş / çocuk futonu yoktu; eş masanın üstünde yemek pişiriyor,
+## aile çıplak zeminde yatıyordu
+func _aile_esyasi() -> void:
+	if sid == "":
+		return
+	_parca("ev_mutfak", -2.15, 0.36)
+	if not kin_host:
+		_parca("ev_futon", W * 0.5 - 2.35, 3.0, PI)
+	var n := 0
+	if kin_host:
+		for rel in LazyFx.g("Kin").KEYS:
+			if LazyFx.g("Kin").id_of(rel) != sid and LazyFx.g("Kin").lives_home(rel):
+				n += 1
+	for kid in pr().get("children", []):
+		if not kid.get("grad", false) and LazyFx.g("KidLife").stage(kid) != "bebek":
+			n += 1
+	for i in mini(n, 3):
+		_parca("ev_futon", W * 0.5 - 3.35 - i * 0.85, 2.6, PI, 0.74)
 var _kid_t := 0.0
 # çocuk büyütme
 var baby_kid := {}
@@ -80,12 +119,16 @@ static func spouse_home() -> bool:
 		return false
 	if String(f.get("village", Progress.home())) != Progress.home():
 		return false   # başka köyde yaşıyor (yıkılan köyden sığındı): senin evinde değil
+	if LazyFx.g("Friends").with_player(id):
+		return false   # şu an seninle dışarıda (yürüyüş, randevu)
 	if float(pr().get("birth_wait", 0.0)) > 0.0:
 		return true   # doğum: evde
+	if Time.get_unix_time_from_system() < float(pr().get("lohusa", 0.0)):
+		return true   # yeni doğum yaptı / bebeği var: bir süre işe gitmez
 	var job = LazyFx.g("Friends").job_of(f)
 	if job == "görev":
 		return false
-	return night() or job == "evde"
+	return night() or KidLife.saat() > 0.62 or job == "evde"   # iş gün batımından önce biter
 
 
 ## Evin sahibi: eşin; bekârsan annen
@@ -93,7 +136,7 @@ static func host_id() -> String:
 	var s = LazyFx.g("Friends").spouse_id()
 	if s != "" and LazyFx.g("Friends").all().has(s) and String(LazyFx.g("Friends").all()[s].get("status", "")) == "":
 		return s
-	return LazyFx.g("Kin").id_of("anne") if LazyFx.g("Kin").alive("anne") else ""
+	return LazyFx.g("Kin").head()   # annen; yoksa baban, bakıcın ya da ağabeyin / ablan
 
 
 static func _kin_home(id: String) -> bool:
@@ -119,7 +162,7 @@ static func host_home() -> bool:
 ## Evin kapısı (kendi köyünde); köy kurulu değilse Vector3.INF
 static func door_pos() -> Vector3:
 	for it in Interact.items:
-		if String(it.get("room", "")) == "home_player" and not it.get("interior", false) and String(it.get("home_of", "konoha")) == Progress.home():
+		if String(it.get("room", "")) == "home_player" and not it.get("interior", false) and String(it.get("home_of", Progress.home())) == Progress.home():
 			return it["pos"]
 	return Vector3.INF
 
@@ -170,7 +213,7 @@ static func tick(dt: float) -> void:
 	if is_instance_valid(seeker) and not seek_done and seeker.global_position.distance_to(Game.player.global_position) < 3.4:
 		seek_done = true
 		seeker.wait = 6.0
-		seeker.model.play("fold", 0.25)
+		_oyna(seeker, "fold", 0.25)
 		seeker.say(["Eve uğramayı unuttun mu? Sofra kaç gündür sensiz kuruluyor.", "Seni köyde arayıp duruyorum. Akşam eve gel artık.", "Kapıyı her açtığımda sen sanıyorum... Bu akşam evde ol."].pick_random(), 5.0)
 	if is_instance_valid(cur):
 		return
@@ -267,6 +310,10 @@ static func furnish(inter: Node, w: float, d: float, h: float) -> void:
 	hl.D = d
 	hl.H = h
 	cur = hl
+	hl.kucuk = not inter._k2_ev() and inter._bl_room_ad("home_player") != ""
+	hl.ocak = Vector2(-3.45, 1.2) if hl.kucuk else Vector2(-w * 0.5 + 1.2, 2.75)
+	hl.tahta = Vector2(-1.55, 1.1) if hl.kucuk else Vector2(-w * 0.5 + 1.2, 3.75)
+	hl.ocak_yon = PI if hl.kucuk else PI * 0.5
 	var married = LazyFx.g("Friends").spouse_id() != "" and LazyFx.g("Friends").all().has(LazyFx.g("Friends").spouse_id()) and String(LazyFx.g("Friends").all()[LazyFx.g("Friends").spouse_id()].get("status", "")) == ""   # (seninle kaçan eş artık bu evde yaşamaz)
 	var hosted = married or host_id() != ""
 	if hosted:
@@ -287,6 +334,19 @@ static func furnish(inter: Node, w: float, d: float, h: float) -> void:
 			inter.sp(-w * 0.25 + 0.14, 1.84, d - 0.085, Vector3(0.12, 0.12, 0.02), Color(0.95, 0.8, 0.7))
 	# çocuk futonları
 	var ki = 0
+	if hosted and not married:   # aynı evde yaşayan ailen: kişi başına bir futon (üçten fazlası dürülü durur)
+		for rel in LazyFx.g("Kin").KEYS:
+			if LazyFx.g("Kin").id_of(rel) == hl.sid or not LazyFx.g("Kin").lives_home(rel):
+				continue
+			var fc: Color = [Color(0.35, 0.5, 0.42), Color(0.85, 0.62, 0.3), Color(0.5, 0.42, 0.66), Color(0.4, 0.6, 0.75)][ki % 4]
+			if ki < 3:
+				var bx0 = w * 0.5 - 3.35 - ki * 0.85
+				inter.bx(bx0, 0.08, 2.75, 0.74, 0.16, 1.75, Color(0.95, 0.95, 0.98))
+				inter.bx(bx0, 0.18, 2.45, 0.76, 0.05, 1.15, fc)
+				inter.bx(bx0, 0.2, 3.4, 0.44, 0.1, 0.27, Color(1, 1, 1))
+			else:
+				inter.cy(w * 0.5 - 0.45, 0.2 + (ki - 3) * 0.36, 4.9, 0.36, 0.8, fc, 14)
+			ki += 1
 	for kid in pr().get("children", []):
 		if kid.get("grad", false) or ki >= 3 or LazyFx.g("KidLife").stage(kid) == "bebek":
 			continue
@@ -299,6 +359,8 @@ static func furnish(inter: Node, w: float, d: float, h: float) -> void:
 	hl.cradle_pos = inter.L(w * 0.5 - 1.75, 0.02, minf(d - 1.6, 5.4))
 	hl.target_pos = inter.L(-0.35, 1.2, d) + Vector3(0, 0, 0.125)
 	if married and float(pr().get("birth_wait", 0.0)) > 0.0 and spouse_home():
+		# 2026-12-27 Discord: "3. doğumda evde kimse yok, yalnız bebek": sancı kaydı burada silinince eş işine dönmüş sayılıyordu
+		pr()["lohusa"] = Time.get_unix_time_from_system() + 1800.0
 		hl.newborn = LazyFx.g("Friends").birth()   # doğum şimdi oldu: sahnesi oynanır
 	# her bebeğe kendi beşiği (eskiden tek beşik vardı: ikinci bebek doğunca ilki kayboluyordu); yeni doğan baştaki beşikte
 	var babies: Array = [] if hl.newborn.is_empty() else [hl.newborn]
@@ -333,6 +395,9 @@ func _kitchen() -> void:
 	I.cy(kx, 0.25, 4.6, 0.4, 0.5, Color(0.5, 0.35, 0.2), 10)                   # pirinç fıçısı
 	pot_pos = I.L(kx, 1.23, 2.75)
 	board_pos = I.L(kx, 0.93, 3.75)
+	if kucuk:
+		pot_pos = I.L(-3.45, 0.92, 0.36)
+		board_pos = I.L(-1.55, 0.95, 0.4)
 	steam = CPUParticles3D.new()
 	steam.amount = 10
 	steam.lifetime = 1.6
@@ -357,6 +422,8 @@ func _kitchen() -> void:
 
 
 func _ready() -> void:
+	if kucuk:
+		_aile_esyasi()
 	for c in I.room.get_children():
 		if c is OmniLight3D:
 			lamps.append(c)
@@ -369,8 +436,8 @@ func _ready() -> void:
 		sp.set_physics_process(false)
 		sp.interior = true
 		I.npcs.append(sp)
-		sp.global_position = I.L(-W * 0.5 + 1.2, 0.05, 2.75)
-		_face(sp, PI * 0.5)
+		sp.global_position = I.L(ocak.x, 0.05, ocak.y)
+		_face(sp, ocak_yon)
 		upset = int(pr().get("home_stage", 0)) >= 1 and not kin_host
 		if kin_host:
 			_folk_spawn()
@@ -431,10 +498,10 @@ func _go(n: Node3D, x: float, d: float, spd := 1.5) -> void:
 		n.global_position += stp
 		if n == Game.player:
 			n.velocity = Vector3.ZERO
-		n.model.play("walk", 0.2, spd / 1.5)
+		_oyna(n, "walk", 0.2, spd / 1.5)
 		await get_tree().process_frame
 	if is_instance_valid(n):
-		n.model.play("idle", 0.25)
+		_oyna(n, "idle", 0.25)
 
 
 func _route(n: Node3D, pts: Array, spd := 1.5) -> void:
@@ -455,7 +522,7 @@ func _set_routine(k: String) -> void:
 		return
 	match k:
 		"cook":
-			_face(sp, PI * 0.5)
+			_face(sp, ocak_yon)
 			_pose(sp, "stir", {"anim": "idle"})
 		"tea":
 			_face(sp, PI * 0.5)
@@ -500,7 +567,7 @@ func _resume() -> void:
 	busy = true
 	var k = routine
 	match k:
-		"cook": await _route(sp, [[-W * 0.5 + 1.2, 2.75]])
+		"cook": await _route(sp, [[ocak.x, ocak.y]])
 		"tea": await _route(sp, [[1.5, 3.4], [0.95, _table().y]])
 		"sweep": await _route(sp, [[0.0, 2.4]])
 		"cradle":
@@ -598,6 +665,42 @@ func _arrive() -> void:
 	_resume()
 
 
+## Sen evdeyken okuldan / işten dönenler kapıdan girer (2026-12-27: oda yalnız girişte doluyordu, içeride beklesen de kimse gelmiyordu)
+func _donenler() -> void:
+	if busy or not greeted or greet_n > 0 or I == null or I.busy or Orgs.is_rogue():
+		return
+	for kid in pr().get("children", []):
+		if kid.get("grad", false) or LazyFx.g("KidLife").stage(kid) != "akademi" or LazyFx.g("KidLife").at_school(kid):
+			continue
+		var var_ := false
+		for n in I.npcs:
+			if is_instance_valid(n) and String(n.role) == "kid" and String(n.display_override) == String(kid["name"]):
+				var_ = true
+		if var_:
+			continue
+		I.person("kid", -0.6, 1.4, 0.0, String(kid["name"]), ["Okuldan geldim!"], {"wander_r": 1.2, "look_extra": LazyFx.g("KidLife").look(kid, "child")})
+		await I._drain_spawns()
+		_kids_idle(0.0)
+		for k in kids:
+			if is_instance_valid(k) and String(k.display_override) == String(kid["name"]):
+				_say(k, "Tadaima! Bugün derste neler oldu neler!", 3.5)
+		return   # sıradaki bir sonraki turda
+	if sid != "" and not is_instance_valid(sp) and not kin_host and spouse_home():
+		busy = true
+		sp = LazyFx.g("Friends").inst()._spawn_npc(sid, Game.player.global_position, false)
+		sp.reparent(I.room)
+		sp.set_physics_process(false)
+		sp.interior = true
+		I.npcs.append(sp)
+		sp.global_position = I.L(0.0, 0.05, 1.3)
+		_look_at(sp, Game.player.global_position)
+		_say(sp, "Tadaima! Bugün işim erken bitti.", 3.5)
+		await _wait(1.2)
+		busy = false
+		_set_routine("cook")
+		_resume()
+
+
 func _kid_greet(k: Node3D, i: int) -> void:
 	var pl = Game.player
 	k.set_physics_process(false)
@@ -619,7 +722,7 @@ func _kid_greet(k: Node3D, i: int) -> void:
 		t0 += dt
 		_turn(k, atan2(-to.x, -to.z), dt * 10.0)
 		k.global_position += to.normalized() * minf(3.2 * dt, to.length())
-		k.model.play("run", 0.15, 0.8)
+		_oyna(k, "run", 0.15, 0.8)
 		await get_tree().process_frame
 	if not is_instance_valid(k):
 		greet_n -= 1
@@ -628,7 +731,7 @@ func _kid_greet(k: Node3D, i: int) -> void:
 	# sevinçten zıplar
 	var y0 = k.global_position.y
 	for h in 2:
-		k.model.play("jump", 0.1, 1.2, true)
+		_oyna(k, "jump", 0.1, 1.2, true)
 		var tt := 0.0
 		while tt < 0.55 and is_instance_valid(k):
 			tt += get_process_delta_time()
@@ -638,7 +741,7 @@ func _kid_greet(k: Node3D, i: int) -> void:
 		k.global_position.y = y0
 		k.home = k.global_position
 		k.goal = k.global_position
-		k.model.play("idle", 0.2)
+		_oyna(k, "idle", 0.2)
 		k.set_physics_process(true)
 	greet_n -= 1
 
@@ -667,7 +770,7 @@ func _hug_seq(by_player: bool) -> void:
 		t0 += dt
 		_turn(sp, atan2(-to.x, -to.z), dt * 9.0)
 		sp.global_position += to.normalized() * minf(1.7 * dt, to.length() - 0.31)
-		sp.model.play("walk", 0.2, 1.1)
+		_oyna(sp, "walk", 0.2, 1.1)
 		await get_tree().process_frame
 	if not is_instance_valid(sp):
 		_release_player()
@@ -676,7 +779,7 @@ func _hug_seq(by_player: bool) -> void:
 	_look_at(sp, pl.global_position)
 	_look_at(pl, sp.global_position)
 	pl.model.play("idle", 0.2)
-	sp.model.play("idle", 0.2)
+	_oyna(sp, "idle", 0.2)
 	_pose(sp, "hug", {"with": pl, "anim": "idle", "hi": 0.14})
 	_pose(pl, "hug", {"with": sp, "anim": "idle", "hi": -0.16})
 	_say(sp, ["...Seni özledim.", "Sağ salim döndün ya, yeter.", "Biraz böyle kalalım."].pick_random() if not by_player else ["Ne oldu birden? ...İyi geldi ama.", "Hmm. Bugün zor geçti galiba.", "Buradayım."].pick_random(), 3.0)
@@ -753,14 +856,14 @@ func _meal() -> void:
 				_say(dn[i], "Geliyorum!", 1.8)
 			_seat(dn[i], seats[i][0], seats[i][1], seats[i][2], [[seats[i][0], seats[i][1]]])
 	# eş: ocak -> karıştır -> doğra
-	await _route(sp, [[1.5, 3.4], [-W * 0.5 + 1.2, 3.4], [-W * 0.5 + 1.2, 2.75]] if routine == "tea" else [[-W * 0.5 + 1.2, 2.75]])
-	_face(sp, PI * 0.5)
+	await _route(sp, [[1.5, 3.4], [ocak.x if not kucuk else -1.6, 3.4 if not kucuk else 1.6], [ocak.x, ocak.y]] if routine == "tea" else [[ocak.x, ocak.y]])
+	_face(sp, ocak_yon)
 	_pose(sp, "stir", {"anim": "idle"})
 	if steam:
 		steam.amount = 22
 	await _wait(3.6)
-	await _route(sp, [[-W * 0.5 + 1.2, 3.75]], 1.1)
-	_face(sp, PI * 0.5)
+	await _route(sp, [[tahta.x, tahta.y]], 1.1)
+	_face(sp, ocak_yon)
 	_pose(sp, "chop", {"anim": "idle"})
 	_say(sp, ["Bugün miso çorbası, ızgara balık, pirinç.", "Turpu ince doğruyorum, sevdiğin gibi.", "Az kaldı!"].pick_random(), 2.6)
 	await _wait(3.0)
@@ -770,7 +873,7 @@ func _meal() -> void:
 	_pose(sp, "carry", {"anim": "idle"})
 	await _wait(0.5)
 	st[sp]["anim"] = "walk"
-	for p in [[-W * 0.5 + 1.2, 3.4], [1.5, 3.4], [1.5, tb.y], [0.95, tb.y]]:
+	for p in [[-W * 0.5 + 1.2, 3.4] if not kucuk else [-1.2, 1.7], [1.5, 3.4], [1.5, tb.y], [0.95, tb.y]]:
 		await _go_keep(sp, p[0], p[1], 1.2)
 	_face(sp, PI * 0.5)
 	st[sp]["anim"] = "idle"
@@ -796,7 +899,7 @@ func _meal() -> void:
 	var f: Dictionary = LazyFx.g("Friends").all().get(sid, {})
 	var news = String(f.get("news", ""))
 	var talk = [news if news != "" else "Bugün pazarda öyle bir kalabalık vardı ki...", "Sen anlat, görevde neler oldu?",
-		"Çocuklar bugün bütün gün seni sordu." if not kids.is_empty() else ("Hep birlikte sofra... eskisi gibi." if kin_host else "Böyle baş başa yemek... iyi geliyor."), "Biraz daha pirinç koyayım mı?"]
+		"Çocuklar bugün bütün gün seni sordu." if not kids.is_empty() else (("Hep birlikte sofra... eskisi gibi." if not dn.is_empty() else "İki kişilik sofra da sofradır.") if kin_host else "Böyle baş başa yemek... iyi geliyor."), "Biraz daha pirinç koyayım mı?"]
 	for i in talk.size():
 		_say(sp, talk[i], 2.8)
 		await _wait(1.6)
@@ -871,7 +974,7 @@ func _seat(n: Node3D, x: float, d: float, face: float, pts: Array) -> void:
 
 func _stand(n: Node3D) -> void:
 	_clear_pose(n)
-	n.model.play("idle", 0.3)
+	_oyna(n, "idle", 0.3)
 
 
 func _lay_table() -> void:
@@ -897,10 +1000,11 @@ func _sleep() -> void:
 	if busy:
 		return
 	busy = true
+	LazyFx.g("Yara").onar()   # evde uyurken yırtıklar dikilir
 	var pl = Game.player
 	_lock(60.0)
 	var with_sp = is_instance_valid(sp) and not upset and routine != "rest" and not kin_host
-	var fx = W * 0.5 - 1.2
+	var fx = _yatak().x
 	var sleepers = [[pl, fx]]
 	if with_sp:
 		_say(sp, ["İyi geceler...", "Yoruldun, hadi yat artık.", "Oyasumi."].pick_random(), 3.0)
@@ -924,7 +1028,7 @@ func _sleep() -> void:
 		var b = MB.new()
 		b.add("sphere", Vector3.ZERO, Vector3(0.78 if kid else 1.16, 0.3 if kid else 0.4, 1.25 if kid else 1.6), Color(0.3, 0.42, 0.7) if s[0] == pl else (Color(0.78, 0.38, 0.48) if s[0] == sp else Color(0.95, 0.78, 0.35)), Vector3.ZERO, 14)
 		var m = _mesh(b)
-		var end = I.L(s[1], 0.27 if not kid else 0.24, 2.75 if not kid else 2.4)
+		var end = I.L(s[1], (0.27 if not kid else 0.24) + (_yatak().y if s[0] == pl else 0.0), 2.75 if not kid else 2.4)
 		m.global_position = end + Vector3(0, 0, 0.9)
 		m.scale = Vector3(1, 1, 0.1)
 		var tw = create_tween().set_parallel(true)
@@ -939,12 +1043,13 @@ func _sleep() -> void:
 	await I._fade(1.0, 0.8)
 	if Game.world:
 		Game.world.env.time_of_day = 0.27
+	LazyFx.g("MealInvite").uyudu()
 	pl.hp = pl.max_hp
 	pl.chakra = pl.max_chakra
 	Buffs.add("dinlenmis", 600.0, {"armor": 0.92, "melee": 1.05})
 	if with_sp:
 		_quality(3, 2)
-	Game.save_game()
+	Game.save_soon()
 	await _wait(0.7)
 	for i in lamps.size():
 		lamps[i].light_energy = lamp_e[i]
@@ -970,7 +1075,7 @@ func _sleep() -> void:
 			k.home = k.global_position
 			k.goal = k.global_position
 			k.set_physics_process(true)
-	Hud.msg("Sabah oldu. Dinlendin: can ve chakra doldu, oyun kaydedildi.", Color(0.8, 0.9, 1.0))
+	Hud.msg(LazyFx.g("Lang").t("Sabah oldu. Dinlendin: can ve chakra doldu, oyun kaydedildi.") + LazyFx.g("EvEsya").uyandi().replace("\n\n", " "), Color(0.8, 0.9, 1.0))
 	busy = false
 	if is_instance_valid(sp):
 		_set_routine("cook")
@@ -985,7 +1090,7 @@ func _lie_down(n: Node3D, x: float, cnt: Array) -> void:
 	await _route(n, [[x - 0.75 if n == Game.player or n == sp else x, 1.75], [x, 2.2]])
 	if is_instance_valid(n):
 		var kid = n != Game.player and n != sp
-		n.global_position = I.L(x, 0.24 if not kid else 0.72, LIE_D - (0.0 if not kid else 0.3))   # çocuk modeli kısa bacak için aşağı kayık: yükseltilir
+		n.global_position = I.L(x, (0.24 if not kid else 0.72) + (_yatak().y if n == Game.player else 0.0), LIE_D - (0.0 if not kid else 0.3))   # çocuk modeli kısa bacak için aşağı kayık: yükseltilir
 		_face(n, LIE_FACE)
 		var full: String = CharacterModel.ANIM["getup"]
 		n.model.current = "getup"
@@ -997,12 +1102,12 @@ func _lie_down(n: Node3D, x: float, cnt: Array) -> void:
 func _get_up(n: Node3D) -> void:
 	if not is_instance_valid(n):
 		return
-	n.model.play("getup", 0.1, 1.0, true)
+	_oyna(n, "getup", 0.1, 1.0, true)
 	await _wait(2.1)
 	if is_instance_valid(n):
 		if n != Game.player:
 			n.global_position.y = I.L(0, 0.05, 0).y
-		n.model.play("idle", 0.3)
+		_oyna(n, "idle", 0.3)
 
 
 ## Kapıya yürüyünce eşin uğurlar
@@ -1121,7 +1226,7 @@ func _nursery_tick(dt: float) -> void:
 			baby.global_basis = baby.global_basis.orthonormalized().slerp(bas.orthonormalized(), k)
 	# yapraklar (chakra çalışması)
 	for L in leaves:
-		var m: MeshInstance3D = L["m"]
+		var m: MeshInstance3D = L["m"] if is_instance_valid(L["m"]) else null
 		if not is_instance_valid(m) or not is_instance_valid(L["n"]):
 			continue
 		L["t"] = float(L["t"]) + dt
@@ -1246,7 +1351,7 @@ func _kid_end(k: Node3D) -> void:
 	if is_instance_valid(k):
 		_clear_pose(k)
 		k.global_position.y = I.L(0, 0.05, 0).y
-		k.model.play("idle", 0.3)
+		_oyna(k, "idle", 0.3)
 		k.home = k.global_position
 		k.goal = k.global_position
 		k.set_physics_process(true)
@@ -1260,7 +1365,7 @@ func _hop(k: Node3D, n: int) -> void:
 	for h in n:
 		if not is_instance_valid(k):
 			return
-		k.model.play("jump", 0.1, 1.2, true)
+		_oyna(k, "jump", 0.1, 1.2, true)
 		var tt := 0.0
 		while tt < 0.55 and is_instance_valid(k):
 			tt += get_process_delta_time()
@@ -1268,7 +1373,7 @@ func _hop(k: Node3D, n: int) -> void:
 			await get_tree().process_frame
 	if is_instance_valid(k):
 		k.global_position.y = y0
-		k.model.play("idle", 0.2)
+		_oyna(k, "idle", 0.2)
 
 
 func _tell(text: String, dur := 2.6) -> void:
@@ -1350,7 +1455,7 @@ func _baby_hold() -> void:
 
 # ------------------------------------------------------------------ shuriken dersi
 func _throw(n: Node3D, to: Vector3, mode := "hit") -> void:
-	n.model.play("throw", 0.1, 1.25, true)
+	_oyna(n, "throw", 0.1, 1.25, true)
 	await _wait(0.36)
 	if not is_instance_valid(n):
 		return
@@ -1392,7 +1497,7 @@ func _throw(n: Node3D, to: Vector3, mode := "hit") -> void:
 		Sfx.play("throw_kunai", end, 0.7)
 	await _wait(0.3)
 	if is_instance_valid(n):
-		n.model.play("idle", 0.3)
+		_oyna(n, "idle", 0.3)
 
 
 func _kid_shuriken(k: Node3D, kid: Dictionary) -> void:
@@ -1472,7 +1577,7 @@ func _kid_taijutsu(k: Node3D, kid: Dictionary) -> void:
 	for i in seq.size():
 		if not is_instance_valid(k):
 			break
-		k.model.play(seq[i], 0.06, 1.35, true)
+		_oyna(k, seq[i], 0.06, 1.35, true)
 		await _wait(0.2)
 		if st.has(pl):
 			st[pl]["rec"] = 0.16 if seq[i] == "hook" else 0.1
@@ -1482,7 +1587,7 @@ func _kid_taijutsu(k: Node3D, kid: Dictionary) -> void:
 		await _wait(0.34 if i < 4 else 0.24)
 	# son vuruş: sahiden sarsılırsın
 	if is_instance_valid(k):
-		k.model.play("hook", 0.05, 1.0, true)
+		_oyna(k, "hook", 0.05, 1.0, true)
 		await _wait(0.3)
 		Sfx.play("hit_heavy", c, 0.4)
 		if st.has(pl):
@@ -1622,7 +1727,7 @@ func _kid_lift(k: Node3D, kid: Dictionary) -> void:
 	if is_instance_valid(k):
 		k.global_position.y = y0
 		_clear_pose(k)
-		k.model.play("idle", 0.2)
+		_oyna(k, "idle", 0.2)
 	_clear_pose(pl)
 	LazyFx.g("KidLife").mark(kid, "play")
 	if not kid.has("tr"):
@@ -1711,7 +1816,7 @@ func _birth_scene() -> void:
 	_pose(pl, "hold", {"anim": "idle"})
 	if is_instance_valid(mw):
 		_clear_pose(mw)
-		mw.model.play("idle", 0.3)
+		_oyna(mw, "idle", 0.3)
 	await _wait(0.6)
 	Combat.popup_text(_lap(pl, _nt) + Vector3.UP * 0.35, "Ingaa! Ingaa!", Color(1, 0.8, 0.85))
 	await _wait(1.6)
@@ -1765,10 +1870,12 @@ func _birth_scene() -> void:
 func _folk_spawn() -> void:
 	var tb = _table()
 	var seats = [[0.0, tb.y + 0.75, PI], [0.0, tb.y - 0.75, 0.0]]
+	var spots = [[-W * 0.5 + 1.2, D - 3.05 if not kucuk else D - 3.3], [W * 0.5 - 2.4 if not kucuk else 1.2, D - 1.7 if not kucuk else 6.2], [W * 0.5 - 1.1, 5.0]]   # kardeşlerin köşeleri
 	var i := 0
-	for rel in ["baba", "kardeş"]:
+	var si := 0
+	for rel in LazyFx.g("Kin").KEYS:
 		var id = LazyFx.g("Kin").id_of(rel)
-		if not _kin_home(id):
+		if id == sid or not _kin_home(id):
 			continue
 		var n = LazyFx.g("Friends").inst()._spawn_npc(id, Game.player.global_position, false)
 		if n == null:
@@ -1777,9 +1884,10 @@ func _folk_spawn() -> void:
 		n.set_physics_process(false)
 		n.interior = true
 		I.npcs.append(n)
-		if rel == "kardeş":
-			n.global_position = I.L(-W * 0.5 + 1.2, 0.05, D - 3.05)
+		if rel in LazyFx.g("Kin").SIBS:
+			n.global_position = I.L(spots[si][0], 0.05, spots[si][1])
 			_face(n, 0.0)
+			si += 1
 		else:
 			n.global_position = I.L(seats[i][0], 0.05, seats[i][1])
 			_face(n, seats[i][2])
@@ -1804,12 +1912,12 @@ func _rogue_arrive() -> void:
 	LazyFx.g("RogueKin").on_visit()
 	_clear_pose(sp)
 	_look_at(sp, pl.global_position)
-	sp.model.play("hit", 0.1, 0.8, true)   # irkilir
+	_oyna(sp, "hit", 0.1, 0.8, true)   # irkilir
 	_say(sp, "...! Sen... sen misin?", 2.6)
 	await _wait(1.7)
 	if not is_instance_valid(sp):
 		return
-	sp.model.play("idle", 0.3)
+	_oyna(sp, "idle", 0.3)
 	_say(sp, "Çabuk, kapıyı kapat. Devriye az önce geçti.", 3.2)
 	await _wait(2.6)
 	await _hug_seq(false)
@@ -1826,12 +1934,12 @@ func _rogue_arrive() -> void:
 			await _wait(4.6)
 			LazyFx.g("Friends").add_bond(sid, -4, true)
 		else:
-			sp.model.play("talk", 0.2)
+			_oyna(sp, "talk", 0.2)
 			_say(sp, "ANBU geldi. Maskeli üç kişi... seni sordular. Tek kelime etmedim.", 4.6)
 			await _wait(4.2)
 			LazyFx.g("Friends").add_bond(sid, 3, true)
 		_clear_pose(sp)
-		sp.model.play("idle", 0.3)
+		_oyna(sp, "idle", 0.3)
 	pr()["home_away"] = 0.0
 
 
@@ -1882,15 +1990,15 @@ func _rogue_take() -> void:
 	_look_at(pl, sp.global_position)
 	var has_kids = not (pr().get("children", []) as Array).is_empty()
 	if kin_host or has_kids or int(f.get("bond", 0)) < 60:
-		sp.model.play("no", 0.2, 1.0, true)
-		var why = "Ben bu evden çıkmam, yavrum. Baban da, mezarlarımız da burada. Sen yine gel, yeter."
+		_oyna(sp, "no", 0.2, 1.0, true)
+		var why = "Ben bu evden çıkmam, yavrum. Baban da, mezarlarımız da burada. Sen yine gel, yeter." if LazyFx.g("Kin").alive("baba") and sid == LazyFx.g("Kin").id_of("anne") else "Ben bu evden çıkmam. Mezarlarımız burada. Sen yine gel, yeter."
 		if not kin_host and has_kids:
 			why = "Çocukları o hayata sürükleyemem. Biz burada bekleyeceğiz... sen sağ kal."
 		elif not kin_host:
 			why = "Seni seviyorum ama... her şeyi bırakacak kadar emin değilim. Henüz değil."
 		_say(sp, why, 5.0)
 		await _wait(4.4)
-		sp.model.play("idle", 0.3)
+		_oyna(sp, "idle", 0.3)
 		_release_player()
 		busy = false
 		return
@@ -1902,7 +2010,7 @@ func _rogue_take() -> void:
 	await _route(sp, [[-W * 0.5 + 1.25, D - 1.0]])
 	_face(sp, PI * 0.5)
 	for k in 2:
-		sp.model.play("pickup", 0.15, 1.0, true)
+		_oyna(sp, "pickup", 0.15, 1.0, true)
 		Sfx.play("pickup", sp.global_position, 0.5, 0.8)
 		await _wait(1.3)
 	var b = MB.new()
@@ -1934,4 +2042,4 @@ func _rogue_take() -> void:
 	Hud.msg("%s gece karanlığında köyden çıktı; sığınağında seni bekliyor." % String(f["name"]).split(" ")[-1], Color(0.8, 0.9, 1.0), 7.0)
 	_release_player()
 	busy = false
-	Game.save_game()
+	Game.save_soon()

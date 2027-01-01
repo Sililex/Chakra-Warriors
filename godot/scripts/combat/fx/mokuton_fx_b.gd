@@ -16,14 +16,15 @@ instance uniform float nf = 4.0;
 
 NOISE
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
-	if (near_cut(VERTEX, FRAGCOORD.xy, nf) > 0.5) {
-		discard;
-	}
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	{ hd_k *= (smoothstep(nf * 0.35, nf, length(VERTEX))); }
 	vec3 c = COLOR.rgb;
 	float ndv = abs(dot(NORMAL, VIEW));
 	c *= mix(0.72, 1.0, smoothstep(0.08, 0.4, ndv));
 	ALBEDO = pow(clamp(c, 0.0, 1.0), vec3(2.2));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -70,7 +71,7 @@ static func _smat(key: String, code: String) -> ShaderMaterial:
 	if _cache.has(key):
 		return _cache[key]
 	var sh = Shader.new()
-	sh.code = code.replace("NOISE", ML.NOISE)
+	sh.code = Game.sh(code.replace("NOISE", ML.NOISE))
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_cache[key] = m
@@ -125,9 +126,11 @@ static func _along(pts: Array, q: float) -> Vector3:
 static func _arc_to(n: Node3D, p0: Vector3, p1: Vector3, h: float, dur: float) -> Tween:
 	var mid = (p0 + p1) * 0.5 + Vector3.UP * h
 	var tw = n.create_tween()
+	var n_k := [n]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 	tw.tween_method(func(q: float):
-		if is_instance_valid(n):
-			n.global_position = p0.lerp(mid, q).lerp(mid.lerp(p1, q), q), 0.0, 1.0, dur)
+		var n_g: Node3D = VFX.canli(n_k)
+		if is_instance_valid(n_g):
+			n_g.global_position = p0.lerp(mid, q).lerp(mid.lerp(p1, q), q), 0.0, 1.0, dur)
 	return tw
 
 
@@ -268,9 +271,11 @@ static func _signal_root(pj: PathJutsu, c: Node3D, e: Node3D, life_t: float) -> 
 		ML.put(pj, bead, wp[0])
 		var tw = bead.create_tween()
 		tw.tween_interval(t_in + 0.1 + b * 0.35)
+		var bead_kutu := [bead]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(q: float):
-			if is_instance_valid(bead):
-				bead.global_position = _along(wp, q), 0.0, 1.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			var bead_can = VFX.canli(bead_kutu)
+			if is_instance_valid(bead_can):
+				bead_can.global_position = _along(wp, q), 0.0, 1.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		tw.tween_property(bead, "scale", Vector3.ONE * 0.05, 0.15)
 		tw.tween_callback(bead.queue_free)
 	# uçta tohum düşmanın bedenine yapışır ve filizlenir
@@ -556,9 +561,11 @@ static func _stake_hit(pj: PathJutsu, p: Vector3, dv: Vector3) -> void:
 		mi.look_at(mi.global_position + dv, Vector3.UP if absf(dv.normalized().y) < 0.95 else Vector3.RIGHT)
 	var r0 = mi.rotation
 	var tw = mi.create_tween()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(q: float):
-		if is_instance_valid(mi):
-			mi.rotation = r0 + Vector3(sin(q * 40.0), cos(q * 33.0), 0.0) * 0.06 * (1.0 - q), 0.0, 1.0, 0.35)
+		var mi_can = VFX.canli(mi_kutu)
+		if is_instance_valid(mi_can):
+			mi_can.rotation = r0 + Vector3(sin(q * 40.0), cos(q * 33.0), 0.0) * 0.06 * (1.0 - q), 0.0, 1.0, 0.35)
 	tw.tween_interval(0.5)
 	tw.tween_method(ML.pf(mi, "wither"), 0.0, 0.8, 0.25)
 	tw.tween_property(mi, "scale", Vector3.ONE * 0.05, 0.25)
@@ -1300,7 +1307,7 @@ static func mokuton_kajukai_korin(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	# sonda taç yaprakları dökülür
 	pj.after(6.1, func():
 		for fl in flowers:
-			var fn: Node3D = fl["node"]
+			var fn: Node3D = fl["node"] if is_instance_valid(fl["node"]) else null
 			if is_instance_valid(fn):
 				ML.leaves(pj, fn.global_position, 6, 1.6, {"col": Color(0.98, 0.7, 0.82), "size": 0.3 * float(fl["size"]), "life": 2.2, "spread": 120.0})
 				var ftw = fn.create_tween()

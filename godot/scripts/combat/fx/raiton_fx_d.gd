@@ -104,7 +104,7 @@ void fragment() {
 static func _shader(key: String, mode: String, body: String) -> Shader:
 	if not _shc.has(key):
 		var s = Shader.new()
-		s.code = "shader_type spatial;\n" + mode + "\n" + L.SH_NOISE + "\n" + body
+		s.code = Game.sh("shader_type spatial;\n" + mode + "\n" + L.SH_NOISE + "\n" + body)
 		_shc[key] = s
 	return _shc[key]
 
@@ -454,11 +454,13 @@ static func hatake_raiju_tsuiga(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		L.flash(hf.call(), 0.9, RAI, 0.08, 7.0)
 		_hound_leash(hf, hound.get_meta("tail"))
 		L.crackle(L.follow_fn(hound, Vector3.UP * 1.6), 1.8, 2.6, WHITE, 4, 0.04, 0.06, hound)
+		var pr_kutu := [pr]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(2.0, 0.18, func(_i, _k):   # sıçrayış inişlerinde patiler yerde kısa ark bırakır
-			if L.alive(pr):
-				var g = L.floor_at(pr.global_position)
-				if pr.global_position.y - g.y < 2.2:
-					L.ground_arcs(g + pr.global_transform.basis.z * -1.2, 0.7, 0.25, RAI, 3, 0.03), Callable()))
+			var pr_can = VFX.canli(pr_kutu)
+			if L.alive(pr_can):
+				var g = L.floor_at(pr_can.global_position)
+				if pr_can.global_position.y - g.y < 2.2:
+					L.ground_arcs(g + pr_can.global_transform.basis.z * -1.2, 0.7, 0.25, RAI, 3, 0.03), Callable()))
 	Sfx.play("chidori", c.global_position, 1.2)
 
 
@@ -1033,9 +1035,11 @@ static func erubo(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	_limb_arcs(pj, c, 0.6)
 	L.speed_lines(c, c.face_dir(), 0.25, WHITE, 8)
 	# Erubō (anime A): kaymadan koşar — şimşekli dirsek önde, varınca dirsek darbesi yukarı savurur
+	var c_k := [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 	var on_tick = func(_pt):
-		if is_instance_valid(c) and c.get("model"):
-			c.model.play("run", 0.06, 2.0)
+		var c_g: Node3D = VFX.canli(c_k)
+		if is_instance_valid(c_g) and c_g.get("model"):
+			c_g.model.play("run", 0.06, 2.0)
 	var on_end = func():
 		var p = c.global_position + Vector3.UP * 1.2 + c.face_dir() * 1.0
 		pj.anim(c, "hook", 2.0)
@@ -1281,17 +1285,22 @@ static func raiga_bomu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		var base = pj.gp(tt.global_position)
 		var fd = c.face_dir()
 		_lift_coils(c, tt, 0.9)
+		var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+		var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(0.9, 1.0 / 30.0, func(_i, k):
+			var c_can: Node3D = VFX.canli(c_kutu)
+			var tt_can = VFX.canli(tt_kutu)
 			var h = sin(minf(k * 1.4, 1.0) * PI * 0.5) * 7.0 if k < 0.7 else lerpf(7.0, 0.0, (k - 0.7) / 0.3)
-			if pj.live(tt):
-				tt.global_position = base + Vector3.UP * h
-				tt.rotation.x = lerpf(0.0, PI, clampf((k - 0.55) / 0.2, 0.0, 1.0))   # tepede ters döner
-			if is_instance_valid(c):
-				c.global_position = base + Vector3.UP * (h + 1.3) - fd * 0.5
-				c.velocity = Vector3.ZERO, func():
-			if pj.live(tt):
-				tt.global_position = base
-				tt.rotation.x = 0.0
+			if pj.live(tt_can):
+				tt_can.global_position = base + Vector3.UP * h
+				tt_can.rotation.x = lerpf(0.0, PI, clampf((k - 0.55) / 0.2, 0.0, 1.0))   # tepede ters döner
+			if is_instance_valid(c_can):
+				c_can.global_position = base + Vector3.UP * (h + 1.3) - fd * 0.5
+				c_can.velocity = Vector3.ZERO, func():
+			var tt_can = VFX.canli(tt_kutu)
+			if pj.live(tt_can):
+				tt_can.global_position = base
+				tt_can.rotation.x = 0.0
 			pj.anim(c, "slash_c", 2.0)
 			_bomb_crater(base)
 			pj.hit(c, base + Vector3.UP, 3.0, pj.inf(c, "raiga_bomu", 2.4, {"knock": 10.0, "launch": 2.0, "kind": "heavy", "element": "raiton", "hitstop": 0.15}))

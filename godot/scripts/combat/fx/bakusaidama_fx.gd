@@ -37,13 +37,16 @@ void vertex() {
 	VERTEX = v.xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float x = UV.x * 2.0 - 1.0;
 	float y = UV.y;
 	float w = sin(3.14159 * pow(y, 0.55)) * (1.0 - prog * 0.75);
-	if (abs(x) > w || -VERTEX.z < 0.4) discard;
+	{ hd_k *= (hd_ken((w) - (abs(x)))); hd_k *= (hd_ken((-VERTEX.z) - (0.4))); }
 	float heat = 1.25 - prog * 1.9 + (1.0 - y) * 0.3 - abs(x) * 0.2 + (sd - 0.5) * 0.15;
-	ALBEDO = heat > 0.95 ? vec3(1.0, 0.96, 0.78) : (heat > 0.55 ? vec3(1.0, 0.66, 0.16) : (heat > 0.15 ? vec3(0.82, 0.25, 0.07) : vec3(0.16, 0.14, 0.14)));
+	ALBEDO = mix(mix(mix(vec3(0.16, 0.14, 0.14), vec3(0.82, 0.25, 0.07), hd_ken((heat) - (0.15))), vec3(1.0, 0.66, 0.16), hd_ken((heat) - (0.55))), vec3(1.0, 0.96, 0.78), hd_ken((heat) - (0.95)));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -63,13 +66,16 @@ void vertex() {
 	VERTEX = v.xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float e = abs(p.x) * (1.2 + sd) + p.y * 0.9;
-	if (e > 0.72 || p.y < -0.8) discard;
+	{ hd_k *= (hd_ken((0.72) - (e))); hd_k *= (hd_ken((p.y) - (-0.8))); }
 	float hot = 1.0 - smoothstep(0.12, 0.34, age);
-	vec3 steel = sd > 0.5 ? vec3(0.34, 0.34, 0.37) : vec3(0.19, 0.19, 0.21);
-	ALBEDO = e > 0.5 ? mix(steel, vec3(1.0, 0.56, 0.14), hot) : mix(steel, vec3(1.0, 0.82, 0.4), hot * 0.7);
+	vec3 steel = mix(vec3(0.19, 0.19, 0.21), vec3(0.34, 0.34, 0.37), hd_ken((sd) - (0.5)));
+	ALBEDO = mix(mix(steel, vec3(1.0, 0.82, 0.4), hot * 0.7), mix(steel, vec3(1.0, 0.56, 0.14), hot), hd_ken((e) - (0.5)));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -79,14 +85,18 @@ instance uniform float prog = 0.0;
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float a = atan(p.y, p.x);
 	float t = pow(abs(cos(a * 3.0 + 0.4)), 22.0) + 0.6 * pow(abs(cos(a * 4.0 - 0.7)), 34.0);
 	float e = (0.12 + 0.86 * t) * sin(3.14159 * min(1.0, prog * 1.3 + 0.12));
-	if (length(p) > e) discard;
+	{ hd_k *= (hd_ken((e) - (length(p)))); }
 	ALBEDO = vec3(1.0, 0.93, 0.74) * 2.2;
 	ALPHA = 1.0 - prog * prog;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 

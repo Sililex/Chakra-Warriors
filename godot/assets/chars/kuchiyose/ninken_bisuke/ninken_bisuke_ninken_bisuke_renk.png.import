@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bayn4lf1trjx1"
-path="res://.godot/imported/ninken_bisuke_ninken_bisuke_renk.png-345ac7bbf319e2bb6e49eedcdf9bb658.ctex"
+path.bptc="res://.godot/imported/ninken_bisuke_ninken_bisuke_renk.png-345ac7bbf319e2bb6e49eedcdf9bb658.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "bb182a9619c3b1afd6127c4979b3aa5e"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/ninken_bisuke/ninken_bisuke_ninken_bisuke_renk.png"
-dest_files=["res://.godot/imported/ninken_bisuke_ninken_bisuke_renk.png-345ac7bbf319e2bb6e49eedcdf9bb658.ctex"]
+dest_files=["res://.godot/imported/ninken_bisuke_ninken_bisuke_renk.png-345ac7bbf319e2bb6e49eedcdf9bb658.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

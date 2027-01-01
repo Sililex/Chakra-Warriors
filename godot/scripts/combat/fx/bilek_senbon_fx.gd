@@ -180,7 +180,7 @@ static func _reload(who: Node3D, delay: float, dur: float) -> void:
 	if r0 != null:
 		r0.show_loaded(0)
 	for k in SHOTS:
-		who.get_tree().create_timer(delay + dur * float(k + 1) / SHOTS).timeout.connect(func():
+		who.get_tree().create_timer(delay + dur * float(k + 1) / SHOTS).timeout.connect(Combat.if_alive([who], func():
 			if not is_instance_valid(who):
 				return
 			var c = mini(SHOTS, int(who.get_meta("bs_dolu", 0)) + 1)
@@ -189,7 +189,7 @@ static func _reload(who: Node3D, delay: float, dur: float) -> void:
 			var r = rig_of(who)
 			if r != null:
 				r.show_loaded(c)
-			Sfx.play("click", who.global_position + Vector3.UP * 1.2, 1.5 + k * 0.08, 0.25))
+			Sfx.play("click", who.global_position + Vector3.UP * 1.2, 1.5 + k * 0.08, 0.25)))
 
 
 # ------------------------------------------------------------------ zehir (oyuncu + düşman aynı)

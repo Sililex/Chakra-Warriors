@@ -87,85 +87,110 @@ P = {
 	"claw": {"hip": -0.07, "ln": 10, "lh": {"r": [0.16, 0.05, 1.0], "e": 0.82}, "rh": {"c": [-0.1, 0.18, 0.24]},
 		"sway": [4, 3, 0.01], "hands": {"open": {"Left": [0, 0.2, 1], "Right": [0, 0.2, 1]}, "fist": {"Left": 0.35, "Right": 0.35}}},
 }
-FIN = {  # bitiriş türleri (6. adım)
-	"launch": {"knock": 14.0, "launch": 3.0, "heavy": True},
-	"slam": {"knock": 3.0, "heavy": True},
-	"blast": {"knock": 18.0, "heavy": True},
+# BİTİRİŞ (son vuruş). fd: düz vuruş olsa da yere düşürür (Fighter / Player darbe kuralı)
+FIN = {
+	"ucur": {"knock": 12.0, "launch": 8.0, "heavy": True, "fd": True},     # havaya kaldırıp uzağa atar
+	"ser": {"knock": 3.0, "launch": 3.0, "heavy": True, "down": True},     # olduğu yere çakar
+	"savur": {"knock": 17.0, "launch": 3.0, "heavy": True, "fd": True},    # yerden yatay savurur
+	"biç": {"knock": 2.0, "launch": 4.0, "heavy": True, "fd": True},       # ayağını yerden keser, yanına düşer
+	"sersem": {"knock": 1.0, "stun": 1.1, "heavy": True},                  # ayakta bırakır, sersemletir
 }
-MID = [{}, {"knock": 1.5, "stun": 0.3}, {"knock": 3.0}, {"knock": 2.0, "stun": 0.5}, {"knock": 6.0}]
-
-# tarz: karakter (TR, EN), duruş, kurallar, tempo, el (1 yumruk / -1 açık / -0.6 pençe), ses, bitiriş, [6 hareket], blink adımları
+# TEMELLER (kullanıcı 2026-12-24: "hepsinin farklı olması lazım"): tempo çarpanı, hasar yoğunluğu, ara vuruşların itişi / sersemletmesi
+B = {
+	"seri": {"tempo": 0.8, "yogun": 1.0, "mid": {"knock": 0.6}},
+	"agir": {"tempo": 1.35, "yogun": 1.12, "mid": {"knock": 5.0, "stun": 0.35}},
+	"tekme": {"tempo": 1.0, "yogun": 1.0, "mid": {"knock": 2.5}},
+	"gures": {"tempo": 1.12, "yogun": 1.05, "mid": {"knock": 0.8, "stun": 0.25}},
+	"karsi": {"tempo": 0.92, "yogun": 1.0, "mid": {"knock": 1.5}},
+}
+# TARZLAR — kendi tasarımımız, belli bir kişinin dövüşü değil. tarz: temel, duruş, gövde kuralları, tempo, el, ses, bitiriş, hareketler (3-9)
 S = {
-	"gama": ("Jiraiya", "Jiraiya", "kabuki", ["heavy", "wide"], 1.08, 1.0, "hit_heavy", "slam", ["cross", "bodyhook", "side", "rh", "push", "axe"], []),
-	"chidori": ("Sasuke (Shippūden)", "Sasuke (Shippūden)", "onehand", ["upright"], 0.92, 1.0, "punch", "launch", ["backfist", "cross", "rhhigh", "spincresL", "sideL", "double"], []),
-	"hiraishin": ("Minato", "Minato", "onehand", ["upright"], 0.88, 1.0, "punch", "launch", ["jab", "upper", "rhbody", "back", "front", "spinback"], [1, 3, 5]),
-	"tip": ("Tsunade", "Tsunade", "heavy", ["heavy"], 1.1, 1.0, "hit_heavy", "slam", ["cross", "hook", "upper", "push", "rh", "axe"], []),
-	"jinton": ("Ōnoki", "Ōnoki", "upright", ["upright"], 0.95, -1.0, "punch", "blast", ["bodyjab", "backfist", "front", "crescent", "sideL", "push"], []),
-	"juken": ("Neji / Hinata", "Neji / Hinata", "palm", ["upright"], 0.92, -1.0, "punch", "blast", ["jab", "cross", "bodyjab", "bodyhook", "front", "upper"], []),
-	"akimichi": ("Chōji", "Chōji", "heavy", ["heavy", "wide"], 1.12, 1.0, "hit_heavy", "blast", ["cross", "hook", "bodyhook", "push", "rh", "upper"], []),
-	"inuzuka": ("Kiba", "Kiba", "feral", ["feral"], 0.92, -0.6, "punch", "launch", ["hook", "bodyhook", "backfist", "crescent", "spincresL", "capo"], []),
-	"kaguya": ("Kimimaro", "Kimimaro", "graceful", ["upright"], 0.95, -1.0, "punch", "launch", ["crescent", "spincres", "sideL", "rhhigh", "back", "spinback"], []),
-	"hozuki": ("Suigetsu", "Suigetsu", "bounce", ["bounce"], 1.0, 1.0, "punch", "launch", ["jab", "hook", "front", "rh", "upper", "double"], []),
-	"aburame": ("Shino", "Shino", "minimal", ["upright"], 1.0, 0.6, "punch", "blast", ["jab", "cross", "front", "push", "bodyjab", "side"], []),
-	"jugo": ("Jūgo", "Jūgo", "lean", ["heavy", "low"], 1.12, 1.0, "hit_heavy", "blast", ["hook", "upper", "bhook", "rh", "axe", "push"], []),
-	"yuki": ("Haku", "Haku", "graceful", ["upright"], 0.88, -1.0, "punch", "launch", ["front", "crescent", "rhbody", "sideL", "spincresL", "rhl"], []),
-	"sabaku": ("Gaara", "Gaara", "minimal", ["upright"], 1.05, 1.0, "hit_heavy", "blast", ["cross", "upper", "push", "side", "back", "front"], []),
-	"sakin": ("Rasa", "Rasa", "upright", ["upright", "heavy"], 1.08, 1.0, "hit_heavy", "blast", ["cross", "bhook", "push", "side", "rh", "back"], []),
-	"satetsu": ("Üçüncü Kazekage", "the Third Kazekage", "upright", ["upright"], 1.0, 1.0, "punch", "launch", ["cross", "hook", "front", "rhbodyR", "side", "spinback"], []),
-	"uzumaki": ("Naruto", "Naruto", "bounce", ["bounce"], 0.98, 1.0, "punch", "launch", ["jab", "cross", "hook", "front", "rh", "upper"], []),
-	"yotsuki": ("Raikage A", "Raikage A", "lean", ["heavy"], 1.05, 1.0, "hit_heavy", "slam", ["cross", "hook", "push", "rh", "upper", "axe"], []),
-	"kakuzu": ("Kakuzu", "Kakuzu", "upright", ["heavy"], 1.1, 1.0, "hit_heavy", "blast", ["cross", "upper", "bhook", "push", "side", "back"], []),
-	"hachibi": ("Killer B", "Killer B", "bounce", ["bounce"], 0.98, 1.0, "hit_heavy", "launch", ["hook", "rh", "capo", "spincres", "double", "rhl"], []),
-	"silah": ("Tenten", "Tenten", "upright", ["upright"], 0.92, 1.0, "punch", "launch", ["jab", "front", "rhbody", "crescent", "sideL", "spincresL"], []),
-	"jin_shukaku": ("Gaara (Shukaku)", "Gaara (Shukaku)", "lean", ["heavy", "low"], 1.1, -0.6, "hit_heavy", "slam", ["hook", "upper", "bhook", "rh", "push", "axe"], []),
-	"jin_matatabi": ("Yugito", "Yugito", "claw", ["feral"], 0.9, -0.6, "punch", "launch", ["backfist", "bodyhook", "crescent", "spincres", "capo", "rhl"], []),
-	"jin_isobu": ("Yagura", "Yagura", "upright", ["upright"], 1.0, 1.0, "punch", "blast", ["jab", "cross", "push", "side", "front", "back"], []),
-	"jin_son_goku": ("Rōshi", "Rōshi", "heavy", ["heavy"], 1.08, 1.0, "hit_heavy", "slam", ["cross", "hook", "upper", "bhook", "push", "axe"], []),
-	"jin_kokuo": ("Han", "Han", "lean", ["heavy"], 1.05, 1.0, "hit_heavy", "launch", ["front", "rh", "side", "rhhigh", "back", "spinback"], []),
-	"jin_saiken": ("Utakata", "Utakata", "graceful", ["upright"], 0.98, -1.0, "punch", "blast", ["crescent", "front", "sideL", "rhbody", "spincresL", "push"], []),
-	"jin_chomei": ("Fū", "Fū", "bounce", ["bounce"], 0.9, 1.0, "punch", "launch", ["front", "crescent", "capo", "spincres", "double", "rhl"], []),
-	"jin_gyuki": ("Killer B (Gyūki)", "Killer B (Gyūki)", "bounce", ["bounce", "heavy"], 1.0, 1.0, "hit_heavy", "launch", ["cross", "hook", "rh", "capo", "double", "upper"], []),
-	"jubi": ("Madara / Obito", "Madara / Obito", "upright", ["upright"], 0.95, 1.0, "hit_heavy", "blast", ["backfist", "cross", "side", "rhhigh", "back", "spinback"], []),
-	"jin_kurama": ("Naruto (Kurama)", "Naruto (Kurama)", "bounce", ["bounce"], 0.95, 1.0, "hit_heavy", "launch", ["jab", "hook", "upper", "rh", "front", "double"], []),
-	"rinnegan": ("Pain (Tendō)", "Pain (Deva Path)", "minimal", ["upright"], 1.0, 1.0, "punch", "blast", ["cross", "bodyjab", "side", "back", "rhbody", "push"], []),
-	"kagit": ("Konan", "Konan", "graceful", ["upright"], 0.95, -1.0, "punch", "launch", ["front", "crescent", "sideL", "spincresL", "rhbody", "rhl"], []),
-	"sumi": ("Sai", "Sai", "upright", ["upright"], 0.92, 1.0, "punch", "launch", ["jab", "backfist", "front", "sideL", "rhbodyR", "spinback"], []),
-	"akasuna": ("Sasori", "Sasori", "minimal", ["upright"], 1.0, 0.6, "punch", "blast", ["jab", "bodyjab", "front", "push", "side", "back"], []),
-	"kil": ("Deidara", "Deidara", "upright", [], 0.98, 1.0, "punch", "launch", ["jab", "cross", "front", "rh", "side", "spincres"], []),
-	"nara": ("Shikamaru", "Shikamaru", "minimal", [], 1.02, 1.0, "punch", "blast", ["jab", "cross", "push", "front", "bodyhook", "side"], []),
-	"hatake": ("Kakashi", "Kakashi", "onehand", [], 0.92, 1.0, "punch", "launch", ["jab", "sweep", "rhhigh", "back", "side", "spinback"], []),
-	"sarutobi": ("Asuma / Hiruzen", "Asuma / Hiruzen", "boxer", [], 0.98, 1.0, "punch", "launch", ["jab", "cross", "hook", "upper", "bhook", "rh"], []),
-	"senju": ("Hashirama", "Hashirama", "heavy", ["heavy"], 1.05, 1.0, "hit_heavy", "slam", ["cross", "hook", "front", "rh", "upper", "axe"], []),
-	"kurosuki": ("Raiga", "Raiga", "lean", ["low"], 1.0, 1.0, "hit_heavy", "blast", ["hook", "upper", "rh", "axe", "side", "push"], []),
-	"iburi": ("Iburi ninjası", "an Iburi ninja", "upright", ["upright"], 0.95, 1.0, "punch", "launch", ["cross", "bodyjab", "front", "crescent", "side", "back"], []),
-	"kamizuru": ("Kamizuru ninjası", "a Kamizuru ninja", "claw", ["low"], 0.95, -0.6, "punch", "launch", ["jab", "hook", "front", "crescent", "sideL", "spincresL"], []),
-	"ranton": ("Darui", "Darui", "minimal", [], 1.02, 1.0, "hit_heavy", "blast", ["cross", "bodyhook", "side", "back", "rh", "push"], []),
-	"yoton": ("Kurotsuchi", "Kurotsuchi", "heavy", ["heavy"], 1.05, 1.0, "hit_heavy", "slam", ["cross", "hook", "push", "rh", "upper", "axe"], []),
-	"bakuton": ("Gari", "Gari", "lean", ["heavy"], 1.02, 1.0, "hit_heavy", "blast", ["jab", "cross", "hook", "upper", "bhook", "push"], []),
-	"shakuton": ("Pakura", "Pakura", "graceful", ["upright"], 0.95, -1.0, "punch", "launch", ["front", "crescent", "sideL", "rhbody", "spincresL", "back"], []),
-	"shoton": ("Guren", "Guren", "graceful", ["upright"], 0.98, -1.0, "punch", "blast", ["front", "rhbody", "sideL", "crescent", "spincres", "push"], []),
-	"mokuton": ("Yamato", "Yamato", "upright", ["upright"], 1.0, 1.0, "punch", "launch", ["jab", "cross", "front", "side", "rhbodyR", "back"], []),
-	"koton": ("Kōton savaşçısı", "a Steel Release fighter", "heavy", ["heavy", "wide"], 1.12, 1.0, "hit_heavy", "slam", ["cross", "hook", "upper", "bhook", "push", "axe"], []),
-	"taiton": ("Taiton savaşçısı", "a Typhoon Release fighter", "bounce", ["bounce"], 0.9, -1.0, "punch", "launch", ["jab", "backfist", "rhbody", "crescent", "spincresL", "capo"], []),
-	"meiton": ("Meiton savaşçısı", "a Dark Release fighter", "upright", ["upright"], 1.0, -1.0, "punch", "blast", ["cross", "bodyjab", "side", "rh", "back", "spinback"], []),
-	"jinsoku": ("Jinton (Hız) savaşçısı", "a Swift Release fighter", "bounce", ["bounce"], 0.85, 1.0, "punch", "launch", ["jab", "cross", "front", "rhbody", "sideL", "double"], []),
-	"deiton": ("Deiton savaşçısı", "a Mud Release fighter", "lean", ["heavy", "low"], 1.08, 1.0, "hit_heavy", "slam", ["hook", "bodyhook", "push", "rh", "axe", "side"], []),
+	# seri el
+	"juken": ("seri", "palm", ["upright"], 0.95, -1.0, "punch", "sersem", "jab bodyjab jab cross bodyhook bodyjab jab cross bodyjab"),
+	"sarutobi": ("seri", "boxer", [], 1.0, 1.0, "punch", "savur", "jab jab cross hook bodyhook upper cross"),
+	"jinsoku": ("seri", "bounce", ["bounce"], 0.85, 1.0, "punch", "ucur", "jab cross jab cross bodyjab backfist hook bodyhook upper"),
+	"inuzuka": ("seri", "feral", ["feral"], 0.95, -0.6, "punch", "biç", "bodyhook hook bodyhook backfist bhook hook sweep"),
+	"kamizuru": ("seri", "claw", ["low"], 1.0, -0.6, "punch", "sersem", "bodyjab bodyjab hook bodyjab backfist bodyjab"),
+	"uzumaki": ("seri", "bounce", ["bounce"], 1.05, 1.0, "punch", "ucur", "cross jab hook cross bhook jab upper"),
+	"iburi": ("seri", "upright", ["upright"], 1.0, 0.6, "punch", "savur", "backfist bodyjab backfist cross front push"),
+	"jin_matatabi": ("seri", "claw", ["feral"], 0.92, -0.6, "punch", "ucur", "backfist bodyhook backfist hook bodyhook crescent spincresL capo"),
+	"jin_kurama": ("seri", "lean", ["low"], 1.05, -0.6, "hit_heavy", "savur", "hook bhook hook upper hook cross bhook push"),
+	"kil": ("seri", "bounce", [], 1.05, 1.0, "punch", "biç", "jab cross jab front jab sweep"),
+	"yilan_": None,
+	# ağır
+	"akimichi": ("agir", "heavy", ["heavy", "wide"], 1.05, 1.0, "hit_heavy", "savur", "bodyhook cross push"),
+	"tip": ("agir", "boxer", ["heavy"], 1.0, 1.0, "hit_heavy", "ser", "cross upper axe"),
+	"jugo": ("agir", "lean", ["heavy", "low"], 1.05, 1.0, "hit_heavy", "ucur", "hook bhook hook upper"),
+	"kakuzu": ("agir", "upright", ["heavy"], 1.0, 1.0, "hit_heavy", "savur", "cross cross side back"),
+	"koton": ("agir", "heavy", ["heavy", "wide"], 1.12, 1.0, "hit_heavy", "ser", "push bhook axe"),
+	"senju": ("agir", "kabuki", ["wide"], 0.95, -1.0, "hit_heavy", "savur", "cross bodyhook front cross push"),
+	"yoton": ("agir", "lean", ["heavy"], 1.0, 1.0, "hit_heavy", "ser", "hook cross upper axe"),
+	"jin_shukaku": ("agir", "lean", ["heavy", "low"], 1.08, -0.6, "hit_heavy", "ser", "bhook push hook axe"),
+	"jin_son_goku": ("agir", "heavy", ["heavy"], 1.0, 1.0, "hit_heavy", "ucur", "upper cross bhook rh upper"),
+	"jin_gyuki": ("agir", "heavy", ["heavy", "wide"], 0.95, 1.0, "hit_heavy", "savur", "hook rh cross spinback"),
+	"sakin": ("agir", "upright", ["upright", "heavy"], 1.05, -1.0, "hit_heavy", "savur", "bhook side push"),
+	"satetsu": ("agir", "upright", ["upright"], 0.92, 1.0, "hit_heavy", "biç", "cross rhbodyR hook side sweep"),
+	"bakuton": ("agir", "boxer", ["heavy"], 0.9, 1.0, "hit_heavy", "savur", "cross hook cross upper cross"),
+	"yotsuki": ("agir", "boxer", ["heavy"], 0.85, 1.0, "hit_heavy", "ser", "cross hook push upper hook axe"),
+	# tekme
+	"kaguya": ("tekme", "graceful", ["upright"], 0.95, -1.0, "punch", "ucur", "crescent spincresL crescent spincres spinback"),
+	"yuki": ("tekme", "graceful", ["upright"], 0.85, -1.0, "punch", "sersem", "sideL rhbody sideL front rhbody sideL rhhigh"),
+	"hachibi": ("tekme", "bounce", ["bounce"], 1.0, 1.0, "hit_heavy", "ucur", "capo sweep rh capo spincres double"),
+	"silah": ("tekme", "upright", ["upright"], 0.9, 1.0, "punch", "biç", "front sideL crescent rhbody spincresL sweep"),
+	"chidori": ("tekme", "onehand", ["upright"], 0.9, 1.0, "punch", "ucur", "rhbody backfist rhhigh sideL double"),
+	"uchiha_": None,
+	"taiton": ("tekme", "bounce", ["bounce"], 0.88, -1.0, "punch", "savur", "spincresL crescent spincres spincresL rhl"),
+	"jin_chomei": ("tekme", "bounce", ["bounce"], 0.85, 1.0, "punch", "ucur", "double front crescent double capo"),
+	"jin_kokuo": ("tekme", "lean", ["heavy"], 1.12, 1.0, "hit_heavy", "savur", "side rh back side spinback"),
+	"kagit": ("tekme", "graceful", ["upright"], 1.0, -1.0, "punch", "savur", "crescent front spincresL rhl"),
+	"shakuton": ("tekme", "palm", ["upright"], 0.92, -1.0, "punch", "ser", "rhbody rhbodyR sideL rhhigh axe"),
+	"shoton": ("tekme", "graceful", ["upright"], 1.0, -1.0, "punch", "biç", "sideL crescent back sweep"),
+	"hozuki": ("tekme", "bounce", ["bounce"], 1.0, 1.0, "punch", "savur", "front rh hook rhbody double push"),
+	"sumi": ("tekme", "upright", ["upright"], 0.92, 1.0, "punch", "ucur", "sweep rhbodyR backfist spincres rhl"),
+	# güreş: içeri girer, dengeyi bozar, yere serer
+	"gama": ("gures", "kabuki", ["heavy", "wide"], 1.0, -1.0, "hit_heavy", "ser", "bodyhook sweep bhook axe"),
+	"jashin": None,
+	"deiton": ("gures", "lean", ["heavy", "low"], 1.1, -1.0, "hit_heavy", "biç", "bodyjab bodyhook push sweep"),
+	"mokuton": ("gures", "heavy", ["wide"], 0.95, -1.0, "punch", "ser", "bodyjab front sweep upper axe"),
+	"kurosuki": ("gures", "lean", ["low"], 0.92, 1.0, "hit_heavy", "biç", "bhook sweep hook bhook sweep"),
+	"jin_isobu": ("gures", "heavy", ["heavy"], 1.1, -1.0, "hit_heavy", "ser", "push bodyhook sweep axe"),
+	"jin_saiken": ("gures", "palm", ["snake"], 0.95, -1.0, "punch", "biç", "bodyjab bodyhook crescent bodyjab sweep"),
+	"sabaku": ("gures", "minimal", ["upright"], 1.1, -1.0, "hit_heavy", "ser", "bodyjab push axe"),
+	# karşılayıcı: az ve isabetli, açık bekler
+	"nara": ("karsi", "minimal", [], 1.1, 0.6, "punch", "biç", "bodyjab front sweep"),
+	"aburame": ("karsi", "minimal", ["upright"], 1.0, 0.6, "punch", "sersem", "bodyjab backfist side bodyjab"),
+	"hatake": ("karsi", "onehand", [], 0.9, 1.0, "punch", "savur", "backfist sweep back backfist spinback"),
+	"hiraishin": ("karsi", "onehand", ["upright"], 0.85, 1.0, "punch", "ser", "backfist rhbody upper axe"),
+	"rinnegan": ("karsi", "minimal", ["upright"], 1.05, -1.0, "punch", "savur", "cross back push"),
+	"akasuna": ("karsi", "minimal", ["upright"], 0.95, 0.6, "punch", "biç", "bodyjab crescent bodyjab side sweep"),
+	"ranton": ("karsi", "onehand", [], 1.0, 1.0, "hit_heavy", "sersem", "side cross back upper"),
+	"meiton": ("karsi", "palm", ["upright"], 1.0, -1.0, "punch", "ucur", "bodyjab bodyjab spincres upper"),
+	"jinton": ("karsi", "upright", ["upright"], 1.05, -1.0, "punch", "savur", "push backfist front push"),
+	"jubi": ("karsi", "upright", ["upright"], 0.92, 1.0, "hit_heavy", "ucur", "side backfist spinback cross back rhl"),
+	# 2026-12-25 beş yeni klan (kullanıcının klan görselleri: "Combat Style")
+	"kosetsu": ("karsi", "palm", ["upright"], 1.05, -1.0, "punch", "savur", "backfist sideL sweep bodyjab push"),   # yıpratır, uzak tutar
+	"hibiki": ("seri", "boxer", ["heavy"], 1.08, 1.0, "hit_heavy", "sersem", "jab bhook bodyjab hook bhook cross"),   # içeri girer, titreşimle sersemletir
+	"amadoku": ("karsi", "claw", ["low"], 0.88, -0.6, "punch", "sersem", "bodyjab bodyhook sweep backfist bodyjab"),   # suikastçı: alçak, sinir noktaları
+	"yuzen": ("gures", "graceful", ["wide"], 1.0, -1.0, "punch", "savur", "bodyjab push bodyhook sweep push"),   # akan su: iter, dengesini alır
+	"kazetsuna": ("tekme", "bounce", ["bounce"], 0.95, 1.0, "punch", "ucur", "capo front spincresL sweep spinback"),   # tel üstünde gezen cambaz
 }
+S = {k: v for k, v in S.items() if v}
+BLINK = {"hiraishin": [1, 3]}
 
 
 def gen(st):
-	who, who_en, pst, rules, tempo, hand, snd, fin, moves, blink = S[st]
-	names = []
+	temel, pst, rules, tempo, hand, snd, fin, mvs = S[st]
+	b = B[temel]; tempo = tempo * b["tempo"]; moves = mvs.split(); blink = BLINK.get(st, [])
+	names = []; ds = []
 	for n, mv in enumerate(moves):
 		src, eff, th, tl, fw, extra, _, _, kind = CL[mv]
 		nm = "tai_%s_%d" % (st, n)
 		args = ["python", "tokeys.py", src, "--out", nm, "--eff", eff, "--thit", "%.3f" % (th * tempo), "--tlen", "%.3f" % (tl * tempo), "--fw", fw, "--bin", "0.04", "--bout", "0.12"] + extra.split()
 		r = subprocess.run(args, cwd=VP, capture_output=True, text=True, encoding="utf-8", errors="ignore")
 		if r.returncode != 0:
-			print("HATA", st, mv, r.stderr[-400:]); sys.exit(1)
+			raise RuntimeError("HATA %s %s %s" % (st, mv, r.stderr[-400:]))
 		p = "%s/%s.json" % (AN, nm)
-		d = json.load(open(p))
-		L = d["len"]
+		d = json.load(open(p)); L = d["len"]
 		for k in d["keys"]:
 			for rn in rules:
 				RULES[rn](d, k, k["t"], L)
@@ -174,41 +199,49 @@ def gen(st):
 		if kind == "s":
 			d["eff_y"] = round(d.get("eff_y", 0.3) * 0.25, 3); d["low"] = True
 		d["tai"] = "%s/%s" % (st, mv)
-		json.dump(d, open(p, "w"))
-		names.append(nm)
-	mods = [dict(m) for m in MID] + [dict(FIN[fin])]
-	if hand < 0:   # açık el tarzında tekmeler yine de serbest el
-		pass
-	fist = []
-	for mv in moves:
-		k = CL[mv][8]
-		fist.append([hand, hand] if k == "p" else [max(hand, 0.4), max(hand, 0.4)])
-	pz = dict(P[pst])
-	hands = pz.pop("hands", {}) or {"fist": {"Left": 1.0, "Right": 1.0}}
-	return {"names": names, "mods": mods, "fist": fist, "stance": pz, "hands": hands, "sound": [snd, 1.0], "blink": blink, "moves": moves,
-		"who": who, "who_en": who_en}
+		json.dump(d, open(p, "w")); names.append(nm); ds.append(d)
+	son = len(moves) - 1; mods = []
+	for n, d in enumerate(ds):
+		m = dict(FIN[fin]) if n == son else dict(b["mid"])
+		if n != son and CL[moves[n]][8] == "s":
+			m = {"knock": 0.5, "stun": 0.5}   # kombo içi süpürme: dengesini bozar
+		# hasar vuruşun süresiyle orantılı: 9 kısa vuruş da 3 ağır vuruş da saniyede yakın hasar verir
+		m["w"] = round(4.3 * float(d.get("chain", d["len"])) * b["yogun"] * (1.35 if n == son else 1.0), 2)
+		mods.append(m)
+	fist = [[hand, hand] if CL[mv][8] == "p" else [max(hand, 0.4)] * 2 for mv in moves]
+	pz = dict(P[pst]); hands = pz.pop("hands", {}) or {"fist": {"Left": 1.0, "Right": 1.0}}
+	return {"names": names, "mods": mods, "fist": fist, "stance": pz, "hands": hands, "sound": [snd, 1.0], "blink": blink, "moves": moves, "temel": temel}
+
+
+BD = {"seri": ("Seri el: dibine girer, kısa ve hızlı vuruşlarla kilitler", "Rapid hands: gets in close and locks the opponent down with short, fast blows"),
+	"agir": ("Ağır: az ama ezici vuruş, hafif darbede durmaz", "Heavy: few but crushing blows, light hits don't stop it"),
+	"tekme": ("Tekmeci: uzun menzilli, dönen tekmeler, havada en çok sürdüren", "Kicker: long-range spinning kicks, the longest air combos"),
+	"gures": ("Denge bozan: gövdeye girer, ayağını keser, yere serer", "Takedown: works the body, cuts the legs and puts the opponent on the ground"),
+	"karsi": ("Karşılayıcı: az ve isabetli vurur, arada açık vermez", "Counter: few, precise blows that leave no opening")}
+FD = {"ucur": ("havaya uçurur", "launches the opponent"), "ser": ("yere çakar", "slams the opponent down"), "savur": ("uzağa savurur", "sends the opponent flying back"),
+	"biç": ("ayağını yerden keser", "takes the opponent's feet out"), "sersem": ("sersemletir", "stuns the opponent")}
 
 
 def desc(st, e):
-	tr = [CL[m][6] for m in e["moves"]]; en = [CL[m][7] for m in e["moves"]]
-	b = "; hızlı adımlarla rakibin arkasına / yanına geçer (Hiraishin hızı, bıçak yok)" if e["blink"] else ""
-	be = "; flickers behind or beside the opponent between blows (Hiraishin speed, no kunai)" if e["blink"] else ""
-	fin_tr = {"launch": "rakibi uçurur", "slam": "rakibi yere serer", "blast": "rakibi savurur"}[S[st][7]]
-	fin_en = {"launch": "sends the opponent flying", "slam": "puts the opponent on the ground", "blast": "blasts the opponent away"}[S[st][7]]
-	t = "Saf taijutsu, jutsu yok — %s gibi dövüşür: %s; bitiriş %s %s%s." % (e["who"], ", ".join(tr[:5]), tr[5], fin_tr, b)
-	n = "Pure taijutsu, no jutsu — fights like %s: %s; the finisher, %s, %s%s." % (e["who_en"], ", ".join(en[:5]), en[5], fin_en, be)
-	return t, n
+	n = len(e["moves"]); f = S[st][6]; l = e["moves"][-1]; b = BD[e["temel"]]
+	tr = "%s. %d vuruş; bitiriş %s, rakibi %s." % (b[0], n, CL[l][6], FD[f][0])
+	if f == "biç": tr = "%s. %d vuruş; bitiriş %s, rakibin %s." % (b[0], n, CL[l][6], FD[f][0])
+	en = "%s. %d hits; the finisher, %s, %s." % (b[1], n, CL[l][7], FD[f][1])
+	if e["blink"]:
+		tr += " Vuruşlar arasında rakibin arkasına ya da yanına geçer."; en += " Flickers behind or beside the opponent between blows."
+	return tr, en
 
 
 if __name__ == "__main__":
+	from concurrent.futures import ThreadPoolExecutor
 	only = sys.argv[1].split(",") if len(sys.argv) > 1 and sys.argv[1] else list(S.keys())
+	assert len({v[7] for v in S.values()}) == len(S), "aynı dizili iki tarz var"
 	pf = AN + "/tai_styles.json"
 	data = json.load(open(pf, encoding="utf-8")) if os.path.exists(pf) else {}
-	descs = {}
-	for st in only:
-		e = gen(st)
-		dt, de = desc(st, e)
-		e["desc"] = dt; e["desc_en"] = de
+	with ThreadPoolExecutor(3) as ex:
+		sonuc = dict(zip(only, ex.map(gen, only)))
+	for st, e in sonuc.items():
+		e["desc"], e["desc_en"] = desc(st, e)
 		data["style_" + st] = e
-		print(st, "tamam:", ", ".join(e["moves"]))
 	json.dump(data, open(pf, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+	print("tamam", len(sonuc), "| eskide kalan:", [k for k, v in data.items() if "temel" not in v])

@@ -1,0 +1,79 @@
+{
+ "effect": "fireflies",
+ "desc": "Ateş böcekleri (yaz gecesi): su ve otun yanında 0.3-2 m yükseklikte gezinir, her biri kendi ritminde ~0.5 sn yanıp 4-7 sn söner (Photinus gibi tek flaş).",
+ "meshes": [
+  {
+   "glb": "_tmp/assets/glb/atm_firefly.glb",
+   "tris": 36,
+   "size_m": [
+    0.0058,
+    0.0152,
+    0.005
+   ],
+   "desc": "ateş böceği",
+   "uv2": null,
+   "name": "firefly"
+  }
+ ],
+ "particles": {
+  "cap": 120,
+  "per_spot": [
+   15,
+   40
+  ],
+  "height_m": [
+   0.3,
+   2.0
+  ],
+  "wander": {
+   "speed_ms": [
+    0.15,
+    0.5
+   ],
+   "radius_m": 4.0
+  },
+  "blink": {
+   "period_s": [
+    4.0,
+    7.0
+   ],
+   "flash_s": 0.5,
+   "idle_glow": 0.04,
+   "emission_peak": 6.0
+  },
+  "color_light": "#bfff59",
+  "body": "#1f140d"
+ },
+ "where_when": {
+  "biomes": [
+   2,
+   4,
+   6,
+   7,
+   10
+  ],
+  "spot": "dere / göl kıyısı (Game.wet_at > 0.3) ve çayır; köy içinde kanal kıyısı",
+  "time": "gece (tod < 0.23 ya da > 0.79)",
+  "weather": "açık / bulutlu; yağmur ve karda yok",
+  "season": "mevsim yok: her gece (mevsim gelirse yalnız yaz)"
+ },
+ "lod": {
+  "full_m": 25,
+  "cull_m": 40
+ },
+ "fps_budget": {
+  "typical_on_screen": 60,
+  "max": 120
+ },
+ "logic": "Ateş böceği ıslak ot kıyısında doğar (larvası nemli toprakta), suyun üstünde alçak uçar; çölde / karda / yağmurda yok.",
+ "godot": {
+  "file": "godot/scripts/world/ambience.gd",
+  "node": "fireflies (_emitter)",
+  "replaces": "tex_soft additive kart -> atm_firefly (light malzemesi emission, flaş = color_ramp üzerinden ya da INSTANCE_CUSTOM.y)"
+ },
+ "preview": {
+  "video": "Ekran görüntüleri/2026-12-14/assets/atm_fireflies.mp4",
+  "sheet": "Ekran görüntüleri/2026-12-14/assets/atm_fireflies.png",
+  "builder": "plan/blender/atm_effects.py"
+ }
+}

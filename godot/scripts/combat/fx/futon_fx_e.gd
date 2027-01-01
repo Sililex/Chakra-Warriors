@@ -46,6 +46,7 @@ void vertex() {
 	lp = VERTEX;
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
 	vec3 n = normalize(lp);
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
@@ -61,9 +62,9 @@ void fragment() {
 		col = mix(inner.rgb, outer.rgb, 0.45);
 	}
 	float l1 = fract(lon * 0.6366 + lat * 0.9 - t * 0.15 + seed);
-	float g1 = step(0.45, wn(vec2(lon * 3.0 - t, lat * 6.0 + seed)));
+	float g1 = hd_ken((wn(vec2(lon * 3.0 - t, lat * 6.0 + seed))) - (0.45));
 	float l2 = fract(lon * 1.1141 - lat * 1.3 + t * 0.2 + seed * 0.5);
-	float g2 = step(0.55, wn(vec2(lat * 7.0 + t, lon * 2.0 - seed)));
+	float g2 = hd_ken((wn(vec2(lat * 7.0 + t, lon * 2.0 - seed))) - (0.55));
 	if (abs(l1 - 0.5) < 0.035 * g1 || abs(l2 - 0.5) < 0.02 * g2) {
 		col = streak.rgb;
 	}
@@ -97,13 +98,18 @@ instance uniform float near = 2.6;
 
 FNOISE
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float ke_k = 1.0;
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float big = max(grow, 0.001);
-	if (r > big) {
-		discard;
-	}
+	ke_k *= ke_ad(r, big); if (ke_k <= 0.004) { discard; }
 	float rr = r / big;
 	float an = atan(p.y, p.x);
 	float ba = an - TIME * spin + rr * sweep + seed;
@@ -114,7 +120,7 @@ void fragment() {
 	float al = 0.0;
 	float hz = wf(vec2(rr * 6.0 - TIME * 2.0, ba * 3.0));
 	if (rr < 0.92) {
-		al = 0.08 + 0.08 * step(0.55, hz);
+		al = 0.08 + 0.08 * ke_ad(0.55, hz);
 	}
 	if (k > 0.0) {
 		float st = wn(vec2(rr * 38.0 + seed * 3.0, ba * 1.5));
@@ -122,7 +128,7 @@ void fragment() {
 			col = vec3(1.0);
 			al = 0.95;
 		} else if (k > 0.45) {
-			col = st > 0.6 ? vec3(1.0) : tint.rgb;
+			col = mix(tint.rgb, vec3(1.0), hd_ken((st) - (0.6)));
 			al = st > 0.6 ? 0.8 : 0.5;
 		} else if (st > 0.5) {
 			col = mix(tint.rgb, vec3(1.0), 0.5);
@@ -143,6 +149,7 @@ void fragment() {
 	}
 	ALBEDO = col;
 	ALPHA = al * smoothstep(near * 0.35, near, length(VERTEX));
+	ALPHA *= ke_k;
 }
 """
 
@@ -223,7 +230,7 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 	if _c.has(key):
 		return _c[key]
 	var sh = Shader.new()
-	sh.code = code.replace("FNOISE", FutonLib.FNOISE)
+	sh.code = Game.sh(code.replace("FNOISE", FutonLib.FNOISE))
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_c[key] = m
@@ -552,9 +559,11 @@ static func senpo_futon_rasenshuriken(pj: PathJutsu, c: Node3D, t: Node3D) -> vo
 		for q in 3:   # turuncu sennin girdabı
 			var a = TAU * q / 3.0
 			FutonLib.follow(pj, pr, 0.06, 14, SAGE, {"offset": Vector3(cos(a), sin(a), 0.0) * 1.8, "spin": 8.0, "flow": 7.0})
+		var core_n_kutu := [core_n]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(1.6, 0.1, func(_i, k):
-			if is_instance_valid(core_n):
-				core_n.scale = Vector3.ONE * (1.0 + k * 0.8), Callable()))
+			var core_n_can = VFX.canli(core_n_kutu)
+			if is_instance_valid(core_n_can):
+				core_n_can.scale = Vector3.ONE * (1.0 + k * 0.8), Callable()))
 	Sfx.play("rasengan", c.global_position, 1.2)
 
 
@@ -796,14 +805,18 @@ static func oyako_rasengan(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	core(pj, Vector3.ZERO, 0.3, Color(0.98, 1.0, 1.0, 1.0), Color(0.52, 0.76, 1.0, 1.0), {"parent": ras, "spin": 10.0, "streak": Color(0.85, 0.95, 1.0)})
 	needles(pj, Vector3.ZERO, 0.33, {"parent": ras, "density": 22.0, "swirl": 3.0, "cut": 0.5, "tint": Color(0.8, 0.92, 1.0, 0.9), "haze": 0.12, "near": 2.6})
 	ras.create_tween().tween_property(ras, "scale", Vector3.ONE * 4.0, 0.7).set_trans(Tween.TRANS_QUAD)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var ras_kutu := [ras]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(0.75, 0.08, func(i, k):
-		if not is_instance_valid(ras) or not pj.live(c):
+		var ras_can = VFX.canli(ras_kutu)
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not is_instance_valid(ras_can) or not pj.live(c_can):
 			return
-		var cp = ras.global_position
-		var rr = 0.33 * ras.scale.x
+		var cp = ras_can.global_position
+		var rr = 0.33 * ras_can.scale.x
 		if i % 2 == 0:   # iki elden aradaki küreye akan çizgiler
 			for hs in [true, false]:
-				var hp = pj.hand_pos(c, hs)
+				var hp = pj.hand_pos(c_can, hs)
 				FutonLib.line(pj, FutonLib.path_pts(func(u: float) -> Vector3:
 					return hp.lerp(cp, u) + Vector3.UP * sin(u * PI) * 0.25, 10), 0.03, 0.25, PALE, {"grow": 0.8, "flow": 8.0, "near": 1.5})
 		for q in 3:   # dışa fışkıran ince ışınlar
@@ -857,10 +870,12 @@ static func futon_rasenrenshuriken(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		var b = shuriken(pj, 2.4, {"tint": tints[k], "spin": 11.0})
 		FutonLib.put(pj, b, pj.hand_pos(c, k == 0) + Vector3.UP * 0.6)
 		bodies.append(b)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(0.7, 1.0 / 30.0, func(_i, _k):
+		var c_can: Node3D = VFX.canli(c_kutu)
 		for k in 2:
-			if pj.live(c) and is_instance_valid(bodies[k]):
-				bodies[k].global_position = pj.hand_pos(c, k == 0) + Vector3.UP * 0.7 + c.face_dir() * 0.3, Callable())
+			if pj.live(c_can) and is_instance_valid(bodies[k]):
+				bodies[k].global_position = pj.hand_pos(c_can, k == 0) + Vector3.UP * 0.7 + c_can.face_dir() * 0.3, Callable())
 	Sfx.play("wind", c.global_position, 0.6)
 	# 1) yakında savuruş: soldaki kılıç gibi keser
 	pj.after(0.45, func():
@@ -938,12 +953,14 @@ static func bashosen_kaze_no_maki(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		pj.shake(0.6)
 		var hits = {}
 		var tint = Color(0.86, 1.0, 0.97, 0.95)
+		var tor_kutu := [tor]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(3.0, 1.0 / 30.0, func(i, k):
-			if not is_instance_valid(tor):
+			var tor_can = VFX.canli(tor_kutu)
+			if not is_instance_valid(tor_can):
 				return
 			var p = pj.gp(start + d * (k * 42.0)) + Vector3.UP * 13.0
-			tor.global_position = p
-			tor.rotate_y(0.6)
+			tor_can.global_position = p
+			tor_can.rotate_y(0.6)
 			var base = p - Vector3.UP * 12.0
 			if i % 4 == 0:   # gövde: dar hızlı alt sarmal + geniş yavaş üst perde sarmalı
 				var a0 = i * 0.6
@@ -966,8 +983,9 @@ static func bashosen_kaze_no_maki(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 					hits[e] = hits.get(e, 0) + 1
 					if hits[e] % 6 == 1:
 						pj.hit(c, e.global_position + Vector3.UP, e.radius + 0.6, pj.inf(c, "bashosen_kaze_no_maki", 0.35, {"element": "fuuton", "knock": 4.0, "launch": 4.0, "kind": "heavy"})), func():
-			if is_instance_valid(tor):
-				pj.fade_free(tor, 0.0, 0.4)))
+			var tor_can = VFX.canli(tor_kutu)
+			if is_instance_valid(tor_can):
+				pj.fade_free(tor_can, 0.0, 0.4)))
 
 
 ## Bashōsen (kuşanılan silah modeli) elde açılır; sırttaki gizlenir, chakra emilir (bashosen_fan'ın oynanışı birebir).

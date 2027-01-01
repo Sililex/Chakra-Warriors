@@ -3,7 +3,7 @@ extends RefCounted
 ## türüyle açar (sözcü makama gelir). Seçenekler Kage hazinesine bağlı: bedel hazineden düşer, "günlük" seçenekler köyün günlük
 ## gelirini kalıcı değiştirir (Kage.st clan_inc). Aynı konu bir klana iki yıl içinde tekrar gelmez.
 const DATA := preload("res://scripts/core/clan_topics_data.gd")
-const REPEAT := 900.0   # iki yıl (Aging saati)
+const REPEAT := Aging.YEAR * 2.0
 
 
 static func CP():

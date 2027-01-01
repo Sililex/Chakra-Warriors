@@ -7,7 +7,7 @@ func _w(t: float) -> void:
 func _jin(ctrl: bool, pl: Node) -> Enemy:
 	var b: Dictionary = TailedBeasts.beasts().get("kurama", {})
 	b["state"] = "host"
-	b["host"] = {"name": "Kon Test", "village": "konoha", "gender": "m", "level": 120, "control": ctrl}
+	b["host"] = {"name": "Kon Test", "village": "konoha", "gender": "m", "level": 120, "control": ctrl, "ctl_v": 2}
 	TailedBeasts.beasts()["kurama"] = b
 	var F = LazyFx.g("Friends")
 	var a: Dictionary = F.arch({"name": "Kon Test", "jin_name": "Kon Test", "beast": "kurama", "clan": "", "rank": 2, "bond": 20, "look": {"gender": "m"}, "element": "fuuton"})

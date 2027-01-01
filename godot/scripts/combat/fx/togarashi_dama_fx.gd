@@ -38,7 +38,9 @@ void vertex() {
 	VERTEX = v.xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float a;
 	vec3 col;
@@ -50,12 +52,14 @@ void fragment() {
 	} else {
 		float fa = atan(p.y, p.x);   // düzensiz biber kırıntısı
 		float fr = 0.62 + 0.22 * sin(fa * 3.0 + sd * 30.0) + 0.12 * sin(fa * 7.0 + sd * 11.0);
-		a = 1.0 - step(fr, length(p));
-		col = sd < 0.4 ? vec3(0.82, 0.16, 0.07) : (sd < 0.8 ? vec3(0.95, 0.42, 0.1) : vec3(0.45, 0.1, 0.06));
+		a = 1.0 - hd_ken((length(p)) - (fr));
+		col = mix(mix(vec3(0.45, 0.1, 0.06), vec3(0.95, 0.42, 0.1), hd_ken((0.8) - (sd))), vec3(0.82, 0.16, 0.07), hd_ken((0.4) - (sd)));
 	}
 	ALBEDO = col;
 	ALPHA = a * fade_k;
-	if (ALPHA < 0.01 || -VERTEX.z < 0.4) discard;
+	{ hd_k *= (hd_ken((ALPHA) - (0.01))); hd_k *= (hd_ken((-VERTEX.z) - (0.4))); }
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 

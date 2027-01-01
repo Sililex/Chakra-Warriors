@@ -7,7 +7,7 @@ const P = preload("res://scripts/actors/set_el_e.gd")
 const K = preload("res://scripts/actors/set_el_k.gd")
 const Q = preload("res://scripts/actors/set_el_q.gd")
 
-const DONE := ["ss_sahil", "ss_sahil_hibiskus", "ss_sahil_denizci", "ss_sahil_gok", "ss_sahil_flamingo", "ss_esofman"]
+const DONE := ["ss_sahil", "ss_sahil_hibiskus", "ss_sahil_denizci", "ss_sahil_gok", "ss_sahil_flamingo"]
 
 
 static func recipe(k, sid: String) -> void:
@@ -19,7 +19,6 @@ static func recipe(k, sid: String) -> void:
 		"ss_sahil_denizci": _denizci(k)
 		"ss_sahil_gok": _gok(k)
 		"ss_sahil_flamingo": _flamingo(k)
-		"ss_esofman": _esofman(k)
 	P._cur_leg = 0.58
 	P._cur_long = false
 

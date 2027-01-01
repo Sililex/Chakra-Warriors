@@ -9,28 +9,40 @@ const FLAME_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
 instance uniform float prog = 0.0;
 instance uniform float seed_k = 0.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float x = UV.x * 26.0 + seed_k * 40.0;
 	float t = abs(fract(x) - 0.5) * 2.0;
 	float t2 = abs(fract(x * 0.43 + 0.3) - 0.5) * 2.0;
-	float top = (0.35 + 0.42 * t + 0.23 * t2) * (1.0 - prog * prog) * smoothstep(0.0, 0.06, UV.x) * (1.0 - smoothstep(0.94, 1.0, UV.x));
+	float top = (0.35 + 0.42 * t + 0.23 * t2) * (1.0 - prog * prog) * hd_sm(0.0, 0.06, UV.x) * (1.0 - hd_sm(0.94, 1.0, UV.x));
 	float eat = prog * prog * 0.55 * (0.6 + 0.4 * t2);
-	if (UV.y > top || UV.y < eat) discard;
+	{ hd_k *= (hd_ken((top) - (UV.y))); hd_k *= (hd_ken((UV.y) - (eat))); }
 	float h = UV.y / max(top, 0.001);
-	ALBEDO = h < 0.34 ? vec3(1.0, 0.92, 0.55) : (h < 0.7 ? vec3(1.0, 0.56, 0.12) : vec3(0.86, 0.2, 0.06));
+	ALBEDO = mix(mix(vec3(0.86, 0.2, 0.06), vec3(1.0, 0.56, 0.12), hd_ken((0.7) - (h))), vec3(1.0, 0.92, 0.55), hd_ken((0.34) - (h)));
 	ALPHA = 1.0;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
 const BEAM_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_add, shadows_disabled;
 instance uniform float fade_k = 1.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	float d = abs(UV.y - 0.5) * 2.0;
 	float w = (0.25 + 0.75 * fade_k) * (1.0 - UV.x * 0.35);
-	if (d > w) discard;
+	ke_k *= ke_ad(d, w); if (ke_k <= 0.004) { discard; }
 	ALBEDO = mix(vec3(0.9, 1.0, 0.94), vec3(0.2, 0.9, 0.62), d / max(w, 0.001)) * 1.9;
 	ALPHA = fade_k;
+	ALPHA *= ke_k;
 }
 """
 

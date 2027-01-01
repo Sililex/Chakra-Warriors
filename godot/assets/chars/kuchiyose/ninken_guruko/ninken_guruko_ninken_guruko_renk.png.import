@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d0c2ssre8gg86"
-path="res://.godot/imported/ninken_guruko_ninken_guruko_renk.png-7fffbce7b59a5dce794c280295ca72eb.ctex"
+path.bptc="res://.godot/imported/ninken_guruko_ninken_guruko_renk.png-7fffbce7b59a5dce794c280295ca72eb.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "690871142d58dd3e941e6cc50ec715ff"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/ninken_guruko/ninken_guruko_ninken_guruko_renk.png"
-dest_files=["res://.godot/imported/ninken_guruko_ninken_guruko_renk.png-7fffbce7b59a5dce794c280295ca72eb.ctex"]
+dest_files=["res://.godot/imported/ninken_guruko_ninken_guruko_renk.png-7fffbce7b59a5dce794c280295ca72eb.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

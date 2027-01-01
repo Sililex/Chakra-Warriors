@@ -4,6 +4,7 @@ extends Node3D
 ## Gövde her kare çıkış noktasından (bilek) başa kıvrık bir eğri boyunca tüp olarak çizilir; hedefe varınca
 ## son kısmı hedefin gövdesine sarmal sarılır, baş omuza/boyna ısırır. extend 0→1 uzanma, retract geri çekilme.
 
+var sahip: WeakRef = null   # yilani atan
 var anchor: Callable          # -> Vector3: yenin ağzı (her kare)
 var aim_dir := Vector3.FORWARD
 var target: Node3D = null     # sarılacak hedef (yoksa free_to'ya uzanır)
@@ -20,7 +21,15 @@ var wrapped := false
 var back_col := Color(0.24, 0.26, 0.17)
 var belly_col := Color(0.86, 0.8, 0.64)
 
-const RING := 9
+## görünüş ayarları (varsayılanlar eski kullanımla uyumlu)
+var sarma := true             # false: sarılmaz, hedefe düz kama gibi saplanır
+var gergin := 0.0             # 1: kavrayışta gövde gerilir, dalga biter
+var gez := 0.0                # başın kendi başına bakınması
+var sikma := 0.0              # 1: boğumlar hedefe oturur
+var bitis := Vector3.ZERO     # sarılma ekseninin kayması (tek bacak)
+
+const RING := 12
+const YL = preload("res://scripts/combat/fx/lib/yilan_v2.gd")
 
 var _mi: MeshInstance3D
 var _am := ArrayMesh.new()
@@ -32,10 +41,7 @@ var _t := 0.0
 func _ready() -> void:
 	top_level = true
 	global_transform = Transform3D.IDENTITY
-	_mat = ShaderMaterial.new()
-	_mat.shader = preload("res://shaders/vfx_snake_skin.gdshader")
-	_mat.set_shader_parameter("back_col", back_col)
-	_mat.set_shader_parameter("belly_col", belly_col)
+	_mat = YL.deri(YL.palet(back_col, belly_col))
 	_mi = MeshInstance3D.new()
 	_mi.mesh = _am
 	_mi.material_override = _mat
@@ -47,6 +53,19 @@ func set_head(h: Node3D) -> void:
 	_head = h
 	add_child(h)
 	h.top_level = true
+	h.scale = Vector3.ONE * _bas_s
+
+
+var _bas_s := 1.0
+func boya(pal: Array) -> void:   # klan rengi: [koyu, orta, karın]
+	_mi.material_override = YL.deri(pal)
+	if _head:
+		for x in _head.find_children("*", "MeshInstance3D", true, false):
+			x.material_override = YL.mal(YL.BAS_SH, "bas", pal)
+
+
+func aga(s: float) -> void:   # baş ölçeği
+	_bas_s = s
 
 
 ## Tam yol: yenden hedefin yanına kavisli uzanış (+ sarılıyorsa sarmal)
@@ -60,14 +79,18 @@ func _path() -> PackedVector3Array:
 	var end: Vector3
 	if tgt_ok:
 		h = float(target.get("height")) if target.get("height") != null else 1.7
-		rr = (float(target.get("radius")) if target.get("radius") != null else 0.4) * 0.75 + radius * 1.3
-		c_axis = target.global_position
+		rr = (float(target.get("radius")) if target.get("radius") != null else 0.4) * (0.75 - 0.18 * sikma) + radius * 1.3
+		if bitis != Vector3.ZERO:   # tek bacak: dar sarım
+			rr = 0.10 + radius
+		c_axis = target.global_position + bitis
 		# sarmalın başladığı nokta: hedefin bize bakan yanı, belden biraz aşağı
 		var to_me = (a - c_axis)
 		to_me.y = 0
 		to_me = to_me.normalized() if to_me.length() > 0.01 else -aim_dir
 		var a0 = atan2(to_me.z, to_me.x) + phase
 		end = c_axis + Vector3(cos(a0) * rr, h * coil_y0, sin(a0) * rr)
+		if not sarma:
+			end = c_axis + to_me * rr + Vector3.UP * h * (0.42 + 0.30 * fposmod(phase * 0.37, 1.0))
 	else:
 		end = free_to
 	var d = end - a
@@ -82,11 +105,12 @@ func _path() -> PackedVector3Array:
 		var k = float(i) / n_reach
 		# kavis: yenden çıkınca önce dışa açılır, hedefe yaklaşırken toplanır; kıvrım dalgası sürünme hissi verir
 		var bow = sin(k * PI)
-		var wig = sin(k * TAU * 1.5 + _t * 9.0 + phase * 3.0) * 0.18 * bow * (0.4 if wrapped else 1.0)
+		# S eğrisi: yola çıkarken geniş, son yaklaşmada düz kama; kıvrımın tepesi baştan kuyruğa taşınır
+		var wig = sin(k * TAU * 1.5 + _t * 9.0 + phase * 3.0) * (0.10 + 0.26 * (1.0 - reach * reach)) * bow * (0.4 if wrapped else 1.0) * (1.0 - 0.92 * gergin)
 		var p = a.lerp(end, k) + sd * (side * L * 0.16 * bow + wig) + up * (lift * L * 0.1 * bow + absf(wig) * 0.3)
 		pts.append(p)
-	if tgt_ok:
-		var n_coil = 26
+	if tgt_ok and sarma:
+		var n_coil = 30
 		var to_me2 = (a - c_axis)
 		to_me2.y = 0
 		to_me2 = to_me2.normalized() if to_me2.length() > 0.01 else -aim_dir
@@ -99,9 +123,17 @@ func _path() -> PackedVector3Array:
 	return pts
 
 
+# geri çekme komutu atana bağlı zamanlayıcıdan gelir: atan ölür / devre dışı kalırsa hiç çalışmaz, yılan hedefin üstünde kalırdı
+const AZAMI_OMUR := 5.0   # en uzun teknik 3,5 sn'de kendisi çeker
+var _zorla := false
+
+
 func _process(dt: float) -> void:
 	_t += dt
-	if not anchor.is_valid():
+	if _t > AZAMI_OMUR and not _zorla:
+		_zorla = true
+		retract(0.3)
+	if not anchor.is_valid() or (sahip != null and sahip.get_ref() == null):
 		queue_free()
 		return
 	var full = _path()
@@ -158,7 +190,8 @@ func _build(pts: PackedVector3Array) -> void:
 	var w := 0
 	for ii in n:
 		var kk = float(ii) / (n - 1)
-		var r = radius * (0.8 + 0.2 * minf(1.0, kk * 6.0)) * (1.0 - 0.25 * smoothstep(0.9, 1.0, kk))   # kuyruk yende ince, boyun incelir
+		# kuyruk ince, orta beden geniş, boyun çenede yine ince
+		var r = radius * (0.38 + 0.82 * smoothstep(0.0, 0.35, kk) - 0.52 * smoothstep(0.62, 0.97, kk)) * (1.0 + 0.10 * gergin * sin(kk * 40.0))
 		var fr: Array = frames[ii]
 		var fu: Vector3 = fr[0]
 		var fb: Vector3 = fr[1]
@@ -196,7 +229,21 @@ func _build(pts: PackedVector3Array) -> void:
 		if absf(tng2.dot(upv)) > 0.95:
 			upv = Vector3.UP
 		if tng2.length_squared() > 0.25:   # son iki nokta üst üsteyse (yılan henüz uzamadı) yön yok: baş eski yönünde kalır
-			_head.look_at(_head.global_position + tng2, upv)
+			var hd: Vector3 = tng2
+			if gez > 0.0:
+				hd = (tng2 + frames[n - 1][1] * sin(_t * 5.3 + phase * 4.0) * gez + frames[n - 1][0] * sin(_t * 3.7 + phase * 2.0) * gez * 0.6).normalized()
+			_head.look_at(_head.global_position + hd, upv if absf(hd.dot(upv)) < 0.97 else Vector3.FORWARD)
+			_head.scale = Vector3.ONE * _bas_s
+		if _head.has_meta("cene"):   # çene yalnız son yaklaşmada açılır, ısırınca kapanır
+			var ac := smoothstep(0.72, 0.95, reach) if not _isirdi else 0.0
+			if reach >= 0.999:
+				_isirdi = true
+			_cn = lerpf(_cn, ac, 0.45)
+			(_head.get_meta("cene") as Node3D).rotation.x = -0.12 - 0.95 * _cn
+
+
+var _isirdi := false
+var _cn := 0.0
 
 
 ## Uzan: reach 0→1 (sec); bitince done

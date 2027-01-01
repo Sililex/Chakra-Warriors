@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bkekk2j6y1i4e"
-path="res://.godot/imported/pakkun_pakkun_renk.png-9a437fdd4f556e4ca6cd8dcf3cb6fe86.ctex"
+path.bptc="res://.godot/imported/pakkun_pakkun_renk.png-9a437fdd4f556e4ca6cd8dcf3cb6fe86.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "080607539fc858870153c2f2a6d8084d"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/pakkun/pakkun_pakkun_renk.png"
-dest_files=["res://.godot/imported/pakkun_pakkun_renk.png-9a437fdd4f556e4ca6cd8dcf3cb6fe86.ctex"]
+dest_files=["res://.godot/imported/pakkun_pakkun_renk.png-9a437fdd4f556e4ca6cd8dcf3cb6fe86.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

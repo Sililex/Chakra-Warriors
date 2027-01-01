@@ -40,6 +40,9 @@ func _measure(tag: String) -> void:
 	if s["kind"] == "goto":
 		src = "yer"
 		pts = [Missions._w(s["at"])]
+	if s["kind"] == "kill" and String(Missions.st.get("lair", "")) in ["cave", "lab"]:
+		src = "in"   # düşman inin içinde: ok inin ağzını gösterir
+		pts = [Missions._w(s["at"])]
 	if pts.is_empty():
 		src = "kişi"
 		var id = s.get("npc_id", s.get("npc", {}).get("id", "") if s.get("npc") is Dictionary else "")

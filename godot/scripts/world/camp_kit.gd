@@ -399,23 +399,10 @@ static func campfire(b: MB, base: Transform3D, pot := true) -> void:
 
 ## Gerçek alev (parçacık) + titreyen ışık: kamp ateşi / meşale
 static func fire_fx(parent: Node, at: Vector3, s := 1.0) -> void:
-	var fire = FX.burst(at + Vector3.UP * 0.25 * s, {"parent": parent, "amount": int(34 * s) + 8, "life": 0.65, "explosive": 0.0, "add": false, "cel": true, "hot": 0.8, "tex": FX.tex_soft, "size": 0.55 * s, "radius": 0.25 * s,
-		"vmin": 0.6 * s, "vmax": 1.5 * s, "dir": Vector3.UP, "spread": 14.0, "gravity": Vector3(0, 1.5, 0),
-		"colors": [Color(1.0, 0.85, 0.4, 0.9), Color(1.0, 0.45, 0.12, 0.7), Color(0.4, 0.15, 0.05, 0.0)]})
-	if fire:
-		# FX.burst kısa efekt sayar ve birkaç saniyede siler (eski sığınak ateşi bu yüzden hiç yanmıyordu): sürekli yanan kopya kalır
-		var keep: GPUParticles3D = fire.duplicate(0)
-		keep.one_shot = false
-		parent.add_child(keep)
-		keep.global_transform = fire.global_transform
-		keep.emitting = true
-		fire.queue_free()
-	var fl = OmniLight3D.new()
-	fl.light_color = Color(1.0, 0.6, 0.3)
-	fl.light_energy = 1.8 * s
-	fl.omni_range = 8.0 * s
-	parent.add_child(fl)
-	fl.global_position = at + Vector3.UP * 0.8 * s
+	var a := (load("res://scripts/world/kamp_ates.gd") as GDScript).new() as Node3D
+	a.set("boyut", s)
+	parent.add_child(a)
+	a.global_position = at
 
 
 ## Meşale: kazık, sarılı bez baş, demir halka (alev fire_fx ile)

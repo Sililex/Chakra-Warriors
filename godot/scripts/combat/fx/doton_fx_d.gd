@@ -55,7 +55,7 @@ static func _shader(key: String, code: String) -> ShaderMaterial:
 	if _cache.has(key):
 		return _cache[key]
 	var sh = Shader.new()
-	sh.code = code.replace("DNOISE", DL.DNOISE)
+	sh.code = Game.sh(code.replace("DNOISE", DL.DNOISE))
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_cache[key] = m
@@ -141,14 +141,14 @@ instance uniform float seed = 0.0;
 
 DNOISE
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float ang = atan(p.y, p.x);
 	float edge = grow * (0.8 + 0.13 * dn(vec2(ang * 1.6 + seed, seed)) + 0.05 * sin(ang * 5.0 + seed * 2.0));
-	if (r > edge) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((edge) - (r))); }
 	float k = r / max(edge, 0.001);
 	float sw = ang + 2.4 * log(max(r, 0.02)) + TIME * 0.32;
 	float bands = df(vec2(sw * 1.4, r * 2.2 - TIME * 0.12) + vec2(seed));
@@ -168,10 +168,9 @@ void fragment() {
 		col = vec3(0.74, 0.64, 0.44);
 	}
 	float hn = df(p * 4.0 + vec2(seed * 3.0));
-	if (fade > 0.0 && hn < fade) {
-		discard;
-	}
+	{ hd_k *= ((fade > 0.0) ? hd_ken((hn) - (fade)) : 1.0); }
 	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -231,7 +230,7 @@ static func yomi(js, c: Node3D, t: Node3D) -> void:
 				bt.tween_method(DL.pf(b, "melt"), 0.0, 1.0, 0.35)
 				bt.tween_callback(b.queue_free)
 			for f in js.get_tree().get_nodes_in_group("fighters"):
-				if Combat.hostile(c, f) and f.global_position.distance_to(pos) < 6.0 and f.has_method("apply_status"):
+				if is_instance_valid(c) and Combat.hostile(c, f) and f.global_position.distance_to(pos) < 6.0 and f.has_method("apply_status"):
 					f.apply_status("slow", 0.6)
 					if i % 2 == 1:
 						var fp = DL.floor_at(f.global_position)
@@ -244,8 +243,8 @@ static func yomi(js, c: Node3D, t: Node3D) -> void:
 
 
 # ================================================================== 2) Goremu: toprak golem (ref: Kitsuchi / Ōnoki taş devi)
-## Avuç yere iner, önde zemin tümsek gibi kabarır, tümseğin yüzü yarılır ve kırılıp dışa savrulur; golem toprağın içinden
-## omuzlarından toprak dökerek yükselir. Çağırma yerinde yarık zemin kalır.
+## Avuç yere iner; önde yer yarılır, golemin tabanları oturur, kalçası ve göğsü topraktan kalkarken elleri yerden destek alır
+## (beden, yürüyüş, yumruk ve dağılma GolemV2'de). Çağırma yerinde yarık zemin kalır.
 static func goremu_no_jutsu(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	var fd = c.face_dir()
 	var p25 = pj.gp(c.global_position + fd * 2.5)
@@ -254,53 +253,18 @@ static func goremu_no_jutsu(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	var gat = pj.gp(c.global_position + fd * 4.5)
 	var pl = DL.pal(gat)
 	pj.anim(c, "crouch", 1.3)
-	DL.crack(pj, p25, 2.4, 6.0, 0.2, 0.0, 6.0)
-	# tümsek: çimen örtülü, oluklu toprak kubbe
-	var prof = PackedVector2Array([Vector2(2.4, -0.4), Vector2(2.1, 0.5), Vector2(1.5, 1.25), Vector2(0.7, 1.7), Vector2(0.0, 1.8)])
-	var mound = DL.rock(DL.lathe_mesh(prof, 14, 6.0, 0.12, 0.05, randi() % 50), pl["body"], {"ow": 0.035, "top": pl["top"], "top_y": 1.0, "strata": 2.2})
-	DL.put(pj, mound, gat - Vector3.UP * 1.9)
-	mound.rotation.y = randf() * TAU
-	var mt = mound.create_tween()
-	mt.tween_property(mound, "global_position", gat - Vector3.UP * 0.2, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	mt.tween_interval(0.15)
-	mt.tween_property(mound, "global_position", gat - Vector3.UP * 2.2, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	mt.tween_callback(mound.queue_free)
-	DL.crack(pj, gat, 3.2, 6.0, 0.35, 0.0, 9.0)
-	pj.after(0.45, func():
-		# tümsek yarılır: parçalar yanlara ve geriye savrulur (kameraya doğru değil)
-		var cam = pj.get_viewport().get_camera_3d()
-		var toc = DL.flat(cam.global_position - gat) if cam else -fd
-		for i in 12:
-			var a = TAU * (i + randf_range(-0.3, 0.3)) / 12.0
-			var dv = Vector3(cos(a), 0, sin(a))
-			if dv.dot(toc) > 0.4:
-				dv = (dv - toc * 1.2).normalized()
-			var ck = DL.chunk(randf_range(0.25, 0.5), randi() % 3, pl["body"].darkened(randf_range(0.0, 0.15)), {"ow": 0.03, "top": pl["top"], "top_y": 0.5})
-			DL.toss(pj, ck, gat + dv * 1.4 + Vector3.UP * 1.0, dv * randf_range(4.0, 7.0) + Vector3.UP * randf_range(4.0, 7.0), 1.1)
-		DL.grit(pj, gat + Vector3.UP * 0.8, 30, pl["body"], {"dir": Vector3.UP, "spread": 70.0, "vmin": 3.0, "vmax": 8.0, "r": 1.2, "life": 0.9})
-		DL.dust_ring(pj, gat, 1.6, 4.0, 7, 1.2, 1.0, pl["dust"])
-		pj.shake(0.5))
-	var units = ClanConstruct.spawn(c, "golem", 1, Jutsu._jd("doton_goremu_no_jutsu"))
+	var GV = LazyFx.g("GolemV2")
+	GV.J.catlak(pj, p25, 2.0, 5.0, 0.0)
+	GV.J.catlak(pj, gat, 3.0, 6.0, 0.08)
+	GV.KP._dilim(pj, gat, 9, 1.7, 0.8, 1.3)
 	Sfx.play("earth", c.global_position, 0.5)
-	for u in units:
-		var v = u.get("vis")
-		if v is Node3D:
-			var y0 = v.position.y
-			v.position.y = y0 - 3.2
-			var vt = v.create_tween()
-			vt.tween_property(v, "position:y", y0, 0.85).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-		# omuzlardan dökülen toprak
-		var src = Node3D.new()
-		u.add_child(src)
-		src.position = Vector3(0, 3.0, 0)
-		_flow(src, Vector3.ZERO, 40, 0.9, pl["body"], {"dir": Vector3.DOWN, "spread": 60.0, "vmin": 0.5, "vmax": 2.0, "g": 14.0, "r": 1.1, "size": 0.07, "dur": 1.0})
-		DL.kill(pj, 2.1, src)
-		for j in 4:
-			pj.after(0.5 + j * 0.15, func():
-				if is_instance_valid(u):
-					var a = randf() * TAU
-					var ck = DL.chunk(randf_range(0.15, 0.28), 0, pl["body"], {"ow": 0.025})
-					DL.toss(pj, ck, u.global_position + Vector3(cos(a) * 1.2, 2.8, sin(a) * 1.2), Vector3(cos(a) * 1.5, 1.0, sin(a) * 1.5), 1.0))
+	for u in ClanConstruct.spawn(c, "golem", 1, Jutsu._jd("doton_goremu_no_jutsu"), true):
+		GV.gorunus(pj, u)
+	pj.after(0.45, func():
+		GV.KP._alcak_toz(pj, gat, 8, 2.4, 0.9)
+		GV.Y._tas(pj, gat + Vector3.UP * 0.4, 14, 6.5, 0.17)
+		DL.grit(pj, gat + Vector3.UP * 1.6, 30, pl["body"], {"dir": Vector3.DOWN, "spread": 60.0, "vmin": 0.5, "vmax": 2.5, "r": 1.3, "life": 0.9})   # omuzlardan dökülen toprak
+		pj.shake(0.5))
 
 
 # ================================================================== 3) Ressenga: yaran matkap dişi (ref: Kakashi, radyal toprak patlaması)
@@ -326,9 +290,11 @@ static func ressenga(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			piv.add_child(sh)
 		Game.safe_loops(piv.create_tween()).tween_property(piv, "rotation:z", TAU, 0.12).from(0.0)
 		pj.free_after(0.9, ba)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(0.6, 0.1, func(_i, _k):
-		if pj.live(c):
-			DL.grit(pj, c.global_position + Vector3.UP * 1.0 + d * 1.2, 5, pl["body"], {"dir": -d + Vector3.UP * 0.3, "spread": 35.0, "vmin": 2.0, "vmax": 5.0, "r": 0.2, "life": 0.45, "size": 0.05}), Callable())
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if pj.live(c_can):
+			DL.grit(pj, c_can.global_position + Vector3.UP * 1.0 + d * 1.2, 5, pl["body"], {"dir": -d + Vector3.UP * 0.3, "spread": 35.0, "vmin": 2.0, "vmax": 5.0, "r": 0.2, "life": 0.45, "size": 0.05}), Callable())
 	pj.after(0.35, func():
 		if not pj.live(c):
 			return
@@ -407,10 +373,12 @@ static func chokajugan_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			tw.tween_interval(0.05 + i * 0.02)
 			tw.tween_property(hinge, "rotation:x", -randf_range(0.45, 0.65), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			plates.append(hinge)
+		var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(4.0, 1.0, func(_i, _k):
-			if pj.live(tt):
-				pj.hit(c, tt.global_position + Vector3.UP, 0.8, pj.inf(c, "doton_chokajugan_no_jutsu", 0.3, {"knock": 0.0, "kind": "light"}))
-				DL.grit(pj, pj.gp(tt.global_position) + Vector3.UP * 0.1, 12, pl["body"], {"dir": Vector3.UP, "spread": 85.0, "vmin": 2.0, "vmax": 4.0, "r": 0.5, "life": 0.5})
+			var tt_can = VFX.canli(tt_kutu)
+			if pj.live(tt_can):
+				pj.hit(c, tt_can.global_position + Vector3.UP, 0.8, pj.inf(c, "doton_chokajugan_no_jutsu", 0.3, {"knock": 0.0, "kind": "light"}))
+				DL.grit(pj, pj.gp(tt_can.global_position) + Vector3.UP * 0.1, 12, pl["body"], {"dir": Vector3.UP, "spread": 85.0, "vmin": 2.0, "vmax": 4.0, "r": 0.5, "life": 0.5})
 			for h in plates:
 				if is_instance_valid(h):
 					h.create_tween().tween_property(h, "rotation:x", h.rotation.x - 0.08, 0.12).set_trans(Tween.TRANS_BACK), func():
@@ -635,12 +603,14 @@ static func chokeijugan(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		bt.tween_property(m, "position:y", y0, 0.5).set_trans(Tween.TRANS_SINE)
 	if c is Player:
 		Buffs.add("doton_chokeijugan", 8.0, {"speed": 1.4})
-	var tt = pj.tg(c, t, 34.0)
+	var tt_w = Combat.weak(pj.tg(c, t, 34.0))
+	var ahead = c.global_position + c.face_dir() * 18.0
 	var tw = boulder.create_tween()
 	tw.tween_property(boulder, "global_position", at + Vector3.UP * 8.0, 0.8).set_trans(Tween.TRANS_SINE)
 	tw.parallel().tween_property(boulder, "rotation:y", boulder.rotation.y + 0.6, 0.8)
 	tw.tween_callback(func():
-		var dest = pj.gp(tt.global_position if tt else c.global_position + c.face_dir() * 18.0)
+		var tt = tt_w.get_ref()
+		var dest = pj.gp(tt.global_position if tt else (c.global_position + c.face_dir() * 18.0 if c else ahead))
 		var tw2 = boulder.create_tween()
 		tw2.tween_property(boulder, "global_position", dest + Vector3.UP * 1.8, 0.45).set_ease(Tween.EASE_IN)
 		tw2.parallel().tween_property(boulder, "rotation:x", boulder.rotation.x + 1.1, 0.45)
@@ -812,9 +782,11 @@ static func nendo_bunshin(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 			drip.position = Vector3(0, 0.9, 0)
 			_flow(drip, Vector3.ZERO, 14, 0.6, clay, {"dir": Vector3.DOWN, "spread": 10.0, "vmin": 0.2, "vmax": 0.8, "g": 12.0, "r": 0.35, "size": 0.05, "dur": 0.7})
 			DL.kill(pj, 1.4, drip))
+		var d_kutu := [d]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(10.0, 0.2, func(_i, _k):
-			if is_instance_valid(d) and not pj.enemies_near(c, d.global_position, 2.0).is_empty():
-				d.queue_free(), Callable())
+			var d_can = VFX.canli(d_kutu)
+			if is_instance_valid(d_can) and not pj.enemies_near(c, d_can.global_position, 2.0).is_empty():
+				d_can.queue_free(), Callable())
 	Sfx.play("poof", at, 1.0)
 
 
@@ -914,12 +886,12 @@ instance uniform float seed = 0.0;
 
 DNOISE
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float x = UV.x * 2.0 - 1.0;
 	float y = UV.y;
-	if (y > head) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((head) - (y))); }
 	float cell = floor(y / 0.42);
 	float fy = fract(y / 0.42);
 	float g = dh(vec2(cell, seed));
@@ -940,10 +912,9 @@ void fragment() {
 	if (!ink) {
 		discard;
 	}
-	if (dh(vec2(floor(y * 7.0), floor(x * 5.0) + seed)) < fade) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((dh(vec2(floor(y * 7.0), floor(x * 5.0) + seed))) - (fade))); }
 	ALBEDO = vec3(0.012, 0.008, 0.008);
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -1031,12 +1002,12 @@ instance uniform float seed = 0.0;
 
 DNOISE
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
-	if (r > 1.0 || r < 1.0 - grow) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((1.0) - (r))); hd_k *= (hd_ken((r) - (1.0 - grow))); }
 	float ang = atan(p.y, p.x);
 	float br = 13.0;
 	float a = ang + (dn(vec2(r * 4.0, seed)) - 0.5) * 0.55;
@@ -1049,14 +1020,13 @@ void fragment() {
 	if (!halo) {
 		discard;
 	}
-	if (dh(floor(p * 40.0) + vec2(seed)) < fade) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((dh(floor(p * 40.0) + vec2(seed))) - (fade))); }
 	vec3 col = vec3(0.95, 0.42, 0.1);
 	if (core) {
 		col = vec3(1.0, 0.93, 0.62);
 	}
 	ALBEDO = col;
+	if (hd_k < 0.5) { discard; }
 }
 """
 

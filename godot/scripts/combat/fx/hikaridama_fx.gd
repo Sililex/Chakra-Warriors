@@ -172,6 +172,6 @@ static func _white(pl: Node3D, t: float, pos: Vector3) -> void:
 	_tw = s.create_tween()
 	_tw.tween_interval(t * 0.35)
 	_tw.tween_method(func(v: float): m.set_shader_parameter("k", v), 1.0, 0.0, t * 0.65)
-	_tw.tween_callback(func():
+	_tw.tween_callback(Combat.if_alive([s], func():
 		if is_instance_valid(s):
-			s.visible = false)
+			s.visible = false))

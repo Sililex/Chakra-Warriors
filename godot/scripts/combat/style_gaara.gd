@@ -30,7 +30,7 @@ static func _uses(who: Node3D) -> bool:
 ## Kanon istisnaları: Sekiz Kapı hızı, delici şimşek (Chidori / Raikiri)
 static func _pierces(info: Dictionary) -> bool:
 	var atk = info.get("attacker")
-	if atk is Node3D and is_instance_valid(atk):
+	if is_instance_valid(atk) and atk is Node3D:
 		if atk == Game.player and Buffs.has("hachimon"):
 			return true
 		if int(atk.get_meta("gates", 0)) > 0:
@@ -98,7 +98,7 @@ static func _wall(who: Node3D, d: Vector3, broken: bool) -> void:
 static func suna_no_te(who: Node3D, tg: Node3D, dmg: float, info: Dictionary) -> void:
 	var host = who.get_tree().current_scene
 	var g: Vector3 = tg.global_position
-	g.y = Game.ground_height(g.x, g.z)
+	g.y = Game.ayak_yeri(g)
 	var root = Node3D.new()
 	SB._put(host, root, g)
 	var arm = SB.sand(SB._tube([Vector3(0, -0.2, 0), Vector3(0, 0.8, 0.1), Vector3(0, 1.5, 0.05)], [0.42, 0.36, 0.33], SAND, 12, 3, true, false), {"tint": SAND, "flow": 1.0})

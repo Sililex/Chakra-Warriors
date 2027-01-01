@@ -132,10 +132,12 @@ static func _rocks(host: Node, at: Vector3, n: int, power: float) -> void:
 		var life := randf_range(0.7, 1.1) * sqrt(power)
 		mi.global_position = p0
 		var tw := mi.create_tween()
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(t: float):
-			if is_instance_valid(mi):
-				mi.global_position = p0 + v * t + Vector3.DOWN * 9.8 * t * t
-				mi.rotation = spin * t, 0.0, life, life)
+			var mi_can = VFX.canli(mi_kutu)
+			if is_instance_valid(mi_can):
+				mi_can.global_position = p0 + v * t + Vector3.DOWN * 9.8 * t * t
+				mi_can.rotation = spin * t, 0.0, life, life)
 		tw.tween_property(mi, "scale", Vector3.ONE * 0.01, 0.2)
 		tw.tween_callback(mi.queue_free)
 

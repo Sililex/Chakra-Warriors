@@ -161,9 +161,9 @@ static func _open(who: Node3D, i: int, T: float, hit: float) -> void:
 		var path = func(u: float, a: Vector3) -> Vector3:
 			return _tip_pos(who, i, j, u, hk, tg) if is_instance_valid(who) else a
 		c.drive(T, path)
-	who.get_tree().create_timer(T + 0.05).timeout.connect(func():
+	who.get_tree().create_timer(T + 0.05).timeout.connect(Combat.if_alive([who], func():
 		if is_instance_valid(who) and int(who.get_meta("gari_tok", 0)) == tok:
-			_close(who))
+			_close(who)))
 
 
 static func _close(who: Node3D) -> void:

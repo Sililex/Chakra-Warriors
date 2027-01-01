@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://uyvp525nvxkq"
-path="res://.godot/imported/fx_sifa_fx_sifa.png-d866657c549549d38d6cfd3a3c9dc2dd.ctex"
+path.bptc="res://.godot/imported/fx_sifa_fx_sifa.png-d866657c549549d38d6cfd3a3c9dc2dd.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "88a6865e2e78fc7762fbb4563ada8139"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/katsuyu/fx_sifa_fx_sifa.png"
-dest_files=["res://.godot/imported/fx_sifa_fx_sifa.png-d866657c549549d38d6cfd3a3c9dc2dd.ctex"]
+dest_files=["res://.godot/imported/fx_sifa_fx_sifa.png-d866657c549549d38d6cfd3a3c9dc2dd.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

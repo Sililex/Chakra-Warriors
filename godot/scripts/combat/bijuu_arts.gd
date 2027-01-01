@@ -179,6 +179,15 @@ static func tech(id: String, key: String) -> Dictionary:
 	return {}
 
 
+const GIANT_REACH := 3.5   # dev canavar tekniğinin en uzak menzili (kendi boyunun katı)
+const ARM_REACH := 1.8     # uzanan kol / dokunaç (kendi boyunun katı)
+
+
+## Uzanan kolun en uzak boyu
+static func _arm_len(user: Node3D, rng: float) -> float:
+	return minf(rng, float(user.height) * ARM_REACH) if _is_giant(user) else rng
+
+
 static func use(user: Node3D, id: String, key: String, ctx: Dictionary) -> void:
 	if not is_instance_valid(user):
 		return
@@ -189,6 +198,14 @@ static func use(user: Node3D, id: String, key: String, ctx: Dictionary) -> void:
 		c["from"] = user.global_position + Vector3.UP * 1.4
 	if not c.has("aim"):
 		c["aim"] = c["from"] + _fwd(user) * 20.0
+	if _is_giant(user):   # dev canavarın tekniği de sınırlı uzağa varır (2026-12-30 oyuncu: Kurama 1700 m öteden yakaladı): hedef uzaktaysa
+		var lim: float = float(user.height) * GIANT_REACH   # teknik o yöne, menzilinin sonuna iner
+		var fr: Vector3 = c["from"]
+		if fr.distance_to(c["aim"]) > lim:
+			c["aim"] = fr + ((c["aim"] as Vector3) - fr).normalized() * lim
+		var t0 = c.get("tgt")
+		if is_instance_valid(t0) and t0 is Node3D and (t0 as Node3D).global_position.distance_to(user.global_position) > lim:
+			c.erase("tgt")
 	match key:
 		"renkudan": _renkudan(user, c)
 		"jubi_bijudama": _jubi_bijudama(user, c)
@@ -693,6 +710,7 @@ class Reach extends Node3D:
 	var claw_mat: Material
 	var tipnode: Node3D
 	var wiggle := 1.0
+	var max_len := 1e9   # kol bundan uzağa uzanmaz: kaçan hedefi sınırda ıskalar
 
 	func _ready() -> void:
 		for i in n:
@@ -720,7 +738,9 @@ class Reach extends Node3D:
 			return
 		t += dt
 		var base: Vector3 = base_fn.call()
-		var goal = _goal()
+		var goal: Vector3 = _goal()
+		if base.distance_to(goal) > max_len:
+			goal = base + (goal - base).normalized() * max_len
 		var e := 0.0
 		if t < out_t:
 			e = ease(t / out_t, 0.4)
@@ -765,8 +785,9 @@ class Reach extends Node3D:
 			tipnode.look_at(prev + (prev - base).normalized(), Vector3.UP)
 
 
-static func _reach(user: Node3D, base_fn: Callable, target: Node3D, tip_to: Vector3, radius: float, mat: Material, on_reach: Callable, on_back: Callable, claws := 0, claw_mat: Material = null) -> Reach:
+static func _reach(user: Node3D, base_fn: Callable, target: Node3D, tip_to: Vector3, radius: float, mat: Material, on_reach: Callable, on_back: Callable, claws := 0, claw_mat: Material = null, max_len := 1e9) -> Reach:
 	var r = Reach.new()
+	r.max_len = max_len if max_len < 1e8 else _arm_len(user, 1e9)
 	r.user = user
 	r.base_fn = base_fn
 	r.target = target
@@ -1037,34 +1058,15 @@ static func _byoen_hoka(user: Node3D, c: Dictionary) -> void:
 	var dir = (aim - from).normalized()
 	Sfx.play("roar", from, 1.0)
 	Sfx.play("fire", from, 0.6)
-	var host = user.get_tree().current_scene
-	if _mo("byoen_hoka_ball"):
-		# kendi ateş topu (r 9 m model) ve binayı eriten patlama (kubbe R 26 m model)
-		var oh2 = func(pos: Vector3, _t: Node3D) -> void:
-			_mx("byoen_hoka_impact", _gp(pos), dir, s, R * 1.6 / (26.0 * _mk(s)))
-			WorldDamage.impact(pos, R * 1.6, {"dmg": dmg, "element": "katon", "kind": "heavy"})
-			if Game.world:
-				Game.world.env.add_shake(0.9)
-		var pr2 = _shot(user, from + dir * R * 1.2, dir * 26.0 * maxf(0.6, sqrt(s)), R * 0.8, {"dmg": dmg * 1.1, "element": "katon", "burn": 3.0, "knock": 16.0, "launch": 6.0, "kind": "heavy"}, null, oh2, 0.0, 3.5)
-		if pr2:
-			_mx("byoen_hoka_ball", pr2.global_position, dir, s, R / (9.0 * _mk(s)), pr2, true)
-		return
-	LazyFx.g("KatonLib").flash_ball(user.get_tree().current_scene, from + dir * R, R * 1.2, LazyFx.g("KatonLib").PAL_FIRE)
-	var ball = LazyFx.g("KatonLib").fireball_node(R, LazyFx.g("KatonLib").PAL_FIRE, 1.0)
+	var G = preload("res://scripts/combat/fx/katon_g10.gd")
 	var oh = func(pos: Vector3, _t: Node3D) -> void:
-		LazyFx.g("KatonLib").fireball_impact(host, pos, R * 1.2, LazyFx.g("KatonLib").PAL_FIRE)
-		LazyFx.g("KatonLib").scorch(host, LazyFx.g("KatonLib").floor_at(pos), R * 2.2, 8.0)
+		G.byoen_patla(Game, pos, dir, R * 1.6)
 		WorldDamage.impact(pos, R * 1.6, {"dmg": dmg, "element": "katon", "kind": "heavy"})
 		if Game.world:
 			Game.world.env.add_shake(0.9)
-	var pr = _shot(user, from + dir * R * 1.2, dir * 26.0 * maxf(0.6, sqrt(s)), R * 0.8, {"dmg": dmg * 1.1, "element": "katon", "burn": 3.0, "knock": 16.0, "launch": 6.0, "kind": "heavy"}, ball, oh, 0.0, 3.5)
-	var tst = {}
-	if pr:
-		var old_tick = pr.on_tick
-		pr.on_tick = func(pp: Projectile, dt: float) -> void:
-			if old_tick.is_valid():
-				old_tick.call(pp, dt)
-			LazyFx.g("KatonLib").fireball_tick(host, ball, pp.global_position, pp.vel, R, tst, dt, LazyFx.g("KatonLib").PAL_FIRE)
+	var top: Node3D = G.byoen_top(R)
+	top.ready.connect(func(): top.look_at(top.global_position + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT), CONNECT_ONE_SHOT)
+	_shot(user, from + dir * R * 1.2, dir * 26.0 * maxf(0.6, sqrt(s)), R * 0.8, {"dmg": dmg * 1.1, "element": "katon", "burn": 3.0, "knock": 16.0, "launch": 6.0, "kind": "heavy"}, top, oh, 0.0, 3.5)
 
 
 static func _kaen_breath(user: Node3D, c: Dictionary) -> void:
@@ -1839,7 +1841,8 @@ static func _sumi(user: Node3D, c: Dictionary) -> void:
 
 static func _tako_ude(user: Node3D, c: Dictionary) -> void:
 	var s: float = c["s"]
-	var tgt = _pick(user, c, 32.0 * s)
+	var kol := _arm_len(user, 32.0 * s)
+	var tgt = _pick(user, c, kol)
 	var dmg: float = c["dmg"]
 	var base_fn = func() -> Vector3:
 		if not is_instance_valid(user):
@@ -1874,7 +1877,7 @@ static func _tako_ude(user: Node3D, c: Dictionary) -> void:
 			_hit(user, p + Vector3.UP * s, 3.5 * s, {"dmg": dmg * 0.5, "element": "raiton", "knock": 26.0, "launch": 14.0, "kind": "heavy", "hitstop": 0.12})
 			Sfx.play("hit_heavy", p, 0.7)
 			_shake(0.7)
-	_reach(user, base_fn, tgt, tip_to, 0.55 * s, _toon(TENTACLE), grab, slam, 0)
+	_reach(user, base_fn, tgt, tip_to, 0.55 * s, _toon(TENTACLE), grab, slam, 0, null, kol)
 
 
 static func _tako_bunshin(user: Node3D, c: Dictionary) -> void:
@@ -1919,7 +1922,8 @@ const FOX := Color(1.0, 0.5, 0.12)
 
 static func _chakra_kaina(user: Node3D, c: Dictionary) -> void:
 	var s: float = c["s"]
-	var tgt = _pick(user, c, 36.0 * s)
+	var kol := _arm_len(user, 36.0 * s)
+	var tgt = _pick(user, c, kol)
 	var dmg: float = c["dmg"]
 	var col: Color = c.get("col", FOX)
 	var mat = Projectile.energy_mesh(col.lightened(0.5), col, 1.0, 4.0, 0.0, 1.8).material_override
@@ -1961,7 +1965,7 @@ static func _chakra_kaina(user: Node3D, c: Dictionary) -> void:
 				_hit(user, p + Vector3.UP * s, 3.5 * s, {"dmg": dmg * 0.65, "element": "katon", "burn": 2.0, "knock": 20.0, "launch": 12.0, "kind": "heavy", "hitstop": 0.12})
 				Sfx.play("hit_heavy", p, 0.6)
 				_shake(0.7)
-	_reach(user, base_fn, tgt, tip_to, 0.6 * s, mat, grab, slam, 3, cmat)
+	_reach(user, base_fn, tgt, tip_to, 0.6 * s, mat, grab, slam, 3, cmat, kol)
 
 
 static func _biju_hoko(user: Node3D, c: Dictionary) -> void:

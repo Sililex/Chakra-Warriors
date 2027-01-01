@@ -122,7 +122,7 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 	var k = "mat:" + key
 	if not _c.has(k):
 		var s = Shader.new()
-		s.code = code
+		s.code = Game.sh(code)
 		var m = ShaderMaterial.new()
 		m.shader = s
 		_c[k] = m
@@ -137,9 +137,11 @@ static func _root() -> Node:
 static func _fade(gi: GeometryInstance3D, delay: float, t: float) -> void:
 	var tw = gi.create_tween()
 	tw.tween_interval(delay)
+	var gi_kutu := [gi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(v: float):
-		if is_instance_valid(gi):
-			gi.set_instance_shader_parameter("fade_k", v), 1.0, 0.0, t)
+		var gi_can = VFX.canli(gi_kutu)
+		if is_instance_valid(gi_can):
+			gi_can.set_instance_shader_parameter("fade_k", v), 1.0, 0.0, t)
 	tw.tween_callback(gi.queue_free)
 
 

@@ -105,8 +105,18 @@ static func player_in() -> bool:
 	return exists() and slot_of("player") >= 0
 
 
+## Kanon yer (2026-12-20): Nehir Ülkesi'nin batı ucu, Beş Mühür Kanyonu (plan/parseller/p06_bes_muhur.py). [x, z, yön]: kapı
+## kanyonun kuzeybatı duvarında, nehre bakar. Kayıtlı eski (rastgele seçilmiş) yer buraya taşınır.
+const CAVE := [-11269.3, 13754.9, 0.7205]
+static func cave_yaw() -> float:
+	return float(CAVE[2])
+
+
 static func cave_pos() -> Vector3:
 	var c: Array = D()["cave"]
+	if c.size() >= 2 and Vector2(float(c[0]), float(c[1])).distance_to(Vector2(CAVE[0], CAVE[1])) > 1.0:
+		c = []
+		D()["cave"] = c
 	if c.size() < 2:
 		# mağara örgütten önce de vardır (boş, heykelsiz): yeri bir kez seçilir, kuran kim olursa orayı kullanır
 		if Game.profile.is_empty() or Game.world == null:
@@ -119,6 +129,8 @@ static func cave_pos() -> Vector3:
 
 
 static func _news(text: String, big := false) -> void:
+	if LazyFx.g("HaberAgi").beklet("aka", text, Color(0.9, 0.3, 0.32), "1" if big else ""):
+		return
 	LazyFx.g("WorldNews").headline(text, Color(0.9, 0.3, 0.32))
 	if big:
 		Hud.banner("AKATSUKI", text, Color(0.85, 0.15, 0.18))
@@ -153,6 +165,7 @@ static func world_tick() -> void:
 	if Time.get_ticks_usec() - __a3 > 5000: print("HA bond_tick() %.0f" % ((Time.get_ticks_usec() - __a3) / 1000.0))  # HPROF
 	var __a4 := Time.get_ticks_usec()  # HPROF
 	_phase()
+	_npc_sok()
 	if Time.get_ticks_usec() - __a4 > 5000: print("HA _phase() %.0f" % ((Time.get_ticks_usec() - __a4) / 1000.0))  # HPROF
 	var __a5 := Time.get_ticks_usec()  # HPROF
 	_seals()
@@ -189,6 +202,10 @@ static func _found() -> void:
 	# örgüt hemen kurulmaz (2026-11-30 Discord önerisi, kullanıcı onayı): Rinnegan'lı oyuncu boş mağarada Gedō Mazō'yu çağırıp
 	# kendisi kurabilir; kimse kurmazsa FOUND_AFTER sonra güce takmış bir kaçak Rinnegan'a ulaşıp kurar
 	var pr: Dictionary = Game.profile
+	if D().has("rec_t") and not pr.has("aka_end"):   # eski kayıt: dağılmış örgüt
+		pr["aka_end"] = Aging.clock()
+	if pr.has("aka_end"):
+		return   # dağılan Akatsuki geri gelmez (2026-12-25 kullanıcı); yalnız oyuncu heykeli çağırıp yeniden kurabilir
 	if not pr.has("aka_t0"):
 		pr["aka_t0"] = Aging.clock()
 	var p: Dictionary = {}
@@ -625,6 +642,8 @@ static func heir_fight(dt: float) -> void:
 
 ## Mağara: Ateş ile Rüzgâr ülkeleri arasında, köylerin dışında karada bir yer
 static func _pick_cave() -> Array:
+	if CAVE.size() >= 2:
+		return [float(CAVE[0]), float(CAVE[1])]
 	var a = Game.village("konoha")
 	var b = Game.village("suna")
 	var mid = Vector2(a["x"], a["y"]).lerp(Vector2(b["x"], b["y"]), 0.5) if not a.is_empty() and not b.is_empty() else Vector2.ZERO
@@ -645,6 +664,11 @@ static func _pick_cave() -> Array:
 	return [at.x, at.z]
 
 
+static func _hapiste(id: String) -> bool:
+	var q: Dictionary = WorldPeople.get_p(id)
+	return not q.is_empty() and WorldPeople.alive(q) and q.has("jailed")
+
+
 static func _cleanup() -> void:
 	var d = D()
 	var sl: Array = d["slots"]
@@ -654,8 +678,12 @@ static func _cleanup() -> void:
 			continue
 		if not _ok(id):
 			var q = WorldPeople.get_p(id)
+			if _hapiste(id):
+				continue   # hapisteki üye yüzüğünü korur: ortağı onu kurtarmaya gelir (Capture.npc_tick)
 			sl[i] = ""
 			(d["assign"] as Dictionary).erase(str(i / 2))
+			if slot_of("player") >= 0 and i == (slot_of("player") ^ 1) and String(d["leader"]) != "player":
+				_ortak_oldu(d, String(q.get("name", "biri")))
 			if i > 0:
 				_news("Akatsuki üyesi %s öldü; %s yüzüğü sahipsiz kaldı." % [String(q.get("name", "biri")), ring(i)])
 	if String(d["leader"]) == "player":
@@ -666,22 +694,22 @@ static func _cleanup() -> void:
 		var old = WorldPeople.get_p(String(d["leader"]))
 		var ms = members()
 		if ms.is_empty():
-			_dissolve("Akatsuki'nin lideri %s öldü ve örgüt dağıldı." % String(old.get("name", "")), true)
+			_dissolve(LazyFx.g("Lang").t("Akatsuki'nin son yüzüğü de sahipsiz kaldı. Kızıl bulutlar dağıldı; örgüt artık yok."), true)
 			return
-		ms.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
-		var nl: Dictionary = ms[0]
-		sl[slot_of(String(nl["id"]))] = ""
-		sl[0] = String(nl["id"])
-		d["leader"] = String(nl["id"])
-		# lider oyuncunun önünde öldüyse gözler hâlâ cesette: yeni lider onları ancak ceset sahipsiz kalırsa alır
-		# (oyuncu 2026-12-12: lideri öldürüp gözlerini aldı, bildirim yine de "yeni lider Rinnegan'ını aldı" dedi)
-		var body = _body_of(String(old.get("id", "")))
-		if body != null:
-			d["rin_pending"] = {"id": String(old.get("id", "")), "name": String(old.get("name", "lider"))}
-			_news(LazyFx.g("Lang").t("Akatsuki'nin lideri %s öldü. Örgütün başına %s geçti.") % [String(old.get("name", "")), String(nl["name"])], true)
-			return
-		give_rinnegan(nl, String(old.get("name", "lider")))   # kanon: Obito, Nagato'nun Rinnegan'ını aldı
-		_news(LazyFx.g("Lang").t("Akatsuki'nin lideri %s öldü. Örgütün başına %s geçti ve onun Rinnegan'ını aldı.") % [String(old.get("name", "")), String(nl["name"])], true)
+		if _hapiste(String(d["leader"])):
+			return   # lider hapiste: üyeler onu bekler, başa kimse geçmez
+		if not old.is_empty() and WorldPeople.alive(old):
+			return   # kayıp (Kamui boyutu gibi) ama yaşıyor: örgüt onu bekler
+		if is_instance_valid(duel) and String(_duel_ctx.get("lid", "")) == String(d["leader"]):
+			return   # düelloyu oyuncu kazandı: sonucu _duel_tick yazar (Rinnegan'lıysa başa geçer)
+		# Lider ölünce yerine kimse geçmez, örgüt dağılır (2026-12-30 kullanıcı: "sürekli yeni lider geliyor, saçma"; her yeni lider yeni bir
+		# Rinnegan demekti). Gözler liderin bedeninde kalır; Rinnegan'lı oyuncu örgütü yeniden kurabilir.
+		_dissolve(LazyFx.g("Lang").t("Akatsuki'nin lideri %s öldü. Yüzükleri bir arada tutan gözler söndü; üyeler dağıldı, örgüt artık yok.") % String(old.get("name", "")), true)
+
+
+## Örgütün başındaki NPC mi: sahne dışı olaylarda ölmez, gözleri çalınmaz; onu ancak oyuncu (ya da oyuncunun yanındakiler) öldürür
+static func lider_mi(p: Dictionary) -> bool:
+	return exists() and not p.is_empty() and String(D().get("leader", "")) == String(p.get("id", "-"))
 
 
 ## Ölen kişinin sahnedeki bedeni (oyuncunun yakınında yatıyorsa); yoksa null
@@ -739,6 +767,17 @@ static func _dissolve(text: String, all_dead := false) -> void:
 	d["phase"] = ""
 	d["assign"] = {}
 	d["me"] = {}
+	for k in ["kane_t", "rec_t", "hunt_t", "biju_why", "rin_pending", "rin_taken", "come", "come_cd", "scout", "extracting", "inv_t", "traitor", "soygun"]:
+		d.erase(k)
+	d["funds"] = 0
+	Game.profile["aka_end"] = Aging.clock()   # bitti: başka kaçak yeniden kurmaz
+	(LazyFx.g("WorldRelations").D() as Dictionary).erase("akatsuki_front")   # köylerin ortak cephesinin sebebi kalmadı
+	_end_duel()
+	for n in [mate, recruiter]:   # sahnede bekleyen ortak / sınayan
+		if is_instance_valid(n) and not n.is_dead():
+			n.queue_free()
+	mate = null
+	recruiter = null
 	if was_in:
 		Exams.flags()["akatsuki_member"] = false
 	_news(text, true)
@@ -761,6 +800,14 @@ static func dedupe_orgs() -> void:
 			WorldPeople.log_event(q, "Akatsuki yüzüğünü bıraktı (başka örgüte bağlı)")
 
 
+## Oyuncunun ortağı öldü: yerine hemen yenisi gelmez (2026-12-30 oyuncu: "ölen üyenin yerine anında yenisi geliyor, sonsuz ordum var").
+## Kanon: Sasori'nin yüzüğü bir süre boş kaldı. Her kayıpta lider daha uzun bekletir (yarım yıl, bir yıl, en çok bir buçuk yıl).
+static func _ortak_oldu(d: Dictionary, ad: String) -> void:
+	d["ortak_n"] = int(d.get("ortak_n", 0)) + 1
+	d["ortak_t"] = Aging.clock() + Aging.YEAR * minf(1.5, 0.5 * int(d["ortak_n"]))
+	Hud.msg(Lang.t("Ortağın %s öldü. Lider: \"Adam harcıyorsun. Yeni ortak bulunana kadar yalnız çalışacaksın.\" (yaklaşık %d dakika)") % [ad, roundi((float(d["ortak_t"]) - Aging.clock()) / 60.0)], Color(0.9, 0.45, 0.4), 9.0)
+
+
 static func _recruit() -> void:
 	dedupe_orgs()
 	if player_leads():
@@ -770,6 +817,8 @@ static func _recruit() -> void:
 	# oyuncunun ortağı yoksa ilk yeni üye onun ortağı olur (ve beklemez)
 	var ps := slot_of("player")
 	var for_player: bool = ps >= 0 and (ps ^ 1) < sl.size() and String(sl[ps ^ 1]) == ""
+	if for_player and Aging.clock() < float(d.get("ortak_t", 0.0)):
+		return   # yüzük yasta: ne ortağa ne başka yüzüğe (sıradaki boş yüzük de bekler)
 	var free = (ps ^ 1) if for_player else sl.find("", 1)
 	var kt: int = LazyFx.g("AkatsukiPanel").tier()
 	if free < 0 or (randf() > (0.3 if kt >= 3 else 0.15) and not for_player):   # kara pazar ağı: boş yüzükler daha çabuk dolar
@@ -788,7 +837,7 @@ static func _recruit() -> void:
 		var min_lv: int = 60 if for_player else MEMBER_LV
 		var base = WorldPeople.all().values().filter(func(q): return WorldPeople.alive(q) and not WorldPeople.is_rogue(q) and not q.get("missing", false) and String(q.get("kage", "")) == "" and int(q["level"]) >= min_lv and not is_member(q) and not q.get("porg", false) and LazyFx.g("WorldAmbition").beast_of(q) == "")
 		var vs = base.filter(func(q): return int(q.get("loyalty", 50)) < 45 or q.get("grief", false))
-		if vs.is_empty() and for_player:
+		if vs.is_empty() and for_player and int(d.get("ortak_n", 0)) == 0:
 			vs = base   # oyuncunun ortağı için: en güçlü jōnin'lerden biri Akatsuki'nin teklifine kanar
 		if vs.is_empty():
 			return
@@ -928,6 +977,8 @@ static func _hunt() -> void:
 		var fr: Dictionary = LazyFx.g("WorldRelations").D().get("akatsuki_front", {})
 		if not bh.is_empty() and Aging.clock() < float(fr.get("until", 0.0)) and String(bh.get("village", "")) in fr.get("members", []):
 			chance *= 0.5
+		elif not bh.is_empty() and String(bh.get("village", "")) == Progress.home() and LazyFx.g("KageOrders").aka_uyari():
+			chance *= 0.5   # Kage'nin yolladığı casus hedefi önceden bildirdi
 		if randf() > chance:
 			if randf() < 0.3:
 				_news("Akatsuki'den %s, %s'nin peşinde; bu kez eli boş döndü." % [names, bn])
@@ -1025,7 +1076,7 @@ static func dress(a: Dictionary, p: Dictionary) -> void:
 	var lk: Dictionary = a.get("look", {})
 	# oyuncununkiyle aynı el yapımı Akatsuki seti: kişinin kendi seti (set_id) varsa pelerinin önüne geçiyor, üye pelerinsiz görünüyordu
 	var keep = {}
-	for k in ["hair", "hair_style", "gender", "skin", "eye", "age", "face_paint", "face_paint_col", "keep_hair", "own_hair", "face_id", "face_cut", "face_v", "years", "age_seed"]:
+	for k in ["hair", "hair_style", "gender", "skin", "eye", "age", "face_paint", "face_paint_col", "keep_hair", "own_hair", "face_id", "face_cut", "face_v", "years", "age_seed", "sac2", "sac2_c", "sac2_n", "sac2_k"]:
 		if lk.has(k):
 			keep[k] = lk[k]
 	LazyFx.g("Gear").preview_set_look(lk, "set_akatsuki")
@@ -1077,6 +1128,10 @@ static func tick(dt: float) -> void:
 	AkatsukiCave.sync()
 	if not exists():
 		return
+	if not player_leads() and members().is_empty():
+		_cleanup()   # son üye de düştü: örgüt o an dağılır (90 saniyelik dünya turunu beklemez)
+		if not exists():
+			return
 	_beast_rule()
 	var d = D()
 	var fl: Dictionary = Exams.flags()
@@ -1186,7 +1241,7 @@ static func _invite_tick() -> void:
 	if d.has("inv_t") and Aging.clock() - float(d["inv_t"]) < Aging.YEAR:
 		return
 	var pl = Game.player
-	if pl.is_dead() or float(pl.input_locked) > 0.0 or (_inside() == "" and pl.global_position.y - Game.jutsu_floor_at(pl.global_position).y > 1.0) or Combat.nearest_enemy(pl, 45.0) != null:
+	if pl.is_dead() or float(pl.input_locked) > 0.0 or (_inside() == "" and pl.global_position.y - Game.jutsu_floor_at(pl.global_position).y > 1.0) or Combat.tehdit_var(pl, 45.0):
 		return
 	d["inv_t"] = Aging.clock()
 	Sfx.play("th_crow", pl.global_position, 1.0)
@@ -1261,7 +1316,7 @@ static func _recruiter_p() -> Dictionary:
 
 
 static func _mark() -> void:
-	var c = AkatsukiCave.gate_pos() if is_instance_valid(AkatsukiCave.ext) else cave_pos() + Vector3(0, 0, 20.0)
+	var c = AkatsukiCave.gate_pos()
 	Game.profile["waypoint"] = [c.x, c.y, c.z, "Akatsuki mağarası", MARK_ID]
 	Game.profile["track"] = "waypoint"
 
@@ -1377,7 +1432,7 @@ static func old_hideout() -> void:
 					Interiors.inst.enter({"pos": it["pos"], "out": (it["pos"] as Vector3) + Vector3(0, 0, 2.0), "room": "akatsuki_cave", "kind": "enter"})
 				return
 	if known:
-		var c: Vector3 = cave_pos() + Vector3(0, 0, 20.0)
+		var c: Vector3 = AkatsukiCave.gate_pos()
 		Game.profile["waypoint"] = [c.x, c.y, c.z, L.t("Akatsuki Mağarası"), MARK_ID]
 		Game.profile["track"] = "waypoint"
 		Hud.dialog(L.t("Mühürlü taş kapı"), L.t("Örgütün eski sığınağı; içi boşaltılmış. Akatsuki artık Nehir Ülkesi'ndeki mağarada, mühürlü kayanın ardında toplanıyor. Yeri haritada işaretlendi."), [])
@@ -1386,7 +1441,10 @@ static func old_hideout() -> void:
 
 
 ## Kaya kapı ([F]): üyeye / sınavı geçene / bariyeri kırana açılır
+static var _kapi: Dictionary = {}   # son kullanılan kapı (meydan okuyan içeri buradan girer)
+
 static func gate(it: Dictionary) -> void:
+	_kapi = it
 	var me: Dictionary = D()["me"]
 	var stale := _drop_stale_invite()   # eski sınav sonucu geçersizse (hain / canavar / köye döndü / yüzük yok) silinir
 	var st = String(me.get("test", ""))
@@ -1414,7 +1472,7 @@ static func gate(it: Dictionary) -> void:
 			Interiors.inst.enter({"pos": it["pos"], "out": (it["pos"] as Vector3) + Vector3(0, 0, 7.0), "room": "akatsuki_cave", "kind": "enter"})
 	elif st == "go" and is_instance_valid(recruiter):
 		Hud.dialog("%s — Akatsuki" % String(recruiter.arch.get("name", "")), "Kızıl bulutlu pelerinli ninja torii'nin altından sana bakıyor: \"Lider seni istiyor. Ben henüz ikna olmadım. Bu kayanın ardına yalnız yüzük taşıyanlar geçer; taşıyabilecek misin, göreceğiz.\"", [
-			{"label": "Dövüş", "tip": "Onu canının yarısına indirirsen sınavı geçersin.", "cb": func():
+			{"label": "Dövüşelim", "tip": "Onu canının yarısına indirirsen sınavı geçersin.", "cb": func():
 				if is_instance_valid(recruiter):
 					recruiter.team = "enemy"
 					recruiter.set_meta("duel_rival", true)   # sınav: seni öldürmez (dostça düello kuralı), canın dibe inerse sınav biter
@@ -1431,14 +1489,22 @@ static func gate(it: Dictionary) -> void:
 ## AkatsukiCave._dress bitince çağırır
 static func inside_built(I: Interiors) -> void:
 	raid = []
+	sok_ok = false
 	if D().has("extracting") and not LazyFx.g("AkaExtract").running:
 		# sahne yarıda kalmış (oyun kapandı / yüklendi): eski işaret baskını sonsuza dek kapatıyordu (2026-12-16 Discord: mağaraya
 		# girdim, ne üyeler geldi ne canavarı kurtarabildim)
 		D().erase("extracting")
 	if D().has("extracting"):
 		return   # çıkarma sahnesi (AkaExtract): baskın / mühür bozma yok, tören sahnede oynar
+	if mazo_n() > 0:
+		I.act(-9.0, AkatsukiCave.STATUE_D - 33.0, 6.0, "aka_sok", "[F] Heykeldeki canavarı kurtar")
 	_drop_stale_invite()
 	var me: Dictionary = D()["me"]
+	if bool(me.get("zorla", false)):   # kapıda "örgütü istiyorum" dedi: lider içeride karşılar
+		me.erase("zorla")
+		me.erase("test")
+		I.get_tree().create_timer(1.2).timeout.connect(_challenge)
+		return
 	if player_in() or String(me.get("test", "")) == "pass":
 		I.act(0, AkatsukiCave.STATUE_D - 48.0, 8.0, "aka_leader", "[F] Lidere seslen")
 		if player_in():
@@ -1446,6 +1512,8 @@ static func inside_built(I: Interiors) -> void:
 		if not player_in():
 			leader_dialog()
 		return
+	if not leader().is_empty():
+		I.act(0, AkatsukiCave.STATUE_D - 48.0, 8.0, "aka_leader", "[F] Lidere seslen")
 	# baskın (bariyeri kıran yabancı): mühür sürüyorsa canavarı getiren takım bedenen buradadır (ötekiler yalnız gölge)
 	var ids = []
 	var bs = TailedBeasts.beasts()
@@ -1469,9 +1537,186 @@ static func _raid_tick() -> void:
 	if raid.is_empty() or _inside() != "akatsuki_cave":
 		raid = []
 		return
-	raid = raid.filter(func(e): return is_instance_valid(e) and not e.is_dead())
+	raid = raid.filter(func(e): return not Combat.out(e))
 	if raid.is_empty():
+		sok_ok = true
+		if mazo_n() > 0:
+			Hud.msg(Lang.t("Yüzük sahipleri düştü, heykel korumasız. Dibinde [F]: içindeki canavarları kurtarabilirsin."), Color(0.8, 0.75, 1.0), 8.0)
 		_break_seal()
+
+
+# ------------------------------------------------------------------ heykelden canavar kurtarma
+## 2026-12-25 (Discord: "tailed beast cannot be freed from gedo"): mührü tamamlanmış canavar heykelde sonsuza dek kalıyordu; baskın yalnız
+## süren töreni bozuyordu. Kanon: Naruto ile Kurama, On Kuyruk'un içindeki canavarların chakrasını tutup söktü. Dışarıdan gelen önce heykeli
+## koruyan yüzük sahiplerini yener; örgütün başındaki doğrudan söker; üye için bu ihanettir. Sökmek canavarın kuyruğu kadar chakra ister.
+static var sok_ok := false        # bu girişte korumalar yenildi
+static var _sokuyor := false
+
+static func _heykeldekiler() -> Array:
+	var bs = TailedBeasts.beasts()
+	return LazyFx.g("WorldJubi").NINE.filter(func(id): return String((bs.get(id, {}) as Dictionary).get("state", "")) == "mazo")
+
+
+static func sok_dialog() -> void:
+	if Interiors.inst == null or _inside() != "akatsuki_cave" or _sokuyor or not is_instance_valid(AkatsukiCave.statue):
+		return
+	var ids := _heykeldekiler()
+	if ids.is_empty():
+		Hud.msg(Lang.t("Heykelde mühürlü canavar yok."), Color(0.8, 0.75, 0.9))
+	elif not raid.is_empty() or (is_instance_valid(duel) and not duel.is_dead()):
+		Hud.msg(Lang.t("Önce karşındakileri yen."), Color(0.9, 0.4, 0.4))
+	elif not sealing().is_empty():
+		Hud.msg(Lang.t("Mühür töreni sürüyor: ejderler ağızdayken heykele dokunulmaz."), Color(0.9, 0.4, 0.4))
+	elif player_leads() or sok_ok:
+		_sok_sec(ids)
+	elif player_in():
+		Hud.dialog(Lang.t("Gedō Mazō"), Lang.t("Heykelin içinden boğuk bir kükreme geliyor. Sen bu yüzüklerden birini taşıyorsun: canavarı çıkarmak örgüte ihanettir."), [
+			{"label": Lang.t("Yüzüğü çıkar ve canavarları kurtar"), "tip": Lang.t("Akatsuki seni hain sayar; heykeli koruyanlar bedenen gelir."), "cb": func():
+				leave()
+				_koruma()},
+			{"label": Lang.t("Vazgeç"), "cb": func(): pass}])
+	else:
+		Hud.dialog(Lang.t("Gedō Mazō"), Lang.t("Heykelin içinden boğuk bir kükreme geliyor. Zincirlere dokunduğun an yüzük sahipleri bunu hisseder ve bedenen gelir."), [
+			{"label": Lang.t("Zincirlere dokun"), "tip": Lang.t("Heykeli koruyan iki üyeyle dövüşürsün; yenersen canavarları sökebilirsin."), "cb": _koruma},
+			{"label": Lang.t("Vazgeç"), "cb": func(): pass}])
+
+
+## Heykelin korumaları: örgütün en güçlü iki üyesi (lider yalnızsa o). Hapisteki ya da başka yerde bedenen duran üye gelemez.
+static func _koruma() -> void:
+	var I = Interiors.inst
+	if I == null or _inside() != "akatsuki_cave":
+		return
+	var lid := String(leader().get("id", ""))
+	var uy: Array = members().filter(func(q): return _ok(String(q["id"])) and not q.has("jailed") and String(q["id"]) != lid and _body_of(String(q["id"])) == null)
+	uy.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
+	if uy.is_empty() and lid != "" and lid != "player":
+		uy = [leader()]
+	if uy.is_empty():
+		sok_ok = true
+		_sok_sec(_heykeldekiler())
+		return
+	for k in mini(2, uy.size()):
+		var e := _spawn(uy[k], I.L(-7.0 + k * 14.0, 0.1, AkatsukiCave.STATUE_D - 40.0), "enemy", I.room)
+		e.target = Game.player
+		raid.append(e)
+	AkatsukiCave.statue.shake = 0.8
+	Sfx.play("roar", AkatsukiCave.statue.mouth_pos(), 0.6, 0.6)
+	Hud.banner("AKATSUKI", Lang.t("%s heykeli korumaya geldi.") % Lang.t(" ve ").join(PackedStringArray(uy.slice(0, 2).map(func(q): return String(q["name"])))), Color(0.85, 0.15, 0.18))
+
+
+static func _sok_bedel(id: String) -> float:
+	return 40.0 + 12.0 * float(int(LazyFx.g("BeastModels").INFO.get(id, {}).get("num", 1)))
+
+
+static func _sok_sec(ids: Array) -> void:
+	var opts: Array = []
+	for id in ids:
+		var sid := String(id)
+		var c := _sok_bedel(sid)
+		opts.append({"label": Lang.t("%s — %d chakra") % [TailedBeasts._bname(sid), int(c)], "cb": func():
+			if Game.player == null or Game.player.chakra < c:
+				Hud.msg(Lang.t("Canavarı sökmeye chakran yetmiyor (%d gerekli).") % int(c), Color(0.9, 0.4, 0.4))
+				return
+			_sok(sid, c)})
+	opts.append({"label": Lang.t("Vazgeç"), "cb": func(): pass})
+	Hud.dialog(Lang.t("Gedō Mazō"), Lang.t("Heykelde %d canavar mühürlü. Chakranla birini tutup zincirinden sökersin; sonra kendi kabına mühürler ya da serbest bırakırsın.") % ids.size(), opts)
+
+
+## Sökme sahnesi: ağız açılır, canavarın chakra bedeni ağızdan çıkıp mühür halkasına iner, bir göz kapanır
+const RUH_SH := """
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_back, depth_draw_always, shadows_disabled;
+uniform vec4 renk : source_color = vec4(1.0, 0.5, 0.2, 1.0);
+uniform float acik = 1.0;
+varying vec3 yp;
+void vertex() { yp = VERTEX; }
+void fragment() {
+	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float dal = 0.5 + 0.5 * sin(yp.y * 0.9 - TIME * 4.0 + sin(yp.x * 0.7 + TIME * 2.0) * 1.6);
+	ALBEDO = mix(renk.rgb * (0.42 + 0.10 * dal), mix(renk.rgb, vec3(1.0), 0.6) * 1.6, smoothstep(0.40, 1.0, fr));
+	ALPHA = clamp((0.55 + 0.45 * fr) * acik, 0.0, 1.0);
+}
+"""
+static func _sok(id: String, bedel: float) -> void:
+	var I = Interiors.inst
+	var pl = Game.player
+	var st: GedoMazo = AkatsukiCave.statue
+	var pr: Dictionary = Game.profile
+	_sokuyor = true
+	pl.chakra -= bedel
+	pl.input_locked = 4.6
+	pl.velocity = Vector3.ZERO
+	pl.model.play("cast_out", 0.12, 0.5, true)
+	st.open_mouth(1.0)
+	st.shake = 2.2
+	var rk: Color = LazyFx.g("BeastModels").INFO.get(id, {}).get("chakra", Color(1.0, 0.5, 0.2))
+	var yer: Vector3 = I.L(0, 0.1, AkatsukiCave.STATUE_D - 44.0)
+	var rig: Node3D = LazyFx.g("BeastModels").build(id, 9.0)
+	I.room.add_child(rig)
+	rig.global_position = st.mouth_pos() + Vector3(0, -2.0, 1.0)
+	rig.rotation.y = PI
+	rig.scale = Vector3.ONE * 0.12
+	var m := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = Game.sh(RUH_SH)
+	m.shader = sh
+	m.set_shader_parameter("renk", rk)
+	m.set_shader_parameter("acik", 0.0)
+	LazyFx.g("AkaExtract")._tint(rig, m)
+	var isik := OmniLight3D.new()
+	isik.light_color = rk
+	isik.light_energy = 0.0
+	isik.omni_range = 34.0
+	rig.add_child(isik)
+	Sfx.play("seal", pl.global_position, 0.6)
+	var tw := rig.create_tween()
+	tw.tween_interval(0.7)
+	tw.tween_method(func(v: float): m.set_shader_parameter("acik", v), 0.0, 1.0, 0.5)
+	tw.parallel().tween_property(isik, "light_energy", 5.0, 0.8)
+	tw.parallel().tween_property(rig, "scale", Vector3.ONE, 1.7).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(rig, "global_position", yer, 1.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await I.get_tree().create_timer(2.5).timeout
+	if not is_same(Game.profile, pr):
+		_sokuyor = false
+		return
+	LazyFx.g("WorldJubi").cikar(id)   # kayıt burada değişir: sahne yarıda kesilse de canavar kurtulmuştur
+	if is_instance_valid(st):
+		st.eyes_open = clampi(mazo_n(), 0, 9)
+		st.open_mouth(0.0)
+	Sfx.play("roar", yer, 0.9)
+	if Game.world:
+		Game.world.env.add_shake(1.1)
+	if not player_leads():
+		D()["soygun"] = true   # örgüt heykelinden canavar çalanın peşine düşer
+		Orgs.add_infamy(150) if Orgs.is_rogue() else Missions._rep(Progress.home(), 60)
+	_news(Lang.t("%s, %s'yi Gedō Mazō'nun içinden söküp aldı. Heykelde %d canavar kaldı.") % [String(pr.get("name", "Biri")), TailedBeasts._bname(id), mazo_n()], true)
+	await I.get_tree().create_timer(1.3).timeout
+	_sokuyor = false
+	if is_instance_valid(rig):
+		var t2 := rig.create_tween()
+		t2.tween_method(func(v: float): m.set_shader_parameter("acik", v), 1.0, 0.0, 1.0)
+		t2.parallel().tween_property(isik, "light_energy", 0.0, 1.0)
+		t2.tween_callback(rig.queue_free)
+	Game.save_soon()
+	if is_same(Game.profile, pr) and _inside() == "akatsuki_cave":
+		_raid_offer([id], Lang.t("Canavar heykelden söküldü, bitkin hâlde mühür halkasının ortasında."))
+
+
+## Yapay zekâ için de aynı yol: canavarı çalınan köyün Kage'si liderden güçlüyse ini basıp kendi canavarını söker (yalnız NPC lidere karşı)
+static func _npc_sok() -> void:
+	if player_leads() or leader().is_empty() or not sealing().is_empty() or _inside() == "akatsuki_cave" or randf() > 0.01:
+		return
+	var ids := _heykeldekiler()
+	if ids.is_empty():
+		return
+	var id := String(ids.pick_random())
+	var vid := String(TailedBeasts.HOME_VILLAGE.get(id, ""))
+	for q in WorldPeople.all().values():
+		if vid != "" and String(q.get("kage", "")) == vid and WorldPeople.alive(q) and int(q["level"]) >= int(leader()["level"]):
+			LazyFx.g("WorldJubi").cikar(id)
+			WorldPeople.log_event(q, "Akatsuki'nin mağarasını basıp %s'yi Gedō Mazō'dan söktü" % TailedBeasts._bname(id))
+			_news(Lang.t("%s, Akatsuki'nin mağarasını bastı ve %s'yi Gedō Mazō'dan söküp serbest bıraktı.") % [String(q["name"]), TailedBeasts._bname(id)], true)
+			return
 
 
 ## Tören bozuldu: yarım kalan canavar heykelden kurtulur
@@ -1481,9 +1726,7 @@ static func _break_seal() -> void:
 	sealing_was = []
 	for s in sealing():
 		sealing_was.append(String(s[0]))
-		bs[s[0]]["state"] = "wild"
-		bs[s[0]].erase("seal_end")
-		bs[s[0]].erase("seal_by")
+		LazyFx.g("WorldJubi")._sal(String(s[0]))
 		names.append(TailedBeasts._bname(String(s[0])))
 	AkatsukiCave.seal_fx_off()
 	if not names.is_empty():
@@ -1501,7 +1744,7 @@ static var sealing_was: Array = []
 
 
 ## Kurtulan canavarlar için sırayla seçim: kendi kabına mühürle / serbest bırak
-static func _raid_offer(ids: Array) -> void:
+static func _raid_offer(ids: Array, durum := "") -> void:
 	if ids.is_empty():
 		return
 	var id := String(ids[0])
@@ -1522,7 +1765,7 @@ static func _raid_offer(ids: Array) -> void:
 			_news("%s Akatsuki'nin mühür törenini bozdu ve %s'yi kendi kabına mühürledi." % [String(Game.profile.get("name", "Biri")), bn], true)
 			_raid_offer(rest)})
 	opts.append({"label": "Serbest bırak", "tip": "Canavar inine döner.", "cb": func(): _raid_offer(rest)})
-	var body := Lang.t("Tören yarıda kaldı: canavar heykelden kopup bitkin hâlde salonda.")
+	var body := Lang.t("Tören yarıda kaldı: canavar heykelden kopup bitkin hâlde salonda.") if durum == "" else durum
 	if not can:
 		body += "\n\n" + Lang.t("Kabına mühürlemek için bir canavar mühürleme tekniği gerekir (Shiki Fūjin, Shishō Fūin, Hakke no Fūin Shiki, Bijū Fūin, Genryū Kyū Fūjin ya da Uzumaki mühürleri).")
 	elif Game.player and Game.player.chakra < cost:
@@ -1574,7 +1817,7 @@ static func _join() -> void:
 	if Game.profile.has("waypoint") and is_cave_mark(Game.profile["waypoint"]):   # yalnız mağara işareti; oyuncunun başka işareti kalır
 		Game.profile.erase("waypoint")
 		Game.profile["track"] = ""
-	Game.save_game()
+	Game.save_soon()
 
 
 ## Liderin gölgesiyle konuşma (heykelin önünde [F])
@@ -1587,6 +1830,9 @@ static func leader_dialog() -> void:
 	if l.is_empty():
 		return
 	var ln = String(l["name"])
+	if not player_in() and _inside() == "akatsuki_cave" and String((d["me"] as Dictionary).get("test", "")) != "pass":
+		_disardan(l)   # bariyeri kırıp gelen yabancı
+		return
 	if not player_in():
 		# yüzük teklifi yalnız geçerli kabulde (2026-12 inceleme: mağarada ayrılan aynı heykelde yeniden yüzük alıyordu)
 		var why := _accept_why()
@@ -1598,6 +1844,12 @@ static func leader_dialog() -> void:
 			return
 		Hud.dialog("%s — Akatsuki'nin lideri" % ln, "Kayanın önünde liderin gölgesi beliriyor: \"Sınandın ve geçtin. Akatsuki'de herkes bir yüzük taşır, bir ortakla yürür. Yüzüğü takan geri çıkaramaz: ayrılan haindir ve peşine düşülür.\"", [
 			{"label": "Yüzüğü tak", "cb": _join},
+			{"label": Lang.t("Yüzük değil, örgütü istiyorum"), "tip": Lang.t("Liderle mağarada dövüşürsün. Yenersen ve Rinnegan'ın varsa yüzükler sana bağlanır; seni tanımayan üyeler çekip gider."), "cb": func():
+				if _inside() == "akatsuki_cave":
+					_challenge()
+				elif Interiors.inst and not _kapi.is_empty():
+					d["me"]["zorla"] = true
+					Interiors.inst.enter({"pos": _kapi["pos"], "out": (_kapi["pos"] as Vector3) + Vector3(0, 0, 7.0), "room": "akatsuki_cave", "kind": "enter"})},
 			{"label": "Vazgeç ve çık", "cb": func(): pass}])
 		return
 	_fix_assign()   # teslim edilmiş / heykeldeki canavar av görevi olarak kalmaz (eski kayıtlar)
@@ -1633,12 +1885,8 @@ static func leader_dialog() -> void:
 	else:
 		opts.append({"label": "Şimdi ne yapıyoruz?", "cb": func():
 			Hud.msg("%s: \"Önce para. Bingo Kitabı'ndaki ödüllü başlar kasamızı doldurur. Canavarların sırası sonra gelecek.\" (Kasa: %d Ryō)" % [ln, int(d["funds"])], Color(0.9, 0.4, 0.4))})
-	var need_lv := int(int(l["level"]) * 0.8)
-	if int(Game.profile.get("level", 1)) >= need_lv:
-		opts.append({"label": "Liderliğe meydan oku", "tip": "Akatsuki'yi yalnız Rinnegan sahibi yönetir. Rinnegan'ın varsa lideri yenersen yüzükler sana bağlanır.", "cb": func(): _challenge()})
-	else:   # seçenek gizlenmez: gereken güç görünür, seçilince yalnız açıklar
-		opts.append({"label": Lang.t("Liderliğe meydan oku (Güç %d gerekli)") % need_lv, "tip": "Lider seni ancak gücün onunkine yaklaşınca ciddiye alır.", "cb": func():
-			Hud.msg(Lang.t("%s: \"Önce güçlen. Güç %d olmadan bu yüzüklere el uzatma.\"") % [ln, need_lv], Color(0.9, 0.4, 0.4))})
+	# Güç şartı yok (kullanıcı 2026-12-22): Rinnegan'ı olan meydan okur, liderin gücü yalnız uyarı olarak yazılır
+	opts.append({"label": Lang.t("Liderliğe meydan oku (liderin Gücü %d)") % int(l["level"]), "tip": "Akatsuki'yi yalnız Rinnegan sahibi yönetir. Rinnegan'ın varsa lideri yenersen yüzükler sana bağlanır.", "cb": _challenge})
 	opts.append({"label": "Örgütten ayrıl", "tip": "Yüzüğü bırakan haindir: üyeler seni gördüğü yerde saldırır, peşine takım yollanır.", "cb": func():
 		Hud.dialog("%s — Akatsuki'nin lideri" % ln, "\"Akatsuki'den ayrılan olmaz. Yalnız hainler olur.\"", [{"label": "Yüzüğü çıkar", "cb": leave}, {"label": "Kalıyorum", "cb": func(): pass}])})
 	Hud.dialog("%s — Akatsuki'nin lideri" % ln, "Gölge konuşuyor: \"%s.\"\n\nHeykeldeki canavar: %d / 9    Kasa: %d Ryō    Üye: %d" % ["Canavarları topluyoruz" if String(d["phase"]) == "biju" else "Örgüt güç ve para topluyor", sealed_n(), int(d["funds"]), members().size() + 1], opts)
@@ -1664,7 +1912,39 @@ static func leave() -> void:
 		if f is Enemy and int((f.arch as Dictionary).get("akatsuki", -1)) >= 0 and f.team != "enemy":
 			f.team = "enemy"
 	_news("%s Akatsuki'ye sırt çevirdi. Örgüt hainin peşinde." % String(Game.profile.get("name", "Bir üye")), true)
-	Game.save_game()
+	Game.save_soon()
+
+
+## Lider oyuncu bırakmak isterse: yüzükleri yalnız Rinnegan'lı bir üye tutabilir (devral), yoksa örgüt ancak dağılır
+static func birak_dialog() -> void:
+	var opts := []
+	for q in members():
+		if int((q.get("eye", [0, 0]) as Array)[0]) == 6:
+			var id := String(q["id"])
+			opts.append({"label": Lang.t("Devret: %s (Güç %d)") % [String(q["name"]), int(q["level"])], "tip": Lang.t("Yüzüğünü çıkarırsın; örgüt onunla sürer ve seni hain sayar."), "cb": func(): _devret(id)})
+	var metin := Lang.t("Rei yüzüğünü çıkarmak üzeresin.") + " "
+	metin += Lang.t("Yerine geçebilecek üyeler aşağıda.") if not opts.is_empty() else Lang.t("Üyelerin hiçbirinde Rinnegan yok: yüzükleri senden başka tutabilecek kimse yok.")
+	opts.append({"label": Lang.t("Örgütü dağıt"), "tip": Lang.t("Bütün yüzükler sahipsiz kalır, üyeler kendi yoluna gider. Kimse yeniden kurmaz; yalnız sen kurabilirsin."), "cb": func():
+		_dissolve(Lang.t("%s Akatsuki'yi dağıttı. Kızıl bulutlar artık yok.") % String(Game.profile.get("name", "")))
+		Game.save_soon()})
+	opts.append({"label": Lang.t("Vazgeç"), "cb": func(): LazyFx.g("AkatsukiPanel").open("lider")})
+	Hud.dialog(Lang.t("Liderliği bırak"), metin, opts)
+
+
+static func _devret(id: String) -> void:
+	var d := D()
+	var q := WorldPeople.get_p(id)
+	var i := slot_of(id)
+	if i < 0 or not _ok(id) or not player_leads():
+		return
+	d["slots"][i] = ""
+	(d["assign"] as Dictionary).erase(str(i / 2))
+	leave()   # yüzüğün boşalır, hain sayılırsın
+	d["slots"][0] = id
+	d["leader"] = id
+	WorldPeople.log_event(q, "Akatsuki'nin liderliğini %s'den devraldı" % String(Game.profile.get("name", "")))
+	_news(Lang.t("Akatsuki'nin yeni lideri %s.") % String(q["name"]), true)
+	Game.save_soon()
 
 
 ## Mühür töreni: üyeler parmak uçlarında toplanır, dokuz ejder canavarı heykele çeker; tören bitene dek zaman geçer
@@ -1734,15 +2014,15 @@ static func ritual() -> void:
 		Hud.msg(Lang.t("Tören bir canavarı bile heykele çekemedi."), Color(0.9, 0.4, 0.4))
 		return
 	Hud.banner("MÜHÜR TAMAMLANDI", "Heykelde %d canavar var. Payın: 12000 Ryō." % mazo_n(), Color(0.4, 0.65, 1.0))
-	Game.save_game()
+	Game.save_soon()
 
 
 # ------------------------------------------------------------------ örgütün hedefi oyuncuysa
 ## Oyuncu jinchūriki ise (ya da hainse) bir takım onun için yola çıkar: önce haber, sonra gerçek üyeler gelir
 static func _come_tick() -> void:
 	var d = D()
-	hunters = hunters.filter(func(e): return is_instance_valid(e) and not e.is_dead())
-	var want = d.get("traitor", false) or (String(d["phase"]) == "biju" and not player_in() and not TailedBeasts.held().is_empty())
+	hunters = hunters.filter(func(e): return not Combat.out(e))
+	var want = d.get("traitor", false) or d.get("soygun", false) or (String(d["phase"]) == "biju" and not player_in() and not TailedBeasts.held().is_empty())
 	if not want:
 		d.erase("come")
 		return
@@ -1760,7 +2040,7 @@ static func _come_tick() -> void:
 		var ids = [String(sl[k * 2]), String(sl[k * 2 + 1])].filter(func(id): return _ok(id))
 		d["come"] = {"ids": ids, "at": now + 240.0}
 		var names = " ve ".join(ids.map(func(id): return String(WorldPeople.get_p(id)["name"])))
-		_news("Akatsuki'den %s yola çıktı: hedef sensin (%s)." % [names, "örgüte ihanet" if d.get("traitor", false) else "içindeki canavar"], true)
+		_news("Akatsuki'den %s yola çıktı: hedef sensin (%s)." % [names, "örgüte ihanet" if d.get("traitor", false) else ("heykelden çaldığın canavar" if d.get("soygun", false) else "içindeki canavar")], true)
 		return
 	var c: Dictionary = d["come"]
 	if now < float(c["at"]) or Missions.quiet() or _inside() != "":
@@ -1786,26 +2066,69 @@ static func _come_tick() -> void:
 static var duel: Enemy = null
 static var _duel_ctx: Dictionary = {}   # düello başındaki bağlam: kayıt, rakip liderin kimliği, oyuncunun yüzüğü (tek düello)
 
-## Lidere meydan okuma: gölge bedenlenir, heykelin önünde düello; yenersen lider sensin
-static func _challenge() -> void:
+## Bariyeri kırıp salona giren yabancı heykele seslenir: kaçak örgütü zorla alabilir, köylü lideri düşürmeye gelir
+static func _disardan(l: Dictionary) -> void:
+	if not raid.is_empty():
+		Hud.msg(Lang.t("Önce karşındakileri yen."), Color(0.9, 0.4, 0.4))
+		return
+	var kacak: bool = Orgs.is_rogue()
+	Hud.dialog(Lang.t("%s — Akatsuki'nin lideri") % String(l["name"]), Lang.t("Liderin gölgesi heykelin parmağından sana bakıyor: \"Bariyeri kırıp buraya kadar geldin. Söyle, ne istiyorsun?\""), [
+		{"label": Lang.t("Örgütü senden alacağım (liderin Gücü %d)") % int(l["level"]) if kacak else Lang.t("Seni bitirmeye geldim (liderin Gücü %d)") % int(l["level"]),
+			"tip": Lang.t("Yenersen ve Rinnegan'ın varsa yüzükler sana bağlanır; seni tanımayan üyeler çekip gider.") if kacak else Lang.t("Lider ölürse başa en güçlü üye geçer; üye kalmadıysa Akatsuki biter."), "cb": _challenge},
+		{"label": Lang.t("Vazgeç"), "cb": func(): pass}])
+
+
+## Lidere meydan okuma: gölge bedenlenir, heykelin önünde düello. Üye olmak gerekmez (2026-12-25, oyuncu önerisi: güçlüysen zorla al).
+## Yüzükleri yalnız Rinnegan sahibi tutar: gözü olmayan da dövüşebilir ama başa geçemez, önce ölen liderin gözlerini almalı
+static func _challenge(uyarildi := false) -> void:
 	var l = leader()
-	if l.is_empty() or Interiors.inst == null or _inside() != "akatsuki_cave":
-		return
-	if not Progress.has_eye("rinnegan"):   # lider Rinnegan sahibi olur (oyuncu dahil)
-		Hud.dialog("%s — Akatsuki" % String(l["name"]), LazyFx.g("Lang").t("Liderin gölgesi halkalı gözleriyle sana bakıyor: \"Bu yüzükleri yalnız Rinnegan'ı taşıyan yönetir. Sende o göz yok.\""), [])
-		return
-	if not player_in():
+	if l.is_empty() or player_leads() or Interiors.inst == null or _inside() != "akatsuki_cave":
 		return
 	if is_instance_valid(duel) and not duel.is_dead():
 		Hud.msg(Lang.t("Düello zaten sürüyor."), Color(0.9, 0.4, 0.4))
 		return   # tek düello: ikinci meydan okuma eski rakibin ref'ini ezmez
+	if not uyarildi and Orgs.is_rogue() and not Progress.has_eye("rinnegan"):
+		Hud.dialog("%s — Akatsuki" % String(l["name"]), Lang.t("Lider halkalı gözleriyle sana bakıyor: \"Bu yüzükler yalnız Rinnegan'a bağlanır. Sende o göz yok. Beni öldürsen bile onları tutamazsın.\""), [
+			{"label": Lang.t("O zaman gözlerini de alırım"), "tip": Lang.t("Yenersen bedeninden gözlerini alabilirsin; Rinnegan'ı takınca örgütün başına geçmek için geri gel."), "cb": func(): _challenge(true)},
+			{"label": Lang.t("Vazgeç"), "cb": func(): pass}])
+		return
 	var I = Interiors.inst
 	_duel_ctx = {"pr": Game.profile, "lid": String(l["id"]), "slot": slot_of("player")}
 	duel = _spawn(l, I.L(0.0, 0.1, AkatsukiCave.STATUE_D - 44.0), "enemy", I.room)
 	duel.remove_meta("akatsuki")
 	duel.set_meta("faction", "akatsuki_lead")
 	duel.target = Game.player
-	Hud.banner("AKATSUKI", "%s: \"Demek yüzüklerin sahibi olmak istiyorsun. Gel o zaman.\"" % String(l["name"]), Color(0.85, 0.15, 0.18))
+	Hud.banner("AKATSUKI", Lang.t("%s: \"Demek yüzüklerin sahibi olmak istiyorsun. Gel o zaman.\"") % String(l["name"]) if Orgs.is_rogue() else Lang.t("%s: \"Köyün seni ölmeye göndermiş.\"") % String(l["name"]), Color(0.85, 0.15, 0.18))
+
+
+## Liderin dev zırha cevabı: Susanoo açıkken ~7 sn'de bir 1.2 sn hazırlanır, yakındaysan chakranı ve kalkanını kendine çeker.
+## Uzaklaşmak (18 m) ya da onu hazırlanırken sersemletmek boşa çıkarır.
+const CEKIS_R := 18.0
+static var _cekis_t := 0.0
+
+static func _duel_cekis() -> void:
+	var p = Game.player
+	if p == null or Game.now() < _cekis_t or not p.has_meta("shields") or not Combat._shield_alive(p, "susanoo"):
+		return
+	if duel.global_position.distance_to(p.global_position) > CEKIS_R or duel.has_status("stun") or duel.has_status("bind") or duel.state in ["hitstun", "knockdown", "cast"]:
+		return
+	_cekis_t = Game.now() + randf_range(6.0, 8.0)
+	var l = duel
+	Combat.popup_text(l.global_position + Vector3.UP * 2.6, "Chakranı çekiyor!", Color(0.8, 0.6, 1.0))
+	await l.get_tree().create_timer(1.2).timeout
+	if not is_instance_valid(l) or l.is_dead() or not is_instance_valid(p) or p.is_dead():
+		return
+	if l.has_status("stun") or l.has_status("bind") or l.state in ["hitstun", "knockdown"] or l.global_position.distance_to(p.global_position) > CEKIS_R:
+		Combat.popup_text(l.global_position + Vector3.UP * 2.6, "Boşa çıktı!", Color(0.75, 0.9, 1.0))
+		return
+	var n: float = minf(p.chakra, p.max_chakra * 0.14)
+	p.chakra -= n
+	l.chakra = minf(l.max_chakra, l.chakra + n)
+	var sh: Dictionary = (p.get_meta("shields", {}) as Dictionary).get("susanoo", {})
+	if not sh.is_empty():
+		sh["hp"] = maxf(0.0, float(sh["hp"]) - float(sh["max"]) * 0.3)
+		sh["t"] = Game.now()
+	Combat.popup_text(p.global_position + Vector3.UP * 2.6, "Chakran çekildi!", Color(0.8, 0.6, 1.0))
 
 
 static func _duel_tick() -> void:
@@ -1818,14 +2141,19 @@ static func _duel_tick() -> void:
 	if Game.player != null and Game.player.is_dead():
 		_end_duel()
 		return
-	if duel.is_dead():
+	if not Combat.out(duel):
+		_duel_cekis()
+	if Combat.out(duel):
+		var slain: bool = duel.is_dead()
 		duel = null
 		var ctx := _duel_ctx
 		_duel_ctx = {}
-		# sonuç ancak bağlam aynıysa: aynı kayıt, oyuncu hâlâ aynı yüzükle üye, hain değil, lider hâlâ düellodaki rakip
-		if not ctx.is_empty() and is_same(Game.profile, ctx["pr"]) and player_in() and slot_of("player") == int(ctx["slot"]) \
-				and not D().get("traitor", false) and String(D()["leader"]) == String(ctx["lid"]):
-			_take_lead(String(ctx["lid"]))
+		# sonuç ancak bağlam aynıysa: aynı kayıt, oyuncunun yüzüğü değişmemiş (ya da baştan yok), lider hâlâ düellodaki rakip
+		if not ctx.is_empty() and is_same(Game.profile, ctx["pr"]) and slot_of("player") == int(ctx["slot"]) and String(D()["leader"]) == String(ctx["lid"]):
+			if Orgs.is_rogue() and Progress.has_eye("rinnegan"):
+				_take_lead(String(ctx["lid"]), int(ctx["slot"]) < 0, slain)
+			else:
+				_lider_dustu(String(ctx["lid"]), slain)
 
 
 ## Süren liderlik düellosunu sonuçsuz bitirir (ayrılınca / kovulunca)
@@ -1836,11 +2164,46 @@ static func _end_duel() -> void:
 	_duel_ctx = {}
 
 
-static func _take_lead(lid: String) -> void:
+## Lider öldü ama oyuncu yüzükleri tutamıyor (Rinnegan yok ya da köyüne bağlı): örgüt dağılır
+static func _lider_dustu(lid: String, slain := true) -> void:
+	var l := WorldPeople.get_p(lid)
+	if slain and not l.is_empty() and WorldPeople.alive(l):
+		WorldPeople._die(l, "Akatsuki mağarasında %s ile dövüşürken öldü" % String(Game.profile.get("name", "")), true)
+	_cleanup()
+	if Orgs.is_rogue():
+		Hud.msg(Lang.t("Yüzükler yalnız Rinnegan'ı tanıyor: örgüt dağıldı. Gözler hâlâ ölen liderin bedeninde; Rinnegan'ı takarsan kızıl bulutları sen yeniden toplayabilirsin."), Color(0.9, 0.6, 0.5), 8.0)
+	Game.save_soon()
+
+
+## Dışarıdan gelip örgütü zorla alan: kızıl bulutları giyer; onu tanımayan üyeler (senden güçlüyse daha kolay) yüzüğünü bırakıp gider
+static func _zorla_al(sl: Array) -> void:
+	var d := D()
+	d.erase("traitor")
+	d.erase("soygun")
+	Exams.flags()["akatsuki_member"] = true
+	LazyFx.g("Gear").grant(Game.profile, "set_akatsuki", "set")
+	LazyFx.g("Gear").apply_look(Game.profile)
+	Game.player.rebuild_model()
+	Orgs.add_infamy(500)
+	var giden: Array = []
+	for i in range(1, sl.size()):
+		if not _ok(String(sl[i])):
+			continue
+		var q := WorldPeople.get_p(String(sl[i]))
+		if randf() < clampf(0.25 + (float(q["level"]) - float(Game.profile.get("level", 1))) / 200.0, 0.05, 0.7):
+			sl[i] = ""
+			(d["assign"] as Dictionary).erase(str(i / 2))
+			WorldPeople.log_event(q, "Yeni lideri tanımadı, Akatsuki'den ayrıldı")
+			giden.append(String(q["name"]))
+	if not giden.is_empty():
+		_news(Lang.t("Yeni lideri tanımayıp yüzüğünü bırakanlar: %s.") % ", ".join(PackedStringArray(giden)))
+
+
+static func _take_lead(lid: String, zorla := false, slain := true) -> void:
 	var d = D()
 	var l = WorldPeople.get_p(lid)   # düellodaki rakip (o arada başa geçen yeni lider değil)
-	if not l.is_empty() and WorldPeople.alive(l):
-		WorldPeople._die(l, "Akatsuki'nin liderliği için %s ile düelloda öldü" % String(Game.profile.get("name", "")))
+	if slain and not l.is_empty() and WorldPeople.alive(l):
+		WorldPeople._die(l, "Akatsuki'nin liderliği için %s ile düelloda öldü" % String(Game.profile.get("name", "")), true)
 	var sl: Array = d["slots"]
 	var i := slot_of("player")
 	if i >= 0:
@@ -1849,9 +2212,15 @@ static func _take_lead(lid: String) -> void:
 	sl[0] = "player"
 	d["leader"] = "player"
 	d["me"] = {"ring": 0}
+	if zorla:
+		_zorla_al(sl)
+	var mz := mazo_n()
+	if mz > 0:   # heykel el değiştirdi: içindekiler zincirde kalır (kanon: Nagato'dan sonra Gedō Mazō Obito'da kaldı)
+		LazyFx.g("WorldJubi").D()["by"] = "player"
+		Hud.msg(Lang.t("Gedō Mazō artık senin: heykele mühürlü %d canavar zincirlerinde duruyor.") % mz, Color(0.8, 0.65, 0.95), 9.0)
 	Hud.banner("AKATSUKI'NİN LİDERİ", "Rei yüzüğü artık senin. Örgütü sen yönetiyorsun: heykelin önünde [F] Lidere seslen yerine emir verirsin.", Color(0.85, 0.15, 0.18))
-	_news("%s, Akatsuki'nin liderini öldürüp örgütün başına geçti." % String(Game.profile.get("name", "")), true)
-	Game.save_game()
+	_news(("%s, Akatsuki'nin liderini öldürüp örgütün başına geçti." if slain else "%s, Akatsuki'nin liderini yenip örgütün başına geçti.") % String(Game.profile.get("name", "")), true)
+	Game.save_soon()
 
 
 ## Örgüt yokken güçlü bir kaçak oyuncu Akatsuki'yi kurabilir (PlayerOrg masasından)
@@ -1875,12 +2244,13 @@ static func found_by_player() -> void:
 	if (d.get("cave", []) as Array).size() < 2:
 		d["cave"] = _pick_cave()
 	d["me"] = {"ring": 0}
+	Game.profile.erase("aka_end")
 	d.erase("traitor")
 	Exams.flags()["akatsuki_member"] = true
 	LazyFx.g("Gear").grant(Game.profile, "set_akatsuki", "set")
 	_news("%s, kızıl bulutlu siyah pelerinler giyen bir kaçaklar örgütü kurdu: Akatsuki." % String(Game.profile.get("name", "")), true)
 	_mark()
-	Game.save_game()
+	Game.save_soon()
 
 
 ## Lider (oyuncu) yönetimi: dönem, takımlara av, üye alma / kovma, kasa, mühür töreni

@@ -14,11 +14,13 @@ void vertex() {
 	mp = VERTEX;
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float above = smoothstep(waist_y - 0.02, waist_y + 0.02, mp.y);
 	// çizgiler: yanlara doğru aşağı inen V biçimli koyu şeritler
 	float band = fract(mp.y * 11.0 + abs(mp.x) * 7.0);
-	float s = smoothstep(0.62, 0.7, band) * (1.0 - smoothstep(0.85, 0.93, band));
+	float s = hd_sm(0.62, 0.7, band) * (1.0 - hd_sm(0.85, 0.93, band));
 	ALBEDO = mix(skin.rgb, stripe.rgb, s);
 	ROUGHNESS = 0.6;
 	ALPHA = above * grow;

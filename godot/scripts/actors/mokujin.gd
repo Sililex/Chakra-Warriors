@@ -6,8 +6,8 @@ extends Node3D
 ## Kuyruk kadar güçlü, tam beden Susanoo ile çarpışır — boy ~110 m. Tasarım birimi: ayakta boy 10 (BeastRig.D), ön -Z.
 
 const H := 128.0   # tasarım boyu (dik); kambur duruşta ~105-110 m
-const WOOD := Color(0.56, 0.55, 0.42)
-const GRAIN := Color(0.36, 0.35, 0.26)
+const WOOD := Color(0.56, 0.42, 0.30)
+const GRAIN := Color(0.34, 0.24, 0.20)
 const EYE := Color(1.0, 0.82, 0.3)
 
 var rig: BeastRig
@@ -62,7 +62,7 @@ func _build() -> void:
 		_build_leg(s)
 	_build_dragon()
 	root.scale = Vector3.ONE * rig.design_scale()
-	var bm = BeastModels.beast_material(1, Color(0.3, 0.3, 0.22))
+	var bm = preload("res://scripts/combat/fx/lib/mokuton_lib.gd").model_mat(2.6, 0.43)
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		if mi.material_override == null and mi.mesh and mi.mesh.get_surface_count() > 0 and mi.mesh.surface_get_material(0) == Props.toon():
 			mi.material_override = bm
@@ -81,7 +81,7 @@ func _build_torso() -> void:
 		for k in 3:   # karın
 			mb.add("sphere", Vector3(s * 0.38, 0.85 + k * 0.52, -1.0), Vector3(0.55, 0.45, 0.24), WOOD.darkened(0.04), Vector3.ZERO, 8)
 	_mi(torso, mb)
-	BeastModels._grain(rig, torso, sp, rd, 60, 911, GRAIN, 0.03)
+	LazyFx.g("BeastModels")._grain(rig, torso, sp, rd, 60, 911, GRAIN, 0.03)
 	# omuz tepelerinde ve ensede yukarı-dışa savrulan tahta tutamlar (ref: omuzları saran diken yelesi)
 	var spk = MB.new()
 	var rng = RandomNumberGenerator.new()
@@ -143,7 +143,7 @@ func _build_arm(s: float) -> void:
 	var ub = MB.new()
 	Loft.tube(ub, [Vector3(0, 0.25, 0), Vector3(s * 0.12, -1.1, 0), Vector3(s * 0.08, -2.3, 0)], [0.85, 0.85, 0.65], WOOD, 14, 3)
 	_mi(sh, ub)
-	BeastModels._grain(rig, sh, [Vector3(0, 0.2, 0), Vector3(0, -1.0, 0), Vector3(0, -2.2, 0)], [Vector2(0.85, 0.85), Vector2(0.8, 0.8), Vector2(0.65, 0.65)], 10, 930 + int(s), GRAIN, 0.03)
+	LazyFx.g("BeastModels")._grain(rig, sh, [Vector3(0, 0.2, 0), Vector3(0, -1.0, 0), Vector3(0, -2.2, 0)], [Vector2(0.85, 0.85), Vector2(0.8, 0.8), Vector2(0.65, 0.65)], 10, 930 + int(s), GRAIN, 0.03)
 	var el = rig._pivot(sh, Vector3(s * 0.08, -2.3, 0), "dirsek")
 	var lb = MB.new()
 	Loft.tube(lb, [Vector3(0, 0, 0), Vector3(0, -1.15, -0.05), Vector3(0, -2.2, -0.05)], [0.68, 0.75, 0.58], WOOD, 14, 3)

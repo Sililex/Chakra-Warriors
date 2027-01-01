@@ -1,11 +1,11 @@
 extends RefCounted
-## Elle modellenmiş setler, parti g: set_kiri_kenshi, set_kurosuki, set_kiri_kunoichi, set_kiri_atki, set_suna_rojo, set_kazekiri. Örnek: set_el.gd içindeki _shugonin.
+## Elle modellenmiş setler, parti g: set_kiri_kenshi, set_kurosuki, set_kiri_kunoichi, set_kiri_atki, set_suna_rojo. Örnek: set_el.gd içindeki _shugonin.
 ## Kumaş / uzuv yardımcıları parti e'den gelir (aynı işi yapan ikinci kopya olmasın); bu dosyada yalnız bu setlere özgü parçalar var.
 const SE = preload("res://scripts/actors/set_el.gd")
 const A = preload("res://scripts/actors/set_v2_a.gd")
 const P = preload("res://scripts/actors/set_el_e.gd")
 
-const DONE := ["set_kiri_kenshi", "set_kurosuki", "set_kiri_kunoichi", "set_kiri_atki", "set_suna_rojo", "set_kazekiri"]
+const DONE := ["set_kiri_kenshi", "set_kurosuki", "set_kiri_kunoichi", "set_kiri_atki", "set_suna_rojo"]
 
 
 static func recipe(k, sid: String) -> void:
@@ -17,7 +17,6 @@ static func recipe(k, sid: String) -> void:
 		"set_kiri_kunoichi": _kiri_kunoichi(k)
 		"set_kiri_atki": _kiri_atki(k)
 		"set_suna_rojo": _suna_rojo(k)
-		"set_kazekiri": _kazekiri(k)
 	P._cur_long = false
 
 
@@ -544,84 +543,3 @@ static func _suna_rojo(k) -> void:
 	P._cord(k, cg["hem"], 0.0115, cr.darkened(0.07), true, func(p): return _cape_skin(k, p), 0.0, 8)
 	_coil(k, N - 0.012, nk.x + 0.088, nk.y + 0.092, nk.z - 0.088, 0.034, cr, {"tilt": 0.008, "wob": 0.005, "ph": 0.7, "seg": 12, "n": 56, "flat": 0.72, "crease": 0.1, "drop": 0.02})
 	_rolls(k, b, cr, [[0.024, 0.058, 0.028], [0.052, 0.042, 0.021]], {"tilt": 0.007, "wob": 0.004, "ph": 2.2, "seg": 12, "crease": 0.11, "drop": 0.03})
-
-
-# ------------------------------------------------------------------ Kazekiri (ref Baki_Naruto_Mobile): koyu zeytin geniş yenli üst, kalın açık zeytin yelek (yüksek yaka, omuz kapağı, karında kese sırası), bol pantolon, sağ uylukta geniş sargı, baldır altında sargı
-static func _kazekiri(k) -> void:
-	var dk := Color(0.27, 0.26, 0.19)
-	var vs := Color(0.5, 0.49, 0.34)
-	var wh := Color(0.86, 0.84, 0.77)
-	var mt := Color(0.62, 0.63, 0.62)
-	var N: float = k.N
-	var H: float = k.H
-	var C: float = k.C
-	var b := _b(k)
-	var ch: Vector3 = b["ch"]
-	var wa: Vector3 = b["wa"]
-	var bl: Vector3 = b["bl"]
-	var nk: Vector3 = b["nk"]
-	_pelvis(k, b, dk, 0.025)
-	SE.body_layer(k, [P._kp(nk, N + 0.02, 0.012), [N - 0.05, ch.x * 0.98, ch.y * 0.9, ch.z * 0.94], P._kp(ch, C - 0.03, 0.012), P._kp(wa, H + 0.12, 0.014), P._kp(bl, H + 0.02, 0.018)], 14, 40, func(_i, _j, _p): return dk)
-	for sd in ["Left", "Right"]:
-		var ar := _arm(k, sd)
-		var le := P._limb(k, sd, true)
-		var akn: float = ar["kn"]
-		# geniş yen: dirsekten sonra açılır
-		P._lt(k, ar, func(_s, _a): return 0.004, func(_s, _a, _i): return dk.darkened(0.25), 0.5, 0.985, 12, 14)
-		var sf := func(s: float, a: float) -> float:
-			return 0.0058 * sin(a * 3.0 + s * 14.0 + 0.5) * smoothstep(0.1, 0.4, s) + 0.0044 * exp(-pow((s - akn) / 0.07, 2.0)) * sin(a * 3.0 + s * 34.0)
-		P._lt(k, ar, func(s, a):
-			var fl := smoothstep(akn - 0.05, 0.93, float(s))
-			return 0.015 + 0.02 * fl + 0.03 * fl * _sag(ar, float(s), float(a)) + float(sf.call(float(s), float(a))), func(s, a, ins):
-			return dk.darkened(0.42) if ins else P._fs(dk, float(sf.call(float(s), float(a))), 14.0), 0.0, 0.93, 34, 24, 0.4)
-		# bol pantolon: dizin altında bantla büzülür
-		var e_s: float = 0.74
-		var lkn: float = le["kn"]
-		var wb := func(s: float) -> float:   # sağ uylukta sargının oturduğu bölge
-			return 0.0 if sd != "Right" else smoothstep(lkn * 0.34, lkn * 0.4, s) * (1.0 - smoothstep(lkn * 0.82, lkn * 0.88, s))
-		var pf := func(s: float, a: float) -> float:
-			var g := smoothstep(e_s - 0.16, e_s - 0.03, s)
-			return (0.0074 * sin(a * 3.0 + s * 9.0 + 0.3) * (1.0 - g) + 0.0034 * sin(a * 7.0 + s * 3.0) + 0.0048 * sin(a * 10.0) * g) * (1.0 - float(wb.call(s)))
-		P._lt(k, le, func(s, a):
-			var sv := float(s)
-			return 0.021 + 0.03 * smoothstep(0.02, 0.4, sv) - 0.04 * smoothstep(e_s - 0.14, e_s - 0.02, sv) - 0.006 * float(wb.call(sv)) + float(pf.call(sv, float(a))), func(s, a, ins):
-			return dk.darkened(0.42) if ins else P._fs(dk, float(pf.call(float(s), float(a))), 12.0), 0.0, e_s, 36, 28, 0.02)
-		P._lt(k, le, func(_s, _a): return 0.003, func(_s, _a, _i): return wh.darkened(0.22), e_s - 0.06, 1.0, 10, 16)
-		P._wraps(k, le, e_s + 0.015, 0.985, 11, 0.009, 0.0165, wh, 0.008)
-		# sağ uylukta geniş sargı
-		if sd == "Right":
-			var kn: float = le["kn"]
-			for i in 7:
-				var s0: float = lerpf(kn * 0.42, kn * 0.8, float(i) / 6.0)
-				k.wrap_turn(P._lp(le, s0), P._ld(le, s0), P._lr(le, s0) + 0.025 + 0.03 * smoothstep(0.02, 0.4, s0), 0.0205, 0.004, wh.darkened(0.05 * float(i % 2)), P._lskin(le, s0))
-	# yelek: kalın, belde kısa
-	var vk := [P._kp(nk, N + 0.02, 0.048), [N - 0.05, ch.x * 1.05, ch.y * 1.06, ch.z * 1.12], P._kp(ch, C - 0.03, 0.04), P._kp(wa, H + 0.12, 0.042), P._kp(bl, H + 0.02, 0.05)]
-	var hv: float = H + 0.015
-	var g := P._cl(k, {"keys": vk, "ny": 30, "na": 88, "top": func(a): return lerpf(N + 0.02, C + 0.0, smoothstep(0.72, 0.97, absf(sin(float(a))))), "hem": func(a): return hv + 0.006 * cos(float(a) * 2.0), "fold": func(a, y, _v): return 0.006 * sin(float(a) * 5.0 + float(y) * 12.0), "col": func(_a, _y, _v): return vs, "inner": vs.darkened(0.45), "skin": func(p): return k.torso_skin(p.y), "gain": 8.0, "th": 0.012})
-	P._bd(k, g["hem"], 0.0065, 0.004, vs.darkened(0.16), true, Callable(), -0.5)
-	# orta fermuar + sırt / göğüs dikişleri, küçük metal levha
-	P._line(k, vk, [Vector2(0.03, N - 0.02), Vector2(0.03, H + 0.04)], 0.0045, 0.006, 0.003, vs.darkened(0.28), 8)
-	for x: float in [-0.5, 0.5]:
-		P._line(k, vk, [Vector2(x, C + 0.04), Vector2(x * 1.1, H + 0.2)], 0.0026, 0.004, 0.002, vs.darkened(0.2), 5)
-	for x: float in [-0.42, 0.0, 0.42]:
-		P._line(k, vk, [Vector2(PI + x, N - 0.04), Vector2(PI + x * 1.2, H + 0.04)], 0.0026, 0.004, 0.002, vs.darkened(0.2), 7)
-	var tg: Array = P._fp(vk, 0.082, C + 0.012, true, 0.004)
-	P._boxr(k, tg[0], Vector3(0.015, 0.004, 0), Vector3(-0.004, 0.012, 0), (tg[1] as Vector3) * 0.0034, mt, [["UpperChest", 1.0]], 0.2)
-	# karın kese sırası: iki öbek
-	for x: float in [-0.106, -0.052, 0.052, 0.106]:
-		_pouch(k, vk, x, H + 0.08, 0.0245, 0.043, 0.0165, vs.darkened(0.08), vs.lightened(0.06))
-	# omuz kapağı: yeleğe bağlı kalın parça
-	for sd in ["Left", "Right"]:
-		var ar := _arm(k, sd)
-		var akn: float = ar["kn"]
-		var e_c: float = akn * 0.5
-		var pad := func(s: float, a: float) -> float: return 0.026 + 0.03 * smoothstep(0.02, e_c, s) + 0.0026 * sin(a * 5.0 + 0.8)
-		P._lt(k, ar, func(s, a): return float(pad.call(float(s), float(a))), func(s, _a, ins):
-			return vs.darkened(0.42) if ins else vs.darkened(0.13 * smoothstep(e_c - 0.02, e_c, float(s))), 0.0, e_c, 12, 26, 0.02)
-	# yüksek yaka: arkası uzun, önü açık, dışa kıvrık ağız
-	var ck := [[N + 0.15, nk.x + 0.066, nk.y + 0.062, nk.z - 0.085], [N + 0.055, nk.x + 0.05, nk.y + 0.052, nk.z - 0.062], [N - 0.03, nk.x + 0.07, nk.y + 0.068, nk.z - 0.07]]
-	var cg := P._cl(k, {"keys": ck, "ny": 14, "na": 48, "rng": func(_v): return Vector2(0.32, TAU - 0.5), "top": func(a):
-		return N + 0.05 + 0.086 * smoothstep(0.3, 2.3, absf(float(a))), "hem": func(_a): return N - 0.026, "fold": func(a, y, _v): return 0.012 * sin(float(a) * 4.0 + float(y) * 8.0), "col": func(_a, _y, _v): return vs, "inner": vs.darkened(0.28), "skin": func(p): return k.torso_skin(p.y), "th": 0.012})
-	P._cord(k, cg["top"], 0.0075, vs.lightened(0.05), false, Callable(), 0.0, 7)
-	for ed: Array in [cg["ea"], cg["eb"]]:
-		P._cord(k, ed, 0.0062, vs.lightened(0.02), false, Callable(), 0.0, 6)

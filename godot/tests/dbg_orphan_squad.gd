@@ -22,6 +22,15 @@ func _ready() -> void:
 	print("OS takim=%s orphan=%s fid_m0=%s fid_m1=%s sq_m0_kayit=%s" % [sq["mates"].map(func(m): return m["name"]), sq.get("orphan", false), GS.fid("m0"), GS.fid("m1"), Friends.all().has("sq_m0")])
 	print("OS parti=%s" % [Friends.party_ids().map(func(i): return Friends.all()[i]["name"])])
 	# görevde sahneye çıkan takım: hoca dışında kopya doğmamalı
+	for i in 40:   # iç mekânda başladıysa dışarı çık
+		if Interiors.inst and Interiors.inst.inside != "":
+			break
+		await _w(0.3)
+	while Interiors.inst and (Interiors.inst.inside != "" or Interiors.inst.busy):
+		Interiors.inst.exit()
+		await _w(0.3)
+	Missions.accept(Missions._from_spec("ame", LazyFx.g("MissionGen").specs("ame", ["D"], 1)[0]))   # etkin görev yoksa takım hemen dağılır
+	Friends.all()["sq_sensei"]["party"] = true   # hoca dost takımında da olsa tek beden
 	sq["on_mission"] = true
 	Game.profile["rank"] = 1
 	await _w(3.0)

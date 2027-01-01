@@ -143,7 +143,11 @@ static func option(fid: String) -> Array:
 		f.erase("plot")
 		return []
 	return [{"label": "★ \"Seninle konuşmam gereken bir şey var...\"", "cb": func():
-		var ch = [{"label": "Katılıyorum", "cb": func(): _resolve(fid, "join")},
+		var ch = [{"label": "Katılıyorum", "cb": func():
+				if String(sc["kind"]) in ["defect", "coup"]:
+					Orgs.ihanet_sor("Bu, köyüne ihanet demek. Ortaya çıkarsa ya da köyden kaçarsan kaçak ninja olursun ve geri dönüşü zordur.", "Evet, katılıyorum", func(): _resolve(fid, "join"))
+				else:
+					_resolve(fid, "join")},
 			{"label": "Hayır, bana göre değil", "cb": func(): _resolve(fid, "refuse")}]
 		if not sc["good"]:
 			ch.append({"label": "(Bunu Kage'ye ihbar et)", "cb": func(): _resolve(fid, "report")})

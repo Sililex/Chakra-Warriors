@@ -11,19 +11,15 @@ extends RefCounted
 ## Kompozisyon (şekil, hareket, sahne) her tekniğin kendi dosyasındadır; burası yalnız malzeme + yapı taşı verir.
 
 const STEAM := Color(1.0, 1.0, 1.0)
-const ACID := Color(0.9, 0.96, 0.66)      # Kōmu: soluk sarı-yeşil aşındırıcı sis
-const ACID_THICK := Color(0.84, 0.93, 0.52)
+const ACID := Color(0.98, 1.0, 0.86)      # Kōmu: soluk sarı-yeşil aşındırıcı sis
+const ACID_THICK := Color(0.95, 0.98, 0.78)
 const R_MAX := 3.0                        # tek bulutun en büyük yarıçapı
 
 static var _cache := {}
 
 # ================================================================== shader parçaları
 const FNOISE := """
-float fu_h(vec2 p) {
-	p = fract(p * vec2(312.47, 189.53));
-	p += dot(p, p + 27.19);
-	return fract(p.x * p.y);
-}
+float fu_h(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float fu_n(vec2 p) {
 	vec2 i = floor(p);
@@ -51,6 +47,7 @@ const STEAM_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
+uniform sampler2D derin : hint_depth_texture, repeat_disable, filter_nearest;
 instance uniform float fade = 1.0;
 instance uniform float seed = 0.0;
 instance uniform float erode = 0.0;
@@ -72,28 +69,21 @@ void fragment() {
 	float sa = sin(spin + seed);
 	vec2 q = vec2(p.x * ca - p.y * sa, p.x * sa + p.y * ca);
 	float ang = atan(q.y, q.x);
-	float lob = 0.7 + 0.11 * sin(ang * 5.0 + seed * 7.0) + 0.07 * sin(ang * 9.0 + seed * 3.0) + (fu_n(vec2(ang * 1.5 + seed, seed * 2.0)) - 0.5) * 0.16;
+	float lob = 0.74 + 0.04 * sin(ang * 3.0 + seed * 7.0) + 0.03 * sin(ang * 5.0 + seed * 3.0);
 	float r = length(p) / lob;
 	float n = fu_f(q * 2.0 + vec2(seed * 3.0, seed - TIME * 0.3));
-	float body = 1.0 - r + (n - 0.5) * 0.3 - erode * (0.55 + n * 0.8);
-	if (body < 0.0) {
-		discard;
-	}
-	float sub = fu_n(q * 3.2 + vec2(seed * 5.0, 1.3));
-	float sh = p.y * 0.75 - p.x * 0.25 + (sub - 0.5) * 0.55 + r * 0.25;
-	vec3 col = vec3(0.98, 0.98, 0.99);
-	if (sh > 0.3) {
-		col = vec3(0.82, 0.84, 0.88);
-	}
-	if (sh > 0.72) {
-		col = vec3(0.67, 0.69, 0.75);
-	}
-	if (body < 0.06) {
-		col = mix(col, vec3(0.6, 0.62, 0.68), 0.6);
-	}
+	float body = 1.0 - r + (n - 0.5) * 0.75 - erode * (0.55 + n * 0.8);
+	float sub = fu_f(q * 2.6 + vec2(seed * 5.0, 1.3));
+	float ton = 0.62 - p.y * 0.34 + p.x * 0.12 + (sub - 0.5) * 0.95 - r * 0.10;
+	// 686C79 gölge · BBC7CD buhar · FFF6DB sıcak ışık
+	vec3 col = mix(vec3(0.408, 0.424, 0.475), vec3(0.733, 0.780, 0.804), smoothstep(0.12, 0.52, ton));
+	col = mix(col, vec3(1.0, 0.965, 0.859), smoothstep(0.58, 0.95, ton));
 	col *= tint;
 	ALBEDO = pow(col, vec3(2.2));
-	ALPHA = fade * smoothstep(near * 0.45, near, -VERTEX.z) * (body < 0.06 ? 0.8 : 0.96);
+	ALPHA = fade * smoothstep(near * 0.45, near, -VERTEX.z) * smoothstep(0.0, 0.42, body) * 0.92 * (1.0 - smoothstep(0.82, 1.0, length(p)));
+	// yere / bedene değdiği yerde düz çizgiyle kesilmez, yumuşakça karışır
+	vec4 dv = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(derin, SCREEN_UV, 0.0).r, 1.0);
+	ALPHA *= smoothstep(0.0, 0.9, VERTEX.z - dv.z / dv.w);
 }
 """
 
@@ -125,11 +115,15 @@ void vertex() {
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	float y = 1.0 - UV.y;
-	if (y > grow) {
-		discard;
-	}
+	ke_k *= ke_ad(y, grow); if (ke_k <= 0.004) { discard; }
 	float x = UV.x * 2.0 - 1.0;
 	float w = 0.16 + 0.84 * pow(y, 0.6);
 	float side = x > 0.0 ? 0.37 : 0.0;
@@ -137,23 +131,16 @@ void fragment() {
 	float jag = w * (0.7 + 0.3 * saw);
 	float n = fu_n(vec2(x * 3.0 + seed, y * 6.0 - TIME * 5.0));
 	float e = 1.0 - abs(x) / max(jag, 0.01) + (n - 0.5) * 0.22;
-	if (e < 0.0) {
-		discard;
-	}
-	if (grow - y < 0.14 * n) {
-		discard;
-	}
-	vec3 col = vec3(0.98, 0.98, 0.99);
-	float streak = fu_n(vec2(x * 9.0 + seed * 4.0, y * 1.6 - TIME * 6.0));
-	if (streak > 0.66) {
-		col = vec3(0.83, 0.85, 0.89);
-	}
-	if (e < 0.13) {
-		col = vec3(0.72, 0.74, 0.8);
-	}
+	float streak = fu_n(vec2(x * 7.0 + seed * 4.0, y * 1.4 - TIME * 6.0));
+	float ton = 0.30 + e * 0.55 + (streak - 0.5) * 0.7 + (1.0 - y) * 0.25;
+	float ucu = smoothstep(0.0, 0.16, grow - y - 0.10 * n);
+	// 686C79 gölge · BBC7CD buhar · FFF6DB sıcak ışık
+	vec3 col = mix(vec3(0.408, 0.424, 0.475), vec3(0.733, 0.780, 0.804), smoothstep(0.12, 0.52, ton));
+	col = mix(col, vec3(1.0, 0.965, 0.859), smoothstep(0.58, 0.95, ton));
 	col *= tint;
 	ALBEDO = pow(col, vec3(2.2));
-	ALPHA = fade * smoothstep(near * 0.45, near, -VERTEX.z) * (1.0 - smoothstep(0.8, 1.0, y)) * (e < 0.13 ? 0.85 : 0.97);
+	ALPHA = fade * smoothstep(near * 0.45, near, -VERTEX.z) * (1.0 - smoothstep(0.8, 1.0, y)) * smoothstep(0.0, 0.30, e) * ucu * (0.55 + 0.45 * smoothstep(0.2, 0.6, streak + (1.0 - y) * 0.5));
+	ALPHA *= ke_k;
 }
 """
 
@@ -177,19 +164,14 @@ void fragment() {
 	float ang = atan(p.y, p.x);
 	float n = fu_f(vec2(ang * 3.0 + seed, r * 3.0 - TIME * 1.2));
 	float d = (r - ring) / max(thick * (0.65 + 0.7 * n), 0.005);
-	if (abs(d) > 1.0) {
-		discard;
-	}
-	vec3 col = vec3(0.98, 0.98, 0.99);
-	if (d > 0.25) {
-		col = vec3(0.82, 0.84, 0.88);
-	}
-	if (abs(d) > 0.82) {
-		col = vec3(0.68, 0.7, 0.76);
-	}
+	float ton = 0.75 - d * 0.35 + (n - 0.5) * 0.7;   // iç kenar sıcak ışıklı, dış kenar gölgeli
+	float lif = fu_n(vec2(ang * 14.0 + seed * 3.0, r * 5.0));
+	// 686C79 gölge · BBC7CD buhar · FFF6DB sıcak ışık
+	vec3 col = mix(vec3(0.408, 0.424, 0.475), vec3(0.733, 0.780, 0.804), smoothstep(0.12, 0.52, ton));
+	col = mix(col, vec3(1.0, 0.965, 0.859), smoothstep(0.58, 0.95, ton));
 	col *= tint;
 	ALBEDO = pow(col, vec3(2.2));
-	ALPHA = fade * smoothstep(near * 0.45, near, -VERTEX.z) * 0.95;
+	ALPHA = fade * smoothstep(near * 0.45, near, -VERTEX.z) * (1.0 - smoothstep(0.35, 1.0, abs(d) + (lif - 0.5) * 0.7)) * 0.95;
 }
 """
 
@@ -206,14 +188,20 @@ instance uniform float kind = 0.0;
 
 FNOISE
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float ke_k = 1.0;
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float ang = atan(p.y, p.x);
 	float rim = grow * (0.78 + 0.22 * fu_f(vec2(ang * 2.0 + seed * 4.0, seed)));
-	if (r > rim) {
-		discard;
-	}
+	ke_k *= ke_ad(r, rim); if (ke_k <= 0.004) { discard; }
 	float k = r / max(rim, 0.001);
 	vec2 sp = p * 5.0 + vec2(seed * 2.3, seed * 1.1);
 	float n = fu_f(sp * 0.8);
@@ -222,24 +210,24 @@ void fragment() {
 	if (kind < 0.5) {
 		col = mix(vec3(0.17, 0.16, 0.16), vec3(0.26, 0.25, 0.24), smoothstep(0.3, 0.7, n));
 		float cr = fu_f(sp * 0.9 + vec2(3.3, seed));
-		col = mix(col, vec3(0.62, 0.63, 0.66), (1.0 - smoothstep(0.0, 0.03, abs(cr - 0.5))) * 0.85);
+		col = mix(col, vec3(0.62, 0.63, 0.66), (1.0 - hd_sm(0.0, 0.03, abs(cr - 0.5))) * 0.85);
 		a = 0.6;
 	} else {
-		col = mix(vec3(0.5, 0.58, 0.2), vec3(0.32, 0.38, 0.12), smoothstep(0.3, 0.75, n));
+		col = mix(vec3(0.62, 0.62, 0.50), vec3(0.36, 0.37, 0.36), smoothstep(0.3, 0.75, n));   // aşınan zemin: 686C79 ile krem arası
 		vec2 cell = floor(sp * 1.3);
 		vec2 fr = fract(sp * 1.3) - 0.5;
 		float rnd = fu_h(cell + seed);
 		float ph = fract(TIME * (0.6 + rnd) + rnd * 5.0);
 		float rad = 0.08 + ph * 0.3;
-		float bub = (1.0 - smoothstep(0.0, 0.035, abs(length(fr) - rad))) * step(0.45, rnd) * (1.0 - ph);
-		col = mix(col, vec3(0.86, 0.92, 0.5), bub);
-		float pit = step(length(fr - vec2(rnd - 0.5, 0.2) * 0.4), 0.07) * step(rnd, 0.3);
-		col = mix(col, vec3(0.16, 0.18, 0.06), pit);
-		a = 0.75;
+		float bub = (1.0 - hd_sm(0.0, 0.035, abs(length(fr) - rad))) * hd_ken((rnd) - (0.45)) * (1.0 - ph);
+		col = mix(col, vec3(1.0, 0.965, 0.80), bub);
+		float pit = hd_ken((0.07) - (length(fr - vec2(rnd - 0.5, 0.2) * 0.4))) * hd_ken((0.3) - (rnd));
+		col = mix(col, vec3(0.20, 0.19, 0.20), pit);
+		a = 0.72 * smoothstep(0.15, 0.55, n + (1.0 - k) * 0.6);
 	}
-	col = mix(col, col * 0.7, smoothstep(0.82, 0.96, k));
 	ALBEDO = pow(col, vec3(2.2));
-	ALPHA = fade * a * (1.0 - smoothstep(0.9, 1.0, k));
+	ALPHA = fade * a * (1.0 - smoothstep(0.55, 1.0, k + (n - 0.5) * 0.3));
+	ALPHA *= ke_k;
 }
 """
 
@@ -271,7 +259,7 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 	if _cache.has(key):
 		return _cache[key]
 	var sh = Shader.new()
-	sh.code = code.replace("FNOISE", FNOISE)
+	sh.code = Game.sh(code.replace("FNOISE", FNOISE))
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_cache[key] = m

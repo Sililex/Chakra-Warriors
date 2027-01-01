@@ -11,8 +11,9 @@ extends RefCounted
 const PLOT_AT := -60
 const CALM := -35
 const TICK := 60.0             # gerçek sn
-const PLOT_MIN := 300.0        # darbe hazırlığı (dünya saati; 450 = 1 yıl)
-const PLOT_MAX := 520.0
+const PLOT_MIN := Aging.YEAR * 0.35   # darbe hazırlığı: 14-25 dk oyun (Kage'nin duyup davranmasına vakit kalır)
+const PLOT_MAX := Aging.YEAR * 0.6
+const KUSKUN := -40            # bu bağlılığın altında klan takımlara ve köy savunmasına ninja vermez
 const LIVE_MAX := 600.0        # canlı darbe en çok bu kadar sürer (gerçek sn)
 const GIFT := 8000
 const PACIFY := 30000
@@ -60,9 +61,75 @@ static func pop(vid: String, clan: String) -> int:
 	return int(LazyFx.g("ClanFolk").count(vid, clan))
 
 
-static func change(vid: String, clan: String, n: int) -> void:
+## why: bağlılığın neden değiştiği (oyuncu Kage'nin defterinde görünür); boşsa süren kararın başlığı (neden) yazılır
+static var neden := ""
+
+
+static func change(vid: String, clan: String, n: int, why := "") -> void:
 	var r := rec(vid, clan)
 	r["rel"] = clampi(int(r["rel"]) + n, -100, 100)
+	var w := why if why != "" else neden
+	if w == "" or n == 0 or not player_kage_of(vid):
+		return
+	var son: Array = r.get("son", [])
+	if not son.is_empty() and String(son[0][2]) == w and int(son[0][0]) == int(Kage.st()["day"]):
+		son[0][1] = int(son[0][1]) + n   # aynı günün aynı sebebi tek satır
+	else:
+		son.push_front([int(Kage.st()["day"]), n, w])
+	if son.size() > 5:
+		son.resize(5)
+	r["son"] = son
+
+
+## Bağlılığın çekildiği nokta ve sebepleri: [hedef, [[sebep, sayı]...]]
+static func hedef(vid: String, c: String) -> Array:
+	var r := rec(vid, c)
+	var L = LazyFx.g("Lang")
+	var t := 10
+	var s := []
+	if c == Kage.kage_clan(vid):
+		t += 40
+		s.append([L.t("Kage'nin klanı"), 40])
+	if r.get("seat", false):
+		t += 20
+		s.append([L.t("konseyde koltuk"), 20])
+	if r.get("watch", false):
+		t -= 25
+		s.append([L.t("ANBU gözetimi"), -25])
+	var kc := Kage.kage_clan(vid)
+	if kc != "" and kc != c and kayirma(vid, c):
+		t -= 15
+		s.append([L.t("%s klanı kayrılıyor") % cn(kc), -15])
+	return [t, s]
+
+
+## Kage kendi klanını kayırıyor mu: kendi klanı konseyde, bu klan değil ve arada belirgin fark var (sebepsiz yakınma yok)
+static func kayirma(vid: String, c: String) -> bool:
+	var kc := Kage.kage_clan(vid)
+	if kc == "" or kc == c or rec(vid, c).get("seat", false) or not clans_of(vid).has(kc):
+		return false
+	return bool(rec(vid, kc).get("seat", false)) and int(rec(vid, kc)["rel"]) - int(rec(vid, c)["rel"]) >= 25
+
+
+## Küskün klan: takımlara ve köy savunmasına ninja vermez (her köyde aynı kural)
+static func kuskun(vid: String, c: String) -> bool:
+	if c == "" or not (D().get(vid, {}) as Dictionary).has(c):
+		return false
+	return int(D()[vid][c]["rel"]) <= KUSKUN
+
+
+## Klanın günlük hazine payı: gönlü ne kadar hoşsa o kadar
+static func pay(vid: String, c: String) -> int:
+	var rel := int(rec(vid, c)["rel"])
+	var f: float = 1.0 if rel >= 40 else (0.6 if rel >= 10 else (0.25 if rel >= -20 else 0.0))
+	return int(round(clampf(LazyFx.g("ClanFolk").ninjas(vid, c).size() * 6.0, 60.0, 400.0) * f / 10.0)) * 10
+
+
+static func paylar(vid: String) -> int:
+	var s := 0
+	for c in clans_of(vid):
+		s += pay(vid, c)
+	return s
 
 
 static func player_kage_of(vid: String) -> bool:
@@ -98,6 +165,9 @@ static func tick(dt: float) -> void:
 		return
 	_t = TICK
 	_q = Kage.GREAT.duplicate()
+	var ev := Progress.home()
+	if not ev in _q and player_kage_of(ev):   # küçük köyün başı: onun klanları da yaşar (dertleri, konseyi, darbesi hiç işlemiyordu)
+		_q.append(ev)
 
 
 static var _q: Array = []
@@ -111,12 +181,15 @@ static func _clan_tick(vid: String, c: String) -> void:
 		if bool(rec(vid, k).get("seat", false)):
 			seats += 1
 	var r := rec(vid, c)
-	# yavaş kayma: Kage'nin klanı ve konseydeki klan yukarı, gözetimdeki aşağı, yoksa nötre (10) doğru
-	var target := 10 + (40 if c == kclan else 0) + (20 if r.get("seat", false) else 0) - (25 if r.get("watch", false) else 0)
-	r["rel"] = int(r["rel"]) + signi(target - int(r["rel"])) * mini(2, absi(target - int(r["rel"])))
-	# olaylar (dünyanın kendi akışı)
-	if randf() < 0.18:
+	# yavaş kayma: Kage'nin klanı ve konseydeki klan yukarı, gözetimdeki aşağı, yoksa nötre (10) doğru. Uzaklıkla orantılı:
+	# eskiden her dakika 2 puan silinirdi, verilen ödenek de kırgınlık da on dakikada iz bırakmadan uçuyordu
+	var fark: int = int(hedef(vid, c)[0]) - int(r["rel"])
+	if randf() < clampf(absf(fark) / 60.0, 0.0, 1.0):
+		r["rel"] = int(r["rel"]) + signi(fark)
+	# olaylar (dünyanın kendi akışı); oyuncunun köyünde yalnız gerçek sebepler (takım görevleri, savaş, kararlar) konuşur
+	if not player_kage_of(vid) and randf() < 0.05:
 		_grievance(vid, c, kclan)
+	_kus_bak(vid, c, r)
 	# NPC Kage iç işleri: bağlılığı düşen klana ödenek / konsey koltuğu (oyuncu Kage ise masadan kendisi yapar)
 	if not player_kage_of(vid) and int(r["rel"]) < -30 and randf() < 0.35:
 		if seats < LazyFx.g("ClanCouncil").SEATS and not r.get("seat", false) and randf() < 0.5:
@@ -125,7 +198,9 @@ static func _clan_tick(vid: String, c: String) -> void:
 			_log(vid, "%s, %s klanına konseyde koltuk verdi." % [Kage.kage_name(vid), cn(c)])
 		else:
 			change(vid, c, 12)
+	LazyFx.g("AnbuGizli").npc_gozetim(vid, r, c)
 	_plot_tick(vid, c, r)
+	LazyFx.g("ClanLead").npc_order(vid, c)   # Kage öbür klanlardan da vergi / asker ister (oyuncunun klanıyla aynı)
 	LazyFx.g("ClanIssues").scan(vid, c)   # gerçek durumdan doğan klan dertleri (sözcüler makama gelir)
 
 
@@ -140,6 +215,21 @@ static func _grievance(vid: String, c: String, kclan: String) -> void:
 	else:
 		change(vid, c, randi_range(5, 10))
 		_log(vid, "%s klanının başarısı köyde anıldı." % cn(c))
+
+
+## Klan küsünce / barışınca: takımlardan ninjasını çeker, geri verir
+static func _kus_bak(vid: String, c: String, r: Dictionary) -> void:
+	var rel := int(r["rel"])
+	if rel <= KUSKUN and not r.get("kustu", false):
+		r["kustu"] = true
+		if player_kage_of(vid):
+			var L = LazyFx.g("Lang")
+			Kage.add_log(L.t("%s klanı küstü: ninjalarını takımlardan çekti, köy savunmasına gelmeyecek.") % cn(c))
+			Hud.msg(L.t("%s klanı sana küstü. Ninjaları takımlardan ayrılıyor; gönüllerini almazsan darbeye gider.") % cn(c), Color(1.0, 0.6, 0.45), 8.0)
+	elif rel > KUSKUN + 10 and r.get("kustu", false):
+		r["kustu"] = false
+		if player_kage_of(vid):
+			Kage.add_log(LazyFx.g("Lang").t("%s klanı yumuşadı: ninjaları yeniden takımlara katılıyor.") % cn(c))
 
 
 static func _log(vid: String, text: String) -> void:
@@ -157,6 +247,8 @@ static func _plot_tick(vid: String, c: String, r: Dictionary) -> void:
 			_tell_kage(vid, c)
 		_invite_player(vid, c)
 	elif plot == 1:
+		if polis_gozu(vid, c) and player_kage_of(vid) and not r.get("told", false):
+			_tell_kage(vid, c, true)
 		if int(r["rel"]) >= CALM:
 			r["plot"] = 0
 			_log(vid, "%s klanındaki huzursuzluk yatıştı." % cn(c))
@@ -165,13 +257,23 @@ static func _plot_tick(vid: String, c: String, r: Dictionary) -> void:
 			_tell_kage(vid, c)
 		_anbu_recruit(vid, c, r)
 		if Aging.clock() >= float(r["plot_at"]) and live.is_empty():
+			if r.get("yalan", false):
+				LazyFx.g("AnbuGizli").yalan_cikti(vid, c)
 			_coup(vid, c)
 
 
+## Askerî polis (Uchiha'ya verilen yetki): öbür klanların gizli toplantıları gözetim olmadan da Kage'nin kulağına gelir
+static func polis_gozu(vid: String, c: String) -> bool:
+	return vid == "konoha" and c != "uchiha" and bool(rec(vid, "uchiha").get("police", false)) and pop(vid, "uchiha") > 0
+
+
 ## Gözetimdeki klanın planı Kage'ye ulaşır (kanon: Itachi'nin ihbarı / ANBU gözetimi)
-static func _tell_kage(vid: String, c: String) -> void:
+static func _tell_kage(vid: String, c: String, polis := false) -> void:
 	var r := rec(vid, c)
 	r["told"] = true
+	if polis and not r.get("watch", false):
+		r["watch"] = true   # ihbar gelen klan gözetime girer: ANBU komutanı seçenekleri açılır
+		Kage.add_log(LazyFx.g("Lang").t("Keimu Butai: %s klanı gece gizlice toplanıyor.") % cn(c))
 	Kage.add_log("ANBU: %s klanı darbe hazırlığında." % cn(c))
 	LazyFx.g("ClanIssues").messenger(vid, c, LazyFx.g("Lang").t("Kage-sama, gözetimdeki %s klanı gizlice toplanıyor: darbe hazırlığı. Makamınızda ANBU komutanı ayrıntıları bekliyor.") % cn(c), true)
 
@@ -225,7 +327,7 @@ static func _inform(vid: String, c: String) -> void:
 	var r := rec(vid, c)
 	Missions._rep(vid, 40)
 	LazyFx.g("Journal").add("%s klanının darbe planını Kage'ye ihbar ettim." % cn(c), "milestone")
-	Hud.banner("İHBAR", "%s planı öğrendi. Darbe gününden önce klanın üzerine gidilecek." % Kage.kage_name(vid), Color(0.85, 0.75, 0.5))
+	Hud.news("İHBAR", "%s planı öğrendi. Darbe gününden önce klanın üzerine gidilecek." % Kage.kage_name(vid), Color(0.85, 0.75, 0.5))
 	r["informed"] = true
 	_purge(vid, c, 0.75, "darbe planı ihbar edilince düzenlenen baskında öldürüldü")
 
@@ -242,13 +344,34 @@ static func _coup(vid: String, c: String) -> void:
 	_abstract(vid, c)
 
 
-## Uzaktan sonuç: klanın gücü ↔ Kage + sadık ninjalar
-static func _abstract(vid: String, c: String) -> void:
-	var cp := power(vid, c) * randf_range(0.8, 1.2)
+## Klanlar arası dostluk (-100..100): Kage'ye bakışları benzeyen ve konseyde birlikte oturan klanlar yakın; hediyeler ayrıca birikir
+static func _tie_key(a: String, b: String) -> String:
+	return a + "|" + b if a < b else b + "|" + a
+
+
+static func tie(vid: String, a: String, b: String) -> int:
+	var ra := rec(vid, a)
+	var rb := rec(vid, b)
+	var add := int((Game.profile.get("clan_ties", {}) as Dictionary).get(vid + "|" + _tie_key(a, b), 0))
+	return clampi(25 - absi(int(ra["rel"]) - int(rb["rel"])) / 2 + (10 if ra.get("seat", false) and rb.get("seat", false) else 0) + add, -100, 100)
+
+
+static func tie_add(vid: String, a: String, b: String, n: int) -> void:
+	if not Game.profile.has("clan_ties"):
+		Game.profile["clan_ties"] = {}
+	var k := vid + "|" + _tie_key(a, b)
+	Game.profile["clan_ties"][k] = clampi(int(Game.profile["clan_ties"].get(k, 0)) + n, -100, 100)
+
+
+## Darbenin iki tarafı [darbeciler, Kage'nin yanı] (şans katılmadan; klan ekranı da bunu gösterir)
+static func sides(vid: String, c: String) -> Array:
+	var cp := power(vid, c)
 	if bool(rec(vid, c).get("joined", false)):
 		cp += float(Game.profile.get("level", 1)) * 1.5   # oyuncu darbeye katıldı
 	if bool(rec(vid, c).get("anbu_turned", false)):
 		cp += 160.0   # ANBU nöbeti çekildi: Kage'nin gölge muhafızı darbe gecesi yok
+	if c == "uchiha" and bool(rec(vid, c).get("police", false)):
+		cp *= 1.2   # köyün polisi darbecilerin elinde
 	var kp := 0.0
 	if player_kage_of(vid):
 		kp += float(Game.profile.get("level", 1)) * 1.5
@@ -261,8 +384,16 @@ static func _abstract(vid: String, c: String) -> void:
 	for c2 in clans_of(vid):   # sadık klanlar (bağlılığı olumlu) darbeye karşı Kage'yi savunur
 		if c2 != c and int(rec(vid, c2)["rel"]) > 0:
 			kp += power(vid, c2) * 0.4
-	kp *= randf_range(0.8, 1.2)
-	if cp > kp:
+	for c2 in clans_of(vid):   # Kage'ye kırgın müttefik klan darbecilerin yanında yer alır
+		if c2 != c and int(rec(vid, c2)["rel"]) <= 0 and tie(vid, c, c2) >= 40:
+			cp += power(vid, c2) * 0.4
+	return [cp, kp]
+
+
+## Uzaktan sonuç: klanın gücü ↔ Kage + sadık ninjalar
+static func _abstract(vid: String, c: String) -> void:
+	var s := sides(vid, c)
+	if float(s[0]) * randf_range(0.8, 1.2) > float(s[1]) * randf_range(0.8, 1.2):
 		_succeed(vid, c)
 	else:
 		_fail(vid, c)
@@ -335,6 +466,36 @@ static func _purge(vid: String, c: String, frac: float, why: String) -> void:
 
 
 ## Darbecinin başı Kage olur (WorldDay ile aynı yol: gerçek kişi şapkayı alır)
+## Kage görevi kendi isteğiyle bırakır, halefini kendisi seçer (kanon: Hokage halefini gösterir); jōnin olarak köyünde kalır
+static func devret_menu(vid: String) -> void:
+	var L = LazyFx.g("Lang")
+	var ps: Array = WorldPeople.all().values().filter(func(p): return String(p["village"]) == vid and WorldPeople.alive(p) and not WorldPeople.is_rogue(p) \
+		and not p.get("missing", false) and int(p["rank"]) >= 2 and WorldPeople.get_p(String(p["id"])) == p)
+	ps.sort_custom(func(a, b): return float(a["level"]) > float(b["level"]))
+	var opts := []
+	for p in ps.slice(0, 3):
+		var pp: Dictionary = p
+		opts.append({"label": L.t("%s (Güç %d) halefim olsun") % [String(pp["name"]), int(pp["level"])], "cb": func(): _devret(vid, pp)})
+	opts.append({"label": L.t("Vazgeç, bu şapka benim"), "cb": func(): pass})
+	Hud.dialog(L.t("Kıdemli Danışman"), L.t("...Emin misiniz, %s-sama? Şapkayı bir kez verirseniz geri almak için yeniden aday olmanız gerekir. Köy sizin göstereceğiniz ismi kabul edecektir.") % Progress.kage_title(vid), opts)
+
+
+static func _devret(vid: String, wp: Dictionary) -> void:
+	var L = LazyFx.g("Lang")
+	var title: String = Progress.kage_title(vid)
+	Game.profile["rank"] = 5
+	LazyFx.g("Journal").add(L.t("%s şapkasını kendi elimle %s'e verdim.") % [title, String(wp["name"])], "milestone")
+	_crown(vid, wp, "önceki %s şapkayı kendi eliyle devretti" % title)
+	LazyFx.g("KageGuard").despawn()
+	Hud.dialog(L.t("Kıdemli Danışman"), L.t("Köy sizi unutmayacak. %s-sama, buyurun; makam artık sizin.") % String(wp["name"]), [])
+	Game.save_soon()
+	var I = Interiors.inst
+	while Hud.dialog_open():
+		await Game.get_tree().create_timer(0.2).timeout
+	if I != null and I.inside in ["kage", "hokage"]:
+		I.switch_room(String(I.door.get("room", "kage")), vid)   # makamda artık yeni Kage oturuyor
+
+
 static func _crown(vid: String, wp: Dictionary, why: String) -> void:
 	var gen := int(Kage.reign(vid).get("gen", 4)) + 1
 	WorldDay.kage_leave(vid, why)
@@ -347,7 +508,7 @@ static func _crown(vid: String, wp: Dictionary, why: String) -> void:
 	if not Game.profile.has("reigns"):
 		Game.profile["reigns"] = {}
 	Game.profile["reigns"][vid] = {"name": String(wp["name"]), "gen": gen, "persona": persona, "friend": "", "wid": String(wp["id"]), "clan": String(wp.get("clan", ""))}
-	Hud.banner("YENİ %s: %s" % [Progress.kage_title(vid).to_upper(), String(wp["name"]).to_upper()], "%s, %s." % [WorldPeople.vname(vid), why], Color(0.9, 0.4, 0.3))
+	Hud.news("YENİ %s: %s" % [Progress.kage_title(vid).to_upper(), String(wp["name"]).to_upper()], "%s, %s." % [WorldPeople.vname(vid), why], Color(0.9, 0.4, 0.3))
 
 
 ## Darbeci klanın başı (kayıtlı üye) Kage olur
@@ -359,7 +520,7 @@ static func _crown_folk(vid: String, c: String, p: Dictionary, why: String) -> v
 		Game.profile["reigns"] = {}
 	Game.profile["reigns"][vid] = {"name": nm, "gen": gen, "persona": {"gender": "f" if p.get("f", false) else "m"}, "friend": "", "clan": c, "folk": String(p["id"])}
 	p["kage"] = vid
-	Hud.banner("YENİ %s: %s" % [Progress.kage_title(vid).to_upper(), nm.to_upper()], "%s, %s." % [WorldPeople.vname(vid), why], Color(0.9, 0.4, 0.3))
+	Hud.news("YENİ %s: %s" % [Progress.kage_title(vid).to_upper(), nm.to_upper()], "%s, %s." % [WorldPeople.vname(vid), why], Color(0.9, 0.4, 0.3))
 
 
 # ------------------------------------------------------------------ canlı darbe (Kage oyuncu, köyde)
@@ -436,7 +597,7 @@ static func _live_tick(dt: float) -> void:
 	live["t"] = float(live["t"]) + dt
 	var alive_n := 0
 	for e in live["nodes"]:
-		if is_instance_valid(e) and not e.is_dead():
+		if not Combat.out(e):
 			alive_n += 1
 	var vid := String(live["vid"])
 	var c := String(live["clan"])
@@ -460,24 +621,24 @@ static func gift(vid: String, c: String) -> String:
 	if int(k["funds"]) < GIFT:
 		return "Hazinede yeterli para yok."
 	k["funds"] = int(k["funds"]) - GIFT
-	change(vid, c, 12)
-	return "%s klanına ödenek verildi (+12 bağlılık)." % cn(c)
+	change(vid, c, 12, LazyFx.g("Lang").t("Hazineden ödenek"))
+	return LazyFx.g("Lang").t("%s klanına ödenek verildi (+12 bağlılık).") % cn(c)
 
 
 static func toggle_seat(vid: String, c: String) -> String:
 	var r := rec(vid, c)
 	if r.get("seat", false):
 		r["seat"] = false
-		change(vid, c, -15)
+		change(vid, c, -15, LazyFx.g("Lang").t("Konseyden çıkarıldı"))
 		return "%s klanı konseyden çıkarıldı (−15 bağlılık)." % cn(c)
 	var seats := clans_of(vid).filter(func(x): return bool(rec(vid, x).get("seat", false))).size()
 	if seats >= LazyFx.g("ClanCouncil").SEATS:
 		return "Konseyde boş koltuk yok (en çok altı klan)."
 	r["seat"] = true
-	change(vid, c, 15)
+	change(vid, c, 15, LazyFx.g("Lang").t("Konseye alındı"))
 	for c2 in clans_of(vid):
 		if c2 != c:
-			change(vid, c2, -4)
+			change(vid, c2, -4, LazyFx.g("Lang").t("Koltuk %s klanına verildi") % cn(c))
 	return "%s klanı konseye alındı (+15; diğer klanlar −4)." % cn(c)
 
 
@@ -485,7 +646,7 @@ static func toggle_watch(vid: String, c: String) -> String:
 	var r := rec(vid, c)
 	r["watch"] = not r.get("watch", false)
 	if r["watch"]:
-		change(vid, c, -10)
+		change(vid, c, -10, LazyFx.g("Lang").t("ANBU gözetimi"))
 		if int(r.get("plot", 0)) == 1:
 			_tell_kage(vid, c)
 		return "%s klanı ANBU gözetimine alındı (−10 bağlılık; darbe hazırlığı olursa önceden öğrenirsin)." % cn(c)
@@ -510,7 +671,7 @@ static func resolve(ev: Dictionary, choice: String) -> String:
 			_purge(vid, c, 0.5, "darbe hazırlığı yüzünden düzenlenen önleyici baskında öldürüldü")
 			for c2 in clans_of(vid):
 				if c2 != c:
-					change(vid, c2, -10)
+					change(vid, c2, -10, LazyFx.g("Lang").t("%s klanına önleyici baskın") % cn(c))
 			Missions._rep(vid, -10)
 			return "Önleyici baskın: %s klanının darbecileri ezildi. Diğer klanlar tedirgin (−10)." % cn(c)
 		_:
@@ -561,7 +722,7 @@ static func _advisor_report2(vid: String) -> void:
 		if not VR.waiting(vid).is_empty():
 			lines.append(L.t("Kapıda %d göçmen aile grubu bekliyor.") % VR.waiting(vid).size())
 	Hud.dialog(L.t("Kıdemli Danışman"), "
-".join(PackedStringArray(lines)), LazyFx.g("BeastTransfer").kage_options(vid) + LazyFx.g("VillageRise").options(vid) + LazyFx.g("KageOrders").clan_options(vid))
+".join(PackedStringArray(lines)), LazyFx.g("BeastTransfer").kage_options(vid) + LazyFx.g("VillageRise").options(vid) + LazyFx.g("KageOrders").clan_options(vid) + [{"label": L.t("Şapkayı devretmek istiyorum"), "cb": func(): devret_menu(vid)}])
 
 
 ## ANBU komutanı: gözetim emirleri + bilinen darbe hazırlığına karşı karar
@@ -585,6 +746,7 @@ static func anbu_talk(vid: String) -> void:
 	opts.append_array(LazyFx.g("KageGuard").options())   # korumaları bırak / geri çağır
 	opts.append_array(LazyFx.g("KageOrders").war_options(vid))   # savaş ilanı (gerekçesizi de: bedelli) ANBU komutanından
 	opts.append({"label": L.t("Gizli operasyon düzenle (casusluk, sabotaj, suikast)"), "cb": func(): LazyFx.g("KageOrders").ops_menu(vid)})
+	opts.append({"label": L.t("Akatsuki'nin izini sürdür (ANBU takımı ya da jōnin)"), "cb": func(): LazyFx.g("KageOrders").aka_menu(vid)})
 	opts.append({"label": L.t("Bir klanı gözetime al"), "cb": func(): _anbu_pick(vid, false)})
 	if not watched.is_empty():
 		opts.append({"label": L.t("Gözetimi kaldır"), "cb": func(): _anbu_pick(vid, true)})
@@ -623,5 +785,84 @@ static func head_options(r: Node) -> Array:
 			t += " " + L.t("Derdimizi makamınızda anlattık: %s.") % LazyFx.g("ClanIssues").title(vid, c, iss[0])
 		Hud.dialog(who, t, [])})
 	out.append({"label": L.t("Klanına ödenek ver (−8.000)"), "cb": func(): Hud.dialog(who, gift(vid, c), [])})
+	out.append({"label": L.t("Klanından bir isteğim var"), "cb": func(): istek_menu(vid, c, who)})
 	out.append({"label": L.t("Konseyden çıkar") if rr.get("seat", false) else L.t("Konseye davet et"), "cb": func(): Hud.dialog(who, toggle_seat(vid, c), [])})
 	return out
+
+
+# ------------------------------------------------------------------ Kage'nin klanlardan isteği (klan başı oyuncuysa aynı istekler ona gelir)
+const ISTEK_ARA := Aging.YEAR / 4.0   # klan başına mevsimde bir istek
+
+
+static func istek_pay(vid: String, c: String) -> int:
+	return clampi(2000 + LazyFx.g("ClanFolk").ninjas(vid, c).size() * 40, 2000, 8000) / 100 * 100
+
+
+static func istek_menu(vid: String, c: String, who: String) -> void:
+	var L = LazyFx.g("Lang")
+	var r := rec(vid, c)
+	if Aging.clock() < float(r.get("istek_t", -1.0)):
+		Hud.dialog(who, L.t("Bu mevsim klanımdan bir şey istediniz zaten, Kage-sama. Bizim de bir belimiz var."), [])
+		return
+	var opts := []
+	var n := istek_pay(vid, c)
+	opts.append({"label": L.t("Hazineye katkı (%d Ryō)") % n, "cb": func(): Hud.dialog(who, istek(vid, c, "vergi"), [])})
+	opts.append({"label": L.t("En iyi ninjalarından biri takımlarıma katılsın"), "cb": func(): Hud.dialog(who, istek(vid, c, "asker"), [])})
+	var foe: String = LazyFx.g("ClanLead")._foe(vid, c)
+	if foe != "":
+		opts.append({"label": L.t("%s klanıyla barışın (ziyafet hazineden, −3.000)") % cn(foe), "cb": func(): Hud.dialog(who, istek(vid, c, "baris"), [])})
+	opts.append({"label": L.t("Vazgeç"), "cb": func(): pass})
+	Hud.dialog(who, L.t("Dinliyorum, Kage-sama. Klanım köyün parçası; ama her isteğin bir ağırlığı vardır."), opts)
+
+
+static func istek(vid: String, c: String, k: String) -> String:
+	var L = LazyFx.g("Lang")
+	var r := rec(vid, c)
+	var rel := int(r["rel"])
+	var st: Dictionary = Kage.st()
+	match k:
+		"vergi":
+			r["istek_t"] = Aging.clock() + ISTEK_ARA
+			if rel < 0:
+				change(vid, c, -4, L.t("Kırgınken katkı istendi"))
+				return L.t("Kapımızı yalnız para gerekince mi çalıyorsunuz? Hayır, Kage-sama.")
+			var n := istek_pay(vid, c)
+			st["funds"] = int(st["funds"]) + n
+			change(vid, c, -6, L.t("Hazineye katkı istendi"))
+			Kage.add_log(L.t("%s klanı hazineye %d Ryō katkı verdi.") % [cn(c), n])
+			return L.t("%d Ryō akşama hazinede olur. Karşılığını köyün bize bakışında görmek isteriz.") % n
+		"asker":
+			if rel < 10:
+				r["istek_t"] = Aging.clock() + ISTEK_ARA
+				change(vid, c, -2, L.t("Kırgınken ninja istendi"))
+				return L.t("Ninjalarımı, bana sırtını dönen bir Kage'nin emrine vermem.")
+			var CF = LazyFx.g("ClanFolk")
+			var used: Array = Kage._used_members() + LazyFx.g("KageGuard").D().get("ids", [])
+			var ms: Array = CF.members(vid, c).filter(func(p): return int(p["r"]) >= 2 and not p.get("hd", false) and not p.get("d", false) and not ("%s|%s" % [c, p["id"]]) in used)
+			ms.sort_custom(func(a, b): return CF.level_of(a) > CF.level_of(b))
+			var sq: Array = (st["squads"] as Array).filter(func(s): return String(s["status"]) == "hazır" and (s["members"] as Array).size() < 5)
+			sq.sort_custom(func(a, b): return int(a["power"]) < int(b["power"]))
+			if ms.is_empty() or sq.is_empty():
+				return L.t("Boşta verebileceğim biri yok, Kage-sama.") if ms.is_empty() else L.t("Takımlarınızın hepsi görevde ya da dolu. Dönsünler, yine konuşalım.")
+			r["istek_t"] = Aging.clock() + ISTEK_ARA
+			var mm: Dictionary = Kage.uye(c, ms[0])
+			(sq[0]["members"] as Array).append(mm)
+			sq[0]["power"] = Kage._sum_pow(sq[0])
+			change(vid, c, -3, L.t("Takımlara ninja istendi"))
+			Kage.add_log(L.t("%s klanından %s (%s), %s kadrosuna katıldı.") % [cn(c), mm["name"], mm["rank"], Kage.tad(sq[0])])
+			return L.t("%s bugünden itibaren %s ile çıkacak. Onu sağ getirin.") % [mm["name"], Kage.tad(sq[0])]
+		"baris":
+			var foe: String = LazyFx.g("ClanLead")._foe(vid, c)
+			if foe == "":
+				return L.t("Köyde kimseyle kavgamız kalmadı, Kage-sama.")
+			if int(st["funds"]) < 3000:
+				return L.t("Hazinede yeterli para yok.")
+			st["funds"] = int(st["funds"]) - 3000
+			r["istek_t"] = Aging.clock() + ISTEK_ARA
+			tie_add(vid, c, foe, 30)
+			change(vid, c, 3, L.t("%s klanıyla barış ziyafeti") % cn(foe))
+			change(vid, foe, 3, L.t("%s klanıyla barış ziyafeti") % cn(c))
+			LazyFx.g("ClanScene").add(vid, c, "toren", "baris")
+			Kage.add_log(L.t("%s ile %s klanları Kage'nin sofrasında barıştı.") % [cn(c), cn(foe)])
+			return L.t("%s klanıyla aynı sofraya otururuz. Siz isterseniz ilk kâseyi ben uzatırım.") % cn(foe)
+	return ""

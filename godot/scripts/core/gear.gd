@@ -12,452 +12,469 @@ const OLD_CLOTH_SLOTS := ["govde", "bacak", "ayak", "zirh", "dis", "kol", "sol"]
 ## Kıyafet setleri: parçaları (eski kıyafet eşyaları) birlikte, uyumlu renklerle giyilir — iç içe geçmez.
 ## "parts": [eşya, c1, c2]. Kullanıcı yeni kıyafet örnekleri gönderecek; şimdilik birkaç temel set.
 const SETS := {
-	"set_genin": {"name": "Genin Kunrengi", "slot": "set", "price": 150, "rank": 0, "desc": "Turuncu-siyah eğitim ceketi, lacivert ninja pantolonu, sandalet.",
+	# Başlangıç + köy genini kıyafetleri (2026-12-24, kendi tasarımımız): modeli hazır dosyada (data/el_bl, SetEl.HAZIR), ayakkabısı modelin içinde
+	"genin_hayate": {"name": "Hayate Dōgi", "slot": "set", "price": 250, "rank": 0, "sex": "m", "desc": "Kolsuz yeşil-gri çapraz dōgi, altında siyah içlik, ip kuşak, ön kolda beyaz sargı.", "stats": {"def": 5, "hp": 10, "speed": 0.03}, "c1": Color(0.300, 0.400, 0.395), "c2": Color(0.175, 0.185, 0.205), "feet": "yalin", "parts": [["sandalet", Color(0.165, 0.205, 0.370), Color(0.900, 0.880, 0.810)]]},
+	"genin_yamaji": {"name": "Yamaji Hanten", "slot": "set", "price": 250, "rank": 0, "sex": "m", "desc": "Önü açık pas rengi hanten, krem band, koyu içlik, lacivert bez kuşak, sırtta dağ arması.", "stats": {"def": 6, "hp": 20}, "c1": Color(0.520, 0.245, 0.140), "c2": Color(0.215, 0.200, 0.185), "feet": "yalin", "parts": [["sandalet", Color(0.165, 0.205, 0.370), Color(0.900, 0.880, 0.810)]]},
+	"genin_tetsuji": {"name": "Tetsuji Shōzoku", "slot": "set", "price": 250, "rank": 0, "sex": "m", "desc": "Dik yakalı kısa kollu üst, iki keseli geniş deri kemer, deri kolluk, düz koyu pantolon.", "stats": {"def": 7, "hp": 10}, "c1": Color(0.415, 0.395, 0.345), "c2": Color(0.155, 0.160, 0.180), "feet": "yalin", "parts": [["sandalet", Color(0.165, 0.205, 0.370), Color(0.900, 0.880, 0.810)]]},
+	"genin_ginrei": {"name": "Ginrei Haori", "slot": "set", "price": 250, "rank": 0, "sex": "m", "desc": "Lacivert uzun kollu tunik üstüne kolsuz uzun gri haori, bordo kuşak.", "stats": {"def": 5, "chakra": 20}, "c1": Color(0.560, 0.570, 0.600), "c2": Color(0.140, 0.145, 0.175), "feet": "yalin", "parts": [["sandalet", Color(0.165, 0.205, 0.370), Color(0.900, 0.880, 0.810)]]},
+	"genin_arashi": {"name": "Arashi Happi", "slot": "set", "price": 250, "rank": 0, "sex": "m", "desc": "Koyu yeşil çapraz üst, hardal boyun bezi, ön kolda sargı, diz üstü bol şort ve uzun baldır sargısı.", "stats": {"def": 4, "speed": 0.05}, "c1": Color(0.235, 0.305, 0.250), "c2": Color(0.270, 0.285, 0.235), "feet": "yalin", "parts": [["sandalet", Color(0.165, 0.205, 0.370), Color(0.900, 0.880, 0.810)]]},
+	"genin_sakuya": {"name": "Sakuya Kosode", "slot": "set", "price": 250, "rank": 0, "sex": "f", "desc": "Gül kurusu, geniş kollu kısa kosode, altın şeritli mor obi, koyu kolluk, dar pantolon.", "stats": {"def": 5, "chakra": 20}, "c1": Color(0.560, 0.300, 0.345), "c2": Color(0.150, 0.140, 0.165), "feet": "yalin", "parts": [["sandalet", Color(0.165, 0.205, 0.370), Color(0.900, 0.880, 0.810)]]},
+	"genin_tsubame": {"name": "Tsubame Dōgi", "slot": "set", "price": 250, "rank": 0, "sex": "f", "desc": "Kolsuz dik yakalı lacivert üst, krem kuşak, kol sargısı, kısa pantolon, uzun baldır sargısı.", "stats": {"def": 4, "speed": 0.05}, "c1": Color(0.215, 0.275, 0.420), "c2": Color(0.150, 0.155, 0.175), "feet": "yalin", "parts": [["sandalet", Color(0.165, 0.205, 0.370), Color(0.900, 0.880, 0.810)]]},
+	"genin_kaede": {"name": "Kaede Hanten", "slot": "set", "price": 250, "rank": 0, "sex": "f", "desc": "Krem tunik üstüne kısa turuncu-kahve açık ceket, ip kuşak, sırtta halka arması.", "stats": {"def": 6, "hp": 20}, "c1": Color(0.640, 0.350, 0.140), "c2": Color(0.235, 0.195, 0.170), "feet": "yalin", "parts": [["sandalet", Color(0.165, 0.205, 0.370), Color(0.900, 0.880, 0.810)]]},
+	"genin_mizuki": {"name": "Mizuki Shōzoku", "slot": "set", "price": 250, "rank": 0, "sex": "f", "desc": "Yandan yırtmaçlı uzun çapraz tunik, dar kollar, deri kemer ve kese.", "stats": {"def": 7, "hp": 10}, "c1": Color(0.330, 0.440, 0.430), "c2": Color(0.150, 0.165, 0.190), "feet": "yalin", "parts": [["sandalet", Color(0.165, 0.205, 0.370), Color(0.900, 0.880, 0.810)]]},
+	"genin_suzume": {"name": "Suzume Haori", "slot": "set", "price": 250, "rank": 0, "sex": "f", "desc": "Koyu dōgi ve tayt üstüne açık leylak ince haori, bordo kordon.", "stats": {"def": 5, "hp": 10, "speed": 0.03}, "c1": Color(0.600, 0.545, 0.690), "c2": Color(0.165, 0.155, 0.185), "feet": "yalin", "parts": [["sandalet", Color(0.165, 0.205, 0.370), Color(0.900, 0.880, 0.810)]]},
+	"set_genin": {"feet": "yalin", "name": "Genin Kunrengi", "slot": "set", "price": 150, "rank": 0, "desc": "Turuncu-siyah eğitim ceketi, lacivert ninja pantolonu, sandalet.",
 		"stats": {"def": 5, "hp": 10, "speed": 0.03}, "c1": Color(0.95, 0.5, 0.12), "c2": Color(0.12, 0.12, 0.14),
 		"parts": [["sandalet", Color(0.15, 0.2, 0.33), Color(0.92, 0.92, 0.9)]]},
-	"set_shinobi": {"name": "Shinobi Shōzoku", "slot": "set", "price": 200, "rank": 0, "desc": "Lacivert uzun kollu gömlek, ninja pantolonu, kol sargısı, sandalet.",
+	"set_shinobi": {"feet": "yalin", "name": "Shinobi Shōzoku", "slot": "set", "price": 200, "rank": 0, "desc": "Lacivert uzun kollu gömlek, ninja pantolonu, kol sargısı, sandalet.",
 		"stats": {"def": 6, "melee": 0.03, "speed": 0.03}, "c1": Color(0.15, 0.2, 0.33), "c2": Color(0.12, 0.12, 0.14),
 		"parts": [["sandalet", Color(0.12, 0.12, 0.14), Color(0.92, 0.92, 0.9)]]},
-	"set_uchiha": {"name": "Uchiha Shōzoku", "slot": "set", "price": 300, "rank": 0, "clan": "uchiha", "desc": "Sırtı yelpaze armalı dik yakalı lacivert üst, kolluk, koyu pantolon.",
+	"set_uchiha": {"feet": "yalin", "name": "Uchiha Shōzoku", "slot": "set", "price": 300, "rank": 0, "clan": "uchiha", "desc": "Sırtı yelpaze armalı dik yakalı lacivert üst, kolluk, koyu pantolon.",
 		"stats": {"def": 6, "chakra": 15, "melee": 0.04}, "c1": Color(0.13, 0.15, 0.26), "c2": Color(0.13, 0.15, 0.26),
 		"parts": [["sandalet", Color(0.12, 0.12, 0.14), Color(0.92, 0.92, 0.9)]]},
-	"set_suna": {"name": "Suna Tabi Shōzoku", "slot": "set", "price": 350, "rank": 1, "desc": "Kum rengi yüksek yakalı gömlek, bol çöl şalvarı, kısa pelerin.",
+	"set_suna": {"feet": "yalin", "name": "Suna Tabi Shōzoku", "slot": "set", "price": 350, "rank": 1, "desc": "Kum rengi yüksek yakalı gömlek, bol çöl şalvarı, kısa pelerin.",
 		"stats": {"def": 6, "hp": 20, "speed": 0.02}, "c1": Color(0.8, 0.7, 0.5), "c2": Color(0.55, 0.3, 0.2),
 		"parts": [["sandalet", Color(0.3, 0.22, 0.16), Color(0.85, 0.8, 0.7)]]},
-	"set_anbu": {"name": "ANBU Shōzoku", "slot": "set", "price": 0, "rank": 4, "desc": "Koyu gömlek ve pantolon, metal göğüs plakası, kol koruması.",
+	"set_anbu": {"feet": "yalin", "name": "ANBU Shōzoku", "slot": "set", "price": 0, "rank": 4, "desc": "Koyu gömlek ve pantolon, metal göğüs plakası, kol koruması.",
 		"stats": {"def": 18, "speed": 0.05, "melee": 0.05}, "c1": Color(0.12, 0.12, 0.14), "c2": Color(0.85, 0.85, 0.82),
 		"parts": [["sandalet", Color(0.12, 0.12, 0.14), Color(0.92, 0.92, 0.9)]]},
 	# --- köy chūnin / jōnin setleri (kaynak: set1.png Konoha, sunaset.png Suna, mistset.png Kiri)
-	"set_chunin": {"name": "Konoha Chūnin Shōzoku", "slot": "set", "price": 600, "rank": 2, "village": "konoha", "desc": "Lacivert yüksek yakalı gömlek ve pantolon, omuzluklu yeşil taktik yelek, baldır sargıları.",
+	# Konoha ve Suna'nın kendi tasarımımız takımları (2026-12-25, plan/blender/kiyafet/y_koy.py): köyün chūnin / jōnin'i ve terfi bunları giyer
+	"set_kogarashi": {"feet": "yalin", "name": "Kogarashi Dōfuku", "slot": "set", "price": 700, "rank": 2, "village": "konoha", "desc": "Kehribar kenarlı kestane rengi kısa ceket, petrol yeşili içlik ve kuşak, sol omuzda dikişli deri omuzluk. Sırtında bambu arması var.",
+		"stats": {"def": 14, "hp": 25, "speed": 0.03}, "c1": Color(0.43, 0.215, 0.165), "c2": Color(0.19, 0.18, 0.19), "parts": [["sandalet", Color(0.215, 0.15, 0.125), Color(0.83, 0.79, 0.70)]]},
+	"set_kuretake": {"feet": "yalin", "name": "Kuretake Nagagi", "slot": "set", "price": 1400, "rank": 3, "village": "konoha", "desc": "Mürekkep moru uzun yırtmaçlı üst, gümüş kenarlı kısa omuz örtüsü, kızıl kuşak, deri kolluk. Katon jutsuları %10 güçlü.",
+		"boost": {"katon": 0.10}, "resist": {"katon": 0.10}, "stats": {"def": 17, "hp": 30, "chakra": 25, "melee": 0.04}, "c1": Color(0.215, 0.185, 0.29), "c2": Color(0.15, 0.145, 0.175), "parts": [["sandalet", Color(0.135, 0.125, 0.175), Color(0.48, 0.47, 0.50)]]},
+	"set_shamal": {"feet": "yalin", "name": "Sunaarashi Dōgi", "slot": "set", "price": 700, "rank": 2, "village": "suna", "desc": "Çivit mavisi kısa kollu üst, kum rengi enli kuşak ve şalvar, omuzdan inen kiremit bant, kollarda sargı. Eteğinde üç rüzgâr izi var.",
+		"stats": {"def": 13, "hp": 30, "speed": 0.03}, "c1": Color(0.2, 0.285, 0.42), "c2": Color(0.69, 0.6, 0.455), "parts": [["sandalet", Color(0.33, 0.215, 0.15), Color(0.56, 0.42, 0.30)]]},
+	"set_hakusa": {"feet": "yalin", "name": "Hakusa Nagagi", "slot": "set", "price": 1400, "rank": 3, "village": "suna", "desc": "Kemik rengi uzun yırtmaçlı üst, turkuaz kuşak, kiremit omuz örtüsü, kalçada bakır plakalar. Fūton ve Doton jutsuları %5 güçlü.",
+		"boost": {"fuuton": 0.05, "doton": 0.05}, "resist": {"fuuton": 0.05, "doton": 0.05}, "stats": {"def": 16, "hp": 35, "chakra": 25, "melee": 0.04}, "c1": Color(0.78, 0.725, 0.62), "c2": Color(0.285, 0.215, 0.18), "parts": [["sandalet", Color(0.3, 0.2, 0.15), Color(0.56, 0.42, 0.30)]]},
+	"set_chunin": {"feet": "yalin", "name": "Konoha Chūnin Shōzoku", "slot": "set", "price": 600, "rank": 2, "village": "konoha", "desc": "Lacivert yüksek yakalı gömlek ve pantolon, omuzluklu yeşil taktik yelek, baldır sargıları.",
 		"stats": {"def": 14, "hp": 25, "speed": 0.03}, "c1": Color(0.12, 0.15, 0.3), "c2": Color(0.12, 0.15, 0.3),
 		"parts": [["sandalet", Color(0.12, 0.15, 0.3), Color(0.92, 0.92, 0.9)]]},
-	"set_jonin": {"name": "Konoha Jōnin Shōzoku", "slot": "set", "price": 0, "rank": 3, "village": "konoha", "desc": "Chūnin takımının üstüne parmaksız eldiven; yelek daha koyu yeşil. Katon jutsuları %10 güçlü.",
+	"set_jonin": {"feet": "yalin", "name": "Konoha Jōnin Shōzoku", "slot": "set", "price": 1200, "rank": 3, "village": "konoha", "desc": "Chūnin takımının üstüne parmaksız eldiven; yelek daha koyu yeşil. Katon jutsuları %10 güçlü.",
 		"boost": {"katon": 0.10}, "resist": {"katon": 0.10}, "stats": {"def": 17, "hp": 30, "chakra": 25, "melee": 0.04}, "c1": Color(0.12, 0.15, 0.3), "c2": Color(0.12, 0.15, 0.3),
 		"parts": [["sandalet", Color(0.12, 0.15, 0.3), Color(0.92, 0.92, 0.9)]]},
-	"set_suna_chunin": {"name": "Suna Chūnin Shōzoku", "slot": "set", "price": 600, "rank": 2, "village": "suna", "desc": "Koyu gömlek ve pantolon, geniş omuzluklu kahverengi taktik yelek.",
+	"set_suna_chunin": {"feet": "yalin", "name": "Suna Chūnin Shōzoku", "slot": "set", "price": 600, "rank": 2, "village": "suna", "desc": "Koyu gömlek ve pantolon, geniş omuzluklu kahverengi taktik yelek.",
 		"stats": {"def": 13, "hp": 30, "speed": 0.03}, "c1": Color(0.1, 0.1, 0.16), "c2": Color(0.1, 0.1, 0.16),
 		"parts": [["sandalet", Color(0.08, 0.08, 0.1), Color(0.92, 0.92, 0.9)]]},
-	"set_suna_jonin": {"name": "Suna Jōnin Shōzoku", "slot": "set", "price": 0, "rank": 3, "village": "suna", "desc": "Suna takımı; daha koyu yelek ve parmaksız eldiven. Fūton ve Doton jutsuları %5 güçlü.",
+	"set_suna_jonin": {"feet": "yalin", "name": "Suna Jōnin Shōzoku", "slot": "set", "price": 1200, "rank": 3, "village": "suna", "desc": "Suna takımı; daha koyu yelek ve parmaksız eldiven. Fūton ve Doton jutsuları %5 güçlü.",
 		"boost": {"fuuton": 0.05, "doton": 0.05}, "resist": {"fuuton": 0.05, "doton": 0.05}, "stats": {"def": 16, "hp": 35, "chakra": 25, "melee": 0.04}, "c1": Color(0.1, 0.1, 0.16), "c2": Color(0.1, 0.1, 0.16),
 		"parts": [["sandalet", Color(0.08, 0.08, 0.1), Color(0.92, 0.92, 0.9)]]},
-	"set_kiri_chunin": {"name": "Kiri Chūnin Shōzoku", "slot": "set", "price": 600, "rank": 2, "village": "kiri", "desc": "Siyah gömlek ve pantolon, önlüklü plakalı lila yelek, açık mavi çizgili kol ve kaval koruyucuları.",
+	"set_kiri_chunin": {"feet": "yalin", "name": "Kiri Chūnin Shōzoku", "slot": "set", "price": 600, "rank": 2, "village": "kiri", "desc": "Siyah gömlek ve pantolon, önlüklü plakalı lila yelek, açık mavi çizgili kol ve kaval koruyucuları.",
 		"stats": {"def": 14, "chakra": 25}, "c1": Color(0.08, 0.08, 0.1), "c2": Color(0.08, 0.08, 0.1),
 		"parts": [["sandalet", Color(0.08, 0.08, 0.1), Color(0.92, 0.92, 0.9)]]},
-	"set_kiri_jonin": {"name": "Kiri Jōnin Shōzoku", "slot": "set", "price": 0, "rank": 3, "village": "kiri", "desc": "Kiri takımı; daha koyu yelek. Suiton jutsuları %10 güçlü.",
+	"set_kiri_jonin": {"feet": "yalin", "name": "Kiri Jōnin Shōzoku", "slot": "set", "price": 1200, "rank": 3, "village": "kiri", "desc": "Kiri takımı; daha koyu yelek. Suiton jutsuları %10 güçlü.",
 		"boost": {"suiton": 0.10}, "resist": {"suiton": 0.10}, "stats": {"def": 17, "chakra": 35, "hp": 20}, "c1": Color(0.08, 0.08, 0.1), "c2": Color(0.08, 0.08, 0.1),
 		"parts": [["sandalet", Color(0.08, 0.08, 0.1), Color(0.92, 0.92, 0.9)]]},
-	"set_kumo_chunin": {"name": "Kumo Chūnin Shōzoku", "slot": "set", "price": 600, "rank": 2, "village": "kumo", "desc": "Lacivert gömlek ve pantolon, tek omuz askılı beyaz yelek, beyaz kaval koruyucuları.",
+	"set_kumo_chunin": {"feet": "yalin", "name": "Kumo Chūnin Shōzoku", "slot": "set", "price": 600, "rank": 2, "village": "kumo", "desc": "Lacivert gömlek ve pantolon, tek omuz askılı beyaz yelek, beyaz kaval koruyucuları.",
 		"stats": {"def": 13, "melee": 0.06, "speed": 0.03}, "c1": Color(0.1, 0.12, 0.25), "c2": Color(0.1, 0.12, 0.25),
 		"parts": [["sandalet", Color(0.08, 0.08, 0.1), Color(0.92, 0.92, 0.9)]]},
-	"set_kumo_jonin": {"name": "Kumo Jōnin Shōzoku", "slot": "set", "price": 0, "rank": 3, "village": "kumo", "desc": "Kumo chūnin takımının aynısı (eldiven koruyucuların rengini karartıyordu). Fūton ve Raiton jutsuları %5 güçlü.",
+	"set_kumo_jonin": {"feet": "yalin", "name": "Kumo Jōnin Shōzoku", "slot": "set", "price": 1200, "rank": 3, "village": "kumo", "desc": "Kumo chūnin takımının aynısı (eldiven koruyucuların rengini karartıyordu). Fūton ve Raiton jutsuları %5 güçlü.",
 		"boost": {"fuuton": 0.05, "raiton": 0.05}, "resist": {"fuuton": 0.05, "raiton": 0.05}, "stats": {"def": 16, "melee": 0.08, "hp": 25}, "c1": Color(0.1, 0.12, 0.25), "c2": Color(0.1, 0.12, 0.25),
 		"parts": [["sandalet", Color(0.08, 0.08, 0.1), Color(0.92, 0.92, 0.9)]]},
-	"set_iwa_chunin": {"name": "Iwa Chūnin Shōzoku", "slot": "set", "price": 600, "rank": 2, "village": "iwa", "desc": "Tek kollu kırmızı üst ve pantolon, karın plakalı kahverengi yelek, file baldır.",
+	"set_iwa_chunin": {"feet": "yalin", "name": "Iwa Chūnin Shōzoku", "slot": "set", "price": 600, "rank": 2, "village": "iwa", "desc": "Tek kollu kırmızı üst ve pantolon, karın plakalı kahverengi yelek, file baldır.",
 		"stats": {"def": 15, "hp": 30, "speed": -0.01}, "c1": Color(0.72, 0.16, 0.2), "c2": Color(0.72, 0.16, 0.2),
 		"parts": [["sandalet", Color(0.08, 0.08, 0.1), Color(0.3, 0.3, 0.33)]]},
-	"set_iwa_jonin": {"name": "Iwa Jōnin Shōzoku", "slot": "set", "price": 0, "rank": 3, "village": "iwa", "desc": "Iwa takımı; daha koyu yelek, parmaksız eldiven. Doton jutsuları %10 güçlü.",
+	"set_iwa_jonin": {"feet": "yalin", "name": "Iwa Jōnin Shōzoku", "slot": "set", "price": 1200, "rank": 3, "village": "iwa", "desc": "Iwa takımı; daha koyu yelek, parmaksız eldiven. Doton jutsuları %10 güçlü.",
 		"boost": {"doton": 0.10}, "resist": {"doton": 0.10}, "stats": {"def": 18, "hp": 35, "chakra": 20}, "c1": Color(0.66, 0.14, 0.18), "c2": Color(0.66, 0.14, 0.18),
 		"parts": [["sandalet", Color(0.08, 0.08, 0.1), Color(0.3, 0.3, 0.33)]]},
-	"set_akatsuki": {"name": "Akatsuki Shōzoku", "slot": "set", "price": 0, "rank": 3, "desc": "Kızıl bulutlu dik yakalı siyah pelerin, koyu pantolon.",
+	"set_akatsuki": {"feet": "yalin", "name": "Akatsuki Shōzoku", "slot": "set", "price": 0, "rank": 3, "desc": "Kızıl bulutlu dik yakalı siyah pelerin, koyu pantolon.",
 		"stats": {"def": 12, "chakra": 30}, "c1": Color(0.08, 0.08, 0.1), "c2": Color(0.8, 0.1, 0.12),
 		"parts": [["sandalet", Color(0.4, 0.3, 0.45), Color(0.92, 0.92, 0.9)]]},
-	"set_tabibito": {"name": "Tabibito Shōzoku", "slot": "set", "price": 250, "rank": 0, "desc": "Biyeli tunik, sargılı pantolon, seyahat pelerini, sargılı gezgin botu. Uzun yolların ninjası.",
+	"set_tabibito": {"feet": "yalin", "name": "Tabibito Shōzoku", "slot": "set", "price": 250, "rank": 0, "desc": "Biyeli tunik, sargılı pantolon, seyahat pelerini, sargılı gezgin botu. Uzun yolların ninjası.",
 		"stats": {"def": 6, "hp": 15, "speed": 0.04}, "c1": Color(0.55, 0.42, 0.3), "c2": Color(0.3, 0.22, 0.16),
 		"parts": [["ayak_014", Color(0.3, 0.24, 0.18), Color(0.8, 0.75, 0.65)]]},
-	"set_iryonin": {"name": "Iryō-nin Shōzoku", "slot": "set", "price": 300, "rank": 1, "desc": "Yüksek yakalı açık gömlek, ninja pantolonu, kol sargıları: sahada yaralı taşıyan tıbbi ninjanın sade takımı. Tıbbi tekniklerin chakrası daha az.",
+	"set_iryonin": {"feet": "yalin", "name": "Iryō-nin Shōzoku", "slot": "set", "price": 300, "rank": 1, "desc": "Yüksek yakalı açık gömlek, ninja pantolonu, kol sargıları: sahada yaralı taşıyan tıbbi ninjanın sade takımı. Tıbbi tekniklerin chakrası daha az.",
 		"stats": {"def": 6, "chakra": 30, "hp": 10}, "c1": Color(0.86, 0.84, 0.78), "c2": Color(0.65, 0.2, 0.2),
 		"parts": [["sandalet", Color(0.2, 0.22, 0.28), Color(0.92, 0.92, 0.9)]]},
-	"set_kenpo": {"name": "Kenpō Dōgi", "slot": "set", "price": 280, "rank": 0, "desc": "Beyaz dövüş gi'si, bol paçalı pantolon, sargılı eldiven, tabi. Taijutsu ustalarının antrenman giysisi.",
+	"set_kenpo": {"feet": "yalin", "name": "Kenpō Dōgi", "slot": "set", "price": 280, "rank": 0, "desc": "Beyaz dövüş gi'si, bol paçalı pantolon, sargılı eldiven, tabi. Taijutsu ustalarının antrenman giysisi.",
 		"stats": {"def": 5, "melee": 0.07, "speed": 0.03}, "c1": Color(0.94, 0.93, 0.9), "c2": Color(0.2, 0.2, 0.22),
 		"parts": [["tabi", Color(0.15, 0.15, 0.17), null]]},
-	"set_kenshi": {"name": "Kenshi Shōzoku", "slot": "set", "price": 400, "rank": 1, "desc": "Kimono üstü ve obi, hakama, metal kolluk, hasır zori. Kılıç yolunu seçenlerin giysisi.",
+	"set_kenshi": {"feet": "yalin", "name": "Kenshi Shōzoku", "slot": "set", "price": 400, "rank": 1, "desc": "Kimono üstü ve obi, hakama, metal kolluk, hasır zori. Kılıç yolunu seçenlerin giysisi.",
 		"stats": {"def": 8, "melee": 0.06, "hp": 15}, "c1": Color(0.2, 0.24, 0.36), "c2": Color(0.75, 0.7, 0.6),
 		"parts": [["zori", Color(0.7, 0.6, 0.42), null]]},
-	"set_joki": {"name": "Jōki Yoroi Takımı", "slot": "set", "price": 900, "rank": 2, "desc": "Han'ın kıyafetinden: kızıl dilimli zırh, gri üstlük. Asıl güç sırttaki Jōki ocağında; kasa ve yüz bezi ayrı takılır.",
+	"set_joki": {"feet": "yalin", "name": "Jōki Yoroi Takımı", "slot": "set", "price": 900, "rank": 2, "desc": "Han'ın kıyafetinden: kızıl dilimli zırh, gri üstlük. Asıl güç sırttaki Jōki ocağında; kasa ve yüz bezi ayrı takılır.",
 		"stats": {"hp": 30, "speed": -0.02}, "c1": Color(0.45, 0.14, 0.16), "c2": Color(0.3, 0.3, 0.28),
 		"parts": [["tabi", Color(0.14, 0.14, 0.16), null]]},
-	"set_samurai": {"name": "Samurai Yoroi", "slot": "set", "price": 700, "rank": 2, "desc": "Zincir örgü gömlek, hakama, hafif samuray zırhı ve zırhlı tozluk. Demir Ülkesi'nin kılıç ustaları gibi.",
+	"set_samurai": {"feet": "yalin", "name": "Samurai Yoroi", "slot": "set", "price": 700, "rank": 2, "desc": "Zincir örgü gömlek, hakama, hafif samuray zırhı ve zırhlı tozluk. Demir Ülkesi'nin kılıç ustaları gibi.",
 		"stats": {"def": 18, "hp": 30, "speed": -0.03}, "c1": Color(0.3, 0.3, 0.32), "c2": Color(0.2, 0.2, 0.22),
 		"parts": [["tabi", Color(0.16, 0.17, 0.2), null]]},
-	"set_sengoku": {"name": "Sengoku Musha", "slot": "set", "price": 900, "rank": 3, "desc": "Uzun kollu gömlek, kızıl hakama, kızıl lake Sengoku zırhı, zırhlı çizme. Savaşan Devletler çağının ruhu.",
+	"set_sengoku": {"feet": "yalin", "name": "Sengoku Musha", "slot": "set", "price": 900, "rank": 3, "desc": "Uzun kollu gömlek, kızıl hakama, kızıl lake Sengoku zırhı, zırhlı çizme. Savaşan Devletler çağının ruhu.",
 		"stats": {"def": 20, "hp": 35, "melee": 0.04, "speed": -0.04}, "c1": Color(0.12, 0.12, 0.14), "c2": Color(0.12, 0.12, 0.14),
 		"parts": [["tabi", Color(0.12, 0.1, 0.1), null]]},
-	"set_rengo": {"name": "Shinobi Rengō Shōzoku", "slot": "set", "price": 1500, "rank": 2, "desc": "Dördüncü Büyük Ninja Savaşı'nın ortak üniforması: koyu yelek, çapraz kayış, sırtta 忍. Köy ayrımı yoktur.",
+	"set_rengo": {"feet": "yalin", "name": "Shinobi Rengō Shōzoku", "slot": "set", "price": 1500, "rank": 2, "desc": "Dördüncü Büyük Ninja Savaşı'nın ortak üniforması: koyu yelek, çapraz kayış, sırtta 忍. Köy ayrımı yoktur.",
 		"stats": {"def": 15, "hp": 30, "chakra": 20}, "c1": Color(0.11, 0.13, 0.21), "c2": Color(0.11, 0.13, 0.21),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_keimu": {"name": "Keimu Butai Shōzoku", "slot": "set", "price": 900, "rank": 2, "clan": "uchiha", "village": "konoha", "desc": "Konoha Askeri Polisi'nin üniforması: dik yakalı yeşil-gri yelek, kolda birlik arması, sırtta yelpaze. Yalnız köydeki Uchiha'lar.",
+	"set_keimu": {"feet": "yalin", "name": "Keimu Butai Shōzoku", "slot": "set", "price": 900, "rank": 2, "clan": "uchiha", "village": "konoha", "desc": "Konoha Askeri Polisi'nin üniforması: dik yakalı yeşil-gri yelek, kolda birlik arması, sırtta yelpaze. Yalnız köydeki Uchiha'lar.",
 		"stats": {"def": 13, "chakra": 20, "melee": 0.04}, "c1": Color(0.1, 0.12, 0.2), "c2": Color(0.1, 0.12, 0.2),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_oto": {"name": "Oto Shōzoku", "slot": "set", "price": 420, "rank": 1, "desc": "Otogakure ninjalarının kıyafeti: 死 yazılı açık renk üst, kırmızı ip kuşak, benekli pantolon ve atkı.",
+	"set_oto": {"feet": "yalin", "name": "Oto Shōzoku", "slot": "set", "price": 420, "rank": 1, "desc": "Otogakure ninjalarının kıyafeti: üç 死 yazılı açık renk tunik, siyah bel bandı ve omuz kayışları, benekli pantolon ve atkı, siyah tozluk.",
 		"stats": {"def": 7, "speed": 0.02, "chakra": 10}, "c1": Color(0.77, 0.62, 0.42), "c2": Color(0.77, 0.62, 0.42),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_aburame": {"name": "Aburame Gaitō", "slot": "set", "price": 500, "rank": 0, "clan": "aburame", "desc": "Aburame klanının kapüşonlu uzun yeşil paltosu. Bedeni örter; böcekler içinde yaşar.",
+	"set_aburame": {"feet": "yalin", "name": "Aburame Gaitō", "slot": "set", "price": 500, "rank": 0, "clan": "aburame", "desc": "Aburame klanının kapüşonlu uzun yeşil paltosu. Bedeni örter; böcekler içinde yaşar.",
 		"stats": {"def": 8, "chakra": 25}, "c1": Color(0.45, 0.52, 0.36), "c2": Color(0.45, 0.52, 0.36),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
 	"set_shugonin": {"name": "Shugonin Jūnishi Shōzoku", "slot": "set", "price": 2400, "rank": 3, "village": "konoha", "desc": "Ateş Ülkesi'nin On İki Muhafız Ninjası: keşiş giysisi ve belden sarkan 火 kuşağı. Yalnız Konoha jōninleri.",
 		"stats": {"def": 15, "chakra": 45}, "c1": Color(0.24, 0.24, 0.27), "c2": Color(0.24, 0.24, 0.27),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_kaguya": {"name": "Kaguya Shōzoku", "slot": "set", "price": 450, "rank": 1, "clan": "kaguya", "desc": "Kaguya klanı savaşçılarının açık gri kimonosu ve kalın mor burgu ip kuşağı.",
+	"set_kaguya": {"feet": "yalin", "name": "Kaguya Shōzoku", "slot": "set", "price": 450, "rank": 1, "clan": "kaguya", "desc": "Kaguya klanı savaşçılarının açık gri kimonosu ve kalın mor burgu ip kuşağı.",
 		"stats": {"def": 8, "hp": 20, "melee": 0.05}, "c1": Color(0.72, 0.73, 0.78), "c2": Color(0.72, 0.73, 0.78),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_oto_yonin": {"name": "Oto no Yonin Shōzoku", "slot": "set", "price": 1300, "rank": 2, "desc": "Otogakure'nin seçkin dörtlüsünün giysisi: açık bej tunik, belde kalın mor burgu ip, koyu şort ve kolluk.",
+	"set_oto_yonin": {"feet": "yalin", "name": "Oto no Yonin Shōzoku", "slot": "set", "price": 1300, "rank": 2, "desc": "Otogakure'nin seçkin dörtlüsünün giysisi: açık bej tunik, belde kalın mor burgu ip, koyu şort ve kolluk.",
 		"stats": {"def": 12, "speed": 0.03, "chakra": 25}, "c1": Color(0.77, 0.71, 0.59), "c2": Color(0.77, 0.71, 0.59),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_taki": {"name": "Taki Shōzoku", "slot": "set", "price": 520, "rank": 1, "desc": "Takigakure ninjalarının deniz mavisi giysisi, çapraz koyu kuşakla.",
+	"set_taki": {"feet": "yalin", "name": "Taki Shōzoku", "slot": "set", "price": 520, "rank": 1, "desc": "Takigakure ninjalarının deniz mavisi giysisi, çapraz koyu kuşakla.",
 		"stats": {"def": 8, "hp": 20, "speed": 0.02}, "c1": Color(0.2, 0.45, 0.47), "c2": Color(0.2, 0.45, 0.47),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_uzushio": {"name": "Uzushio Yoroi", "slot": "set", "price": 1100, "rank": 1, "clan": "uzumaki", "desc": "Uzumaki klanının eski savaş zırhı; sırtında kızıl girdap, omuzlarında burgu ip.",
+	"set_uzushio": {"feet": "yalin", "name": "Uzushio Yoroi", "slot": "set", "price": 1100, "rank": 1, "clan": "uzumaki", "desc": "Uzumaki klanının eski savaş zırhı; sırtında kızıl girdap, omuzlarında burgu ip.",
 		"stats": {"def": 14, "hp": 35, "chakra": 20}, "c1": Color(0.2, 0.15, 0.13), "c2": Color(0.2, 0.15, 0.13),
 		"parts": [["zori", Color(0.2, 0.16, 0.12), Color(0.6, 0.15, 0.13)]]},
-	"set_jinmon": {"name": "Jinmon Butai Shōzoku", "slot": "set", "price": 2200, "rank": 3, "village": "konoha", "desc": "Konoha Sorgu ve İşkence Birliği: gri dik yakalı üniforma, üstüne uzun siyah palto. Yalnız Konoha jōninleri.",
+	"set_jinmon": {"feet": "yalin", "name": "Jinmon Butai Shōzoku", "slot": "set", "price": 2200, "rank": 3, "village": "konoha", "desc": "Konoha Sorgu ve İşkence Birliği: gri dik yakalı üniforma, üstüne uzun siyah palto. Yalnız Konoha jōninleri.",
 		"stats": {"def": 16, "chakra": 30, "hp": 25}, "c1": Color(0.3, 0.31, 0.36), "c2": Color(0.3, 0.31, 0.36),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_kusa": {"name": "Kusa Shōzoku", "slot": "set", "price": 520, "rank": 2, "desc": "Kusagakure ninjalarının ot yeşili yelekli üniforması.",
+	"set_kusa": {"feet": "yalin", "name": "Kusa Shōzoku", "slot": "set", "price": 520, "rank": 2, "desc": "Kusagakure ninjalarının ot yeşili yelekli üniforması.",
 		"stats": {"def": 11, "hp": 20, "chakra": 15}, "c1": Color(0.17, 0.22, 0.15), "c2": Color(0.17, 0.22, 0.15),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_kusa_jonin": {"name": "Kusa Jōnin Shōzoku", "slot": "set", "price": 0, "rank": 3, "village": "kusa", "desc": "Kusagakure jōnin'lerinin koyu zeytin kimono ceketi ve kalın beyaz halat kuşağı.",
+	"set_kusa_jonin": {"feet": "yalin", "name": "Kusa Jōnin Shōzoku", "slot": "set", "price": 1200, "rank": 3, "village": "kusa", "desc": "Kusagakure jōnin'lerinin koyu zeytin kimono ceketi ve kalın beyaz halat kuşağı.",
 		"stats": {"def": 18, "hp": 35, "chakra": 20}, "c1": Color(0.3, 0.33, 0.25), "c2": Color(0.9, 0.89, 0.84),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_kusa_osa": {"name": "Kusa no Osa Haori", "slot": "set", "price": 0, "rank": 4, "village": "kusa", "desc": "Kusagakure'nin liderinin koyu yeşil haorisi; sırtında köyün çimen arması.",
+	"set_kusa_osa": {"feet": "yalin", "name": "Kusa no Osa Haori", "slot": "set", "price": 3200, "rank": 4, "village": "kusa", "desc": "Kusagakure'nin liderinin koyu yeşil haorisi; sırtında köyün çimen arması.",
 		"stats": {"def": 20, "hp": 40, "chakra": 40}, "c1": Color(0.18, 0.29, 0.17), "c2": Color(0.92, 0.91, 0.86),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_ame_jonin": {"name": "Ame Jōnin Shōzoku", "slot": "set", "price": 0, "rank": 3, "village": "ame", "desc": "Amegakure jōnin'lerinin baldıra inen gri-yeşil pelerini ve kalın atkısı.",
+	"set_ame_jonin": {"feet": "yalin", "name": "Ame Jōnin Shōzoku", "slot": "set", "price": 1200, "rank": 3, "village": "ame", "desc": "Amegakure jōnin'lerinin baldıra inen gri-yeşil pelerini ve kalın atkısı.",
 		"stats": {"def": 18, "hp": 35, "chakra": 20}, "c1": Color(0.36, 0.4, 0.35), "c2": Color(0.72, 0.67, 0.54),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_ame_osa": {"name": "Ame no Osa Kōto", "slot": "set", "price": 0, "rank": 4, "village": "ame", "desc": "Amegakure'nin liderinin dik yakalı koyu paltosu; sırtında köyün dört çizgili arması.",
+	"set_ame_osa": {"feet": "yalin", "name": "Ame no Osa Kōto", "slot": "set", "price": 3200, "rank": 4, "village": "ame", "desc": "Amegakure'nin liderinin dik yakalı koyu paltosu; sırtında köyün dört çizgili arması.",
 		"stats": {"def": 20, "hp": 40, "chakra": 40}, "c1": Color(0.17, 0.19, 0.22), "c2": Color(0.79, 0.8, 0.82),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_taki_jonin": {"name": "Taki Jōnin Shōzoku", "slot": "set", "price": 0, "rank": 3, "village": "taki", "desc": "Takigakure jōnin'lerinin önü açık gri-zeytin ceketi, koyu iç giysisi ve beyaz baldır sargıları.",
+	"set_taki_jonin": {"feet": "yalin", "name": "Taki Jōnin Shōzoku", "slot": "set", "price": 1200, "rank": 3, "village": "taki", "desc": "Takigakure jōnin'lerinin önü açık gri-zeytin ceketi, koyu iç giysisi ve beyaz baldır sargıları.",
 		"stats": {"def": 18, "hp": 35, "chakra": 20}, "c1": Color(0.44, 0.45, 0.4), "c2": Color(0.27, 0.29, 0.23),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_taki_osa": {"name": "Taki no Osa Haori", "slot": "set", "price": 0, "rank": 4, "village": "taki", "desc": "Takigakure liderinin kapüşonlu bordo haorisi; sırtında şelale motifi, belinde turkuaz kuşak.",
+	"set_taki_osa": {"feet": "yalin", "name": "Taki no Osa Haori", "slot": "set", "price": 3200, "rank": 4, "village": "taki", "desc": "Takigakure liderinin kapüşonlu bordo haorisi; sırtında şelale motifi, belinde turkuaz kuşak.",
 		"stats": {"def": 20, "hp": 40, "chakra": 40}, "c1": Color(0.48, 0.15, 0.13), "c2": Color(0.85, 0.84, 0.63),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_oto_jonin": {"name": "Oto Jōnin Shōzoku", "slot": "set", "price": 0, "rank": 3, "village": "oto", "desc": "Otogakure jōnin'lerinin yanları açık gri-leylak önlüğü, halat kuşağı ve benekli atkısı; altında siyah takım.",
+	"set_oto_jonin": {"feet": "yalin", "name": "Oto Jōnin Shōzoku", "slot": "set", "price": 1200, "rank": 3, "village": "oto", "desc": "Otogakure jōnin'lerinin yanları açık gri-leylak önlüğü, halat kuşağı ve benekli atkısı; altında siyah takım.",
 		"stats": {"def": 18, "hp": 35, "chakra": 20}, "c1": Color(0.62, 0.6, 0.66), "c2": Color(0.11, 0.11, 0.13),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_oto_osa": {"name": "Oto no Osa Kōi", "slot": "set", "price": 0, "rank": 4, "village": "oto", "desc": "Otogakure liderinin ayak bileğine inen kapüşonlu koyu cüppesi; belinde kalın mor burgu ip.",
+	"set_oto_osa": {"feet": "yalin", "name": "Oto no Osa Kōi", "slot": "set", "price": 3200, "rank": 4, "village": "oto", "desc": "Otogakure liderinin ayak bileğine inen kapüşonlu koyu cüppesi; belinde kalın mor burgu ip.",
 		"stats": {"def": 20, "hp": 40, "chakra": 40}, "c1": Color(0.16, 0.13, 0.19), "c2": Color(0.77, 0.74, 0.81),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_yu_jonin": {"name": "Yu Jōnin Happi", "slot": "set", "price": 0, "rank": 3, "village": "yu", "desc": "Yugakure jōnin'lerinin sırtı ♨ işaretli lacivert happi ceketi, kırmızı-beyaz kuşağı ve beyaz baldır sargıları.",
+	"set_yu_jonin": {"feet": "yalin", "name": "Yu Jōnin Happi", "slot": "set", "price": 1200, "rank": 3, "village": "yu", "desc": "Yugakure jōnin'lerinin sırtı ♨ işaretli lacivert happi ceketi, kırmızı-beyaz kuşağı ve beyaz baldır sargıları.",
 		"stats": {"def": 18, "hp": 35, "chakra": 20}, "c1": Color(0.15, 0.19, 0.31), "c2": Color(0.33, 0.34, 0.36),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_yu_osa": {"name": "Yu no Osa Haori", "slot": "set", "price": 0, "rank": 4, "village": "yu", "desc": "Yugakure liderinin dalga desenli lacivert yukatası ve sırtı ♨ işaretli çay rengi haorisi.",
+	"set_yu_osa": {"feet": "yalin", "name": "Yu no Osa Haori", "slot": "set", "price": 3200, "rank": 4, "village": "yu", "desc": "Yugakure liderinin takımı: sırtında kaplıca işareti olan, krem yakalı uzun çay rengi haori, göğsünde örgü kordon, altında lacivert kosode ve çam yeşili obi, belinde mühür tomarı, ön kol ve baldır sargısı, ninja sandaleti.",
 		"stats": {"def": 20, "hp": 40, "chakra": 40}, "c1": Color(0.42, 0.29, 0.19), "c2": Color(0.13, 0.2, 0.35),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_shimo_jonin": {"name": "Shimo Jōnin Shōzoku", "slot": "set", "price": 0, "rank": 3, "village": "shimo", "desc": "Shimogakure jōnin'lerinin kürk yakalı kapitone gri-mavi ceketi; sırtında kırağı kristali.",
+	"set_shimo_jonin": {"feet": "yalin", "name": "Shimo Jōnin Shōzoku", "slot": "set", "price": 1200, "rank": 3, "village": "shimo", "desc": "Shimogakure jōnin'lerinin kürk yakalı kapitone gri-mavi ceketi; sırtında kırağı kristali.",
 		"stats": {"def": 18, "hp": 35, "chakra": 20}, "c1": Color(0.35, 0.42, 0.49), "c2": Color(0.12, 0.14, 0.19),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_shimo_osa": {"name": "Shimo no Osa Kōto", "slot": "set", "price": 0, "rank": 4, "village": "shimo", "desc": "Shimogakure liderinin gümüş kaftanı ve kürk kenarlı lacivert pelerini; sırtında büyük kırağı kristali.",
+	"set_shimo_osa": {"feet": "yalin", "name": "Shimo no Osa Kōto", "slot": "set", "price": 3200, "rank": 4, "village": "shimo", "desc": "Shimogakure liderinin gümüş kaftanı ve kürk kenarlı lacivert pelerini; sırtında büyük kırağı kristali.",
 		"stats": {"def": 20, "hp": 40, "chakra": 40}, "c1": Color(0.12, 0.17, 0.27), "c2": Color(0.83, 0.85, 0.88),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_tani_jonin": {"name": "Tani Jōnin Shōzoku", "slot": "set", "price": 0, "rank": 3, "village": "tani", "desc": "Tanigakure jōnin'lerinin yanları yırtmaçlı oker uzun yeleği, toz atkısı ve sargıları; sırtında 川 işareti.",
+	"set_tani_jonin": {"feet": "yalin", "name": "Tani Jōnin Shōzoku", "slot": "set", "price": 1200, "rank": 3, "village": "tani", "desc": "Tanigakure jōnin'lerinin yanları yırtmaçlı oker uzun yeleği, toz atkısı ve sargıları; sırtında 川 işareti.",
 		"stats": {"def": 18, "hp": 35, "chakra": 20}, "c1": Color(0.66, 0.51, 0.31), "c2": Color(0.23, 0.17, 0.12),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_tani_osa": {"name": "Tani no Osa Kaftan", "slot": "set", "price": 0, "rank": 4, "village": "tani", "desc": "Tanigakure liderinin ağır kahve kaftanı ve oker deri omuzluğu; sırtında büyük 川.",
+	"set_tani_osa": {"feet": "yalin", "name": "Tani no Osa Kaftan", "slot": "set", "price": 3200, "rank": 4, "village": "tani", "desc": "Tanigakure liderinin ağır kahve kaftanı ve oker deri omuzluğu; sırtında büyük 川.",
 		"stats": {"def": 20, "hp": 40, "chakra": 40}, "c1": Color(0.29, 0.19, 0.13), "c2": Color(0.69, 0.54, 0.32),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_heimin_m": {"name": "Heimin Kosode", "slot": "set", "price": 120, "rank": 0, "civ": true, "desc": "Köylü erkeklerin kalçaya inen kosodesi, dar obi, momohiki pantolon ve baldır sargısı.",
+	"set_heimin_m": {"feet": "yalin", "name": "Heimin Kosode", "slot": "set", "price": 120, "rank": 0, "civ": true, "desc": "Köylü erkeklerin kalçaya inen kosodesi, dar obi, momohiki pantolon ve baldır sargısı.",
 		"stats": {"hp": 5}, "c1": Color(0.31, 0.38, 0.47), "c2": Color(0.22, 0.21, 0.18),
 		"parts": [["sandalet", Color(0.45, 0.34, 0.22), Color(0.85, 0.82, 0.74)]]},
-	"set_heimin_f": {"name": "Heimin Kimono", "slot": "set", "price": 160, "rank": 0, "sex": "f", "civ": true, "desc": "Köylü kadınların bileğe inen kimonosu, geniş obi ve arkada fiyonk.",
+	"set_heimin_f": {"feet": "yalin", "name": "Heimin Kimono", "slot": "set", "price": 160, "rank": 0, "sex": "f", "civ": true, "desc": "Köylü kadınların baldıra inen yosun yeşili kimonosu, krem kordonlu erik rengi obi, arkada küçük fiyonk ve baldır sargısı.",
 		"stats": {"hp": 5}, "c1": Color(0.54, 0.29, 0.35), "c2": Color(0.85, 0.70, 0.35),
 		"parts": [["sandalet", Color(0.45, 0.34, 0.22), Color(0.85, 0.82, 0.74)]]},
-	"set_shonin": {"name": "Shōnin Shōzoku", "slot": "set", "price": 220, "rank": 0, "civ": true, "desc": "Tüccarların dize inen kosodesi, önde lacivert bel önlüğü ve kısa haori.",
+	"set_shonin": {"feet": "yalin", "name": "Shōnin Shōzoku", "slot": "set", "price": 220, "rank": 0, "civ": true, "desc": "Tüccarların hardal kosodesi, önde kiremit rengi önlük ve para kesesi, üstte sırtı terazi işaretli koyu çivit kısa haori, dar pantolon ve baldır sargısı.",
 		"stats": {"hp": 5}, "c1": Color(0.35, 0.31, 0.25), "c2": Color(0.16, 0.21, 0.31),
 		"parts": [["sandalet", Color(0.45, 0.34, 0.22), Color(0.85, 0.82, 0.74)]]},
-	"set_hyakusho": {"name": "Hyakushō Noragi", "slot": "set", "price": 100, "rank": 0, "civ": true, "desc": "Çiftçilerin dirseğe sıvalı iş giysisi, ip kuşak, momohiki ve bacak sargıları.",
+	"set_hyakusho": {"feet": "yalin", "name": "Hyakushō Noragi", "slot": "set", "price": 100, "rank": 0, "civ": true, "desc": "Çiftçilerin ham keten rengi, kısa kollu iş üstü; çivit yaka, ip kuşak, çivit momohiki ve uzun baldır sargısı.",
 		"stats": {"hp": 5}, "c1": Color(0.42, 0.45, 0.35), "c2": Color(0.29, 0.27, 0.22),
 		"parts": [["sandalet", Color(0.45, 0.34, 0.22), Color(0.85, 0.82, 0.74)]]},
-	"set_rodosha": {"name": "Rōdōsha Happi", "slot": "set", "price": 140, "rank": 0, "civ": true, "desc": "İşçilerin önü açık happi ceketi, sırtında mon, kırmızı kuşak, altında koyu göğüs önlüğü.",
+	"set_rodosha": {"feet": "yalin", "name": "Rōdōsha Happi", "slot": "set", "price": 140, "rank": 0, "civ": true, "desc": "İşçilerin önü açık kiremit rengi happi ceketi; siyah yaka bandı, sırtta çekiç işareti, koyu kuşak ve içlik, dar pantolon.",
 		"stats": {"hp": 5}, "c1": Color(0.18, 0.23, 0.36), "c2": Color(0.15, 0.15, 0.16),
 		"parts": [["sandalet", Color(0.45, 0.34, 0.22), Color(0.85, 0.82, 0.74)]]},
-	"set_kodomo": {"name": "Kodomo Kosode", "slot": "set", "price": 80, "rank": 0, "civ": true, "desc": "Çocukların kısa kollu kosodesi ve pantolonu.",
+	"set_kodomo": {"feet": "yalin", "name": "Kodomo Kosode", "slot": "set", "price": 80, "rank": 0, "civ": true, "desc": "Çocukların su yeşili kısa kollu kosodesi; krem yaka, sırtta kâğıt fırıldak, diz boyu pantolon ve baldır sargısı.",
 		"stats": {"hp": 5}, "c1": Color(0.76, 0.42, 0.23), "c2": Color(0.24, 0.26, 0.31),
 		"parts": [["sandalet", Color(0.45, 0.34, 0.22), Color(0.85, 0.82, 0.74)]]},
-	"set_rojin": {"name": "Rōjin Kimono", "slot": "set", "price": 180, "rank": 0, "civ": true, "desc": "Yaşlıların bileğe inen koyu kimonosu ve kısa haori.",
+	"set_rojin": {"feet": "yalin", "name": "Rōjin Kimono", "slot": "set", "price": 180, "rank": 0, "civ": true, "desc": "Yaşlıların baldıra inen kurşuni kimonosu ve üstüne giydikleri yarım kollu, koyu çay rengi kısa haori.",
 		"stats": {"hp": 5}, "c1": Color(0.29, 0.27, 0.25), "c2": Color(0.16, 0.16, 0.15),
 		"parts": [["sandalet", Color(0.45, 0.34, 0.22), Color(0.85, 0.82, 0.74)]]},
-	"set_kizoku": {"name": "Kizoku Shōzoku", "slot": "set", "price": 900, "rank": 0, "civ": true, "desc": "Soyluların bileğe inen ipek kimonosu, altın obi ve sırtı armalı uzun haori.",
+	"set_kizoku": {"feet": "yalin", "name": "Kizoku Shōzoku", "slot": "set", "price": 900, "rank": 0, "civ": true, "desc": "Soyluların çam yeşili ipek kimonosu, bakır rengi obi ve sırtında hilal ile dalga işareti olan fildişi uzun haori.",
 		"stats": {"hp": 5}, "c1": Color(0.29, 0.16, 0.35), "c2": Color(0.12, 0.14, 0.21),
 		"parts": [["sandalet", Color(0.45, 0.34, 0.22), Color(0.85, 0.82, 0.74)]]},
-	"set_yu": {"name": "Yu Shōzoku", "slot": "set", "price": 520, "rank": 2, "desc": "Yugakure ninjalarının sıcak kızıl yelekli üniforması.",
+	"set_yu": {"feet": "yalin", "name": "Yu Shōzoku", "slot": "set", "price": 520, "rank": 2, "desc": "Yugakure ninjalarının sıcak kızıl yelekli üniforması.",
 		"stats": {"def": 11, "hp": 20, "chakra": 15}, "c1": Color(0.24, 0.17, 0.15), "c2": Color(0.24, 0.17, 0.15),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_shimo": {"name": "Shimo Shōzoku", "slot": "set", "price": 520, "rank": 2, "desc": "Shimogakure ninjalarının soğuk gri-mavi yelekli üniforması.",
+	"set_shimo": {"feet": "yalin", "name": "Shimo Shōzoku", "slot": "set", "price": 520, "rank": 2, "desc": "Shimogakure ninjalarının soğuk gri-mavi yelekli üniforması.",
 		"stats": {"def": 11, "hp": 20, "chakra": 15}, "c1": Color(0.2, 0.24, 0.3), "c2": Color(0.2, 0.24, 0.3),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_tani": {"name": "Tani Shōzoku", "slot": "set", "price": 520, "rank": 2, "desc": "Tanigakure ninjalarının toprak rengi yelekli üniforması.",
+	"set_tani": {"feet": "yalin", "name": "Tani Shōzoku", "slot": "set", "price": 520, "rank": 2, "desc": "Tanigakure ninjalarının toprak rengi yelekli üniforması.",
 		"stats": {"def": 11, "hp": 20, "chakra": 15}, "c1": Color(0.23, 0.2, 0.17), "c2": Color(0.23, 0.2, 0.17),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_yamanaka": {"name": "Yamanaka Shōzoku", "slot": "set", "price": 1100, "rank": 1, "clan": "yamanaka", "desc": "Yamanaka klanının yelek üstüne giydiği kolsuz kızıl uzun üst.",
+	"set_yamanaka": {"feet": "yalin", "name": "Yamanaka Shōzoku", "slot": "set", "price": 1100, "rank": 1, "clan": "yamanaka", "desc": "Yamanaka klanının yelek üstüne giydiği kolsuz kızıl uzun üst.",
 		"stats": {"def": 10, "chakra": 35}, "c1": Color(0.12, 0.14, 0.24), "c2": Color(0.12, 0.14, 0.24),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_kurama": {"name": "Kurama Shōzoku", "slot": "set", "price": 800, "rank": 0, "clan": "kurama", "desc": "Genjutsu ustası Kurama klanının açık gri kimonosu; turuncu ve yeşil kat yaka.",
+	"set_kurama": {"feet": "yalin", "name": "Kurama Shōzoku", "slot": "set", "price": 800, "rank": 0, "clan": "kurama", "desc": "Genjutsu ustası Kurama klanının açık gri kimonosu; turuncu ve yeşil kat yaka.",
 		"stats": {"def": 6, "chakra": 40}, "c1": Color(0.68, 0.71, 0.76), "c2": Color(0.68, 0.71, 0.76),
 		"parts": [["tabi", Color(0.92, 0.92, 0.9), null]]},
-	"set_chinoike": {"name": "Chinoike Shōzoku", "slot": "set", "price": 750, "rank": 1, "clan": "chinoike", "desc": "Chinoike klanının gri yolcu giysisi: koyu boyunluk, baldır sargıları, kan kırmızısı bel bağı.",
+	"set_chinoike": {"feet": "yalin", "name": "Chinoike Shōzoku", "slot": "set", "price": 750, "rank": 1, "clan": "chinoike", "desc": "Chinoike klanının gri yolcu giysisi: koyu boyunluk, baldır sargıları, kan kırmızısı bel bağı.",
 		"stats": {"def": 8, "chakra": 25, "speed": 0.02}, "c1": Color(0.44, 0.45, 0.47), "c2": Color(0.44, 0.45, 0.47),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_iburi": {"name": "Iburi Shōzoku", "slot": "set", "price": 350, "rank": 0, "clan": "iburi", "desc": "Iburi klanının yamalı, sade köylü giysisi ve ip kuşağı.",
+	"set_iburi": {"feet": "yalin", "name": "Iburi Shōzoku", "slot": "set", "price": 350, "rank": 0, "clan": "iburi", "desc": "Iburi klanının yamalı, sade köylü giysisi ve ip kuşağı.",
 		"stats": {"def": 4, "hp": 15, "speed": 0.03}, "c1": Color(0.45, 0.37, 0.27), "c2": Color(0.45, 0.37, 0.27),
 		"parts": [["zori", Color(0.3, 0.24, 0.16), Color(0.5, 0.42, 0.3)]]},
-	"set_funato": {"name": "Funato Shōzoku", "slot": "set", "price": 800, "rank": 1, "clan": "funato", "desc": "Denizci Funato klanının mavi biyeli beyaz cübbesi.",
+	"set_funato": {"feet": "yalin", "name": "Funato Shōzoku", "slot": "set", "price": 800, "rank": 1, "clan": "funato", "desc": "Denizci Funato klanının mavi biyeli beyaz cübbesi.",
 		"stats": {"def": 8, "chakra": 25, "hp": 15}, "c1": Color(0.86, 0.87, 0.88), "c2": Color(0.86, 0.87, 0.88),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_hagoromo": {"name": "Hagoromo Shōzoku", "slot": "set", "price": 800, "rank": 1, "clan": "hagoromo", "desc": "Hagoromo klanının yolculukta giydiği koyu gri pelerin, boyunda kızıl bağ.",
+	"set_hagoromo": {"feet": "yalin", "name": "Yotabi Shōzoku", "slot": "set", "price": 800, "rank": 1, "clan": "hagoromo", "desc": "Gece yolcularının paltosu: gece morundan etek ucunda şafak turuncusuna döner, eteğin arkasında büyük tüy işareti; fildişi kosode, gül rengi atkı, altın kuşak, yalnız sağ kol ve bacakta sargı.",
 		"stats": {"def": 7, "chakra": 30}, "c1": Color(0.2, 0.2, 0.24), "c2": Color(0.2, 0.2, 0.24),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_oinin": {"name": "Oinin Shōzoku", "slot": "set", "price": 1700, "rank": 3, "village": "kiri", "desc": "Kirigakure Av Ninjalarının koyu kimonosu: çapraz krem kuşak, çizgili etek. Yalnız Kiri jōninleri.",
+	"set_oinin": {"feet": "yalin", "name": "Oinin Shōzoku", "slot": "set", "price": 1700, "rank": 3, "village": "kiri", "desc": "Kirigakure Av Ninjalarının koyu kimonosu: çapraz krem kuşak, çizgili etek. Yalnız Kiri jōninleri.",
 		"stats": {"def": 12, "speed": 0.04, "chakra": 20}, "c1": Color(0.3, 0.31, 0.27), "c2": Color(0.3, 0.31, 0.27),
 		"parts": [["zori", Color(0.2, 0.16, 0.12), Color(0.5, 0.42, 0.3)]]},
-	"set_konoha_eski": {"name": "Kyū Konoha Shōzoku", "slot": "set", "price": 900, "rank": 2, "village": "konoha", "desc": "Konoha'nın eski savaş yıllarının açık haki yeleği; önde beyaz çizgiler.",
+	"set_konoha_eski": {"feet": "yalin", "name": "Kyū Konoha Shōzoku", "slot": "set", "price": 900, "rank": 2, "village": "konoha", "desc": "Konoha'nın eski savaş yıllarının açık haki yeleği; önde beyaz çizgiler.",
 		"stats": {"def": 12, "hp": 25, "chakra": 15}, "c1": Color(0.12, 0.14, 0.24), "c2": Color(0.12, 0.14, 0.24),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_iwa_eski": {"name": "Kyū Iwa Shōzoku", "slot": "set", "price": 900, "rank": 2, "village": "iwa", "desc": "Iwagakure'nin eski savaş yeleği: gri yelek, karında büyük cep.",
+	"set_iwa_eski": {"feet": "yalin", "name": "Kyū Iwa Shōzoku", "slot": "set", "price": 900, "rank": 2, "village": "iwa", "desc": "Iwagakure'nin eski savaş yeleği: gri yelek, karında büyük cep.",
 		"stats": {"def": 13, "hp": 30}, "c1": Color(0.25, 0.22, 0.2), "c2": Color(0.25, 0.22, 0.2),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_sansho": {"name": "Sanshō Yoroi", "slot": "set", "price": 2600, "rank": 3, "village": "ame", "desc": "Yağmur Ülkesi'nin eski savaş ustalarının gri giysisi: sarmal işlemeli göğüs zırhı, kalın kemer.",
+	"set_sansho": {"feet": "yalin", "name": "Sanshō Yoroi", "slot": "set", "price": 2600, "rank": 3, "village": "ame", "desc": "Yağmur Ülkesi'nin eski savaş ustalarının gri giysisi: sarmal işlemeli göğüs zırhı, kalın kemer.",
 		"stats": {"def": 17, "hp": 45, "chakra": 20}, "c1": Color(0.42, 0.42, 0.42), "c2": Color(0.42, 0.42, 0.42),
 		"parts": [["deri_cizme", Color(0.3, 0.26, 0.22), null]]},
-	"set_kumo_uta": {"name": "Raiun Shōzoku", "slot": "set", "price": 1900, "rank": 3, "village": "kumo", "desc": "Kumo'nun gösterişli savaşçılarının kolsuz üstü: belde kırmızı-beyaz burgu ip, uzun beyaz örtü.",
+	"set_kumo_uta": {"feet": "yalin", "name": "Raiun Shōzoku", "slot": "set", "price": 1900, "rank": 3, "village": "kumo", "desc": "Kumo'nun gösterişli savaşçılarının kolsuz üstü: belde kırmızı-beyaz burgu ip, uzun beyaz örtü.",
 		"stats": {"def": 13, "hp": 35, "melee": 0.06}, "c1": Color(0.33, 0.36, 0.27), "c2": Color(0.33, 0.36, 0.27),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_kumo_kenshi": {"name": "Kumo Kenshi Shōzoku", "slot": "set", "price": 1300, "rank": 2, "village": "kumo", "desc": "Kumo kılıç ustalarının kolsuz koyu üstü, tek omuzdan inen beyaz örtü ve belden sarkan bez.",
+	"set_kumo_kenshi": {"feet": "yalin", "name": "Kumo Kenshi Shōzoku", "slot": "set", "price": 1300, "rank": 2, "village": "kumo", "desc": "Kumo kılıç ustalarının kolsuz koyu üstü, tek omuzdan inen beyaz örtü ve belden sarkan bez.",
 		"stats": {"def": 11, "speed": 0.03, "melee": 0.05}, "c1": Color(0.2, 0.2, 0.22), "c2": Color(0.2, 0.2, 0.22),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_kumo_kunoichi": {"name": "Kumo Kunoichi Shōzoku", "slot": "set", "price": 1100, "rank": 2, "village": "kumo", "sex": "f", "desc": "Kumo kunoichilerinin gri kısa elbisesi, geniş kuşak ve bordo kol bandı.",
+	"set_kumo_kunoichi": {"feet": "yalin", "name": "Kumo Kunoichi Shōzoku", "slot": "set", "price": 1100, "rank": 2, "village": "kumo", "sex": "f", "desc": "Kumo kunoichilerinin gri kısa elbisesi, geniş kuşak ve bordo kol bandı.",
 		"stats": {"def": 9, "speed": 0.04, "chakra": 20}, "c1": Color(0.5, 0.5, 0.53), "c2": Color(0.5, 0.5, 0.53),
 		"parts": [["deri_cizme", Color(0.3, 0.3, 0.33), null]]},
-	"set_aogiri": {"name": "Aogiri Gaitō", "slot": "set", "price": 2100, "rank": 3, "village": "kiri", "desc": "Kiri kıdemlilerinin uzun deniz yeşili paltosu; krem yaka şeridi, koyu boğazlı üst.",
+	"set_aogiri": {"feet": "yalin", "name": "Aogiri Gaitō", "slot": "set", "price": 2100, "rank": 3, "village": "kiri", "desc": "Kiri kıdemlilerinin uzun deniz yeşili paltosu; krem yaka şeridi, koyu boğazlı üst.",
 		"stats": {"def": 13, "chakra": 40}, "c1": Color(0.1, 0.3, 0.33), "c2": Color(0.1, 0.3, 0.33),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_iwa_kunoichi": {"name": "Iwa Kunoichi Shōzoku", "slot": "set", "price": 1000, "rank": 2, "village": "iwa", "sex": "f", "desc": "Iwa kunoichilerinin kahve yeleği, kızıl dik yaka ve önlük, file tayt.",
+	"set_iwa_kunoichi": {"feet": "yalin", "name": "Iwa Kunoichi Shōzoku", "slot": "set", "price": 1000, "rank": 2, "village": "iwa", "sex": "f", "desc": "Iwa kunoichilerinin kahve yeleği, kızıl dik yaka ve önlük, file tayt.",
 		"stats": {"def": 10, "hp": 20, "speed": 0.03}, "c1": Color(0.55, 0.2, 0.17), "c2": Color(0.55, 0.2, 0.17),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_kuro_iryo": {"name": "Kuro Iryō Kimono", "slot": "set", "price": 900, "rank": 1, "sex": "f", "desc": "Baş şifacı yardımcılarının siyah kimonosu: beyaz kat yaka, geniş mor kuşak.",
+	"set_kuro_iryo": {"feet": "yalin", "name": "Yakusō Kimono", "slot": "set", "price": 900, "rank": 1, "sex": "f", "desc": "Sahra şifacısının takımı: krem iç katlı düz siyah kimono, sırtında şifalı yaprak arması, adaçayı yeşili obi, belde tıp tomarı ve ilaç kesesi, ön kol ve baldır sargısı, kunai kılıfı ve ninja sandaleti.",
 		"stats": {"def": 6, "chakra": 35, "hp": 15}, "c1": Color(0.09, 0.09, 0.11), "c2": Color(0.09, 0.09, 0.11),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_uzumaki_haha": {"name": "Uzumaki Kateigi", "slot": "set", "price": 500, "rank": 0, "clan": "uzumaki", "sex": "f", "desc": "Uzumaki kadınlarının ev giysisi: krem bluz üstüne askılı uzun yeşil önlük elbise.",
+	"set_uzumaki_haha": {"feet": "yalin", "name": "Uzumaki Kateigi", "slot": "set", "price": 500, "rank": 0, "clan": "uzumaki", "sex": "f", "desc": "Uzumaki kadınlarının ev giysisi: krem bluz üstüne askılı uzun yeşil önlük elbise.",
 		"stats": {"hp": 25, "chakra": 25}, "c1": Color(0.9, 0.87, 0.76), "c2": Color(0.9, 0.87, 0.76),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_tetsu_sho": {"name": "Tetsu Shōgun Yoroi", "slot": "set", "price": 2600, "rank": 3, "desc": "Demir Ülkesi komutanlarının koyu yeşil zırhı, beyaz kat yaka ve gri hakama.",
+	"set_tetsu_sho": {"feet": "yalin", "name": "Tetsu Shōgun Yoroi", "slot": "set", "price": 2600, "rank": 3, "desc": "Demir Ülkesi komutanlarının koyu yeşil zırhı, beyaz kat yaka ve gri hakama.",
 		"stats": {"def": 18, "hp": 40, "melee": 0.05}, "c1": Color(0.16, 0.26, 0.2), "c2": Color(0.16, 0.26, 0.2),
 		"parts": [["zori", Color(0.2, 0.16, 0.12), Color(0.6, 0.15, 0.13)]]},
-	"set_taka_kunoichi": {"name": "Taka Kunoichi Shōzoku", "slot": "set", "price": 1000, "rank": 1, "sex": "f", "desc": "Boydan fermuarlı lavanta ceket, koyu şort ve uzun koyu çizme.",
+	"set_taka_kunoichi": {"feet": "yalin", "name": "Hayabusa Shōzoku", "slot": "set", "price": 1000, "rank": 1, "sex": "f", "desc": "Doğancı iz sürücünün takımı: çapraz siyah yakalı düz yosun yeşili kısa ceket, sırtında küçük tüy arması, siyah obi ve kızıl kordon, koyu şort, diz üstü çorap, kolluk ve sargı, kunai kılıfı, kese ve ninja sandaleti.",
 		"stats": {"def": 8, "chakra": 30}, "c1": Color(0.62, 0.54, 0.72), "c2": Color(0.62, 0.54, 0.72),
 		"parts": [["deri_cizme", Color(0.16, 0.15, 0.15), null]]},
-	"set_taka_kenshi": {"name": "Mizukiri Shōzoku", "slot": "set", "price": 1000, "rank": 1, "clan": "hozuki", "desc": "Hōzuki kılıççılarının kolsuz mor üstü, kahve kemeri ve belden sarkan bej örtüsü.",
+	"set_taka_kenshi": {"feet": "yalin", "name": "Mizukiri Shōzoku", "slot": "set", "price": 1000, "rank": 1, "clan": "hozuki", "desc": "Hōzuki kılıççılarının kolsuz mor üstü, kahve kemeri ve belden sarkan bej örtüsü.",
 		"stats": {"def": 8, "speed": 0.03, "melee": 0.05}, "c1": Color(0.5, 0.34, 0.62), "c2": Color(0.5, 0.34, 0.62),
 		"parts": [["sandalet", Color(0.42, 0.32, 0.2), Color(0.92, 0.92, 0.9)]]},
-	"set_nidaime_koromo": {"name": "Oboro Koromo", "slot": "set", "price": 2300, "rank": 3, "village": "kiri", "desc": "Kiri büyüklerinin çizgili gri cübbesi: kocaman dik yaka, koyu bel kuşağı.",
+	"set_nidaime_koromo": {"feet": "yalin", "name": "Oboro Koromo", "slot": "set", "price": 2300, "rank": 3, "village": "kiri", "desc": "Kiri büyüklerinin çizgili gri cübbesi: kocaman dik yaka, koyu bel kuşağı.",
 		"stats": {"def": 12, "chakra": 50}, "c1": Color(0.62, 0.63, 0.66), "c2": Color(0.62, 0.63, 0.66),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_uzushio_hime": {"name": "Uzushio Hime Kimono", "slot": "set", "price": 1400, "rank": 1, "clan": "uzumaki", "sex": "f", "desc": "Uzumaki hanımlarının beyaz kimonosu; deniz yeşili kat yaka ve geniş kuşak.",
+	"set_uzushio_hime": {"feet": "yalin", "name": "Uzushio Hime Kimono", "slot": "set", "price": 1400, "rank": 1, "clan": "uzumaki", "sex": "f", "desc": "Uzumaki hanımlarının beyaz kimonosu; deniz yeşili kat yaka ve geniş kuşak.",
 		"stats": {"def": 7, "chakra": 45}, "c1": Color(0.92, 0.91, 0.87), "c2": Color(0.92, 0.91, 0.87),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_kumo_kyodai": {"name": "Kinrai Shōzoku", "slot": "set", "price": 1900, "rank": 3, "village": "kumo", "desc": "Kumo'nun eski güçlü kardeşlerinden kalma beyaz üst, mor yaka ve hakama.",
+	"set_kumo_kyodai": {"feet": "yalin", "name": "Kinrai Shōzoku", "slot": "set", "price": 1900, "rank": 3, "village": "kumo", "desc": "Kumo'nun eski güçlü kardeşlerinden kalma beyaz üst, mor yaka ve hakama.",
 		"stats": {"def": 14, "hp": 35, "chakra": 25}, "c1": Color(0.9, 0.9, 0.88), "c2": Color(0.9, 0.9, 0.88),
 		"parts": [["zori", Color(0.2, 0.16, 0.12), Color(0.4, 0.3, 0.6)]]},
-	"set_kiri_kenshi": {"name": "Kiri Kenshi Shōzoku", "slot": "set", "price": 1300, "rank": 2, "village": "kiri", "desc": "Kiri kılıççılarının kolsuz siyah üstü, geniş bel bağı ve gri boyunluğu.",
+	"set_kiri_kenshi": {"feet": "yalin", "name": "Kiri Kenshi Shōzoku", "slot": "set", "price": 1300, "rank": 2, "village": "kiri", "desc": "Kiri kılıççılarının kolsuz siyah üstü, geniş bel bağı ve gri boyunluğu.",
 		"stats": {"def": 10, "speed": 0.03, "melee": 0.05}, "c1": Color(0.12, 0.12, 0.14), "c2": Color(0.12, 0.12, 0.14),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_kurosuki": {"name": "Kurosuki Shōzoku", "slot": "set", "price": 850, "rank": 1, "clan": "kurosuki", "desc": "Kurosuki ailesinin koyu yeleği, boynunda kat kat sargı, bol açık pantolon.",
+	"set_kurosuki": {"feet": "yalin", "name": "Kurokumo Shōzoku", "slot": "set", "price": 850, "rank": 1, "clan": "kurosuki", "desc": "Önü kısa, arkası iki sivri kuyruklu fırtına laciverti yelek, sırtta bulut ve şimşek; sol kolda omuzdan bileğe sargı, kumaş obi, bel arkasında büyük parşömen, kalın atkı ve kunai kılıfı.",
 		"stats": {"def": 9, "hp": 20, "chakra": 20}, "c1": Color(0.82, 0.81, 0.78), "c2": Color(0.82, 0.81, 0.78),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_kiri_kunoichi": {"name": "Kiri Kunoichi Shōzoku", "slot": "set", "price": 1200, "rank": 2, "village": "kiri", "sex": "f", "desc": "Kiri kunoichilerinin dikey çizgili zeytin tuniği, krem yaka ve bol siyah pantolon.",
+	"set_kiri_kunoichi": {"feet": "yalin", "name": "Kiri Kunoichi Shōzoku", "slot": "set", "price": 1200, "rank": 2, "village": "kiri", "sex": "f", "desc": "Kiri kunoichilerinin dikey çizgili zeytin tuniği, krem yaka ve bol siyah pantolon.",
 		"stats": {"def": 9, "speed": 0.04, "melee": 0.04}, "c1": Color(0.42, 0.38, 0.22), "c2": Color(0.42, 0.38, 0.22),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_kiri_atki": {"name": "Kiri Atki Shōzoku", "slot": "set", "price": 1500, "rank": 3, "village": "kiri", "desc": "Sade açık üst ve boyna sarılı kalın atkı. Kiri'nin genç ustalarının giysisi.",
+	"set_kiri_atki": {"feet": "yalin", "name": "Kiri Erimaki Shōzoku", "slot": "set", "price": 1500, "rank": 3, "village": "kiri", "desc": "Sade açık üst ve boyna sarılı kalın atkı. Kiri'nin genç ustalarının giysisi.",
 		"stats": {"def": 11, "chakra": 35, "hp": 20}, "c1": Color(0.5, 0.54, 0.6), "c2": Color(0.5, 0.54, 0.6),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_suna_rojo": {"name": "Suna Rōjo Shōzoku", "slot": "set", "price": 1500, "rank": 3, "village": "suna", "sex": "f", "desc": "Suna'nın yaşlı ustalarının uzun gri giysisi ve boynu saran kalın krem örtü.",
+	"set_suna_rojo": {"feet": "yalin", "name": "Suna Rōjo Shōzoku", "slot": "set", "price": 1500, "rank": 3, "village": "suna", "sex": "f", "desc": "Suna'nın yaşlı ustalarının uzun gri giysisi ve boynu saran kalın krem örtü.",
 		"stats": {"def": 9, "chakra": 45}, "c1": Color(0.55, 0.5, 0.58), "c2": Color(0.55, 0.5, 0.58),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_kazekiri": {"name": "Kazekiri Shōzoku", "slot": "set", "price": 1500, "rank": 3, "village": "suna", "desc": "Suna rüzgâr ustalarının zeytin giysisi: yüksek yaka, açık yelek, uylukta sargı.",
-		"stats": {"def": 13, "hp": 25, "speed": 0.03}, "c1": Color(0.3, 0.32, 0.22), "c2": Color(0.3, 0.32, 0.22),
-		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_shakunetsu": {"name": "Shakunetsu Shōzoku", "slot": "set", "price": 1200, "rank": 2, "village": "suna", "sex": "f", "desc": "Boyundan bağlı kolsuz koyu üst, diz boyu etek ve geniş gri kuşak.",
+	"set_shakunetsu": {"feet": "yalin", "name": "Shakunetsu Shōzoku", "slot": "set", "price": 1200, "rank": 2, "village": "suna", "sex": "f", "desc": "Kızgın kum kunoichisinin takımı: boyundan bağlı koyu üst, kumdan kor kızılına dönen ayrı kollar ve yırtmaçlı etek, önde güneş armalı panel, geniş kızıl kuşak, ön kol ve baldır sargısı, kunai kılıfı, kese ve ninja sandaleti.",
 		"stats": {"def": 9, "chakra": 30, "speed": 0.03}, "c1": Color(0.14, 0.14, 0.17), "c2": Color(0.14, 0.14, 0.17),
 		"parts": [["deri_cizme", Color(0.16, 0.16, 0.18), null]]},
-	"set_yogan": {"name": "Yōgan Shōzoku", "slot": "set", "price": 1800, "rank": 3, "village": "iwa", "desc": "Lav ustalarının eflatun giysisi; koyu kuşak ve yandan sarkan kalın deri önlük.",
+	"set_yogan": {"feet": "yalin", "name": "Yōgan Shōzoku", "slot": "set", "price": 1800, "rank": 3, "village": "iwa", "desc": "Lav ustalarının eflatun giysisi; koyu kuşak ve yandan sarkan kalın deri önlük.",
 		"stats": {"def": 15, "hp": 35, "melee": 0.04}, "c1": Color(0.6, 0.2, 0.42), "c2": Color(0.6, 0.2, 0.42),
 		"parts": [["deri_cizme", Color(0.3, 0.24, 0.16), null]]},
-	"set_awa": {"name": "Awa Kimono", "slot": "set", "price": 1100, "rank": 1, "desc": "Gezgin ustaların açık mavi uzun giysisi: koyu mavi yaka, sarkan turuncu kuşak.",
+	"set_awa": {"feet": "yalin", "name": "Awa Kimono", "slot": "set", "price": 1100, "rank": 1, "desc": "Gezgin ustaların açık mavi uzun giysisi: koyu mavi yaka, sarkan turuncu kuşak.",
 		"stats": {"def": 6, "chakra": 40, "speed": 0.02}, "c1": Color(0.68, 0.78, 0.88), "c2": Color(0.68, 0.78, 0.88),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_nanao": {"name": "Nanao Shōzoku", "slot": "set", "price": 800, "rank": 1, "village": "taki", "sex": "f", "desc": "Şelale kunoichilerinin kısa beyaz üstü ve eteği; göğüste çapraz kırmızı bant.",
-		"stats": {"def": 6, "speed": 0.05, "chakra": 15}, "c1": Color(0.92, 0.92, 0.9), "c2": Color(0.92, 0.92, 0.9),
-		"parts": [["sandalet", Color(0.85, 0.82, 0.76), Color(0.92, 0.92, 0.9)]]},
-	"set_nekomata": {"name": "Nekomata Shōzoku", "slot": "set", "price": 1200, "rank": 2, "village": "kumo", "sex": "f", "desc": "Koyu mor yakalı üst, zeytin pantolon, sargılı kollar ve kırmızı bel bağı.",
+	"set_nanao": {"feet": "yalin", "name": "Takigasumi Shōzoku", "slot": "set", "price": 800, "rank": 1, "village": "taki", "sex": "f", "desc": "Şelale kunoichilerinin hafif giysisi: su yeşili çapraz üst, ucu köpüğe dönen üç kat şelale eteği, ayrı geniş kollar ve ahşap damlalı örgü kuşak.",
+		"stats": {"def": 6, "speed": 0.05, "chakra": 15}, "c1": Color(0.612, 0.769, 0.682), "c2": Color(0.122, 0.310, 0.298),
+		"parts": [["sandalet", Color(0.271, 0.180, 0.133), Color(0.557, 0.416, 0.294)]]},
+	"set_nekomata": {"feet": "yalin", "name": "Nekomata Shōzoku", "slot": "set", "price": 1200, "rank": 2, "village": "kumo", "sex": "f", "desc": "Koyu mor yakalı üst, zeytin pantolon, sargılı kollar ve kırmızı bel bağı.",
 		"stats": {"def": 10, "speed": 0.03, "melee": 0.04}, "c1": Color(0.2, 0.18, 0.3), "c2": Color(0.2, 0.18, 0.3),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_genso": {"name": "Genso Shōzoku", "slot": "set", "price": 1400, "rank": 2, "sex": "f", "desc": "Genjutsu ustalarının sargılardan elbisesi; kırmızı yaka ve bel bandı.",
+	"set_genso": {"feet": "yalin", "name": "Genso Shōzoku", "slot": "set", "price": 1400, "rank": 2, "sex": "f", "desc": "Genjutsu ustalarının sargılardan elbisesi; kırmızı yaka ve bel bandı.",
 		"stats": {"def": 7, "chakra": 40}, "c1": Color(0.92, 0.92, 0.9), "c2": Color(0.92, 0.92, 0.9),
 		"parts": [["sandalet", Color(0.1, 0.1, 0.12), Color(0.92, 0.92, 0.9)]]},
-	"set_kage_no": {"name": "Kage no Shinobi", "slot": "set", "price": 450, "rank": 1, "desc": "Gölge ninja üstü, siyah taktik pantolon, kayış koşum, siyah tabi. Gece görevleri için sessiz giysi.",
+	"set_kage_no": {"feet": "yalin", "name": "Kage no Shinobi", "slot": "set", "price": 450, "rank": 1, "desc": "Gölge ninja üstü, siyah taktik pantolon, kayış koşum, siyah tabi. Gece görevleri için sessiz giysi.",
 		"stats": {"def": 7, "speed": 0.06}, "c1": Color(0.1, 0.1, 0.12), "c2": Color(0.18, 0.18, 0.2),
 		"parts": [["siyah_tabi", Color(0.08, 0.08, 0.1), null]]},
-	"set_ame": {"name": "Ame Shōzoku", "slot": "set", "price": 500, "rank": 2, "desc": "Gri uzun kollu gömlek ve pantolon, Yağmur Köyü yeleği, panço. Hiç dinmeyen yağmura göre.",
+	"set_ame": {"feet": "yalin", "name": "Ame Shōzoku", "slot": "set", "price": 500, "rank": 2, "desc": "Gri uzun kollu gömlek ve pantolon, Yağmur Köyü yeleği, panço. Hiç dinmeyen yağmura göre.",
 		"stats": {"def": 12, "hp": 20, "chakra": 15}, "c1": Color(0.32, 0.34, 0.38), "c2": Color(0.32, 0.34, 0.38),
 		"parts": [["ayak_014", Color(0.22, 0.22, 0.25), Color(0.6, 0.6, 0.62)]]},
-	"set_ne": {"name": "Ne Shōzoku", "slot": "set", "price": 850, "rank": 3, "desc": "Siyah gömlek ve pantolon, Kök Birliği yeleği, kol sargıları. Adı ve yüzü olmayan ninjalar.",
+	"set_ne": {"feet": "yalin", "name": "Ne Shōzoku", "slot": "set", "price": 850, "rank": 3, "desc": "Siyah gömlek ve pantolon, Kök Birliği yeleği, kol sargıları. Adı ve yüzü olmayan ninjalar.",
 		"stats": {"def": 15, "speed": 0.05, "melee": 0.04}, "c1": Color(0.1, 0.1, 0.12), "c2": Color(0.1, 0.1, 0.12),
 		"parts": [["sandalet", Color(0.08, 0.08, 0.1), Color(0.9, 0.9, 0.88)]]},
-	"set_soryo": {"name": "Sōryo Shōzoku", "slot": "set", "price": 350, "rank": 1, "desc": "Keşiş üstü, bol pantolon, kesa, hasır zori. Tapınakların savaşçı rahiplerinin giysisi.",
+	"set_soryo": {"feet": "yalin", "name": "Sōryo Shōzoku", "slot": "set", "price": 350, "rank": 1, "desc": "Keşiş üstü, bol pantolon, kesa, hasır zori. Tapınakların savaşçı rahiplerinin giysisi.",
 		"stats": {"def": 7, "chakra": 35, "hp": 10}, "c1": Color(0.85, 0.82, 0.72), "c2": Color(0.6, 0.4, 0.2),
 		"parts": [["zori", Color(0.7, 0.6, 0.42), null]]},
-	"set_ronin": {"name": "Rōnin Shōzoku", "slot": "set", "price": 200, "rank": 0, "desc": "Yamalı gömlek ve pantolon, yırtık gezgin pelerini. Efendisiz kalmış savaşçı.",
+	"set_ronin": {"feet": "yalin", "name": "Rōnin Shōzoku", "slot": "set", "price": 200, "rank": 0, "desc": "Yamalı gömlek ve pantolon, yırtık gezgin pelerini. Efendisiz kalmış savaşçı.",
 		"stats": {"def": 6, "melee": 0.05, "hp": 10}, "c1": Color(0.4, 0.36, 0.3), "c2": Color(0.3, 0.26, 0.2),
 		"parts": [["ayak_014", Color(0.3, 0.24, 0.18), Color(0.75, 0.7, 0.6)]]},
-	"set_yuki_tabi": {"name": "Yuki Tabi Shōzoku", "slot": "set", "price": 450, "rank": 1, "desc": "Deri ceket, sargılı pantolon, gece pelerini, kürk kenarlı kar çizmesi. Kar Ülkesi yolları için.",
+	"set_yuki_tabi": {"feet": "yalin", "name": "Yuki Tabi Shōzoku", "slot": "set", "price": 450, "rank": 1, "desc": "Deri ceket, sargılı pantolon, gece pelerini, kürk kenarlı kar çizmesi. Kar Ülkesi yolları için.",
 		"stats": {"def": 10, "hp": 30, "speed": -0.01}, "c1": Color(0.36, 0.26, 0.2), "c2": Color(0.8, 0.78, 0.74),
 		"parts": [["ayak_010", Color(0.4, 0.32, 0.26), Color(0.9, 0.9, 0.88)]]},
-	"set_matsuri": {"name": "Matsuri Yukata", "slot": "set", "price": 150, "rank": 0, "desc": "Çizgili yukata ve hasır zori. Festival akşamları için; savaşta koruması az.",
+	"set_matsuri": {"feet": "yalin", "name": "Matsuri Yukata", "slot": "set", "price": 150, "rank": 0, "desc": "Çizgili yukata ve hasır zori. Festival akşamları için; savaşta koruması az.",
 		"stats": {"def": 2, "chakra": 10, "speed": 0.02}, "c1": Color(0.28, 0.36, 0.62), "c2": Color(0.9, 0.86, 0.78),
 		"parts": [["zori", Color(0.7, 0.6, 0.42), null]]},
-	"set_goken": {"name": "Gōken Shōzoku", "slot": "set", "price": 50, "rank": 0, "agirlik": true, "desc": "Yeşil kolsuz tulum, sargılı ön kollar, turuncu boyunluk ve içi ağırlıklı turuncu tozluklar. Giyiliyken yavaşlarsın ama koştukça bedenin dayanıklılaşır (Gōken ustalarının antrenmanı). Ağırlıkları çıkarınca birden çok hızlanırsın; yere düşen levhalar orada kalır.",
+	"set_goken": {"feet": "yalin", "name": "Gōken Shōzoku", "slot": "set", "price": 50, "rank": 0, "agirlik": true, "desc": "Yeşil kolsuz tulum, sargılı ön kollar, turuncu boyunluk ve turuncu tozluklar. Gōken ustalarının idman kıyafeti.",
 		"stats": {"def": 3, "melee": 0.03}, "c1": Color(0.16, 0.36, 0.2), "c2": Color(0.16, 0.36, 0.2),
 		"parts": [["sandalet", Color(0.18, 0.2, 0.3), Color(0.92, 0.92, 0.9)]]},
-	"set_kurenai_kenpo": {"name": "Akai Kenpō Shōzoku", "slot": "set", "price": 380, "rank": 1, "desc": "Kızıl dövüş ceketi, siyah taktik pantolon, parmaksız eldiven, bağcıklı bilek botu.",
+	"set_kurenai_kenpo": {"feet": "yalin", "name": "Akai Kenpō Shōzoku", "slot": "set", "price": 380, "rank": 1, "desc": "Kızıl dövüş ceketi, siyah taktik pantolon, parmaksız eldiven, bağcıklı bilek botu.",
 		"stats": {"def": 7, "melee": 0.06, "speed": 0.03}, "c1": Color(0.7, 0.14, 0.14), "c2": Color(0.12, 0.12, 0.14),
 		"parts": [["ayak_005", Color(0.18, 0.15, 0.14), Color(0.6, 0.55, 0.5)]]},
-	"set_sennin_shugyo": {"name": "Sennin Shugyō Shōzoku", "slot": "set", "price": 950, "rank": 3, "desc": "Uzun kollu gömlek, ninja pantolonu, alev etekli uzun haori. Doğa enerjisi eğitimi alan ninjanın giysisi.",
+	"set_sennin_shugyo": {"feet": "yalin", "name": "Sennin Shugyō Shōzoku", "slot": "set", "price": 950, "rank": 3, "desc": "Uzun kollu gömlek, ninja pantolonu, alev etekli uzun haori. Doğa enerjisi eğitimi alan ninjanın giysisi.",
 		"stats": {"def": 12, "chakra": 45, "hp": 25}, "c1": Color(0.85, 0.48, 0.15), "c2": Color(0.12, 0.12, 0.14),
 		"parts": [["sandalet", Color(0.12, 0.12, 0.14), Color(0.92, 0.92, 0.9)]]},
-	"set_kage": {"name": "Kage Shōzoku", "slot": "set", "price": 0, "rank": 6, "desc": "Köyün liderinin beyaz cübbesi.",
+	"set_kage": {"feet": "yalin", "name": "Kage Shōzoku", "slot": "set", "price": 0, "rank": 6, "desc": "Köyün liderinin beyaz cübbesi.",
 		"stats": {"def": 16, "chakra": 50, "hp": 30}, "c1": Color(0.95, 0.95, 0.92), "c2": Color(0.8, 0.2, 0.15),
 		"parts": [["sandalet", Color(0.12, 0.12, 0.14), Color(0.92, 0.92, 0.9)]]},
-	"set_hokage": {"name": "Hokage Shōzoku", "slot": "set", "price": 4000, "rank": 6, "desc": "Ateş Ülkesi liderinin tören giysisi: köy renginde kimono üstü, beyaz hakama, eteği Hokage renkli bantlı beyaz Kage cübbesi, hasır zori. Şapkası ayrıca: Kage Şapkası.",
+	"set_hokage": {"feet": "yalin", "name": "Hokage Shōzoku", "slot": "set", "price": 4000, "rank": 6, "desc": "Ateş Ülkesi liderinin tören giysisi: köy renginde kimono üstü, beyaz hakama, eteği Hokage renkli bantlı beyaz Kage cübbesi, hasır zori. Şapkası ayrıca: Kage Şapkası.",
 		"stats": {"def": 16, "chakra": 50, "hp": 30}, "c1": Color(0.95, 0.95, 0.92), "c2": Color(0.80, 0.14, 0.12),
 		"parts": [["zori", Color(0.25, 0.2, 0.16), Color(0.92, 0.92, 0.9)]]},
-	"set_kazekage": {"name": "Kazekage Shōzoku", "slot": "set", "price": 4000, "rank": 6, "desc": "Rüzgâr Ülkesi liderinin tören giysisi: köy renginde kimono üstü, beyaz hakama, eteği Kazekage renkli bantlı beyaz Kage cübbesi, hasır zori. Şapkası ayrıca: Kage Şapkası.",
+	"set_kazekage": {"feet": "yalin", "name": "Kazekage Shōzoku", "slot": "set", "price": 4000, "rank": 6, "desc": "Rüzgâr Ülkesi liderinin tören giysisi: köy renginde kimono üstü, beyaz hakama, eteği Kazekage renkli bantlı beyaz Kage cübbesi, hasır zori. Şapkası ayrıca: Kage Şapkası.",
 		"stats": {"def": 16, "chakra": 50, "hp": 30}, "c1": Color(0.95, 0.95, 0.92), "c2": Color(0.16, 0.45, 0.38),
 		"parts": [["zori", Color(0.25, 0.2, 0.16), Color(0.92, 0.92, 0.9)]]},
-	"set_mizukage": {"name": "Mizukage Shōzoku", "slot": "set", "price": 4000, "rank": 6, "desc": "Su Ülkesi liderinin tören giysisi: köy renginde kimono üstü, beyaz hakama, eteği Mizukage renkli bantlı beyaz Kage cübbesi, hasır zori. Şapkası ayrıca: Kage Şapkası.",
+	"set_mizukage": {"feet": "yalin", "name": "Mizukage Shōzoku", "slot": "set", "price": 4000, "rank": 6, "desc": "Su Ülkesi liderinin tören giysisi: köy renginde kimono üstü, beyaz hakama, eteği Mizukage renkli bantlı beyaz Kage cübbesi, hasır zori. Şapkası ayrıca: Kage Şapkası.",
 		"stats": {"def": 16, "chakra": 50, "hp": 30}, "c1": Color(0.95, 0.95, 0.92), "c2": Color(0.18, 0.38, 0.75),
 		"parts": [["zori", Color(0.25, 0.2, 0.16), Color(0.92, 0.92, 0.9)]]},
-	"set_raikage": {"name": "Raikage Shōzoku", "slot": "set", "price": 4000, "rank": 6, "desc": "Yıldırım Ülkesi liderinin giysisi: çıplak gövdeye giyilen, sarı bantlı kısa kollu beyaz Kage cübbesi, altın kemer ve bilek kalkanları, zeytin rengi bel bezi, lacivert bol pantolon, çizgili baldır ısıtıcısı, hasır zori. Şapkası ayrıca: Kage Şapkası.",
+	"set_raikage": {"feet": "yalin", "name": "Raikage Shōzoku", "slot": "set", "price": 4000, "rank": 6, "desc": "Yıldırım Ülkesi liderinin giysisi: çıplak gövdeye giyilen, sarı bantlı kısa kollu beyaz Kage cübbesi, altın kemer ve bilek kalkanları, zeytin rengi bel bezi, lacivert bol pantolon, çizgili baldır ısıtıcısı, hasır zori. Şapkası ayrıca: Kage Şapkası.",
 		"stats": {"def": 16, "chakra": 50, "hp": 30}, "c1": Color(0.95, 0.95, 0.92), "c2": Color(0.95, 0.78, 0.16),
 		"parts": [["zori", Color(0.25, 0.2, 0.16), Color(0.92, 0.92, 0.9)]]},
-	"set_tsuchikage": {"name": "Tsuchikage Shōzoku", "slot": "set", "price": 4000, "rank": 6, "desc": "Toprak Ülkesi liderinin tören giysisi: köy renginde kimono üstü, beyaz hakama, eteği Tsuchikage renkli bantlı beyaz Kage cübbesi, hasır zori. Şapkası ayrıca: Kage Şapkası.",
+	"set_tsuchikage": {"feet": "yalin", "name": "Tsuchikage Shōzoku", "slot": "set", "price": 4000, "rank": 6, "desc": "Toprak Ülkesi liderinin tören giysisi: köy renginde kimono üstü, beyaz hakama, eteği Tsuchikage renkli bantlı beyaz Kage cübbesi, hasır zori. Şapkası ayrıca: Kage Şapkası.",
 		"stats": {"def": 16, "chakra": 50, "hp": 30}, "c1": Color(0.95, 0.95, 0.92), "c2": Color(0.50, 0.30, 0.20),
 		"parts": [["zori", Color(0.25, 0.2, 0.16), Color(0.92, 0.92, 0.9)]]},
-	"set_anbu_konoha": {"name": "ANBU Shōzoku: Gece", "slot": "set", "price": 3200, "rank": 4, "desc": "ANBU'nun klasik gece takımı: kolsuz siyah üst, gri metal göğüs plakası, kol koruyucular, siyah tabi. Maskesi ayrıca (ANBU maskeleri).",
+	"set_anbu_konoha": {"feet": "yalin", "name": "ANBU Shōzoku: Gece", "slot": "set", "price": 3200, "rank": 4, "desc": "ANBU'nun klasik gece takımı: kolsuz siyah üst, gri metal göğüs plakası, kol koruyucular, siyah tabi. Maskesi ayrıca (ANBU maskeleri).",
 		"stats": {"def": 18, "speed": 0.05, "melee": 0.05}, "c1": Color(0.1, 0.1, 0.12), "c2": Color(0.82, 0.82, 0.8),
 		"parts": [["tabi", Color(0.1, 0.1, 0.12), null]]},
-	"set_anbu_kaptan": {"name": "ANBU Shōzoku: Kaptan", "slot": "set", "price": 3800, "rank": 4, "desc": "ANBU takım kaptanının takımı: uzun kollu koyu gömlek, metal göğüs plakası, kol sargısı, sırtta pelerin.",
+	"set_anbu_kaptan": {"feet": "yalin", "name": "ANBU Shōzoku: Kaptan", "slot": "set", "price": 3800, "rank": 4, "desc": "ANBU takım kaptanının takımı: uzun kollu koyu gömlek, metal göğüs plakası, kol sargısı, sırtta pelerin.",
 		"stats": {"def": 20, "speed": 0.04, "chakra": 30}, "c1": Color(0.12, 0.12, 0.14), "c2": Color(0.85, 0.85, 0.82),
 		"parts": [["sandalet", Color(0.12, 0.12, 0.14), Color(0.92, 0.92, 0.9)]]},
-	"set_anbu_yami": {"name": "ANBU Shōzoku: Yami", "slot": "set", "price": 3400, "rank": 4, "desc": "Kolsuz boğazlı siyah üst, düz gri ANBU göğüs plakası (omuz askılı), dirseği aşan siyah kol ısıtıcı + dış kolda metal plaka, sol kolda beyaz bant, diz sargısı, siyah bacak ısıtıcı. Maskesi ayrıca.",
+	"set_anbu_yami": {"feet": "yalin", "name": "ANBU Shōzoku: Yami", "slot": "set", "price": 3400, "rank": 4, "desc": "Kolsuz boğazlı siyah üst, düz gri ANBU göğüs plakası (omuz askılı), dirseği aşan siyah kol ısıtıcı + dış kolda metal plaka, sol kolda beyaz bant, diz sargısı, siyah bacak ısıtıcı. Maskesi ayrıca.",
 		"stats": {"def": 18, "speed": 0.06, "melee": 0.05}, "c1": Color(0.08, 0.08, 0.1), "c2": Color(0.08, 0.08, 0.1),
 		"parts": [["anbu_ayak_diz", Color(0.08, 0.08, 0.1), Color(0.93, 0.93, 0.92)]]},
-	"set_anbu_kasumi": {"name": "ANBU Shōzoku: Kasumi", "slot": "set", "price": 3600, "rank": 4, "desc": "Koyu mor kolsuz üst, gri ANBU plakası, uzun kol ısıtıcı + plaka, iki kolda beyaz bant, boyunda deniz yeşili atkı, belin arkasından sarkan deniz yeşili peştamal, boğumlu bacak bantları.",
+	"set_anbu_kasumi": {"feet": "yalin", "name": "ANBU Shōzoku: Kasumi", "slot": "set", "price": 3600, "rank": 4, "desc": "Koyu mor kolsuz üst, gri ANBU plakası, uzun kol ısıtıcı + plaka, iki kolda beyaz bant, boyunda deniz yeşili atkı, belin arkasından sarkan deniz yeşili peştamal, boğumlu bacak bantları.",
 		"stats": {"def": 17, "speed": 0.07, "chakra": 25}, "c1": Color(0.13, 0.11, 0.18), "c2": Color(0.16, 0.14, 0.22),
 		"parts": [["anbu_ayak_bant", Color(0.14, 0.12, 0.2), Color(0.93, 0.93, 0.92)]]},
-	"set_anbu_wakate": {"name": "ANBU Shōzoku: Wakate", "slot": "set", "price": 3000, "rank": 4, "desc": "Genç ANBU takımı: kısa kollu boğazlı koyu mor üst, gri ANBU plakası, kısa kolluk (siyah sargı üstünde plaka), baldırda beyaz sargı, sandalet.",
+	"set_anbu_wakate": {"feet": "yalin", "name": "ANBU Shōzoku: Wakate", "slot": "set", "price": 3000, "rank": 4, "desc": "Genç ANBU takımı: kısa kollu boğazlı koyu mor üst, gri ANBU plakası, kısa kolluk (siyah sargı üstünde plaka), baldırda beyaz sargı, sandalet.",
 		"stats": {"def": 15, "speed": 0.08, "melee": 0.04}, "c1": Color(0.18, 0.15, 0.24), "c2": Color(0.2, 0.17, 0.27),
 		"parts": [["anbu_ayak_sargi", Color(0.15, 0.13, 0.2), Color(0.93, 0.93, 0.92)]]},
-	"set_anbu_byakue": {"name": "ANBU Shōzoku: Byakue", "slot": "set", "price": 3600, "rank": 4, "desc": "Beyaz uzun ANBU paltosu: kapüşon gibi bol yaka, geniş kollar, önü kapalı; altında boğazlı siyah üst, koyu pantolon, baldırda koyu sargı, sandalet.",
+	"set_anbu_byakue": {"feet": "yalin", "name": "ANBU Shōzoku: Byakue", "slot": "set", "price": 3600, "rank": 4, "desc": "Beyaz uzun ANBU paltosu: kapüşon gibi bol yaka, geniş kollar, önü kapalı; altında boğazlı siyah üst, koyu pantolon, baldırda koyu sargı, sandalet.",
 		"stats": {"def": 16, "chakra": 40, "speed": 0.04}, "c1": Color(0.08, 0.08, 0.1), "c2": Color(0.12, 0.12, 0.18),
 		"parts": [["anbu_ayak_sargi", Color(0.1, 0.1, 0.14), Color(0.13, 0.12, 0.2)]]},
-	"set_anbu_kiri": {"name": "ANBU Shōzoku: Kiri", "slot": "set", "price": 3400, "rank": 4, "desc": "Kirigakure ANBU takımı: indirilmiş başlıklı uzun kömür rengi cübbe, gri göğüs zırhı ve iki karın lamı, köşeli omuz levhaları, sargılı kolluklar. Yalnız Kiri ANBU'su giyer. Maskesi ayrıca.",
+	"set_anbu_kiri": {"feet": "yalin", "name": "ANBU Shōzoku: Kiri", "slot": "set", "price": 3400, "rank": 4, "desc": "Kirigakure ANBU takımı: indirilmiş başlıklı uzun kömür rengi cübbe, gri göğüs zırhı ve iki karın lamı, köşeli omuz levhaları, sargılı kolluklar. Yalnız Kiri ANBU'su giyer. Maskesi ayrıca.",
 		"stats": {"def": 19, "chakra": 20, "speed": 0.04}, "c1": Color(0.5, 0.5, 0.52), "c2": Color(0.21, 0.21, 0.23),
 		"parts": [["sandalet", Color(0.12, 0.12, 0.13), Color(0.26, 0.26, 0.28)]]},
-	"set_anbu_kumo": {"name": "ANBU Shōzoku: Kumo", "slot": "set", "price": 3400, "rank": 4, "desc": "Kumogakure Raiun Butai takımı: koyu dar giysi, iki sarı şimşek şeritli beyaz göğüs zırhı, solda iri yuvarlak omuzluk, beyaz kolluk ve tozluk, sarı kuşak. Yalnız Kumo ANBU'su giyer. Maskesi ayrıca.",
+	"set_anbu_kumo": {"feet": "yalin", "name": "ANBU Shōzoku: Kumo", "slot": "set", "price": 3400, "rank": 4, "desc": "Kumogakure Raiun Butai takımı: koyu dar giysi, iki sarı şimşek şeritli beyaz göğüs zırhı, solda iri yuvarlak omuzluk, beyaz kolluk ve tozluk, sarı kuşak. Yalnız Kumo ANBU'su giyer. Maskesi ayrıca.",
 		"stats": {"def": 18, "speed": 0.06, "melee": 0.03}, "c1": Color(0.9, 0.9, 0.87), "c2": Color(0.1, 0.11, 0.15),
 		"parts": [["sandalet", Color(0.1, 0.11, 0.15), Color(0.9, 0.9, 0.87)]]},
-	"set_anbu_iwa": {"name": "ANBU Shōzoku: Iwa", "slot": "set", "price": 3400, "rank": 4, "desc": "Iwagakure Ganpeki Butai takımı: kaya katmanı gibi dört kalın lamlı kızıl-kahve zırh, kaba taş omuz blokları, ip kuşak, ağır kalça levhaları, sağ kolu omuza kadar sargılı. Yalnız Iwa ANBU'su giyer. Maskesi ayrıca.",
+	"set_anbu_iwa": {"feet": "yalin", "name": "ANBU Shōzoku: Iwa", "slot": "set", "price": 3400, "rank": 4, "desc": "Iwagakure Ganpeki Butai takımı: kaya katmanı gibi dört kalın lamlı kızıl-kahve zırh, kaba taş omuz blokları, ip kuşak, ağır kalça levhaları, sağ kolu omuza kadar sargılı. Yalnız Iwa ANBU'su giyer. Maskesi ayrıca.",
 		"stats": {"def": 23, "hp": 30}, "c1": Color(0.36, 0.17, 0.13), "c2": Color(0.2, 0.15, 0.12),
 		"parts": [["sandalet", Color(0.16, 0.12, 0.1), Color(0.72, 0.66, 0.54)]]},
-	"set_anbu_kusa": {"name": "ANBU Shōzoku: Kusa", "slot": "set", "price": 3400, "rank": 4, "desc": "Kusagakure Tenrō-shū takımı: koyu zeytin giysi, omuzları ve sırtı örten saçaklı hasır pelerin, yeşil göğüs levhası, ot ipi kuşak. Yalnız Kusa ANBU'su giyer. Maskesi ayrıca.",
+	"set_anbu_kusa": {"feet": "yalin", "name": "ANBU Shōzoku: Kusa", "slot": "set", "price": 3400, "rank": 4, "desc": "Kusagakure Tenrō-shū takımı: koyu zeytin giysi, omuzları ve sırtı örten saçaklı hasır pelerin, yeşil göğüs levhası, ot ipi kuşak. Yalnız Kusa ANBU'su giyer. Maskesi ayrıca.",
 		"stats": {"def": 17, "speed": 0.07}, "c1": Color(0.32, 0.4, 0.24), "c2": Color(0.16, 0.19, 0.13),
 		"parts": [["sandalet", Color(0.16, 0.19, 0.13), Color(0.32, 0.4, 0.24)]]},
-	"set_anbu_ame": {"name": "ANBU Shōzoku: Ame", "slot": "set", "price": 3400, "rank": 4, "desc": "Amegakure Kirisame Butai takımı: kapüşonlu uzun yağmur pançosu, oluklu mor-gri göğüs levhası, sırta uzanan solunum hortumu. Yalnız Ame ANBU'su giyer. Maskesi ayrıca.",
+	"set_anbu_ame": {"feet": "yalin", "name": "ANBU Shōzoku: Ame", "slot": "set", "price": 3400, "rank": 4, "desc": "Amegakure Kirisame Butai takımı: kapüşonlu uzun yağmur pançosu, oluklu mor-gri göğüs levhası, sırta uzanan solunum hortumu. Yalnız Ame ANBU'su giyer. Maskesi ayrıca.",
 		"stats": {"def": 19, "chakra": 30}, "c1": Color(0.3, 0.31, 0.36), "c2": Color(0.16, 0.16, 0.19),
 		"parts": [["sandalet", Color(0.16, 0.16, 0.19), Color(0.3, 0.31, 0.36)]]},
-	"set_anbu_oto": {"name": "ANBU Shōzoku: Oto", "slot": "set", "price": 3400, "rank": 4, "desc": "Otogakure takımı: kamuflaj desenli tunik, kalın mor ip kuşak ve arkada iri ip fiyonk, sargılı önkollar, ses dalgalı omuz levhası. Yalnız Oto ANBU'su giyer. Maskesi ayrıca.",
+	"set_anbu_oto": {"feet": "yalin", "name": "ANBU Shōzoku: Oto", "slot": "set", "price": 3400, "rank": 4, "desc": "Otogakure takımı: kamuflaj desenli tunik, kalın mor ip kuşak ve arkada iri ip fiyonk, sargılı önkollar, ses dalgalı omuz levhası. Yalnız Oto ANBU'su giyer. Maskesi ayrıca.",
 		"stats": {"def": 16, "melee": 0.06}, "c1": Color(0.62, 0.6, 0.66), "c2": Color(0.17, 0.16, 0.2),
 		"parts": [["sandalet", Color(0.17, 0.16, 0.2), Color(0.62, 0.6, 0.66)]]},
-	"set_anbu_taki": {"name": "ANBU Shōzoku: Taki", "slot": "set", "price": 3400, "rank": 4, "desc": "Takigakure takımı: koyu deniz mavisi giysi, şelale şeritli turkuaz göğüs levhası, boynu saran uzun atkı, sağ omuzda katmanlı pullar. Yalnız Taki ANBU'su giyer. Maskesi ayrıca.",
+	"set_anbu_taki": {"feet": "yalin", "name": "ANBU Shōzoku: Taki", "slot": "set", "price": 3400, "rank": 4, "desc": "Takigakure takımı: koyu deniz mavisi giysi, şelale şeritli turkuaz göğüs levhası, boynu saran uzun atkı, sağ omuzda katmanlı pullar. Yalnız Taki ANBU'su giyer. Maskesi ayrıca.",
 		"stats": {"def": 17, "chakra": 25}, "c1": Color(0.2, 0.5, 0.52), "c2": Color(0.1, 0.15, 0.2),
 		"parts": [["sandalet", Color(0.1, 0.15, 0.2), Color(0.2, 0.5, 0.52)]]},
-	"set_anbu_yu": {"name": "ANBU Shōzoku: Yu", "slot": "set", "price": 3400, "rank": 4, "desc": "Yugakure takımı: bej kapitone yelek, boyunda beyaz havlu, geniş kızıl obi, yastıklı omuz levhaları. Yalnız Yu ANBU'su giyer. Maskesi ayrıca.",
+	"set_anbu_yu": {"feet": "yalin", "name": "ANBU Shōzoku: Yu", "slot": "set", "price": 3400, "rank": 4, "desc": "Yugakure takımı: bej kapitone yelek, boyunda beyaz havlu, geniş kızıl obi, yastıklı omuz levhaları. Yalnız Yu ANBU'su giyer. Maskesi ayrıca.",
 		"stats": {"def": 18, "hp": 25}, "c1": Color(0.72, 0.62, 0.46), "c2": Color(0.22, 0.17, 0.14),
 		"parts": [["sandalet", Color(0.22, 0.17, 0.14), Color(0.72, 0.62, 0.46)]]},
-	"set_anbu_shimo": {"name": "ANBU Shōzoku: Shimo", "slot": "set", "price": 3400, "rank": 4, "desc": "Shimogakure takımı: yatay dikişli dolgulu uzun kaban, omuzları saran kalın beyaz kürk yaka, kürk manşetler. Yalnız Shimo ANBU'su giyer. Maskesi ayrıca.",
+	"set_anbu_shimo": {"feet": "yalin", "name": "ANBU Shōzoku: Shimo", "slot": "set", "price": 3400, "rank": 4, "desc": "Shimogakure takımı: yatay dikişli dolgulu uzun kaban, omuzları saran kalın beyaz kürk yaka, kürk manşetler. Yalnız Shimo ANBU'su giyer. Maskesi ayrıca.",
 		"stats": {"def": 20, "hp": 20}, "c1": Color(0.42, 0.5, 0.58), "c2": Color(0.18, 0.21, 0.26),
 		"parts": [["sandalet", Color(0.18, 0.21, 0.26), Color(0.42, 0.5, 0.58)]]},
-	"set_anbu_tani": {"name": "ANBU Shōzoku: Tani", "slot": "set", "price": 3400, "rank": 4, "desc": "Tanigakure takımı: göğsü sarmal saran aşı boyası bantlar, iki omuzda dörder kaya pulu, kısa omuz pelerini, deri kemer. Yalnız Tani ANBU'su giyer. Maskesi ayrıca.",
+	"set_anbu_tani": {"feet": "yalin", "name": "ANBU Shōzoku: Tani", "slot": "set", "price": 3400, "rank": 4, "desc": "Tanigakure takımı: göğsü sarmal saran aşı boyası bantlar, iki omuzda dörder kaya pulu, kısa omuz pelerini, deri kemer. Yalnız Tani ANBU'su giyer. Maskesi ayrıca.",
 		"stats": {"def": 19, "speed": 0.04}, "c1": Color(0.7, 0.5, 0.3), "c2": Color(0.28, 0.2, 0.14),
 		"parts": [["sandalet", Color(0.28, 0.2, 0.14), Color(0.7, 0.5, 0.3)]]},
-	"set_anbu_suna_2": {"name": "ANBU Shōzoku: Suna Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Suna ANBU takımının keşif çeşidi: kısa kapüşonlu kum pelerini, kollar baştan sona sargılı. Yalnız Suna ANBU'su giyer.",
+	"set_anbu_suna_2": {"feet": "yalin", "name": "ANBU Shōzoku: Suna Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Suna ANBU takımının keşif çeşidi: kısa kapüşonlu kum pelerini, kollar baştan sona sargılı. Yalnız Suna ANBU'su giyer.",
 		"stats": {"def": 19, "speed": 0.05, "melee": 0.04}, "c1": Color(0.4, 0.36, 0.24), "c2": Color(0.09, 0.09, 0.1),
 		"parts": [["sandalet", Color(0.09, 0.09, 0.1), Color(0.86, 0.84, 0.78)]]},
-	"set_anbu_suna_3": {"name": "ANBU Shōzoku: Suna Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Suna ANBU takımının kaptan çeşidi: dize inen bej çöl cübbesi. Yalnız Suna ANBU'su giyer.",
+	"set_anbu_suna_3": {"feet": "yalin", "name": "ANBU Shōzoku: Suna Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Suna ANBU takımının kaptan çeşidi: dize inen bej çöl cübbesi. Yalnız Suna ANBU'su giyer.",
 		"stats": {"def": 19, "speed": 0.05, "melee": 0.04}, "c1": Color(0.4, 0.36, 0.24), "c2": Color(0.09, 0.09, 0.1),
 		"parts": [["sandalet", Color(0.09, 0.09, 0.1), Color(0.86, 0.84, 0.78)]]},
-	"set_anbu_kiri_2": {"name": "ANBU Shōzoku: Kiri Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Kiri ANBU takımının keşif çeşidi: cübbesiz, zırhın üstünde çapraz iki kayış, belde koyu önlük. Yalnız Kiri ANBU'su giyer.",
+	"set_anbu_kiri_2": {"feet": "yalin", "name": "ANBU Shōzoku: Kiri Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Kiri ANBU takımının keşif çeşidi: cübbesiz, zırhın üstünde çapraz iki kayış, belde koyu önlük. Yalnız Kiri ANBU'su giyer.",
 		"stats": {"def": 19, "chakra": 20, "speed": 0.04}, "c1": Color(0.5, 0.5, 0.52), "c2": Color(0.21, 0.21, 0.23),
 		"parts": [["sandalet", Color(0.12, 0.12, 0.13), Color(0.26, 0.26, 0.28)]]},
-	"set_anbu_kiri_3": {"name": "ANBU Shōzoku: Kiri Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Kiri ANBU takımının kaptan çeşidi: cübbenin üstüne omuzları örten ikinci pelerin. Yalnız Kiri ANBU'su giyer.",
+	"set_anbu_kiri_3": {"feet": "yalin", "name": "ANBU Shōzoku: Kiri Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Kiri ANBU takımının kaptan çeşidi: cübbenin üstüne omuzları örten ikinci pelerin. Yalnız Kiri ANBU'su giyer.",
 		"stats": {"def": 19, "chakra": 20, "speed": 0.04}, "c1": Color(0.5, 0.5, 0.52), "c2": Color(0.21, 0.21, 0.23),
 		"parts": [["sandalet", Color(0.12, 0.12, 0.13), Color(0.26, 0.26, 0.28)]]},
-	"set_anbu_kumo_2": {"name": "ANBU Shōzoku: Kumo Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Kumo ANBU takımının keşif çeşidi: iki omuzda omuzluk, kollarda sarı şerit. Yalnız Kumo ANBU'su giyer.",
+	"set_anbu_kumo_2": {"feet": "yalin", "name": "ANBU Shōzoku: Kumo Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Kumo ANBU takımının keşif çeşidi: iki omuzda omuzluk, kollarda sarı şerit. Yalnız Kumo ANBU'su giyer.",
 		"stats": {"def": 18, "speed": 0.06, "melee": 0.03}, "c1": Color(0.9, 0.9, 0.87), "c2": Color(0.1, 0.11, 0.15),
 		"parts": [["sandalet", Color(0.1, 0.11, 0.15), Color(0.9, 0.9, 0.87)]]},
-	"set_anbu_kumo_3": {"name": "ANBU Shōzoku: Kumo Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Kumo ANBU takımının kaptan çeşidi: diz üstüne inen sarı kenarlı beyaz uzun cübbe. Yalnız Kumo ANBU'su giyer.",
+	"set_anbu_kumo_3": {"feet": "yalin", "name": "ANBU Shōzoku: Kumo Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Kumo ANBU takımının kaptan çeşidi: diz üstüne inen sarı kenarlı beyaz uzun cübbe. Yalnız Kumo ANBU'su giyer.",
 		"stats": {"def": 18, "speed": 0.06, "melee": 0.03}, "c1": Color(0.9, 0.9, 0.87), "c2": Color(0.1, 0.11, 0.15),
 		"parts": [["sandalet", Color(0.1, 0.11, 0.15), Color(0.9, 0.9, 0.87)]]},
-	"set_anbu_iwa_2": {"name": "ANBU Shōzoku: Iwa Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Iwa ANBU takımının keşif çeşidi: sol omuzda iki kat iri kaya levhası. Yalnız Iwa ANBU'su giyer.",
+	"set_anbu_iwa_2": {"feet": "yalin", "name": "ANBU Shōzoku: Iwa Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Iwa ANBU takımının keşif çeşidi: sol omuzda iki kat iri kaya levhası. Yalnız Iwa ANBU'su giyer.",
 		"stats": {"def": 23, "hp": 30}, "c1": Color(0.36, 0.17, 0.13), "c2": Color(0.2, 0.15, 0.12),
 		"parts": [["sandalet", Color(0.16, 0.12, 0.1), Color(0.72, 0.66, 0.54)]]},
-	"set_anbu_iwa_3": {"name": "ANBU Shōzoku: Iwa Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Iwa ANBU takımının kaptan çeşidi: uzun toprak-kahve yolculuk pelerini. Yalnız Iwa ANBU'su giyer.",
+	"set_anbu_iwa_3": {"feet": "yalin", "name": "ANBU Shōzoku: Iwa Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Iwa ANBU takımının kaptan çeşidi: uzun toprak-kahve yolculuk pelerini. Yalnız Iwa ANBU'su giyer.",
 		"stats": {"def": 23, "hp": 30}, "c1": Color(0.36, 0.17, 0.13), "c2": Color(0.2, 0.15, 0.12),
 		"parts": [["sandalet", Color(0.16, 0.12, 0.1), Color(0.72, 0.66, 0.54)]]},
-	"set_anbu_kusa_2": {"name": "ANBU Shōzoku: Kusa Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Kusa ANBU takımının keşif çeşidi: hasırsız; göğüste çapraz yeşil kuşak, omuzlarda yaprak levhalar. Yalnız Kusa ANBU'su giyer.",
+	"set_anbu_kusa_2": {"feet": "yalin", "name": "ANBU Shōzoku: Kusa Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Kusa ANBU takımının keşif çeşidi: hasırsız; göğüste çapraz yeşil kuşak, omuzlarda yaprak levhalar. Yalnız Kusa ANBU'su giyer.",
 		"stats": {"def": 17, "speed": 0.07}, "c1": Color(0.32, 0.4, 0.24), "c2": Color(0.16, 0.19, 0.13),
 		"parts": [["sandalet", Color(0.16, 0.19, 0.13), Color(0.32, 0.4, 0.24)]]},
-	"set_anbu_kusa_3": {"name": "ANBU Shōzoku: Kusa Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Kusa ANBU takımının kaptan çeşidi: dize inen uzun hasır pelerin. Yalnız Kusa ANBU'su giyer.",
+	"set_anbu_kusa_3": {"feet": "yalin", "name": "ANBU Shōzoku: Kusa Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Kusa ANBU takımının kaptan çeşidi: dize inen uzun hasır pelerin. Yalnız Kusa ANBU'su giyer.",
 		"stats": {"def": 17, "speed": 0.07}, "c1": Color(0.32, 0.4, 0.24), "c2": Color(0.16, 0.19, 0.13),
 		"parts": [["sandalet", Color(0.16, 0.19, 0.13), Color(0.32, 0.4, 0.24)]]},
-	"set_anbu_ame_2": {"name": "ANBU Shōzoku: Ame Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Ame ANBU takımının keşif çeşidi: pançosuz; kısa omuz pelerini. Yalnız Ame ANBU'su giyer.",
+	"set_anbu_ame_2": {"feet": "yalin", "name": "ANBU Shōzoku: Ame Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Ame ANBU takımının keşif çeşidi: pançosuz; kısa omuz pelerini. Yalnız Ame ANBU'su giyer.",
 		"stats": {"def": 19, "chakra": 30}, "c1": Color(0.3, 0.31, 0.36), "c2": Color(0.16, 0.16, 0.19),
 		"parts": [["sandalet", Color(0.16, 0.16, 0.19), Color(0.3, 0.31, 0.36)]]},
-	"set_anbu_ame_3": {"name": "ANBU Shōzoku: Ame Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Ame ANBU takımının kaptan çeşidi: panço üstüne iki omuzda metal levha. Yalnız Ame ANBU'su giyer.",
+	"set_anbu_ame_3": {"feet": "yalin", "name": "ANBU Shōzoku: Ame Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Ame ANBU takımının kaptan çeşidi: panço üstüne iki omuzda metal levha. Yalnız Ame ANBU'su giyer.",
 		"stats": {"def": 19, "chakra": 30}, "c1": Color(0.3, 0.31, 0.36), "c2": Color(0.16, 0.16, 0.19),
 		"parts": [["sandalet", Color(0.16, 0.16, 0.19), Color(0.3, 0.31, 0.36)]]},
-	"set_anbu_oto_2": {"name": "ANBU Shōzoku: Oto Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Oto ANBU takımının keşif çeşidi: boynu saran uzun mor atkı. Yalnız Oto ANBU'su giyer.",
+	"set_anbu_oto_2": {"feet": "yalin", "name": "ANBU Shōzoku: Oto Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Oto ANBU takımının keşif çeşidi: boynu saran uzun mor atkı. Yalnız Oto ANBU'su giyer.",
 		"stats": {"def": 16, "melee": 0.06}, "c1": Color(0.62, 0.6, 0.66), "c2": Color(0.17, 0.16, 0.2),
 		"parts": [["sandalet", Color(0.17, 0.16, 0.2), Color(0.62, 0.6, 0.66)]]},
-	"set_anbu_oto_3": {"name": "ANBU Shōzoku: Oto Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Oto ANBU takımının kaptan çeşidi: diz boyu koyu açık palto. Yalnız Oto ANBU'su giyer.",
+	"set_anbu_oto_3": {"feet": "yalin", "name": "ANBU Shōzoku: Oto Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Oto ANBU takımının kaptan çeşidi: diz boyu koyu açık palto. Yalnız Oto ANBU'su giyer.",
 		"stats": {"def": 16, "melee": 0.06}, "c1": Color(0.62, 0.6, 0.66), "c2": Color(0.17, 0.16, 0.2),
 		"parts": [["sandalet", Color(0.17, 0.16, 0.2), Color(0.62, 0.6, 0.66)]]},
-	"set_anbu_taki_2": {"name": "ANBU Shōzoku: Taki Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Taki ANBU takımının keşif çeşidi: iki omuzda katmanlı pullar. Yalnız Taki ANBU'su giyer.",
+	"set_anbu_taki_2": {"feet": "yalin", "name": "ANBU Shōzoku: Taki Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Taki ANBU takımının keşif çeşidi: iki omuzda katmanlı pullar. Yalnız Taki ANBU'su giyer.",
 		"stats": {"def": 17, "chakra": 25}, "c1": Color(0.2, 0.5, 0.52), "c2": Color(0.1, 0.15, 0.2),
 		"parts": [["sandalet", Color(0.1, 0.15, 0.2), Color(0.2, 0.5, 0.52)]]},
-	"set_anbu_taki_3": {"name": "ANBU Shōzoku: Taki Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Taki ANBU takımının kaptan çeşidi: açık mavi kenarlı uzun turkuaz cübbe. Yalnız Taki ANBU'su giyer.",
+	"set_anbu_taki_3": {"feet": "yalin", "name": "ANBU Shōzoku: Taki Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Taki ANBU takımının kaptan çeşidi: açık mavi kenarlı uzun turkuaz cübbe. Yalnız Taki ANBU'su giyer.",
 		"stats": {"def": 17, "chakra": 25}, "c1": Color(0.2, 0.5, 0.52), "c2": Color(0.1, 0.15, 0.2),
 		"parts": [["sandalet", Color(0.1, 0.15, 0.2), Color(0.2, 0.5, 0.52)]]},
-	"set_anbu_yu_2": {"name": "ANBU Shōzoku: Yu Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Yu ANBU takımının keşif çeşidi: kalçaya inen kısa haori. Yalnız Yu ANBU'su giyer.",
+	"set_anbu_yu_2": {"feet": "yalin", "name": "ANBU Shōzoku: Yu Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Yu ANBU takımının keşif çeşidi: kalçaya inen kısa haori. Yalnız Yu ANBU'su giyer.",
 		"stats": {"def": 18, "hp": 25}, "c1": Color(0.72, 0.62, 0.46), "c2": Color(0.22, 0.17, 0.14),
 		"parts": [["sandalet", Color(0.22, 0.17, 0.14), Color(0.72, 0.62, 0.46)]]},
-	"set_anbu_yu_3": {"name": "ANBU Shōzoku: Yu Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Yu ANBU takımının kaptan çeşidi: kızıl kenarlı uzun koyu kahve cübbe. Yalnız Yu ANBU'su giyer.",
+	"set_anbu_yu_3": {"feet": "yalin", "name": "ANBU Shōzoku: Yu Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Yu ANBU takımının kaptan çeşidi: kızıl kenarlı uzun koyu kahve cübbe. Yalnız Yu ANBU'su giyer.",
 		"stats": {"def": 18, "hp": 25}, "c1": Color(0.72, 0.62, 0.46), "c2": Color(0.22, 0.17, 0.14),
 		"parts": [["sandalet", Color(0.22, 0.17, 0.14), Color(0.72, 0.62, 0.46)]]},
-	"set_anbu_shimo_2": {"name": "ANBU Shōzoku: Shimo Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Shimo ANBU takımının keşif çeşidi: kabansız; omuzlarda kürk kaplı levhalar. Yalnız Shimo ANBU'su giyer.",
+	"set_anbu_shimo_2": {"feet": "yalin", "name": "ANBU Shōzoku: Shimo Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Shimo ANBU takımının keşif çeşidi: kabansız; omuzlarda kürk kaplı levhalar. Yalnız Shimo ANBU'su giyer.",
 		"stats": {"def": 20, "hp": 20}, "c1": Color(0.42, 0.5, 0.58), "c2": Color(0.18, 0.21, 0.26),
 		"parts": [["sandalet", Color(0.18, 0.21, 0.26), Color(0.42, 0.5, 0.58)]]},
-	"set_anbu_shimo_3": {"name": "ANBU Shōzoku: Shimo Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Shimo ANBU takımının kaptan çeşidi: bileğe inen uzun dolgulu kaban. Yalnız Shimo ANBU'su giyer.",
+	"set_anbu_shimo_3": {"feet": "yalin", "name": "ANBU Shōzoku: Shimo Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Shimo ANBU takımının kaptan çeşidi: bileğe inen uzun dolgulu kaban. Yalnız Shimo ANBU'su giyer.",
 		"stats": {"def": 20, "hp": 20}, "c1": Color(0.42, 0.5, 0.58), "c2": Color(0.18, 0.21, 0.26),
 		"parts": [["sandalet", Color(0.18, 0.21, 0.26), Color(0.42, 0.5, 0.58)]]},
-	"set_anbu_tani_2": {"name": "ANBU Shōzoku: Tani Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Tani ANBU takımının keşif çeşidi: pelerinsiz; göğsü çapraz saran tırmanış halatı. Yalnız Tani ANBU'su giyer.",
+	"set_anbu_tani_2": {"feet": "yalin", "name": "ANBU Shōzoku: Tani Teisatsu", "slot": "set", "price": 3400, "rank": 4, "desc": "Tani ANBU takımının keşif çeşidi: pelerinsiz; göğsü çapraz saran tırmanış halatı. Yalnız Tani ANBU'su giyer.",
 		"stats": {"def": 19, "speed": 0.04}, "c1": Color(0.7, 0.5, 0.3), "c2": Color(0.28, 0.2, 0.14),
 		"parts": [["sandalet", Color(0.28, 0.2, 0.14), Color(0.7, 0.5, 0.3)]]},
-	"set_anbu_tani_3": {"name": "ANBU Shōzoku: Tani Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Tani ANBU takımının kaptan çeşidi: uzun aşı boyası cübbe. Yalnız Tani ANBU'su giyer.",
+	"set_anbu_tani_3": {"feet": "yalin", "name": "ANBU Shōzoku: Tani Taichō", "slot": "set", "price": 4200, "rank": 4, "desc": "Tani ANBU takımının kaptan çeşidi: uzun aşı boyası cübbe. Yalnız Tani ANBU'su giyer.",
 		"stats": {"def": 19, "speed": 0.04}, "c1": Color(0.7, 0.5, 0.3), "c2": Color(0.28, 0.2, 0.14),
 		"parts": [["sandalet", Color(0.28, 0.2, 0.14), Color(0.7, 0.5, 0.3)]]},
-	"set_anbu_suna": {"name": "ANBU Shōzoku: Suna", "slot": "set", "price": 3400, "rank": 4, "desc": "Sunagakure ANBU takımı: kolsuz koyu üst, zeytin-kahve kalın yelek, kolun üstünden taşan iri köşeli omuz levhaları, siyah eldiven ve pantolon, dizden bileğe bej sargı. Yalnız Suna ANBU'su giyer. Maskesi ayrıca.",
+	"set_anbu_suna": {"feet": "yalin", "name": "ANBU Shōzoku: Suna", "slot": "set", "price": 3400, "rank": 4, "desc": "Sunagakure ANBU takımı: kolsuz koyu üst, zeytin-kahve kalın yelek, kolun üstünden taşan iri köşeli omuz levhaları, siyah eldiven ve pantolon, dizden bileğe bej sargı. Yalnız Suna ANBU'su giyer. Maskesi ayrıca.",
 		"stats": {"def": 19, "speed": 0.05, "melee": 0.04}, "c1": Color(0.4, 0.36, 0.24), "c2": Color(0.09, 0.09, 0.1),
 		"parts": [["sandalet", Color(0.09, 0.09, 0.1), Color(0.86, 0.84, 0.78)]]},
 }
@@ -468,24 +485,24 @@ const KAGE_VID := {"set_hokage": "konoha", "set_kazekage": "suna", "set_mizukage
 	"hokage_sapkasi": "konoha", "ss_sari_simsek": "konoha", "hokage_haori": "konoha", "kazekage_sapkasi": "suna", "mizukage_sapkasi": "kiri", "raikage_sapkasi": "kumo", "tsuchikage_sapkasi": "iwa"}
 
 
-## Rütbe eşyası satılabilir/takılabilir mi: ANBU setleri ANBU+ ; Kage setleri/şapkaları yalnız Kage, köye özel olanlar yalnız kendi köyünün
+## Rütbe eşyası satılabilir/takılabilir mi: ANBU setleri ANBU+ ; Kage setleri/şapkaları yalnız Kage. Köy şartı yok (kullanıcı 2026-12-24)
 static func rank_gear_ok(id: String) -> bool:
 	if Game.profile.is_empty():
 		return false
 	var r = eff_rank(Game.profile)
 	if id in ANBU_SETS or id == "set_anbu" or ANBU_VID.has(id):
-		return r >= 4 and (not ANBU_VID.has(id) or ANBU_VID[id] == Progress.home())
+		return r >= 4
 	if id in KAGE_SETS or id in KAGE_HATS or id == "set_kage":
-		if r < 6:
-			return false
-		return not KAGE_VID.has(id) or KAGE_VID[id] == Progress.home()
+		return r >= 6
 	return true
 
 
 const ANBU_SETS := ["set_anbu_konoha", "set_anbu_kaptan", "set_anbu_yami", "set_anbu_kasumi", "set_anbu_wakate", "set_anbu_byakue", "set_anbu_suna", "set_anbu_kiri", "set_anbu_kumo", "set_anbu_iwa", "set_anbu_kusa", "set_anbu_ame", "set_anbu_oto", "set_anbu_taki", "set_anbu_yu", "set_anbu_shimo", "set_anbu_tani", "set_anbu_suna_2", "set_anbu_suna_3", "set_anbu_kiri_2", "set_anbu_kiri_3", "set_anbu_kumo_2", "set_anbu_kumo_3", "set_anbu_iwa_2", "set_anbu_iwa_3", "set_anbu_kusa_2", "set_anbu_kusa_3", "set_anbu_ame_2", "set_anbu_ame_3", "set_anbu_oto_2", "set_anbu_oto_3", "set_anbu_taki_2", "set_anbu_taki_3", "set_anbu_yu_2", "set_anbu_yu_3", "set_anbu_shimo_2", "set_anbu_shimo_3", "set_anbu_tani_2", "set_anbu_tani_3"]
 ## Köye özel ANBU takımları: yalnız o köyün ANBU'su giyer, o köyün ANBU'ları bunu giyer
 const ANBU_VID := {"set_anbu_suna": "suna", "suna_hannya": "suna", "suna_anbu_maske": "suna", "set_anbu_kiri": "kiri", "kiri_anbu_maske": "kiri", "set_anbu_kumo": "kumo", "kumo_anbu_maske": "kumo", "kumo_anbu_kaptan": "kumo", "set_anbu_iwa": "iwa", "iwa_anbu_maske": "iwa", "iwa_anbu_kaptan": "iwa", "set_anbu_kusa": "kusa", "kusa_anbu_maske": "kusa", "set_anbu_ame": "ame", "ame_anbu_maske": "ame", "set_anbu_oto": "oto", "oto_anbu_maske": "oto", "set_anbu_taki": "taki", "taki_anbu_maske": "taki", "set_anbu_yu": "yu", "yu_anbu_maske": "yu", "set_anbu_shimo": "shimo", "shimo_anbu_maske": "shimo", "set_anbu_tani": "tani", "tani_anbu_maske": "tani", "set_anbu_suna_2": "suna", "set_anbu_suna_3": "suna", "set_anbu_kiri_2": "kiri", "set_anbu_kiri_3": "kiri", "set_anbu_kumo_2": "kumo", "set_anbu_kumo_3": "kumo", "set_anbu_iwa_2": "iwa", "set_anbu_iwa_3": "iwa", "set_anbu_kusa_2": "kusa", "set_anbu_kusa_3": "kusa", "set_anbu_ame_2": "ame", "set_anbu_ame_3": "ame", "set_anbu_oto_2": "oto", "set_anbu_oto_3": "oto", "set_anbu_taki_2": "taki", "set_anbu_taki_3": "taki", "set_anbu_yu_2": "yu", "set_anbu_yu_3": "yu", "set_anbu_shimo_2": "shimo", "set_anbu_shimo_3": "shimo", "set_anbu_tani_2": "tani", "set_anbu_tani_3": "tani", "suna_anbu_sasori": "suna", "kiri_anbu_same": "kiri", "kumo_anbu_kumo": "kumo", "iwa_anbu_yama": "iwa", "kusa_anbu_kamakiri": "kusa", "kusa_anbu_hozuki": "kusa", "ame_anbu_sansho": "ame", "ame_anbu_kasa": "ame", "oto_anbu_hebi": "oto", "oto_anbu_ju": "oto", "taki_anbu_kabuto": "taki", "taki_anbu_nami": "taki", "yu_anbu_tanuki": "yu", "yu_anbu_kappa": "yu", "shimo_anbu_usagi": "shimo", "shimo_anbu_yuki": "shimo", "tani_anbu_washi": "tani", "tani_anbu_tokage": "tani"}
-const SHOP_SETS := ["set_suna_rojo", "set_kazekiri", "set_shakunetsu", "set_yogan", "set_awa", "set_nanao", "set_nekomata", "set_genso", "set_taka_kunoichi", "set_taka_kenshi", "set_nidaime_koromo", "set_uzushio_hime", "set_kumo_kyodai", "set_kiri_kenshi", "set_kurosuki", "set_kiri_kunoichi", "set_kiri_atki", "set_sansho", "set_kumo_uta", "set_kumo_kenshi", "set_kumo_kunoichi", "set_aogiri", "set_iwa_kunoichi", "set_kuro_iryo", "set_uzumaki_haha", "set_tetsu_sho", "set_yamanaka", "set_kurama", "set_chinoike", "set_iburi", "set_funato", "set_hagoromo", "set_oinin", "set_konoha_eski", "set_iwa_eski", "set_oto_yonin", "set_taki", "set_uzushio", "set_jinmon", "set_kusa", "set_yu", "set_shimo", "set_tani", "set_rengo", "set_keimu", "set_oto", "set_aburame", "set_shugonin", "set_kaguya", "set_joki", "set_goken", "set_genin", "set_shinobi", "set_chunin", "set_suna_chunin", "set_kiri_chunin", "set_kumo_chunin", "set_iwa_chunin", "set_uchiha", "set_suna", "set_tabibito", "set_iryonin", "set_kenpo", "set_kenshi", "set_samurai", "set_sengoku", "set_kage_no", "set_ame", "set_soryo", "set_ronin", "set_yuki_tabi", "set_matsuri", "set_kurenai_kenpo", "set_ne", "set_sennin_shugyo"]
+const SHOP_SETS := ["set_suna_rojo", "set_shakunetsu", "set_yogan", "set_awa", "set_nanao", "set_nekomata", "set_genso", "set_taka_kunoichi", "set_taka_kenshi", "set_nidaime_koromo", "set_uzushio_hime", "set_kumo_kyodai", "set_kiri_kenshi", "set_kurosuki", "set_kiri_kunoichi", "set_kiri_atki", "set_sansho", "set_kumo_uta", "set_kumo_kenshi", "set_kumo_kunoichi", "set_aogiri", "set_iwa_kunoichi", "set_kuro_iryo", "set_uzumaki_haha", "set_tetsu_sho", "set_yamanaka", "set_kurama", "set_chinoike", "set_iburi", "set_funato", "set_hagoromo", "set_oinin", "set_konoha_eski", "set_iwa_eski", "set_oto_yonin", "set_taki", "set_uzushio", "set_jinmon", "set_kusa", "set_yu", "set_shimo", "set_tani", "set_rengo", "set_keimu", "set_oto", "set_aburame", "set_shugonin", "set_kaguya", "set_joki", "set_goken", "set_genin", "set_shinobi", "set_chunin", "set_suna_chunin", "set_kiri_chunin", "set_kumo_chunin", "set_iwa_chunin", "set_uchiha", "set_suna", "set_tabibito", "set_iryonin", "set_kenpo", "set_kenshi", "set_samurai", "set_sengoku", "set_kage_no", "set_ame", "set_soryo", "set_ronin", "set_yuki_tabi", "set_matsuri", "set_kurenai_kenpo", "set_ne", "set_sennin_shugyo"]
+## Köylerin jōnin ve lider kıyafetleri: terfide bedava verilir, her köyde satın da alınır (eskiden fiyatsızdı, başka köyünki alınamıyordu)
+const VILLAGE_SETS := ["set_kogarashi", "set_kuretake", "set_shamal", "set_hakusa", "set_jonin", "set_suna_jonin", "set_kiri_jonin", "set_kumo_jonin", "set_iwa_jonin", "set_kusa_jonin", "set_kusa_osa", "set_ame_jonin", "set_ame_osa", "set_taki_jonin", "set_taki_osa", "set_oto_jonin", "set_oto_osa", "set_yu_jonin", "set_yu_osa", "set_shimo_jonin", "set_shimo_osa", "set_tani_jonin", "set_tani_osa"]
 ## Boş bırakılamayan yuvalar (çıplak kalınmaz)
 const REQUIRED := ["govde", "bacak", "ayak"]
 
@@ -1429,7 +1446,14 @@ const MERGED_SETS := {"ss_kopuk": "set_awa", "ss_yedi_kanat": "set_nanao", "ss_l
 	"ss_kaplumbaga": "set_kiri_atki"}
 ## Oyundan kaldırılan setler (Striker plaj / mayo setleri, kullanıcı isteği 2026-11-25): kimlik -> satış fiyatı.
 ## Kayıtta varsa yarı fiyatına satılır (_migrate_sets); eski NPC görünüşünde kalmışsa temel set (REMOVED_TO) gibi kurulur.
-const REMOVED_SETS := {"ss_sahil": 900, "ss_sahil_hibiskus": 900, "ss_sahil_denizci": 900, "ss_sahil_gok": 900, "ss_sahil_flamingo": 900}
+const REMOVED_SETS := {"ss_sahil": 900, "ss_sahil_hibiskus": 900, "ss_sahil_denizci": 900, "ss_sahil_gok": 900, "ss_sahil_flamingo": 900,
+	# 2026-12-28 kullanıcı listesi: 44 Striker / kostüm seti oyundan kaldırıldı
+	"ss_antrenman": 900, "ss_antrenman_geishun": 900, "ss_bulut_striker": 900, "ss_bulut_striker_toprak": 900, "ss_bulut_striker_yildiz": 900, "ss_genclik": 900, "ss_genclik_ayi": 900, "ss_genclik_kedi": 900, "ss_genclik_ruh": 900, "ss_gosterisli": 900, "ss_gosterisli_bahar": 900, "ss_gosterisli_hava": 900, "ss_gunesi": 900, "ss_harika": 900, "ss_harika_yildiz": 900, "ss_iryo_hemsire": 900, "ss_iryo_hemsire_bahar": 900, "ss_kara_palto": 1500, "ss_kaya_striker": 900, "ss_kaya_striker_kurtarici": 900, "ss_kaya_striker_postaci": 900, "ss_kum_striker": 900, "ss_kum_striker_balon": 900, "ss_kum_striker_kabile": 900, "ss_kurbaga": 900, "ss_kutlama": 1500, "ss_kuyruklu_beyaz": 1500, "ss_mevsim": 900, "ss_ninja_yolu_tisort": 500, "ss_samuray_kuro": 1500, "ss_simsek_kiyafet": 1500, "ss_sis_striker": 900, "ss_sis_striker_beyaz": 900, "ss_sis_striker_siyah": 900, "ss_siyah_tulum": 1500, "ss_tatli": 900, "ss_tatli_baklava": 900, "ss_tatli_kultur": 900, "ss_yaprak_striker": 900, "ss_yaprak_striker_kovboy": 900, "ss_yaprak_striker_matador": 900, "ss_yaz": 1500, "ss_yelpaze_zirh": 1500, "ss_yirminci": 900,
+	# 2026-12-28 temizlik
+	"ss_aka_kappa": 1800, "ss_midori_hirosode": 1800, "ss_cha_kunoichi": 1800, "ss_kuro_udewa": 1800, "ss_midori_dogubukuro": 1800, "ss_kiiro_kegawa": 1800, "ss_hai_kunoichi": 1800, "ss_sumire_seifuku": 1800, "ss_kuro_akamaki": 1800, "ss_kuro_kugutsu_ko": 1200,
+	# 2026-12-28 temizlik 3
+	"set_kazekiri": 1500,   # 2026-12-29 kullanıcı: oyundan kaldırıldı
+	"ss_kurbaga_bilge": 1500, "ss_kurbaga_bilge2": 1500, "ss_yilan_cubbe": 250, "ss_tavsan_tanri": 900, "ss_tavsan_tanri2": 1500, "ss_maskeli_genc": 1500, "ss_alti_yol": 1500, "ss_kod": 1500, "ss_seytan": 900, "ss_delta": 900, "ss_denki": 900}
 const REMOVED_TO := "set_shinobi"
 ## Aynı adlı ve aynı görünüşlü yüz eşyası kopyaları (dükkândaki asılları kalır)
 const MERGED_ITEMS := {"yuz_001": "anbu_kurt", "yuz_003": "anbu_ayi", "yuz_011": "oni_maske", "yuz_013": "tengu_maske", "yuz_016": "kok_maskesi"}
@@ -1446,6 +1470,10 @@ static func item(id: String) -> Dictionary:
 		return SETS[id]
 	if STRIKER.SETS.has(id):
 		return STRIKER.SETS[id]
+	if id.begins_with("modw_"):   # oyuncunun kendi silahı
+		return LazyFx.g("Modlar").silah(id)
+	if id.begins_with("mod_"):   # oyuncunun kendi kıyafeti
+		return LazyFx.g("KiyafetMod").item(id)
 	if id.begins_with("set_v_"):   # köy sivil setleri
 		return load("res://scripts/core/village_wear.gd").SETS.get(id, {})
 	if id.begins_with("u_"):
@@ -1458,7 +1486,7 @@ static func item(id: String) -> Dictionary:
 static func skin_id(id: String) -> String:
 	var cur = id
 	for _k in 3:
-		if ITEMS.has(cur) and bool(ITEMS[cur].get("skin", false)):
+		if cur.begins_with("modw_") or (ITEMS.has(cur) and bool(ITEMS[cur].get("skin", false))):
 			return cur
 		var it: Dictionary = item(cur)
 		if not it.has("base") or String(it["base"]) == cur:
@@ -1470,11 +1498,13 @@ static func skin_id(id: String) -> String:
 ## Görünüm/kın için taban eşya: benzersiz eşyalar ("Ay Işığı Katana" = u_...) modeli bulunamayıp kısa bıçağa düşüyordu.
 ## Eski kayıtlarda taban kaydı yoksa addan bulunur (ön ek + taban adı) ve saklanır.
 static func visual_id(id: String) -> String:
+	if id.begins_with("modw_"):
+		return visual_id(String(item(id)["base"]))
 	if not id.begins_with("u_"):
 		return String(ITEMS.get(id, {}).get("base", id))   # özel silah: taban modelin görünüşü (Hakkō Chakura Tō = tantō)
 	var it: Dictionary = item(id)
 	if it.has("base"):
-		return visual_id(String(it["base"])) if ITEMS.has(String(it["base"])) else String(it["base"])   # taban da özel silahsa onun tabanı (Hakkō -> tantō); eskiden model bulunamayıp düz kutu çıkıyordu
+		return visual_id(String(it["base"])) if ITEMS.has(String(it["base"])) or String(it["base"]).begins_with("modw_") else String(it["base"])   # taban da özel silahsa onun tabanı (Hakkō -> tantō); eskiden model bulunamayıp düz kutu çıkıyordu
 	var best = ""
 	for k in ITEMS:
 		var nm = String(ITEMS[k].get("name", ""))
@@ -1554,25 +1584,28 @@ static func make_unique(base_id: String, kind: String, seed_v: int) -> String:
 
 
 ## Dükkân stoku: her 10 dakikada (gerçek zaman) köye göre değişen rastgele seçim + 2 benzersiz eşya
+const TEMEL_SILAH := ["kunai", "tanto", "wakizashi", "katana"]
 static func shop_stock(kind: String, vid: String) -> Array:
-	var pool: Array = SHOP_WEAPONS if kind == "w" else SHOP_CLOTHES.filter(func(i): return not String(item(i).get("slot", "")) in OLD_CLOTH_SLOTS) + SHOP_SETS + STRIKER.SHOP.filter(func(i): return sex_ok(i, String(Game.profile.get("look", {}).get("gender", "m"))))
+	var pool: Array = SHOP_WEAPONS if kind == "w" else SHOP_CLOTHES.filter(func(i): return not String(item(i).get("slot", "")) in OLD_CLOTH_SLOTS) + SHOP_SETS + START_SETS + STRIKER.SHOP.filter(func(i): return sex_ok(i, String(Game.profile.get("look", {}).get("gender", "m"))))
 	var period = int(Time.get_unix_time_from_system() / 600.0)   # 10 dakikada bir yeni stok (30 dk boyunca hep aynı mallar görünüyordu)
 	var rng = RandomNumberGenerator.new()
 	rng.seed = hash("%s|%s|%d|%s" % [kind, vid, period, String(Game.profile.get("name", ""))])
 	var picks = pool.duplicate()
-	if kind == "c":   # alınamayacak (başka köy / klan / cinsiyet) mallar raftaki yeri doldurmasın
+	if kind == "c":   # alınamayacak (cinsiyet / rütbe) mallar raftaki yeri doldurmasın; başka köylerin kıyafetleri de rafta döner
 		var me: Dictionary = Game.profile
 		var gn = str((me.get("look", {}) as Dictionary).get("gender", me.get("gender", "m")))
-		picks = picks.filter(func(i): return (String(item(i).get("village", "")) == "" or String(item(i).get("village", "")) == Progress.home()) and sex_ok(i, gn))   # klan şartı oyuncu için yok
+		picks = (picks + VILLAGE_SETS + KAGE_SETS + ANBU_SETS + KAGE_HATS).filter(func(i): return rank_gear_ok(i) and sex_ok(i, gn))   # klan ve köy şartı oyuncu için yok
 	for i in range(picks.size() - 1, 0, -1):
 		var j = rng.randi() % (i + 1)
 		var t = picks[i]; picks[i] = picks[j]; picks[j] = t
 	var out = picks.slice(0, mini(picks.size(), 10 if kind == "w" else 16))
+	if kind == "w":   # temel silahlar her dükkânda hep rafta, en başta (2026-12-30 oyuncu: kılıç ararken hep nunçaku çıkıyordu)
+		out = TEMEL_SILAH + out.filter(func(i): return not i in TEMEL_SILAH) + LazyFx.g("Modlar").silah_raf()
 	if kind == "c":   # ANBU setleri yalnız ANBU'ya, Kage seti/şapkası yalnız o köyün Kage'sine (rütbesiz satılıyordu)
-		out = out.filter(func(i): return rank_gear_ok(i) and (String(item(i).get("village", "")) == "" or String(item(i).get("village", "")) == Progress.home()))   # başka köyün üniforması satılmaz
-		for sid in KAGE_SETS + ANBU_SETS + KAGE_HATS:
-			if rank_gear_ok(sid) and not sid in out:
+		for sid in KAGE_SETS + ANBU_SETS + KAGE_HATS:   # kendi köyününkiler her zaman rafta
+			if rank_gear_ok(sid) and not sid in out and String(ANBU_VID.get(sid, KAGE_VID.get(sid, Progress.home()))) == Progress.home():
 				out.append(sid)
+		out.append_array(LazyFx.g("KiyafetMod").raf(str(((Game.profile as Dictionary).get("look", {}) as Dictionary).get("gender", Game.profile.get("gender", "m")))))   # oyuncunun kendi kıyafetleri hep rafta
 	var bought: Array = Game.profile.get("unique_bought", [])
 	for u in 2:
 		var uid = make_unique(String(picks[(u * 7 + 3) % picks.size()]), kind, int(rng.randi()))
@@ -1752,9 +1785,21 @@ static func clan_req(id: String) -> String:
 
 ## Üstünde klan arması taşıyan setler (adı klan adıyla başlamayanlar): yelpaze = Uchiha, 食 = Akimichi, sırtta girdap = Uzumaki,
 ## kol alevi = Hyūga, zırh arması = Senju
-const CLAN_SETS := {"ss_karga_tunik": "uchiha", "ss_gozluk_genc": "uchiha", "ss_savas_reisi_genc": "uchiha", "ss_savas_reisi3": "uchiha",
-	"ss_yemek": "akimichi", "ss_mevsim": "akimichi", "ss_turuncu_esofman": "uzumaki", "ss_esofman": "uzumaki",
+const CLAN_SETS := {"ss_gozluk_genc": "uchiha", "ss_savas_reisi_genc": "uchiha", "ss_savas_reisi3": "uchiha",
+	"ss_yemek": "akimichi", "ss_turuncu_esofman": "uzumaki",
 	"ss_lavanta_ceket": "hyuga", "ss_acik_ceket": "hyuga", "ss_orman_zirh": "senju"}
+
+
+## Silahta rütbe şartı YOK, yalnız güç (kullanıcı 2026-12-30). Verideki "rank" silahın sınıfı olarak kalır (ödül / dükkân kademesi),
+## takma şartı onun güç karşılığıdır.
+const SILAH_GUC := [0, 15, 30, 90, 120]
+static func silah_mi(it: Dictionary) -> bool:
+	return String(it.get("slot", "")) == "sag"
+
+
+static func guc_req(it: Dictionary) -> int:
+	var lv := int(it.get("level", 0))
+	return maxi(lv, int(SILAH_GUC[clampi(int(it.get("rank", 0)), 0, SILAH_GUC.size() - 1)])) if silah_mi(it) else lv
 
 
 ## Takma şartı karşılanmıyorsa nedenini döndürür ("Chunin rütbesi gerekli"); karşılanıyorsa ""
@@ -1763,15 +1808,13 @@ static func req_text(id: String, p: Dictionary) -> String:
 	if not sex_ok(id, str((p.get("look", {}) as Dictionary).get("gender", p.get("gender", "m")))):
 		return "Yalnızca %s giyebilir" % ("kadınlar" if str(it.get("sex", "")) == "f" else "erkekler")
 	var need = int(it.get("rank", 0))
-	if need > eff_rank(p):
+	if need > eff_rank(p) and not silah_mi(it):
 		return "%s rütbesi gerekli" % Data.RANKS[mini(need, Data.RANKS.size() - 1)]
-	var iv = String(it.get("village", ""))   # köy üniforması (chūnin/jōnin yeleği vb.): yalnız o köyün ninjaları
-	if iv != "" and iv != String(p.get("village", "konoha")):
-		return "Yalnızca %s ninjaları giyebilir" % String(Game.village(iv).get("name", iv))
-	if KAGE_VID.has(id) and (String(KAGE_VID[id]) != String(p.get("village", "konoha")) or int(p.get("rank", 0)) < 6 or Orgs.is_rogue()):
-		return "Yalnızca %s Kage'si giyebilir" % String(Game.village(String(KAGE_VID[id])).get("name", KAGE_VID[id]))   # kaçak S sınıfı Kage sayılmaz: gerçek Kage olmalı
+	# köy şartı OYUNCU için yok (kullanıcı 2026-12-24); NPC'ler kendi köyünün kıyafetini giymeye devam eder
+	if KAGE_VID.has(id) and (int(p.get("rank", 0)) < 6 or Orgs.is_rogue()):
+		return "Yalnızca bir Kage giyebilir"   # kaçak S sınıfı Kage sayılmaz: gerçek Kage olmalı
 	# klan şartı OYUNCU için yok (kullanıcı 2026-12-10: "oyuncu istediğini giysin"); NPC kıyafet seçimi clan_req ile süzülmeye devam eder
-	var lv = int(it.get("level", 0))
+	var lv = guc_req(it)
 	if lv > int(p.get("level", 1)):
 		return "Güç %d gerekli" % lv
 	return ""
@@ -1782,13 +1825,11 @@ static func req_summary(id: String) -> String:
 	var it = item(id)
 	var parts = []
 	if KAGE_VID.has(id):
-		parts.append("%s Kage'si" % String(Game.village(String(KAGE_VID[id])).get("name", KAGE_VID[id])))
-	elif int(it.get("rank", 0)) > 0:
+		parts.append("%s rütbesi" % Data.RANKS[6])
+	elif int(it.get("rank", 0)) > 0 and not silah_mi(it):
 		parts.append("%s rütbesi" % Data.RANKS[mini(int(it["rank"]), Data.RANKS.size() - 1)])
-	if not KAGE_VID.has(id) and String(it.get("village", "")) != "":   # köye özel üniforma (Shinsedai Jōnin = Konoha)
-		parts.append(String(Game.village(String(it["village"])).get("name", it["village"])))
-	if int(it.get("level", 0)) > 0:
-		parts.append("Güç %d" % int(it["level"]))
+	if guc_req(it) > 0:
+		parts.append("Güç %d" % guc_req(it))
 	return ("Gerekli: " + ", ".join(parts)) if not parts.is_empty() else ""
 
 
@@ -1836,7 +1877,8 @@ static func ensure(p: Dictionary) -> void:
 
 
 ## Karakter yaratıcıdaki önizleme: setin parçalarını görünüme yazar (kıyafet artık sadece set)
-const START_SETS := ["set_genin", "set_shinobi", "set_suna", "set_uchiha", "set_goken"]
+## 2026-12-24 kullanıcı: başlangıçta yalnız bu 5 erkek + 5 kadın kıyafeti seçilir; eskiler ve seçilmeyenler dükkânın dönen listesinde
+const START_SETS := ["genin_hayate", "genin_yamaji", "genin_tetsuji", "genin_ginrei", "genin_arashi", "genin_sakuya", "genin_tsubame", "genin_kaede", "genin_mizuki", "genin_suzume"]
 
 
 ## Set bu cinsiyete uygun mu ("sex": "f"/"m"; boş = herkes)
@@ -1845,9 +1887,9 @@ static func sex_ok(id: String, gender: String) -> bool:
 	return sx == "" or sx == gender
 
 
-## Karakter yaratmada seçilebilen setler: temel setler + Striker'ın temel (C sırası) setleri, cinsiyete göre
+## Karakter yaratmada seçilebilen setler, cinsiyete göre
 static func start_sets(gender: String, clan := "") -> Array:
-	return (START_SETS + STRIKER.START.filter(func(i): return sex_ok(i, gender)))   # oyuncu: klan şartı yok (clan bağımsız)
+	return START_SETS.filter(func(i): return sex_ok(i, gender))   # oyuncu: klan şartı yok (clan bağımsız)
 ## Dükkân önizlemesi: oyuncunun kopyası bu eşyayı giymiş hâlde (asıl kayda dokunmaz)
 static func try_on_look(id: String) -> Dictionary:
 	var pr: Dictionary = Game.profile
@@ -1855,8 +1897,17 @@ static func try_on_look(id: String) -> Dictionary:
 	p["look"] = (pr["look"] as Dictionary).duplicate(true)
 	p["gear"] = (pr.get("gear", []) as Array).duplicate(true)
 	p["equip"] = (pr.get("equip", {}) as Dictionary).duplicate(true)
-	var sl = String(item(id).get("slot", ""))
+	# eşya oyunda hangi yuvaya takılıyorsa denerken de oraya takılır (2026-12-25 oyuncu: "maskeye basıyorum, görünmüyor": maske eski
+	# yüz yuvasına konuyordu, o yuva kaldırılmıştı; silahlar da öyle)
+	var sl := ""
+	for s in SLOTS:
+		if fits(id, s[0]):
+			sl = s[0]
+			break
 	if sl != "":
+		if p.get("hide_look") is Dictionary:   # görünüşü gizlenmiş yuva denerken görünür
+			p["hide_look"] = (p["hide_look"] as Dictionary).duplicate()
+			(p["hide_look"] as Dictionary).erase(sl)
 		grant(p, id, sl)
 		apply_look(p)
 	var L: Dictionary = p["look"]
@@ -2093,6 +2144,12 @@ static func _ensure_eyes(p: Dictionary) -> bool:
 ## Takılı parçalardan görünüm sözlüğünü yeniden kurar
 ## Görünüşü gizlenebilen yuvalar: eşya takılı kalır, statları sayılır; yalnız modelde çizilmez (profil "hide_look")
 const HIDE_SLOTS := ["sirt", "kafa"]   # görünüşü gizlenebilen yuvalar (kafa: alın koruyucu/bant — statlar sayılır)
+
+
+## Kafa yuvasının görünüşü bant için gizlenmişken takılan maske görünür (gizleme bant içindi)
+static func maske_goster(p: Dictionary, slot: String, id: String) -> void:
+	if String(item(id).get("slot", "")) == "yuz" and p.get("hide_look") is Dictionary:
+		(p["hide_look"] as Dictionary).erase(slot)
 
 
 static func look_hidden(p: Dictionary, slot: String) -> bool:
@@ -2348,6 +2405,7 @@ static func apply_look(p: Dictionary) -> void:
 	# kaçak ninja: alın bandının sembolü çizik
 	if p.get("flags", {}).get("rogue", false) and L.get("band") != null and String(L.get("band_style", "none")) != "none":
 		L["band_style"] = "slashed"
+	L["plaka_cizik"] = bool(p.get("flags", {}).get("rogue", false))   # kıyafetteki plaka da (kural 29)
 
 
 ## Takılı parçaların toplam istatistiği

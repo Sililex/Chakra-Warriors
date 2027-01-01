@@ -1,0 +1,159 @@
+{
+ "effect": "leaf_fall",
+ "desc": "Ağaç taçlarından dökülen yapraklar: sarkaç salınımı (yanlara gidip gelir, uçlarda yavaşlar, ortada hızlanarak düşer) + eğilme + yavaş dönüş; yere yatar, 4-8 sn kalır, söner.",
+ "meshes": [
+  {
+   "glb": "_tmp/assets/glb/atm_leaf_broad.glb",
+   "tris": 48,
+   "size_m": [
+    0.0875,
+    0.13,
+    0.0172
+   ],
+   "desc": "Konoha geniş yaprağı (yeşil / sonbahar)",
+   "uv2": null,
+   "name": "leaf_broad"
+  },
+  {
+   "glb": "_tmp/assets/glb/atm_leaf_momiji.glb",
+   "tris": 48,
+   "size_m": [
+    0.0975,
+    0.0829,
+    0.0152
+   ],
+   "desc": "momiji 5 loblu yaprak",
+   "uv2": null,
+   "name": "leaf_momiji"
+  },
+  {
+   "glb": "_tmp/assets/glb/atm_leaf_ginkgo.glb",
+   "tris": 56,
+   "size_m": [
+    0.088,
+    0.083,
+    0.0173
+   ],
+   "desc": "ginkgo yelpaze yaprak",
+   "uv2": null,
+   "name": "leaf_ginkgo"
+  }
+ ],
+ "mesh_by_tree": {
+  "0 geniş yapraklı / 3 yaşlı meşe / 6 söğüt": "leaf_broad",
+  "2 momiji": "leaf_momiji",
+  "5 ginkgo": "leaf_ginkgo",
+  "1 sakura": "petal_fall efekti"
+ },
+ "particles": {
+  "emitter": "ağaç tacı alt yarısı (elipsoit r = taç yarıçapı x 0.9, yükseklik x 0.3), ağaç başına bir yayıcı",
+  "rate_per_tree_per_s": [
+   1.5,
+   3.5
+  ],
+  "per_tree_cap": 40,
+  "total_cap": 400,
+  "density_m3_in_crown_column": 0.08,
+  "lifetime_s": [
+   6.0,
+   14.0
+  ],
+  "fall_speed_ms": [
+   0.7,
+   1.1
+  ],
+  "swing": {
+   "amp_m": [
+    0.25,
+    0.45
+   ],
+   "freq_hz": [
+    0.45,
+    0.7
+   ],
+   "bank_deg": 38,
+   "vertical_speed": "v0 * (0.25 + 1.5 * cos^2(faz)) : uçta yavaş, ortada hızlı"
+  },
+  "spin_dps": [
+   30,
+   90
+  ],
+  "wind_ms": [
+   0.45,
+   0.12
+  ],
+  "ground_rest_s": [
+   4.0,
+   8.0
+  ],
+  "fade_s": 1.0,
+  "scale": [
+   1.1,
+   1.5
+  ],
+  "scale_note": "gerçek yaprak 9-13 cm; oyunda okunurluk için x1.1-1.5",
+  "colors": {
+   "green": [
+    "#6bad42",
+    "#5c9938",
+    "#85bd4d"
+   ],
+   "momiji": [
+    "#eb5429",
+    "#f28026",
+    "#cc381f"
+   ],
+   "ginkgo": [
+    "#fad140",
+    "#f2b82e",
+    "#e6cc4d"
+   ]
+  },
+  "color_rule": "renk = ağacın kendi yaprak rengi (Props.VILLAGE_TREE_LEAF[tür]) +- %4; mevsim sistemi gelirse sonbaharda geniş yapraklı ağaçlar da turuncu/sarı karışıma geçer"
+ },
+ "where_when": {
+  "villages": [
+   "konoha",
+   "kusa",
+   "taki",
+   "tani",
+   "yu",
+   "nami",
+   "uzushio"
+  ],
+  "biomes": [
+   2,
+   4,
+   6,
+   7,
+   10,
+   11
+  ],
+  "time": "gündüz + akşam (gece yayıcı kapalı, yerdeki yapraklar kalır)",
+  "weather": "açık / bulutlu tam; yağmurda %30; karda kapalı",
+  "season": "oyunda mevsim yok -> çeşitlilik ağaç türünden (momiji kızıl, ginkgo sarı) gelir; mevsim gelirse sonbahar oranı x2"
+ },
+ "lod": {
+  "full_m": 25,
+  "half_m": 45,
+  "cull_m": 60,
+  "note": "en yakın 10 ağaç (mevcut fall_pool mantığı); 25-45 m arası amount_ratio 0.5"
+ },
+ "fps_budget": {
+  "typical_on_screen": 250,
+  "max": 400,
+  "tris_on_screen_max": 22000,
+  "shadow": false
+ },
+ "logic": "Yaprak yalnız gerçek ağacın tacından (Builder.leaf_spots + bitki parçaları) doğar, rüzgâr yönünde sürüklenir, ağacın altına / rüzgâr altına düşer.",
+ "godot": {
+  "file": "godot/scripts/world/ambience.gd",
+  "node": "fall_pool (_refresh_fall) + leaves",
+  "replaces": "QuadMesh + FX.tex_leaf kartı -> atm_leaf_* mesh (draw_pass_1); dönüş angular_velocity yerine sarkaç: ParticleProcessMaterial yerine küçük particle shader (process) ya da turbulence + angle curve"
+ },
+ "preview": {
+  "video": "Ekran görüntüleri/2026-12-14/assets/atm_leaf_fall.mp4",
+  "sheet": "Ekran görüntüleri/2026-12-14/assets/atm_leaf_fall.png",
+  "builder": "plan/blender/atm_effects.py"
+ }
+}

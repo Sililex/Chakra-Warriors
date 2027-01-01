@@ -34,25 +34,18 @@ static func _mi(mesh: Mesh, mat: Material, at: Vector3) -> MeshInstance3D:
 
 
 ## Kanon klon / dönüşüm dumanı: 7-9 yuvarlak topak, iki tonlu (beyaz üst, gri-mavi alt), şişip yükselir ve erir
-static func poof(at: Vector3, size := 1.0) -> void:
-	var rng = RandomNumberGenerator.new()
-	rng.randomize()
-	var n = 7 + rng.randi() % 3
-	for i in n:
-		var b = MB.new()
-		var r = rng.randf_range(0.35, 0.6) * size
-		b.add("sphere", Vector3.ZERO, Vector3(r, r * 0.85, r), Color(1, 1, 1), Vector3.ZERO, 10)
-		b.add("sphere", Vector3(0, -r * 0.25, 0), Vector3(r * 0.92, r * 0.6, r * 0.92), Color(0.78, 0.82, 0.9), Vector3.ZERO, 10)
-		var mat = _mat(Color(1, 1, 1, 0.95))
-		mat.vertex_color_use_as_albedo = true
-		var mi = _mi(b.build(mat), mat, at + Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(-0.4, 0.5), rng.randf_range(-0.5, 0.5)) * size)
-		mi.scale = Vector3.ONE * 0.3
-		var drift = Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(0.4, 1.0), rng.randf_range(-0.6, 0.6)) * size
-		var tw = mi.create_tween().set_parallel(true)
-		tw.tween_property(mi, "scale", Vector3.ONE * rng.randf_range(1.1, 1.5), 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(mi, "global_position", mi.global_position + drift, 0.7)
-		tw.tween_property(mat, "albedo_color:a", 0.0, 0.45).set_delay(0.3)
-		tw.chain().tween_callback(mi.queue_free)
+static func poof(at: Vector3, size := 1.0) -> void:   # klon dumanı: iç içe geçen boyalı loblar, tek kütle hâlinde kabarıp dağılır
+	var T = []
+	for i in 13:
+		var a = i * 2.4
+		var y = -0.55 + 1.15 * fmod(i * 0.618, 1.0)
+		T.append([Vector3(cos(a) * randf_range(0.10, 0.42), y, sin(a) * randf_range(0.10, 0.42)) * size, randf_range(0.30, 0.52) * size, randf_range(0.0, 0.10), Vector3(cos(a), randf_range(0.5, 1.3), sin(a)) * randf_range(0.30, 0.62) * size])
+	LazyFx.g("IburiV2").duman(PathJutsu.get_pinst(), T.size(), 0.85, func(i: int, el: float) -> Array:
+		var t = T[i]
+		var e = maxf(0.0, el - t[2])
+		var k = 1.0 - exp(-e * 9.0)
+		var r = float(t[1]) * (0.35 + 0.75 * k)
+		return [at + t[0] * (0.55 + 0.45 * k) + t[3] * k * 0.55 + Vector3.UP * e * 0.25, Vector3(r, r * 1.05, r), Vector3.UP, 0.45 + 0.4 * fmod(i * 0.43, 1.0), smoothstep(0.24, 0.72, e), 0.0], [Color("8E97A8"), Color("D3D9E2"), Color("FFFFFF")])
 
 
 ## Ki / Gake Nobori: kemiklere iliştirilmiş ince chakra zarları (taban / avuç), mavi nabız
@@ -99,14 +92,16 @@ static func rope_snap(at: Vector3) -> void:
 		var mi = _mi(b.build(mat), mat, at + Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(-0.2, 0.4), rng.randf_range(-0.3, 0.3)))
 		mi.rotation = Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)
 		var land = mi.global_position + Vector3(rng.randf_range(-1.5, 1.5), 0, rng.randf_range(-1.5, 1.5))
-		land.y = Game.ground_height(land.x, land.z) + 0.02
+		land.y = Game.ayak_yeri(land) + 0.02
 		var peak = (mi.global_position + land) * 0.5 + Vector3.UP * rng.randf_range(0.5, 1.0)
 		var p0 = mi.global_position
 		var tw = mi.create_tween()
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(u: float):
-			if is_instance_valid(mi):
-				mi.global_position = p0.lerp(peak, u).lerp(peak.lerp(land, u), u)
-				mi.rotation.x += 0.25, 0.0, 1.0, 0.55)
+			var mi_can = VFX.canli(mi_kutu)
+			if is_instance_valid(mi_can):
+				mi_can.global_position = p0.lerp(peak, u).lerp(peak.lerp(land, u), u)
+				mi_can.rotation.x += 0.25, 0.0, 1.0, 0.55)
 		tw.tween_property(mi, "rotation", Vector3(PI * 0.5, mi.rotation.y, 0), 0.05)
 		tw.tween_interval(2.0)
 		tw.tween_property(mat, "albedo_color:a", 0.0, 0.6)

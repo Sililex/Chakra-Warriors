@@ -1,0 +1,982 @@
+[
+ {
+  "id": "uchiha_guven",
+  "vid": "konoha",
+  "clan": "uchiha",
+  "t": "Uchiha'nın Öfkesi",
+  "b": "Uchiha klanı köyün kenarına itildiğini söylüyor; gece toplantıları başladı. Köy ise onlardan korkuyor. Biri araya girmezse kan dökülecek.",
+  "yol": [
+   {
+    "l": "İki tarafı aynı masaya oturt",
+    "s": "Uchiha konseyde yeniden söz sahibi oldu. Gece toplantıları bitti.",
+    "m": "soz",
+    "zor": 0.55,
+    "e": {
+     "klan": 45,
+     "plan": 0,
+     "un": 12
+    }
+   },
+   {
+    "l": "Klanı kışkırtanı bul",
+    "s": "Söylentileri dışarıdan gelen bir casus yayıyormuş. Köy özür diledi, klan sakinleşti.",
+    "m": "iz",
+    "zor": 0.4,
+    "e": {
+     "klan": 25,
+     "plan": 0,
+     "un": 8
+    }
+   },
+   {
+    "l": "Suçu üstlen, iki tarafı da kurtar",
+    "s": "Herkes hain olarak seni biliyor. Uchiha yaşıyor, köy ayakta; gerçeği yalnız birkaç kişi biliyor.",
+    "m": "koru",
+    "zor": 0.2,
+    "e": {
+     "klan": 60,
+     "plan": 0,
+     "un": -60,
+     "kotu": 40
+    }
+   }
+  ],
+  "npc": [
+   {
+    "w": 3,
+    "s": "Uchiha ile köy arasındaki gerginlik sürüyor; kimse ilk adımı atmadı.",
+    "e": {
+     "klan": -25
+    }
+   },
+   {
+    "w": 2,
+    "s": "Hokage, Uchiha'ya konseyde yer verdi. Klan şimdilik sakin.",
+    "e": {
+     "klan": 25
+    }
+   }
+  ]
+ },
+ {
+  "id": "hyuga_yan",
+  "vid": "konoha",
+  "clan": "hyuga",
+  "t": "Kafesteki Kuş",
+  "b": "Yan aileden bir genç alnındaki mührü reddedip evi terk etti. Ana aile onu geri istiyor, yan aile ilk kez başını kaldırdı.",
+  "yol": [
+   {
+    "l": "Mührün kaldırılması için aracı ol",
+    "s": "Yeni doğanlara artık mühür vurulmuyor. İki aile aynı sofrada oturuyor.",
+    "m": "soz",
+    "zor": 0.65,
+    "e": {
+     "klan": 35,
+     "un": 15
+    }
+   },
+   {
+    "l": "Genci sağ salim geri getir",
+    "s": "Genç geri döndü. Ana aile ceza vermedi, ama mühür yerinde duruyor.",
+    "m": "kacir",
+    "zor": 0.3,
+    "e": {
+     "klan": 20,
+     "un": 8
+    }
+   },
+   {
+    "l": "Geleneği savun",
+    "s": "Byakugan'ın sırrı korundu. Yan aile sustu, ama unutmadı.",
+    "m": "iz",
+    "zor": 0.25,
+    "e": {
+     "klan": 8,
+     "un": -5,
+     "ryo": 6000
+    }
+   }
+  ],
+  "npc": [
+   {
+    "w": 3,
+    "s": "Genç geri getirildi ve mühürle cezalandırıldı.",
+    "e": {
+     "klan": -10
+    }
+   },
+   {
+    "w": 1,
+    "s": "Genç bir daha bulunamadı. Hyūga klanı adını anmıyor.",
+    "e": {
+     "klan": -15,
+     "kacak": 1
+    }
+   }
+  ]
+ },
+ {
+  "id": "aburame_kok",
+  "vid": "konoha",
+  "clan": "aburame",
+  "t": "Kök'ün İstediği Çocuk",
+  "b": "Köy'ün gizli birliği Kök, Aburame klanından yetenekli bir çocuk istedi. Klan başı ne diyeceğini bilmiyor.",
+  "yol": [
+   {
+    "l": "Çocuğu sakla",
+    "s": "Çocuk klanın eski dostlarının yanında güvende. Kök eli boş döndü.",
+    "m": "kacir",
+    "zor": 0.4,
+    "e": {
+     "klan": 35,
+     "un": -4
+    }
+   },
+   {
+    "l": "Kök'ün yaptıklarını ortaya çıkar",
+    "s": "Belgeler konseye ulaştı. Kök artık klanlardan çocuk alamayacak.",
+    "m": "iz",
+    "zor": 0.6,
+    "e": {
+     "klan": 40,
+     "un": 14
+    }
+   },
+   {
+    "l": "Klanı razı et",
+    "s": "Çocuk Kök'e verildi. Köy güçlendi, bir ev sustu.",
+    "m": "soz",
+    "zor": 0.3,
+    "e": {
+     "klan": -25,
+     "ryo": 12000
+    }
+   }
+  ],
+  "npc": [
+   {
+    "w": 3,
+    "s": "Aburame çocuğu Kök'e verildi.",
+    "e": {
+     "klan": -20
+    }
+   },
+   {
+    "w": 1,
+    "s": "Aburame klanı çocuğu vermedi; Kök'le araları açıldı.",
+    "e": {
+     "klan": 5
+    }
+   }
+  ]
+ },
+ {
+  "id": "inuzuka_ninken",
+  "vid": "konoha",
+  "clan": "inuzuka",
+  "t": "Kayıp Ninken",
+  "b": "Inuzuka'nın en iyi ninken soyundan yavrular geceleyin çalındı. İzler köyün dışına gidiyor.",
+  "yol": [
+   {
+    "l": "Hırsızların izini sür",
+    "s": "Yavrular evlerine döndü. Klan adını ulumalarla andı.",
+    "m": "iz",
+    "zor": 0.25,
+    "e": {
+     "klan": 30,
+     "un": 8,
+     "dost": 1
+    }
+   },
+   {
+    "l": "Alıcıyla pazarlık et",
+    "s": "Yavrular kan dökülmeden geri alındı.",
+    "m": "soz",
+    "zor": 0.45,
+    "e": {
+     "klan": 20,
+     "un": 5
+    }
+   },
+   {
+    "l": "Kampı kuşat, kimse kaçmasın",
+    "s": "Hırsızların hepsi yakalandı; bir daha kimse ninkenlere el süremez.",
+    "m": "koru",
+    "zor": 0.35,
+    "e": {
+     "klan": 26,
+     "un": 10
+    }
+   }
+  ],
+  "npc": [
+   {
+    "w": 2,
+    "s": "Inuzuka takımı yavruların çoğunu geri getirdi.",
+    "e": {
+     "klan": 8
+    }
+   },
+   {
+    "w": 2,
+    "s": "Çalınan ninkenler sınırın ötesinde kayboldu.",
+    "e": {
+     "klan": -12
+    }
+   }
+  ]
+ },
+ {
+  "id": "inoshikacho",
+  "vid": "konoha",
+  "clan": "nara",
+  "t": "Üçlü And",
+  "b": "Nara, Yamanaka ve Akimichi kuşaklardır birlikte dövüşür. Bu yıl and yenilenmedi: üç klan bir miras yüzünden küs.",
+  "yol": [
+   {
+    "l": "Üç klanı barıştır",
+    "s": "Küpeler yeniden takıldı. Üçlü and bir kuşak daha sürecek.",
+    "m": "soz",
+    "zor": 0.45,
+    "e": {
+     "klan": 20,
+     "bag": [
+      [
+       "yamanaka",
+       45
+      ],
+      [
+       "akimichi",
+       45
+      ]
+     ],
+     "un": 10
+    }
+   },
+   {
+    "l": "Kayıp vasiyeti bul",
+    "s": "Vasiyet miras kavgasını bitirdi: dedeleri her şeyi üçe bölmüş.",
+    "m": "iz",
+    "zor": 0.35,
+    "e": {
+     "klan": 15,
+     "bag": [
+      [
+       "yamanaka",
+       30
+      ],
+      [
+       "akimichi",
+       30
+      ]
+     ],
+     "un": 8
+    }
+   },
+   {
+    "l": "Nara'nın yanında dur",
+    "s": "Nara ormanı kendi başına korumaya karar verdi. Gölgelerin sırrı artık yalnız onların.",
+    "m": "koru",
+    "zor": 0.3,
+    "e": {
+     "klan": 35,
+     "bag": [
+      [
+       "yamanaka",
+       -35
+      ],
+      [
+       "akimichi",
+       -35
+      ]
+     ]
+    }
+   }
+  ],
+  "npc": [
+   {
+    "w": 3,
+    "s": "Üç klan andı yeniledi, ama soğuk bir törenle.",
+    "e": {
+     "bag": [
+      [
+       "yamanaka",
+       5
+      ],
+      [
+       "akimichi",
+       5
+      ]
+     ]
+    }
+   },
+   {
+    "w": 1,
+    "s": "Nara, Yamanaka ve Akimichi bu yıl ant içmedi.",
+    "e": {
+     "bag": [
+      [
+       "yamanaka",
+       -25
+      ],
+      [
+       "akimichi",
+       -25
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "senju_miras",
+  "vid": "konoha",
+  "clan": "senju",
+  "t": "Senju'nun Mirası",
+  "b": "Senju adı köyde sönüyor. Bir araştırma ekibi Birinci'nin hücreleri üzerinde çalışmak için izin istiyor; dağılmış soydan mektuplar geliyor.",
+  "yol": [
+   {
+    "l": "Dağılmış soyu topla",
+    "s": "Birkaç aile köye döndü. Senju evinin ışıkları yeniden yanıyor.",
+    "m": "kacir",
+    "zor": 0.4,
+    "e": {
+     "klan": 35,
+     "un": 8
+    }
+   },
+   {
+    "l": "Araştırmaya izin çıkar",
+    "s": "Hastane yeni bir tedavi buldu. Herkes aynı soruyu soruyor: bunun bedeli ne olacak?",
+    "m": "soz",
+    "zor": 0.4,
+    "e": {
+     "klan": -10,
+     "un": 10,
+     "ryo": 10000
+    }
+   },
+   {
+    "l": "Çalınan örnekleri yok et",
+    "s": "Hücre örnekleri yandı. Birinci artık rahat uyuyor.",
+    "m": "iz",
+    "zor": 0.45,
+    "e": {
+     "klan": 25,
+     "un": 4
+    }
+   }
+  ],
+  "npc": [
+   {
+    "w": 1,
+    "s": "Senju soyundan bir aile köye yerleşti.",
+    "e": {
+     "klan": 10
+    }
+   },
+   {
+    "w": 2,
+    "s": "Birinci'nin hücrelerinden bir örnek ortadan kayboldu.",
+    "e": {
+     "klan": -10
+    }
+   }
+  ]
+ },
+ {
+  "id": "uzushio_sir",
+  "vid": "uzushio",
+  "clan": "",
+  "t": "Uzushio'nun Suskunluğu",
+  "b": "Harabelerde eski bir mühür kendi kendine açılmaya başladı. Uzumaki soyundan gelenler köyün neden yıkıldığını öğrenmek istiyor.",
+  "yol": [
+   {
+    "l": "Mührün sakladığını oku",
+    "s": "Kayıtlar açıldı: Uzushio mühürlerinden korkan köyler birlikte saldırmış.",
+    "m": "iz",
+    "zor": 0.4,
+    "e": {
+     "un": 10,
+     "koy": [
+      [
+       "konoha",
+       "kiri",
+       -10
+      ]
+     ],
+     "yer": "konoha"
+    }
+   },
+   {
+    "l": "Sağ kalanları bir araya getir",
+    "s": "Uzumaki aileleri harabede ilk ocağı yaktı.",
+    "m": "kacir",
+    "zor": 0.5,
+    "e": {
+     "un": 14,
+     "yer": "konoha"
+    }
+   },
+   {
+    "l": "Mührü yağmacılardan koru",
+    "s": "Mühür yeniden kapandı. Sır, zamanı gelene dek denizin altında.",
+    "m": "koru",
+    "zor": 0.35,
+    "e": {
+     "un": 8,
+     "yer": "konoha"
+    }
+   }
+  ],
+  "npc": [
+   {
+    "w": 2,
+    "s": "Yağmacılar Uzushio'daki mühür odasını boşalttı.",
+    "e": {}
+   },
+   {
+    "w": 1,
+    "s": "Uzushio'daki mühür kendiliğinden kapandı.",
+    "e": {}
+   }
+  ]
+ },
+ {
+  "id": "yuki_avi",
+  "vid": "kiri",
+  "clan": "yuki",
+  "t": "Kan Sınırı Avı",
+  "b": "Kiri'de kan sınırı taşıyanlar yine geceleri kayboluyor. Yuki klanı kapılarını buzla kapattı.",
+  "yol": [
+   {
+    "l": "Avcıları durdur",
+    "s": "Avcıların başı yakalandı. Yuki kapılarını açtı.",
+    "m": "iz",
+    "zor": 0.45,
+    "e": {
+     "klan": 45,
+     "un": 12
+    }
+   },
+   {
+    "l": "Bir aileyi ülkeden kaçır",
+    "s": "Aile karla kaplı bir sınır köyünde yeni bir ad aldı.",
+    "m": "kacir",
+    "zor": 0.4,
+    "e": {
+     "klan": 25,
+     "un": -10
+    }
+   },
+   {
+    "l": "Avı köyün önünde bitir",
+    "s": "Mizukage kan sınırlarını korumaya söz verdi. Kanlı Sis dağılıyor.",
+    "m": "soz",
+    "zor": 0.7,
+    "e": {
+     "klan": 60,
+     "bag": [
+      [
+       "kaguya",
+       15
+      ]
+     ],
+     "un": 20
+    }
+   }
+  ],
+  "npc": [
+   {
+    "w": 3,
+    "s": "Yuki klanından birkaç kişi daha kayboldu.",
+    "e": {
+     "klan": -20,
+     "nufus": 0.12
+    }
+   },
+   {
+    "w": 1,
+    "s": "Mizukage avcıları kendi eliyle cezalandırdı.",
+    "e": {
+     "klan": 25
+    }
+   }
+  ]
+ },
+ {
+  "id": "kaguya_savas",
+  "vid": "kiri",
+  "clan": "kaguya",
+  "t": "Kaguya'nın Savaş Davulları",
+  "b": "Kaguya klanı Kiri'ye saldırmaya hazırlanıyor. Yenileceklerini biliyorlar; umursamıyorlar.",
+  "yol": [
+   {
+    "l": "Klan başını vazgeçir",
+    "s": "Kaguya'ya sınır devriyesi verildi: savaşacak düşman buldular.",
+    "m": "soz",
+    "zor": 0.7,
+    "e": {
+     "klan": 40,
+     "plan": 0,
+     "un": 15
+    }
+   },
+   {
+    "l": "Çocukları savaştan önce kaçır",
+    "s": "Savaş küçük bir baskınla bitti. Klanın çocukları sağ.",
+    "m": "kacir",
+    "zor": 0.4,
+    "e": {
+     "klan": 15,
+     "nufus": 0.1,
+     "un": 6
+    }
+   },
+   {
+    "l": "Saldırıyı kapıda kır",
+    "s": "Kaguya geri çekildi. Kiri bu klana bir daha güvenmeyecek.",
+    "m": "koru",
+    "zor": 0.4,
+    "e": {
+     "klan": -30,
+     "nufus": 0.25,
+     "un": 12
+    }
+   }
+  ],
+  "npc": [
+   {
+    "w": 3,
+    "s": "Kaguya klanı Kiri'ye saldırdı ve ezildi.",
+    "e": {
+     "klan": -20,
+     "nufus": 0.45
+    }
+   },
+   {
+    "w": 1,
+    "s": "Kaguya'nın saldırısı başlamadan söndü.",
+    "e": {
+     "klan": 5
+    }
+   }
+  ]
+ },
+ {
+  "id": "hozuki_kilic",
+  "vid": "kiri",
+  "clan": "hozuki",
+  "t": "Yedi Kılıcın Vârisi",
+  "b": "Yedi büyük kılıçtan birinin sahibi öldü. Hōzuki klanı kılıcı kendi mirası sayıyor, Kiri köyün malı diyor.",
+  "yol": [
+   {
+    "l": "Kılıç için sınav düzenlet",
+    "s": "Kılıç en iyi dövüşene verildi. Kimse itiraz edemedi.",
+    "m": "soz",
+    "zor": 0.4,
+    "e": {
+     "klan": 20,
+     "un": 10
+    }
+   },
+   {
+    "l": "Kılıcı çalanı bul",
+    "s": "Kılıç bir kaçakçının elinden alındı ve Hōzuki evine asıldı.",
+    "m": "iz",
+    "zor": 0.45,
+    "e": {
+     "klan": 35,
+     "un": 8
+    }
+   },
+   {
+    "l": "Kılıcı köy adına al",
+    "s": "Kılıç Mizukage'nin arkasındaki duvarda. Hōzuki gülümsemiyor.",
+    "m": "koru",
+    "zor": 0.35,
+    "e": {
+     "klan": -25,
+     "un": 14,
+     "ryo": 8000
+    }
+   }
+  ],
+  "npc": [
+   {
+    "w": 2,
+    "s": "Kılıç Hōzuki klanında kaldı.",
+    "e": {
+     "klan": 10
+    }
+   },
+   {
+    "w": 2,
+    "s": "Kılıcı taşıyan biri köyden kaçtı.",
+    "e": {
+     "klan": -10,
+     "kacak": 1
+    }
+   }
+  ]
+ },
+ {
+  "id": "suna_kap",
+  "vid": "suna",
+  "clan": "",
+  "t": "Kumun Çocuğu",
+  "b": "Suna konseyi köyün korktuğu canavar taşıyıcısı için gizlice toplandı. Kimi suikast istiyor, kimi güven.",
+  "yol": [
+   {
+    "l": "Taşıyıcıya güvenilmesini sağla",
+    "s": "Taşıyıcı ilk kez pazarda yürüdü. Bir çocuk ona elma verdi.",
+    "m": "soz",
+    "zor": 0.6,
+    "e": {
+     "un": 16
+    }
+   },
+   {
+    "l": "Suikastçıları durdur",
+    "s": "Suikastçılar çölde yakalandı. Emri kimin verdiği hâlâ konuşulmuyor.",
+    "m": "koru",
+    "zor": 0.4,
+    "e": {
+     "un": 12
+    }
+   },
+   {
+    "l": "Emri verenin izini sür",
+    "s": "Konseyden biri görevden alındı.",
+    "m": "iz",
+    "zor": 0.45,
+    "e": {
+     "un": 10,
+     "ryo": 8000
+    }
+   }
+  ],
+  "npc": [
+   {
+    "w": 2,
+    "s": "Suna'da taşıyıcıya yapılan suikast başarısız oldu; köy onu daha da yalnız bıraktı.",
+    "e": {}
+   },
+   {
+    "w": 1,
+    "s": "Suna konseyi taşıyıcıyı rahat bırakma kararı aldı.",
+    "e": {}
+   }
+  ]
+ },
+ {
+  "id": "suna_butce",
+  "vid": "suna",
+  "clan": "",
+  "t": "Kuruyan Hazine",
+  "b": "Rüzgâr Ülkesi'nin daimyosu görevleri Konoha'ya veriyor, Suna'nın payını kesiyor. Genç ninjalar işsiz.",
+  "yol": [
+   {
+    "l": "Daimyonun elçisini ikna et",
+    "s": "Suna'nın payı geri verildi. Kapıda yeniden sıra var.",
+    "m": "soz",
+    "zor": 0.5,
+    "e": {
+     "un": 14,
+     "koy": [
+      [
+       "suna",
+       "konoha",
+       10
+      ]
+     ]
+    }
+   },
+   {
+    "l": "Kervanları koruyup köyün adını duyur",
+    "s": "Tüccarlar artık Suna bandı görmeden yola çıkmıyor.",
+    "m": "koru",
+    "zor": 0.3,
+    "e": {
+     "un": 10,
+     "ryo": 6000
+    }
+   },
+   {
+    "l": "Konoha'nın işlerini sabote et",
+    "s": "Daimyo Konoha'dan soğudu. Konoha da Suna'dan.",
+    "m": "iz",
+    "zor": 0.4,
+    "e": {
+     "un": 6,
+     "koy": [
+      [
+       "suna",
+       "konoha",
+       -35
+      ]
+     ],
+     "ryo": 12000
+    }
+   }
+  ],
+  "npc": [
+   {
+    "w": 2,
+    "s": "Suna'nın görev bütçesi bir kez daha kesildi.",
+    "e": {
+     "koy": [
+      [
+       "suna",
+       "konoha",
+       -10
+      ]
+     ]
+    }
+   },
+   {
+    "w": 1,
+    "s": "Kazekage daimyo ile anlaştı.",
+    "e": {}
+   }
+  ]
+ },
+ {
+  "id": "kumo_kacirma",
+  "vid": "kumo",
+  "clan": "",
+  "t": "Bulutların Altındaki Defter",
+  "b": "Kumo'nun eski bir defteri bulundu: başka köylerden kan sınırı kaçırma planları. Genç ninjalar bunun bitmesini istiyor.",
+  "yol": [
+   {
+    "l": "Defteri Raikage'ye götür",
+    "s": "Raikage defteri herkesin önünde yırttı.",
+    "m": "soz",
+    "zor": 0.5,
+    "e": {
+     "un": 14,
+     "koy": [
+      [
+       "kumo",
+       "konoha",
+       25
+      ]
+     ]
+    }
+   },
+   {
+    "l": "Son kaçırılanı evine götür",
+    "s": "Yıllar sonra bir aile kapısını açtı ve ağladı.",
+    "m": "kacir",
+    "zor": 0.4,
+    "e": {
+     "un": 8,
+     "koy": [
+      [
+       "kumo",
+       "konoha",
+       15
+      ]
+     ]
+    }
+   },
+   {
+    "l": "Defteri sakla, planı sürdür",
+    "s": "Kumo güçleniyor. Kapıların ardında kimse nasıl olduğunu sormuyor.",
+    "m": "iz",
+    "zor": 0.35,
+    "e": {
+     "un": 6,
+     "kotu": 20,
+     "ryo": 15000,
+     "koy": [
+      [
+       "kumo",
+       "konoha",
+       -20
+      ]
+     ]
+    }
+   }
+  ],
+  "npc": [
+   {
+    "w": 2,
+    "s": "Kumo'daki kaçırma defteri ortadan kayboldu.",
+    "e": {
+     "koy": [
+      [
+       "kumo",
+       "konoha",
+       -10
+      ]
+     ]
+    }
+   },
+   {
+    "w": 1,
+    "s": "Raikage kan sınırı kaçırmayı yasakladı.",
+    "e": {
+     "koy": [
+      [
+       "kumo",
+       "konoha",
+       10
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "id": "iwa_patlama",
+  "vid": "iwa",
+  "clan": "",
+  "t": "Patlama Birliği",
+  "b": "Iwa'nın Patlama Birliği'nden genç bir usta sanatının anlaşılmadığını söylüyor. Yasak bir parşömen yerinde yok.",
+  "yol": [
+   {
+    "l": "Genci kalmaya ikna et",
+    "s": "Birliğe yeni bir atölye verildi. Sanat artık surları deliyor, köyü değil.",
+    "m": "soz",
+    "zor": 0.5,
+    "e": {
+     "un": 12
+    }
+   },
+   {
+    "l": "Parşömeni geri al",
+    "s": "Parşömen Tsuchikage'nin kasasında. Genç usta gitti, ama elinde bir şey yok.",
+    "m": "iz",
+    "zor": 0.4,
+    "e": {
+     "un": 10
+    }
+   },
+   {
+    "l": "Köyü patlamalardan koru",
+    "s": "Atölye havaya uçtu, mahalle ayakta kaldı.",
+    "m": "koru",
+    "zor": 0.35,
+    "e": {
+     "un": 12
+    }
+   }
+  ],
+  "npc": [
+   {
+    "w": 3,
+    "s": "Iwa'dan bir patlama ustası yasak parşömenle kaçtı.",
+    "e": {
+     "kacak": 1
+    }
+   },
+   {
+    "w": 1,
+    "s": "Iwa'daki kayıp parşömen yerine döndü.",
+    "e": {}
+   }
+  ]
+ },
+ {
+  "id": "ame_direnis",
+  "vid": "ame",
+  "clan": "",
+  "t": "Yağmurun Altında",
+  "b": "Üç büyük köy yine Ame topraklarında dövüşüyor. Halktan bir grup silaha sarıldı; Ame'nin efendisi onları asi sayıyor.",
+  "yol": [
+   {
+    "l": "Direnişle yönetimi buluştur",
+    "s": "Ame ilk kez tek sesle konuştu: 'Savaşınızı başka yerde yapın.'",
+    "m": "soz",
+    "zor": 0.65,
+    "e": {
+     "un": 18
+    }
+   },
+   {
+    "l": "Direnişi koru",
+    "s": "Direniş büyüdü. Yağmurun altında yeni bir bayrak var.",
+    "m": "koru",
+    "zor": 0.4,
+    "e": {
+     "un": 8
+    }
+   },
+   {
+    "l": "Direnişin başını teslim et",
+    "s": "Sokaklar sessiz. Yağmur ayak izlerini sildi.",
+    "m": "iz",
+    "zor": 0.35,
+    "e": {
+     "un": -15,
+     "kotu": 15,
+     "ryo": 12000
+    }
+   }
+  ],
+  "npc": [
+   {
+    "w": 3,
+    "s": "Ame'deki direniş kanla bastırıldı.",
+    "e": {
+     "kacak": 1
+    }
+   },
+   {
+    "w": 1,
+    "s": "Ame'nin efendisi direnişle görüşmeyi kabul etti.",
+    "e": {}
+   }
+  ]
+ },
+ {
+  "id": "taki_su",
+  "vid": "taki",
+  "clan": "",
+  "t": "Kahraman Suyu",
+  "b": "Taki'nin gücünü ömür pahasına artıran kutsal suyu çalınmak isteniyor. Köyün yaşlıları suyu dökmeyi bile düşünüyor.",
+  "yol": [
+   {
+    "l": "Suyu koru",
+    "s": "Su şelalenin ardında güvende.",
+    "m": "koru",
+    "zor": 0.35,
+    "e": {
+     "un": 12
+    }
+   },
+   {
+    "l": "Suyu dökmeye ikna et",
+    "s": "Su nehre karıştı. Hiçbir çocuk bir daha ömrünü içmeyecek.",
+    "m": "soz",
+    "zor": 0.5,
+    "e": {
+     "un": 15
+    }
+   },
+   {
+    "l": "Hırsızın alıcısını bul",
+    "s": "Alıcı yakalandı. Köy, suyun yerini değiştirdi.",
+    "m": "iz",
+    "zor": 0.4,
+    "e": {
+     "un": 10,
+     "ryo": 7000
+    }
+   }
+  ],
+  "npc": [
+   {
+    "w": 2,
+    "s": "Taki'nin kutsal suyundan bir şişe çalındı.",
+    "e": {}
+   },
+   {
+    "w": 1,
+    "s": "Taki hırsızları kapıda yakaladı.",
+    "e": {}
+   }
+  ]
+ }
+]

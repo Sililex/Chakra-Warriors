@@ -35,13 +35,16 @@ instance uniform float prog = 0.0;
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float a = atan(p.y, p.x);
 	float e = (0.55 + 0.14 * sin(a * 7.0) + 0.08 * sin(a * 13.0)) * sqrt(min(1.0, prog * 3.0));
 	float r = length(p);
-	if (r > e || r < e * smoothstep(0.45, 1.0, prog)) discard;
-	ALBEDO = r < e * 0.6 ? vec3(0.8, 0.55, 0.12) : vec3(0.42, 0.24, 0.5);
+	{ hd_k *= (hd_ken((e) - (r))); hd_k *= (hd_ken((r) - (e * smoothstep(0.45, 1.0, prog)))); }
+	ALBEDO = mix(vec3(0.42, 0.24, 0.5), vec3(0.8, 0.55, 0.12), hd_ken((e * 0.6) - (r)));
+	if (hd_k < 0.5) { discard; }
 }
 """
 

@@ -100,7 +100,7 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 	key = "mat:" + key
 	if not _c.has(key):
 		var s = Shader.new()
-		s.code = code
+		s.code = Game.sh(code)
 		var m = ShaderMaterial.new()
 		m.shader = s
 		_c[key] = m
@@ -134,8 +134,10 @@ static func _sparks(p: Vector3, d: Vector3, n: int, sp: float) -> void:
 	mi.global_transform = Transform3D.IDENTITY
 	var T = 0.26
 	var tw = mi.create_tween()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(t: float):
-		if not is_instance_valid(mi):
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can):
 			return
 		for i in n:
 			var v: Vector3 = data[i] + Vector3.DOWN * 16.0 * t
@@ -221,10 +223,14 @@ static func spin_throw(who: Node3D, dmg: float) -> void:
 	var done: Array = []
 	var st = {"tick": -1}
 	var tw = pivot.create_tween()
+	var who_k := [who]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+	var pivot_kutu := [pivot]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(k: float):
-		if not is_instance_valid(pivot) or not is_instance_valid(who):
+		var pivot_can = VFX.canli(pivot_kutu)
+		var who_g: Node3D = VFX.canli(who_k)
+		if not is_instance_valid(pivot_can) or not is_instance_valid(who_g):
 			return
-		var hand = who.global_position + Vector3.UP * 1.2 + _face(who) * 0.7
+		var hand = who_g.global_position + Vector3.UP * 1.2 + _face(who_g) * 0.7
 		var p: Vector3
 		if k < 0.48:
 			var u = k / 0.48
@@ -232,15 +238,15 @@ static func spin_throw(who: Node3D, dmg: float) -> void:
 		else:
 			var u = (k - 0.48) / 0.52
 			p = (far + aim * 1.0).lerp(hand, u * u)
-		pivot.global_transform = Transform3D(Basis(side, k * T * 25.0) * base, p)
+		pivot_can.global_transform = Transform3D(Basis(side, k * T * 25.0) * base, p)
 		whirl.global_transform = Transform3D(Basis(side, k * T * 25.0) * base, p)
 		var tick = int(k * T / 0.05)
 		if tick != int(st["tick"]) and k < 0.7:
 			st["tick"] = tick
-			var hits = Combat.hit_sphere(who, p, 1.25, {"dmg": dmg, "knock": 5.0, "kind": "heavy", "hitstop": 0.06, "melee": true}, done)
+			var hits = Combat.hit_sphere(who_g, p, 1.25, {"dmg": dmg, "knock": 5.0, "kind": "heavy", "hitstop": 0.06, "melee": true}, done)
 			done.append_array(hits)
 			for h in hits:
-				_fell(who, h, dmg, aim), 0.0, 1.0, T)
+				_fell(who_g, h, dmg, aim), 0.0, 1.0, T)
 	tw.tween_callback(func():
 		if is_instance_valid(pivot):
 			pivot.queue_free()
@@ -272,7 +278,7 @@ static func _fell(who: Node3D, h: Node3D, dmg: float, aim: Vector3) -> void:
 static func strike(who: Node3D, i: int, dmg: float) -> void:
 	var f = _face(who)
 	var p = who.global_position + f * 1.9
-	p.y = Game.ground_height(p.x, p.z) + 0.05
+	p.y = Game.ayak_yeri(p) + 0.05
 	match i:
 		0, 1:
 			if who is Player and Game.world:

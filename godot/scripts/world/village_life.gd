@@ -36,6 +36,11 @@ func _ready() -> void:
 	add_child(interiors)
 	_add_village_trainers()
 	WorldDay.vl = self
+	if ResourceLoader.exists("res://assets/world_bl/kalabalik/yasli.glb"):
+		var kl: Node3D = load("res://scripts/world/kalabalik.gd").new()   # sokakları dolduran ucuz halk
+		kl.name = "Kalabalik"
+		kl.vl = self
+		add_child(kl)
 
 
 var hair_wait := 0     # yüzü / saçı hazırlanırken geri çevrilen kişi sayısı (üst sınır: sonsuza dek beklenmez)
@@ -49,8 +54,16 @@ func _village_at(p: Vector3) -> Dictionary:
 		return {}
 	var m = Game.to_map(p)
 	for v in Game.world_info["villages"]:
+		if not Game.KURULU.has(String(v["id"])):
+			continue   # henüz kurulmamış köy: boş arazide köylü doğmaz
 		if m.distance_to(Vector2(v["x"], v["y"])) < float(v["r"]) * 1.05:
 			return {} if LazyFx.g("VillageFall").down(String(v["id"])) else v   # yok edilmiş köyde kimse yaşamaz
+	# köyün çemberi dışında kalan antrenman alanı da köyün parçası (2026-12-30 oyuncu: "jōnin eğitmen yazısı var, kendisi yok":
+	# Konoha'nın 3. antrenman alanı köy merkezinden 1000 m uzakta, oradaki hiç kimse sahneye girmiyordu)
+	for vid in sites:
+		for s in sites[vid]:
+			if String(s["type"]) == "trainer" and Vector2(s["pos"].x - p.x, s["pos"].z - p.z).length() < 100.0:
+				return {} if LazyFx.g("VillageFall").down(String(vid)) or not Game.KURULU.has(String(vid)) else Game.village(String(vid))
 	return {}
 
 
@@ -63,22 +76,26 @@ func _streets(v: Dictionary) -> Array:
 	var c = Vector2(float(v["x"]), float(v["y"]))
 	var r: float = v["r"]
 	var segs: Array = Game.road_segments_near(c, r)
+	# 2026-12-23 kullanıcı: "köylüler bir yerde kümeleniyor, bazı yerlerde hiç yok". Yeni köylerde sokakların çoğu ara sokak ("lane",
+	# ör. Kiri 2 km cadde + 33 km ara sokak) ve listeye girmiyordu: herkes birkaç caddeye yığılıyordu.
+	var ara: bool = segs.any(func(e): return Game.roads[e.x]["kind"] == "lane")
 	for e in segs:
 		var rd: Dictionary = Game.roads[e.x]
-		if rd["kind"] != "street" and rd["kind"] != "road":
+		if rd["kind"] != "street" and rd["kind"] != "road" and rd["kind"] != "lane":
 			continue
 		var pa: Vector2 = rd["pts"][e.y]
 		var pb: Vector2 = rd["pts"][e.y + 1]
 		var L = pa.distance_to(pb)
-		var n = int(L / 18.0)
+		var n = int(L / 18.0 + randf())   # kısa parçalar da payına göre sayılır: kıvrımlı sokaklar 2-4 m parçalı, hepsi 0 çıkıyordu
 		for i in n:
 			var q = pa.lerp(pb, (float(i) + randf()) / maxf(1.0, n))
 			if q.distance_to(c) > r * 0.97:
 				continue
-			var side = (pb - pa).normalized().orthogonal() * randf_range(-4.0, 4.0)
+			var yan: float = clampf(float(rd.get("hw", 2.8 if rd["kind"] == "lane" else 4.8)) - 0.8, 1.0, 4.0)
+			var side = (pb - pa).normalized().orthogonal() * randf_range(-yan, yan)
 			var wq = Game.from_map(q + side)
 			pts.append(wq)
-			if rd["kind"] == "road":
+			if rd["kind"] == "road" or (ara and rd["kind"] == "street"):
 				main_pts[_wkey(wq)] = true   # ana cadde: daha kalabalık
 	if pts.is_empty():
 		for i in 120:
@@ -208,6 +225,10 @@ var _fight := false
 var _fight_t := 0.0
 
 
+func kuruluyor() -> bool:
+	return not queue.is_empty() or (is_instance_valid(_building) and not _building.built)
+
+
 func _process(dt: float) -> void:
 	# gece parıltısı (fenerler) — saniyede bir
 	glow_t -= dt
@@ -242,9 +263,9 @@ func _process(dt: float) -> void:
 				spawn_cd = 0.0
 			elif deferred:
 				queue.push_back(rq)   # yüzü / saçı arka planda hazırlanıyor: biraz sonra yeniden
-				spawn_cd = 0.12
+				spawn_cd = 0.03 if BuildSites.boost else 0.12
 			else:
-				spawn_cd = 0.3
+				spawn_cd = 0.0 if BuildSites.boost else 0.3
 	t -= dt
 	if t > 0.0:
 		return
@@ -293,7 +314,6 @@ func _process(dt: float) -> void:
 			if dn > 150.0:
 				far.append(n)
 			_shadow_lod(n, dn)
-	_relocate(v)
 	_update_sites(v, p)
 	_update_crowd(v, p)
 	if v.is_empty():
@@ -302,8 +322,8 @@ func _process(dt: float) -> void:
 		return
 	# büyük gizli köyler Konoha kadar kalabalık; küçük kasabalar daha sakin (eskiden 22 kişi koca köye dağılıp boş görünüyordu)
 	var big = v["id"] in ["konoha", "suna", "kiri", "kumo", "iwa"]
-	var base = int((36 if big else 18) * maxf(0.35, Game.npc_scale))
-	var target = base if phase != "gece" else int(base * 0.4)
+	var base = int((16 if big else 10) * maxf(0.35, Game.npc_scale))   # konuşulan köylüler; sokağın kalabalığı kalabalik.gd
+	var target = base if phase != "gece" else int(base * 0.2)      # gece tek tük insan (2026-12-23)
 	var streets = _streets(v)
 	var roofs: Array = Builder.roof_points.get(v["id"], [])
 	# sokak noktaları (Konoha'da binlerce): uzaklık süzgeci tikte BİR kez (her köylü / her grup için yeniden süzmek ~40 ms takılmaydı)
@@ -311,7 +331,12 @@ func _process(dt: float) -> void:
 	var near_spawn: Array = []
 	var near_far: Array = []
 	var inner = 22.0 if current == v["id"] else 4.0
+	# Uchiha semti Uchiha'lara özel (2026-12-21 kullanıcı): sıradan sokak kalabalığı semtin içinde doğmaz / gezinmez;
+	# semtin sakinleri klan nüfus kaydından ayrı gelir (_open_clan_home, ClanWorld sakinleri)
+	var kb = Game.konoha_bl if v["id"] == "konoha" and Game.konoha_bl != null and Game.konoha_bl.has_method("in_uchiha") else null
 	for q in streets:
+		if kb != null and kb.in_uchiha(q):
+			continue
 		var dq = q.distance_to(p)
 		if dq < 220.0:
 			near_far.append(q)
@@ -430,42 +455,6 @@ func _recycle(n: Node3D, streets: Array, roofs: Array, p: Vector3, prefiltered :
 				n.buddy = null
 	n.reset_physics_interpolation()
 	return true
-
-
-## Kurulumda (fizik yokken) konan tezgâhlar: oyuncu köydeyken bir kez açık zemine taşınır
-var _relocated := {}
-
-
-func _relocate(v: Dictionary) -> void:
-	if v.is_empty() or _relocated.get(v["id"], 0.0) < 0.0:
-		return
-	# köye girdikten ~3 sn sonra (binaların çarpışma gövdeleri yüklenmiş olsun)
-	_relocated[v["id"]] = float(_relocated.get(v["id"], 0.0)) + 0.8
-	if float(_relocated[v["id"]]) < 3.0:
-		return
-	_relocated[v["id"]] = -1.0
-	for it in Interact.items:
-		if not it.get("relocate", false) or String(it.get("village", "")) != String(v["id"]):
-			continue
-		var off: Vector3 = it.get("node_off", Vector3.ZERO)
-		var base: Vector3 = it["pos"] + off
-		# 2026-12-04: arena / akademi gibi köy yapılarının boş alanına düşmesin (Iwa'da sınav sahasının ortasındaydı): dışına it
-		var sts: Dictionary = BuildVillageStory._sites(v)
-		var avoid := []
-		for sk in sts:
-			var sp: Vector2 = sts[sk]
-			var rr := float(BuildVillageStory.CLEAR.get(sk, 40.0)) + 12.0
-			avoid.append([sp, rr + 10.0])   # salon ~10 m: merkezi sınırda olunca kenarı alana taşmasın
-			var dv := Vector2(base.x, -base.z) - sp
-			if dv.length() < rr:
-				var dn := dv.normalized() if dv.length() > 0.5 else Vector2(1, 0)
-				var np := sp + dn * rr
-				base = Vector3(np.x, Game.terrain_height(np.x, -np.y), -np.y)
-		var q = Missions.open_ground(base, 40.0, avoid)   # 2026-12-05: itilse de en düz boş yer arena sahasıydı, geri dönüyordu
-		it["pos"] = q - off
-		var n = it.get("node")
-		if n and is_instance_valid(n):
-			n.global_position = q
 
 
 func _stalls(v: Dictionary) -> Array:
@@ -721,6 +710,15 @@ func _enter(pd: Dictionary) -> Villager:
 	if pd["fid"] != "":
 		vg.set_meta("friend_id", pd["fid"])
 	add_child(vg)
+	if pd["role"] != "roof" and Game.islak(at.x, at.z):   # nokta göle / dereye denk geldi: en yakın kuru sokak noktası
+		var ed := 1e9
+		var at0 := at
+		for sp in vg.points:
+			var q: Vector3 = sp["front"] if sp is Dictionary else sp
+			var dq: float = q.distance_squared_to(at0)
+			if dq < ed and not Game.islak(q.x, q.z):
+				ed = dq
+				at = q
 	at.y = Game.ground_height(at.x, at.z) if pd["role"] != "roof" else at.y
 	vg.global_position = at
 	vg.home = at
@@ -755,7 +753,7 @@ func _site_ok(s: Dictionary) -> bool:
 		return false   # kapanan şantiye (VillageRuin: ev tamamlandı)
 	match s["type"]:
 		"stall", "work", "bench", "spar", "ball", "repair":
-			return phase != "gece"
+			return phase != "gece" or s.get("acil", false)   # yıkılan binanın onarımı gece de sürer
 		"farm", "fish", "messenger", "dojo":
 			return phase != "gece"
 		"drill", "sweep":
@@ -778,6 +776,13 @@ func _open_clan_home(key: String, s: Dictionary) -> void:
 	var mem: Array = CF.members(vid, cl)
 	if mem.is_empty():
 		return
+	if s.has("pay"):   # semt birkaç parça: aynı kişi iki yerde birden görünmesin
+		var pay: Array = s["pay"]
+		var ben: Array = []
+		for mi in mem.size():
+			if mi % int(pay[1]) == int(pay[0]):
+				ben.append(mem[mi])
+		mem = ben
 	mem.shuffle()
 	var pts: Array = s.get("pts", [])
 	if pts.is_empty():
@@ -911,6 +916,12 @@ func _open_job(key: String, s: Dictionary) -> int:
 			var fo: float = s.get("face_out", PI)
 			var side: Vector3 = s.get("side", Vector3.RIGHT)
 			J.call("chart", door + side * 4.5, fo, {"face0": fo})
+			# boştaki iryō-ninler: hastanenin önünde gezinir; tanışılıp takıma alınabilir (gece yalnız biri)
+			var out: Vector3 = ((gate - door) * Vector3(1, 0, 1)).normalized()
+			for k in (1 if night else 3):
+				var a: Vector3 = door + out * (3.5 + 1.6 * k) + side * [-8.0, 9.0, -11.5][k]
+				var b: Vector3 = door + out * (7.0 - 1.2 * k) + side * [-3.5, 4.0, -6.0][k]
+				J.call("rounds", a, fo, {"pts": [b, a], "t": randf_range(1.0, 8.0)})
 			J.call("supply", door - side * 2.5, fo, {"pts": [gate - side * 2.5, door - side * 2.5]})
 			if not night:
 				var bs: Array = s.get("benches", [])
@@ -1022,7 +1033,7 @@ func _open_site(key: String, s: Dictionary) -> void:
 			queue.append(["site", key, "worker", {"pos": pos - to * 2.0, "work_points": [pos - to * 1.0, pos + side * (float(s.get("w", 8.0)) * 0.5 + 2.2) + to * 1.0]}])
 		"bench":
 			queue.append(["site", key, "sitter", {"pos": pos, "face": f, "fixed_face": true}])
-			if randf() < 0.5:
+			if not s.get("tek", false) and randf() < 0.5:
 				queue.append(["site", key, "sitter", {"pos": pos + Vector3(cos(f), 0, -sin(f)) * 0.7, "face": f, "fixed_face": true}])
 		"ball":
 			var bg = BallGame.new()

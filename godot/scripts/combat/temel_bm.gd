@@ -146,8 +146,59 @@ static func measured(nm: String) -> Dictionary:
 				for q in ["r", "el", "c", "em"]:
 					if kk[n].has(q):
 						kk[n][q] = v3.call(kk[n][q])
+	d["ad"] = nm   # zincirde kopyalanan adım da adıyla tanınır
 	_cache["m_" + nm] = d
 	return d
+
+
+## TEMPO (2026-12-25 oyuncu: "karakter insan üstü hızlı dövüşüyor, yumruk atarken onu biraz yayvan yapsana, dövüşe ağırlık"): kaydın zamanı
+## yeniden yayılır, hareketin kendisi değişmez. Kurulma uzar (ağırlık arkaya biner, rakip okuyabilir), son savuruş kaydın hızına yakın
+## kalır (vuruş sert iner), toparlanma uzar. [kurulma, savuruş, toparlanma] — oyuncu ve düşman aynı adımları oynar
+const TEMPO := {"seri": [2.6, 1.2, 1.9], "karsi": [2.05, 1.15, 1.7], "tekme": [1.6, 1.15, 1.45], "gures": [1.55, 1.15, 1.4],
+	"agir": [1.6, 1.2, 1.45], "kapi": [1.45, 1.05, 1.35]}
+const SAVURUS := 0.07   # vuruştan önceki sert savuruş payı (sn)
+
+
+static func _yay_t(t: float, h: float, a: float, k: Array) -> float:
+	if t <= a:
+		return t * float(k[0])
+	var y := a * float(k[0]) + (minf(t, h) - a) * float(k[1])
+	return y if t <= h else y + (t - h) * float(k[2])
+
+
+## Adımın kopyası, zamanı yayılmış. "tk": bu vuruşun döngüsü kaç kat uzadı (hasar dengesi okur)
+static func yay(s: Dictionary, tur: String) -> Dictionary:
+	return yay_k(s, TEMPO[tur]) if TEMPO.has(tur) and tempo else s
+
+
+static var tempo := true   # ölçüm: false = eski hızlı kayıt
+static func yay_k(s: Dictionary, k: Array) -> Dictionary:
+	if s.has("tk") or not s.has("hit"):
+		return s
+	var h := float(s["hit"])
+	var a := h - minf(SAVURUS, h * 0.45)
+	var o := s.duplicate()
+	o["hit"] = _yay_t(h, h, a, k)
+	o["len"] = _yay_t(float(s["len"]), h, a, k)
+	var c0 := float(s.get("chain", s["len"]))
+	var c1 := _yay_t(c0, h, a, k)
+	if s.has("chain"):
+		o["chain"] = c1
+	if s.has("extra_hits"):
+		o["extra_hits"] = (s["extra_hits"] as Array).map(func(x): return _yay_t(float(x), h, a, k))
+	var ks: Array = []
+	for kk in s["keys"]:
+		var q: Dictionary = (kk as Dictionary).duplicate()
+		q["t"] = _yay_t(float(q["t"]), h, a, k)
+		ks.append(q)
+	o["keys"] = ks
+	o["tk"] = c1 / maxf(0.01, c0)
+	return o
+
+
+## Yayvan tempoda vuruş sayısı azaldığı kadar her vuruş ağırlaşır (toplam güç aşağı yukarı aynı kalır); oyuncu = düşman
+static func agirlik(s: Dictionary) -> float:
+	return pow(float(s.get("tk", 1.0)), 0.75)
 
 
 const ANG := ["hy", "cy", "hdy", "lfy", "rfy"]
@@ -155,7 +206,9 @@ const ANG := ["hy", "cy", "hdy", "lfy", "rfy"]
 
 ## DARBE TEPKİSİ (gerçek itilip sendeleme kayıtlarından, LaFAN1): ang = gövdenin savrulduğu yön (model uzayı derece, 0 = rakibe doğru,
 ## 180 = geriye). Yöne 40 derece içindeki kayıtlar sırayla döner (çeşitlilik); amp < 0.8 hafif darbe: tepki yarı şiddette.
-static func hit_react(ang: float, amp: float, n: int) -> Dictionary:
+## bolge: 0 baş, 1 karın, 2 omuz, 3 bacak (-1 bilinmiyor). Kayıt itilme kaydı, nereye vurulduğunu bilmez: önden gelen darbede gövde eğimi
+## bölgeye uydurulur (karın: üstüne katlanır, baş: geriye savrulur, bacak: öne düşer); adımlar kayıttaki gibi kalır.
+static func hit_react(ang: float, amp: float, n: int, bolge := -1) -> Dictionary:
 	if not _cache.has("hr_idx"):
 		var f := FileAccess.open("res://data/anim/hit_react.json", FileAccess.READ)
 		_cache["hr_idx"] = JSON.parse_string(f.get_as_text()) if f != null else []
@@ -174,7 +227,9 @@ static func hit_react(ang: float, amp: float, n: int) -> Dictionary:
 		c = [best]
 	var e: Dictionary = c[n % c.size()]
 	var lvl := 0.55 if amp < 0.8 else 1.0
-	var ck := "hr_%s_%.2f" % [e["n"], lvl]
+	var onden := absf(wrapf(ang, -180.0, 180.0)) > 100.0
+	var bk := bolge if onden and bolge in [0, 1, 3] else -1
+	var ck := "hr_%s_%.2f_%d" % [e["n"], lvl, bk]
 	if _cache.has(ck):
 		return _cache[ck]
 	var d := measured(String(e["n"]))
@@ -194,6 +249,21 @@ static func hit_react(ang: float, amp: float, n: int) -> Dictionary:
 				q["rt"] = (kk["rt"] as Vector3) * lvl
 				ks.append(q)
 			o["keys"] = ks
+	if bk >= 0:
+		var ks2: Array = []
+		for kk in o["keys"]:
+			var q: Dictionary = kk.duplicate(true)
+			var tt := float(q["t"])
+			var z := smoothstep(0.0, 0.08, tt) * (1.0 - smoothstep(0.3, 0.62, tt))
+			var ln := float(q.get("ln", 0.0))
+			match bk:
+				0: q["ln"] = lerpf(ln, -absf(ln) * 0.7 - 9.0 * lvl, z)
+				1:
+					q["ln"] = lerpf(ln, absf(ln) * 0.4 + 24.0 * lvl, z)
+					q["pp"] = lerpf(float(q.get("pp", 0.0)), 10.0 * lvl, z)
+				3: q["ln"] = lerpf(ln, absf(ln) * 0.3 + 13.0 * lvl, z)
+			ks2.append(q)
+		o["keys"] = ks2
 	_cache[ck] = o
 	return o
 
@@ -280,7 +350,7 @@ static func steps() -> Array:
 			if d.is_empty():
 				ms = []
 				break
-			ms.append(d)
+			ms.append(yay(d, "tekme" if nm in ["rh8", "push", "sbk"] else "seri"))
 		if ms.size() == MEASURED.size():
 			_cache["ms"] = ms
 			return ms

@@ -104,12 +104,18 @@ static func _throw(who: Node3D, dmg: float) -> void:
 		n.visible = false
 	var b = Basis.looking_at(-d, Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT)
 	var tw = c.create_tween()
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var go = func(u: float) -> void:
-		if is_instance_valid(c):
-			c.global_transform = Transform3D(b, a.lerp(end, u))
+		var c_can = VFX.canli(c_kutu)
+		if is_instance_valid(c_can):
+			c_can.global_transform = Transform3D(b, a.lerp(end, u))
+	var c_kutu2 := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var who_kutu := [who]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var back = func(u: float) -> void:
-		if is_instance_valid(c) and is_instance_valid(who):
-			c.global_position = end.lerp(Yk.hand(who), u)   # sahibine döner
+		var c_can = VFX.canli(c_kutu2)
+		var who_can: Node3D = VFX.canli(who_kutu)
+		if is_instance_valid(c_can) and is_instance_valid(who_can):
+			c_can.global_position = end.lerp(Yk.hand(who_can), u)   # sahibine döner
 	tw.tween_method(go, 0.0, 1.0, 0.2)
 	tw.tween_callback(func():
 		if is_instance_valid(who):

@@ -56,6 +56,7 @@ static func _tube(b: MB, pts: Array, rad: Array, s: float, k: float) -> void:
 static func hound(s := 1.0) -> Node3D:
 	var root = Node3D.new()
 	var body = Node3D.new()
+	var body_w = Combat.weak(body)
 	root.add_child(body)
 	body.add_child(_two_layer(func(b: MB, k: float):
 		_tube(b, [Vector3(0, 0.6, 1.05), Vector3(0, 0.63, 0.9), Vector3(0, 0.67, 0.72), Vector3(0, 0.69, 0.6), Vector3(0, 0.6, 0.45), Vector3(0, 0.5, 0.25), Vector3(0, 0.49, 0.0), Vector3(0, 0.52, -0.2), Vector3(0, 0.53, -0.38), Vector3(0, 0.55, -0.52)],
@@ -85,14 +86,15 @@ static func hound(s := 1.0) -> Node3D:
 		legs.append([hip, knee, leg[2], leg[3]])
 	var tw = Game.safe_loops(root.create_tween())
 	tw.tween_method(func(ph: float):
+		var body_ = body_w.get_ref()
 		for L in legs:
 			if not is_instance_valid(L[0]):
 				return
 			var a = TAU * (ph + L[2])
 			L[0].rotation.x = -sin(a) * 0.85
 			L[1].rotation.x = L[3] * (0.25 + 0.75 * maxf(0.0, sin(a + 1.3))) * 0.95
-		body.position.y = absf(sin(TAU * ph)) * 0.06 * s
-		body.rotation.x = sin(TAU * ph) * 0.06, 0.0, 1.0, 0.3)
+		body_.position.y = absf(sin(TAU * ph)) * 0.06 * s
+		body_.rotation.x = sin(TAU * ph) * 0.06, 0.0, 1.0, 0.3)
 	return ClayArt._fwd(root)
 
 

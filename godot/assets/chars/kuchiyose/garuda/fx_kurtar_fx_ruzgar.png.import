@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://capd7iaxkgneg"
-path="res://.godot/imported/fx_kurtar_fx_ruzgar.png-7271a38bc71a5076f5bf1dbb720c0eaf.ctex"
+path.bptc="res://.godot/imported/fx_kurtar_fx_ruzgar.png-7271a38bc71a5076f5bf1dbb720c0eaf.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3b89f19b13a3e8ec9b69500719c940cd"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/garuda/fx_kurtar_fx_ruzgar.png"
-dest_files=["res://.godot/imported/fx_kurtar_fx_ruzgar.png-7271a38bc71a5076f5bf1dbb720c0eaf.ctex"]
+dest_files=["res://.godot/imported/fx_kurtar_fx_ruzgar.png-7271a38bc71a5076f5bf1dbb720c0eaf.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

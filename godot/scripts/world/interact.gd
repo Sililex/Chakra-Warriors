@@ -12,6 +12,12 @@ func add(d: Dictionary) -> void:
 func nearest(p: Vector3) -> Dictionary:
 	var best = {}
 	var bd = 1e9
+	var fw := Vector3.ZERO   # yan yana duran işlerden baktığın seçilir (sığınakta kazan / üye / masa birbirinin yazısını kapıyordu)
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		fw = -cam.global_transform.basis.z
+		fw.y = 0.0
+		fw = fw.normalized() if fw.length() > 0.05 else Vector3.ZERO
 	var back = {}   # "back": oyuncunun peşindeki yer seçimi (sığınak kurma): yakında başka hiçbir şey yoksa seçilir
 	var dead_v = LazyFx.g("VillageFall").any_down()
 	for it in items:
@@ -26,9 +32,13 @@ func nearest(p: Vector3) -> Dictionary:
 		if d < rr and it.get("back", false):
 			back = it
 			continue
-		if d < rr and d < bd:
-			bd = d
-			best = it
+		if d < rr:
+			var to: Vector3 = it["pos"] - p
+			to.y = 0.0
+			var sc: float = d - (1.4 * to.normalized().dot(fw) if to.length() > 0.2 else 1.4)
+			if sc < bd:
+				bd = sc
+				best = it
 	return best if not best.is_empty() else back
 
 
@@ -36,7 +46,7 @@ func nearest(p: Vector3) -> Dictionary:
 const LANDMARKS := {
 	"weapon_shop": ["Silah Dükkânı", "S", Color(0.85, 0.85, 0.9)], "shop_weapons": ["Silah Dükkânı", "S", Color(0.85, 0.85, 0.9)],
 	"pharmacy": ["Eczane", "E", Color(0.45, 0.95, 0.55)], "shop_items": ["Pazar / Eczane", "E", Color(0.45, 0.95, 0.55)],
-	"tailor": ["Terzi", "T", Color(0.95, 0.6, 0.85)], "scrolls": ["Parşömenci", "P", Color(0.95, 0.8, 0.4)], "shop_scrolls": ["Parşömenci", "P", Color(0.95, 0.8, 0.4)], "bbq": ["Yakiniku", "Y", Color(1, 0.55, 0.3)], "ramen": ["Ramen", "R", Color(1, 0.75, 0.3)],
+	"tailor": ["Terzi", "T", Color(0.95, 0.6, 0.85)], "berber": ["Berber", "B", Color(0.95, 0.72, 0.6)], "scrolls": ["Parşömenci", "P", Color(0.95, 0.8, 0.4)], "shop_scrolls": ["Parşömenci", "P", Color(0.95, 0.8, 0.4)], "bbq": ["Yakiniku", "Y", Color(1, 0.55, 0.3)], "ramen": ["Ramen", "R", Color(1, 0.75, 0.3)],
 	"teahouse": ["Çay Evi", "Ç", Color(0.95, 0.7, 0.75)], "inn": ["Han", "H", Color(0.55, 0.75, 1)], "inn_sleep": ["Han", "H", Color(0.55, 0.75, 1)],
 	"hospital": ["Hastane", "+", Color(1, 0.35, 0.35)], "graveyard": ["Mezarlık", "M", Color(0.75, 0.75, 0.85)], "hokage": ["Kage Kulesi / Görevler", "G", Color(1, 0.85, 0.2)], "kage": ["Kage Kulesi / Görevler", "G", Color(1, 0.85, 0.2)],
 	"mission_board": ["Görev Masası", "G", Color(1, 0.85, 0.2)], "bounty_board": ["Aranıyor Panosu", "A", Color(1, 0.4, 0.3)],
@@ -44,6 +54,7 @@ const LANDMARKS := {
 	"trainer": ["Hoca", "Ö", Color(0.7, 1, 0.6)], "home_player": ["Evin", "⌂", Color(1, 1, 1)], "contract_keeper": ["Sözleşme Ustası", "Ç", Color(0.8, 0.6, 1)], "contract_hall": ["Sözleşme Ustası", "Ç", Color(0.8, 0.6, 1)],
 	"chunin_exam": ["Chūnin Sınavı", "C", Color(1, 0.6, 0.2)], "shrine": ["Tapınak", "⛩", Color(1, 0.5, 0.4)],
 	"invest_site": ["Köy yatırımı", "◆", Color(1, 0.82, 0.35)],
+	"kok_lab": ["Kök'ün Terk Edilmiş Laboratuvarı", "根", Color(0.45, 0.95, 0.62)],
 	"rogue_hideout": ["Sığınak", "⌂", Color(0.85, 0.45, 0.35)],
 	"gamble": ["Kumarhane", "賭", Color(1.0, 0.78, 0.3)],
 	"anbu": ["ANBU Karargâhı / Görevler", "暗", Color(0.75, 0.8, 0.9)],
@@ -52,7 +63,7 @@ const LANDMARKS := {
 ## Haritanın yan listesinde uzaklığa bakılmadan hep üstte gösterilen köy yerleri
 const IMPORTANT := ["academy", "hokage", "kage", "mission_board", "hospital", "training", "trainer", "home_player", "chunin_exam", "contract_keeper", "contract_hall", "bounty_board", "inn", "inn_sleep", "gamble", "anbu"]
 ## İngilizce oyunda harfler İngilizce adlardan (Ç / Ö gibi Türkçe harfler kalıyordu: Tea House "Ç", Training "Ö")
-const GLYPH_EN := {"weapon_shop": "W", "shop_weapons": "W", "pharmacy": "M", "shop_items": "M", "tailor": "O", "scrolls": "S",
+const GLYPH_EN := {"weapon_shop": "W", "shop_weapons": "W", "pharmacy": "M", "shop_items": "M", "tailor": "O", "berber": "H", "scrolls": "S",
 	"shop_scrolls": "S", "bbq": "Y", "ramen": "R", "teahouse": "T", "inn": "I", "inn_sleep": "I", "graveyard": "C",
 	"hokage": "Q", "kage": "Q", "mission_board": "Q", "bounty_board": "B", "academy": "A", "training": "D", "trainer": "D",
 	"contract_keeper": "K", "contract_hall": "K", "chunin_exam": "E"}
@@ -68,7 +79,7 @@ static func glyph(key: String) -> String:
 func landmarks(center: Vector3, radius: float) -> Array:
 	var out = []
 	for it in items:
-		if it.get("interior", false) or (String(it.get("room", "")) == "home_player" and String(it.get("home_of", "konoha")) != Progress.home()):
+		if it.get("interior", false) or (it.has("home_of") and String(it["home_of"]) != Progress.home()):
 			continue
 		var key = String(it.get("room", "")) if it.get("kind", "") == "enter" else String(it.get("kind", ""))
 		if key == "secret_hq" and String(it.get("alias", "")) == "anbu":   # ANBU olunca karargâh (görev yeri) haritada / listede (Discord 23shot)

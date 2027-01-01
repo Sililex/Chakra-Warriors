@@ -44,13 +44,9 @@ instance uniform float reveal_d = 100000.0;   // yerel -Z boyunca görünen boy 
 
 varying vec3 lp;
 
-float h21(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
+float h21(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
-float h31(vec3 p) {
-	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
-}
+float h31(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float vn(vec2 p) {
 	vec2 i = floor(p);
@@ -119,6 +115,11 @@ void vertex() {
 	VERTEX += NORMAL * w * 0.05 * wob;
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	vec3 deep;
 	vec3 mid;
@@ -131,23 +132,23 @@ void fragment() {
 	vec3 ld = normalize((VIEW_MATRIX * vec4(0.35, 0.85, 0.4, 0.0)).xyz);
 	float ndl = dot(n, ld);
 	// iki ton cel + derin kenar bandı
-	vec3 col = mix(mid, shal, step(0.18, ndl));
-	col = mix(col, deep, step(0.6, fres) * 0.7);
+	vec3 col = mix(mid, shal, ke_ad(0.18, ndl));
+	col = mix(col, deep, ke_ad(0.6, fres) * 0.7);
 	// birikinti kipi: koyu, yarı saydam ıslak yüzey (gök yansıması lekeli), kenarı köşe rengiyle yumuşar
-	float fl = step(0.5, flat_k);
+	float fl = ke_ad(0.5, flat_k);
 	col = mix(col, mix(deep, mid, 0.25 + 0.3 * vn(lp.xz * 1.6 + vec2(seed))), fl);
 	// akış yönünde kayan beyaz parıltı çizgileri
 	float sv = vn(vec2(UV.x * 9.0 * max(1.0, streak_k * 0.6) + seed * 3.0, UV.y * 2.5 * streak_k - TIME * flow * 1.6 * streak_k));
-	float streak = step(0.75, sv) * step(fres, 0.72);
+	float streak = ke_ad(0.75, sv) * ke_ad(fres, 0.72);
 	col = mix(col, fc, streak * 0.85);
 	// sert cel ışık lekesi
 	vec3 hv = normalize(ld + VIEW);
-	float spec = step(0.95, dot(n, hv));
+	float spec = ke_ad(0.95, dot(n, hv));
 	col = mix(col, vec3(1.0), spec);
 	// köpük: yerel konumda kaynayan beyaz lekeler (iki ton)
 	float fnz = vn3(lp * 3.2 + vec3(0.0, -TIME * 0.9, seed)) * 0.65 + vn3(lp * 7.0 + vec3(seed, TIME * 0.4, 0.0)) * 0.35;
-	float fm = step(1.0 - foam, fnz) * step(0.001, foam);
-	col = mix(col, mix(fc * 0.8, fc, step(0.0, ndl)), fm);
+	float fm = ke_ad(1.0 - foam, fnz) * ke_ad(0.001, foam);
+	col = mix(col, mix(fc * 0.8, fc, ke_ad(0.0, ndl)), fm);
 	// birikinti halkaları
 	float rr = length(lp.xz);
 	float ring = step(0.9, sin(rr * 7.0 - TIME * 2.6 + vn(lp.xz * 2.0 + vec2(seed)) * 2.5)) * ripple;
@@ -156,10 +157,10 @@ void fragment() {
 	float sa = atan(lp.y, lp.x) / 6.2832;
 	float sr = length(lp.xy) / max(length(lp), 0.0001);
 	float sp = fract(sr * 2.6 - sa + TIME * 0.08);
-	float swl = step(0.86, sp) * swirl * step(0.12, sr);
+	float swl = ke_ad(0.86, sp) * swirl * ke_ad(0.12, sr);
 	col = mix(col, fc, swl);
 	// koyu kontur (kenar)
-	float rim = step(1.0 - line_w, fres) * step(0.001, line_w);
+	float rim = ke_ad(1.0 - line_w, fres) * ke_ad(0.001, line_w);
 	col = mix(col, lc, rim);
 	ALBEDO = pow(col, vec3(2.2));
 	float a = alpha_k * mix(0.78 + 0.22 * fres, 1.0, fl);
@@ -186,9 +187,7 @@ instance uniform float tone = 0.0;
 instance uniform float sparkle = 0.0;
 instance uniform float near_fade = 4.0;
 
-float h21(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
+float h21(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float vn(vec2 p) {
 	vec2 i = floor(p);
@@ -218,13 +217,20 @@ void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * bb;
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 q = UV - 0.5;
 	float d = length(q) * 2.0;
 	float n = fbm(UV * 2.4 + vec2(seed * 3.1, seed * 1.7) + vec2(TIME * 0.035, TIME * 0.02));
 	float m = smoothstep(1.0, 0.2, d + (n - 0.5) * 0.75);
 	// anime sisi: yumuşak ama kademeli yoğunluk
-	float dens = m * 0.55 + smoothstep(0.32, 0.42, m) * 0.25 + smoothstep(0.62, 0.72, m) * 0.2;
+	float dens = m * 0.55 + hd_sm(0.32, 0.42, m) * 0.25 + hd_sm(0.62, 0.72, m) * 0.2;
 	vec3 base = vec3(0.9, 0.93, 0.97);
 	vec3 sh = vec3(0.7, 0.76, 0.85);
 	if (tone > 0.5 && tone < 1.5) {
@@ -244,7 +250,7 @@ void fragment() {
 	float a = dens * alpha_k;
 	// kırağı parıltısı
 	float g = h21(floor(UV * 46.0) + vec2(seed * 13.0));
-	float tw = step(0.986, g) * step(0.35, sin(TIME * 5.0 + g * 80.0)) * sparkle * step(0.25, m);
+	float tw = ke_ad(0.986, g) * ke_ad(0.35, sin(TIME * 5.0 + g * 80.0)) * sparkle * ke_ad(0.25, m);
 	col = mix(col, vec3(1.0), tw);
 	a = max(a, tw * 0.9 * clamp(alpha_k * 2.0, 0.0, 1.0));
 	// kameraya yakın kısım incelir (ekranı kaplamasın)
@@ -252,6 +258,9 @@ void fragment() {
 	a *= smoothstep(near_fade * 0.3, near_fade, vz);
 	// zemine / gövdeye yumuşak geçiş
 	float zd = texture(depth_tex, SCREEN_UV).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	zd = zd * 2.0 - 1.0;
+#endif
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, zd, 1.0);
 	float sz = -vp.z / vp.w;
 	a *= clamp((sz - vz) / 1.2, 0.0, 1.0);
@@ -270,9 +279,7 @@ instance uniform float wob = 0.35;
 
 varying vec3 lp;
 
-float h21(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
+float h21(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float vn(vec2 p) {
 	vec2 i = floor(p);
@@ -289,6 +296,11 @@ void vertex() {
 	VERTEX *= 1.0 + (sin(t + VERTEX.y * 5.0) * 0.5 + sin(t * 1.3 + VERTEX.x * 4.0) * 0.5) * 0.04 * wob;
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	vec3 n = normalize(NORMAL);
 	float fr = 1.0 - clamp(dot(n, VIEW), 0.0, 1.0);
@@ -297,11 +309,11 @@ void fragment() {
 	vec3 irid = 0.55 + 0.45 * cos(6.2832 * (th + vec3(0.0, 0.33, 0.67)));
 	vec3 col = mix(vec3(0.82, 0.92, 1.0), irid, smoothstep(0.3, 0.8, fr));
 	vec3 ld = normalize((VIEW_MATRIX * vec4(-0.4, 0.8, 0.45, 0.0)).xyz);
-	float sp = step(0.965, dot(n, normalize(ld + VIEW)));
+	float sp = ke_ad(0.965, dot(n, normalize(ld + VIEW)));
 	vec3 ld2 = normalize((VIEW_MATRIX * vec4(0.5, -0.3, -0.2, 0.0)).xyz);
 	float k2 = dot(n, normalize(ld2 + VIEW));
-	float arc = step(0.86, k2) * step(k2, 0.9);
-	float edge = step(0.97, fr);
+	float arc = ke_ad(0.86, k2) * ke_ad(k2, 0.9);
+	float edge = ke_ad(0.97, fr);
 	col = mix(col, vec3(1.0), max(sp, arc));
 	col = mix(col, vec3(0.12, 0.16, 0.24), edge);
 	ALBEDO = pow(col, vec3(2.2));
@@ -314,7 +326,7 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 	if _cache.has(key):
 		return _cache[key]
 	var sh = Shader.new()
-	sh.code = code
+	sh.code = Game.sh(code)
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_cache[key] = m
@@ -387,7 +399,9 @@ static func env(k: float, fi: float, fo: float) -> float:
 # ------------------------------------------------------------------ meshler
 ## pts boyunca tüp (kesit elips: flat < 1 → yassı şerit; n0 geniş eksenin yönü). sf'ye ekler, yeni köşe sayısını döndürür.
 ## UV.x çevre, UV.y boy (akış çizgileri UV.y boyunca kayar)
-static func tube_into(sf: SurfaceTool, vc: int, pts: Array, radii: Array, sides := 10, flat := 1.0, n0 := Vector3.ZERO) -> int:
+static func tube_into(sf: SurfaceTool, vc: int, pts: Array, radii: Array, sides := 16, flat := 1.0, n0 := Vector3.ZERO) -> int:
+
+	sides = maxi(sides, 14) if sides >= 6 else sides   # yakından köşeli durmasın (3-5 kenar: bilerek köşeli iğne / kristal)
 	var n = pts.size()
 	var nn = Vector3.ZERO
 	for i in n:
@@ -422,7 +436,9 @@ static func tube_into(sf: SurfaceTool, vc: int, pts: Array, radii: Array, sides 
 	return vc + n * (sides + 1)
 
 
-static func tube_mesh(pts: Array, radii: Array, sides := 10, flat := 1.0, n0 := Vector3.ZERO) -> ArrayMesh:
+static func tube_mesh(pts: Array, radii: Array, sides := 16, flat := 1.0, n0 := Vector3.ZERO) -> ArrayMesh:
+
+	sides = maxi(sides, 14) if sides >= 6 else sides   # yakından köşeli durmasın (3-5 kenar: bilerek köşeli iğne / kristal)
 	var sf = SurfaceTool.new()
 	sf.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tube_into(sf, 0, pts, radii, sides, flat, n0)
@@ -845,6 +861,8 @@ static func puddle(h: Node, pos: Vector3, r: float, life: float, o := {}) -> Mes
 	else:
 		mi.rotation.y = randf() * TAU
 	var full = Vector3(r, 1.0, r * sx)
+	var yi = preload("res://scripts/world/yer_izi.gd")   # birikintinin altındaki çimen yatar: su çimin altında kalmaz
+	yi.ekle(ground(pos), r * maxf(1.0, sx) * 1.08, yi.SU, life + 1.2, o.get("dir", Vector3.ZERO))
 	mi.scale = Vector3(full.x * 0.2, 1.0, full.z * 0.2)
 	var tw = mi.create_tween()
 	tw.tween_property(mi, "scale", full, float(o.get("spread", 0.35))).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)

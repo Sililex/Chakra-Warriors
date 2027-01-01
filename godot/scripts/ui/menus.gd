@@ -2,6 +2,7 @@ class_name Menus
 extends RefCounted
 ## Tam ekran menüler (modern): bulanık oyun arka planı, sol simge rayı, cam paneller, simgeli kartlar.
 ## Hepsi Hud.dialog_layer'a eklenir.
+const BijuBag := preload("res://scripts/core/biju_bag.gd")   # canavarla bağ
 
 static var _fresh := false
 
@@ -29,6 +30,10 @@ static func _full(dim := 0.55) -> Control:
 	sm.set_shader_parameter("dim", maxf(dim, 0.6))
 	bg.material = sm
 	Hud.dialog_layer.add_child(bg)
+	var gr = LazyFx.g("UI").girdap(980.0, Color(1.0, 0.72, 0.42, 0.045))   # sağ altta soluk girdap
+	gr.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	gr.position = Vector2(-700, -720)
+	bg.add_child(gr)
 	if _fresh:
 		bg.modulate.a = 0.0
 		var tw = bg.create_tween()
@@ -60,7 +65,7 @@ static func _close_button(parent: Control, cb: Callable) -> Button:
 	# kâğıda yayılmış yuvarlak mürekkep lekesi (arayüzün fırça diliyle), üzerine gelince kırmızı leke
 	var n = StyleBoxTexture.new()
 	n.texture = LazyFx.g("UI")._t("ink_disc")
-	n.modulate_color = Color(0.02, 0.018, 0.016, 0.9)
+	n.modulate_color = Color(0.04, 0.06, 0.11, 0.9)
 	n.set_content_margin_all(8)
 	var h = n.duplicate()
 	h.modulate_color = LazyFx.g("UI").ACCENT
@@ -169,6 +174,42 @@ static func _tab_beasts(main: Node, body: Control) -> void:
 			v.add_child(_beast_row(main, id, "ms", false))
 
 
+## Canavarla bağ: güven çubuğu, kademe, sıradaki kazanım, huyu, dileği ve son yaşananlar
+static func _bag_satiri(main: Node, tv: Control, id: String, g: float, col: Color, active: bool) -> void:
+	var U = LazyFx.g("UI")
+	var L = LazyFx.g("Lang")
+	var yaz := func(s: String, c: Color, boy := 14):
+		var lb = U.label(s, boy, c, HORIZONTAL_ALIGNMENT_LEFT, true)
+		lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lb.custom_minimum_size.x = 560.0
+		tv.add_child(lb)
+	yaz.call(L.t("Güven: %d — %s") % [int(g), L.t(BijuBag.kademe_adi(g))] + "   •   " + L.t("Tam kontrol" if bool(TailedBeasts.beasts().get(id, {}).get("unbound", false)) else "Kontrol yok: zihin dünyasında yen ya da güvenini 80'e çıkar"), U.TEXT, 15)
+	var pb = U.bar(col, 420.0, 10.0)
+	pb.max_value = 100.0
+	pb.value = g
+	pb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	tv.add_child(pb)
+	var s := BijuBag.sonraki(g)
+	if s > 0:
+		yaz.call(L.t("Güven %d olunca: %s") % [s, L.t(String(BijuBag.ACILAN.get(s, "")))], U.GOLD)
+	yaz.call(L.t(String(BijuBag.HUY_YAZI.get(id, ""))), U.MUTED)
+	if active:
+		var dy := BijuBag.dilek_yazi(id)
+		if dy != "":
+			yaz.call(L.t("Dileği: %s") % dy, U.TEXT, 15)
+			if BijuBag.dilek(id).has("yer"):
+				var bt = U.button("Haritada işaretle", func():
+					BijuBag.isaretle(id)
+					Hud.msg("İşaretlendi: ok oraya götürür.", col, 3.0), 220, "map")
+				bt.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+				tv.add_child(bt)
+		elif g < BijuBag.TAM:
+			yaz.call(BijuBag.dilek_durumu(id), U.MUTED)
+	var gn: Array = BijuBag.kayit(id).get("gunluk", [])
+	if not gn.is_empty():
+		yaz.call(L.t("Son yaşananlar: ") + ", ".join(gn.map(func(x): return "%s (%s%.1f)" % [L.t(String(BijuBag.OLAY[x[0]][2])), "+" if float(x[1]) > 0.0 else "", float(x[1])])), U.MUTED)
+
+
 static func _beast_row(main: Node, id: String, where: String, active: bool) -> Control:
 	var inf: Dictionary = LazyFx.g("BeastModels").INFO.get(id, {})
 	var col: Color = inf.get("chakra", LazyFx.g("UI").GOLD)
@@ -180,7 +221,10 @@ static func _beast_row(main: Node, id: String, where: String, active: bool) -> C
 	h.add_child(tv)
 	tv.add_child(LazyFx.g("UI").label(String(inf.get("name", id)) + ("   — AKTİF" if active else ""), 20, col, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var tr = TailedBeasts.trust(id)
-	tv.add_child(LazyFx.g("UI").label(("Tam kontrol" if tr >= 100.0 else "Kontrol yok: zihin dünyasında canavarı yen") if where == "held" else ("Sharingan'ınla bağlı; Bijū Kuchiyose ile çağırırsın." if where == "ms" else "Mühür kabında uyuyor. İçine aktarırsan chakrasını kullanabilirsin (tam kontrol için zihin dünyasında onu yenmelisin)."), 14, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	if where == "held" and id != "raiju":
+		_bag_satiri(main, tv, id, tr, col, active)
+	else:
+		tv.add_child(LazyFx.g("UI").label(("Sharingan'ınla bağlı; Bijū Kuchiyose ile çağırırsın." if where == "ms" else "Mühür kabında uyuyor. İçine aktarırsan chakrasını kullanabilirsin (tam kontrol için zihin dünyasında onu yenmelisin)."), 14, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	if where == "held" and not active:
 		h.add_child(LazyFx.g("UI").button("Aktif yap", func():
 			TailedBeasts.set_active(id)
@@ -193,10 +237,10 @@ static func _beast_row(main: Node, id: String, where: String, active: bool) -> C
 			h.add_child(LazyFx.g("UI").button("Mangekyō'ya aktar", func():
 				if TailedBeasts.jar_to_ms(id):
 					ninja_menu(main, "beasts"), 220, "eye"))
-	if where == "jar" or where == "ms":
+	if where in ["held", "jar", "ms"]:
 		h.add_child(LazyFx.g("UI").button("Serbest bırak", func():
 			var nm := String(inf.get("name", id)).split(" — ")[0]
-			Hud.dialog(nm, "Bağı çözersen canavar inine döner; yeniden yakalayabilirsin ama sana güveni az olur.", [
+			Hud.dialog(nm, "Bağı çözersen canavar hemen burada, önünde belirir. Yeniden yakalayabilirsin ama kontrolünü baştan kazanman gerekir.", [
 				{"label": "Serbest bırak", "cb": func():
 					if TailedBeasts.release_owned(id):
 						ninja_menu(main, "beasts")},
@@ -276,7 +320,7 @@ static func _tab_summons(main: Node, body: Control) -> void:
 			if not tiers.has(tk):
 				continue
 			var td: Dictionary = tiers[tk]
-			var ok = int(pr["level"]) >= LazyFx.g("Contracts").TIER_LEVEL[tk] and LazyFx.g("Contracts").mastery(id) >= LazyFx.g("Contracts").TIER_MASTERY[tk]
+			var ok = LazyFx.g("Contracts").tier_ok(tk)
 			if ok:
 				opts.append(tk)
 				labels.append(L.t(String(td["name"])))
@@ -531,6 +575,26 @@ static func _eye_panel(main: Node, dv: VBoxContainer, pr: Dictionary) -> void:
 			dv.add_child(LazyFx.g("UI").label("Sonraki tomoe: Sharingan açıkken düşmanla dövüşerek  %d:%02d / %d dk" % [int(xp) / 60, int(xp) % 60, int(need) / 60], 14, Color(1, 0.7, 0.6), HORIZONTAL_ALIGNMENT_LEFT, true))
 		elif k == 1 and lvl >= 3:
 			dv.add_child(LazyFx.g("UI").label("Mangekyō, en yakınını kendi ellerinle öldürmenin ya da yanında savaşan bir dostun gözlerinin önünde ölmesinin acısıyla uyanır...", 14, Color(1, 0.7, 0.6), HORIZONTAL_ALIGNMENT_LEFT, true))
+		if k in [2, 3]:   # ustalık seviyesi + ne kazandırdığı (2026-12-30 oyuncu: "göz sekmesinde mastery seviyemizi görsek")
+			var Lk = LazyFx.g("Lang")
+			var ul := int(cur.get("lvl", 1))
+			var us: String = Lk.t("Göz ustalığı: %d / 3") % mini(ul, 3)
+			if ul < 3:
+				var ux := float(cur.get("xp", 0.0))
+				us += "  •  " + Lk.t("sonraki: gözler açıkken dövüşerek %d:%02d / %d dk") % [int(ux) / 60, int(ux) % 60, int(Eyes.USTALIK_SN * ul) / 60]
+			dv.add_child(LazyFx.g("UI").label(us, 16, Color(1, 0.7, 0.6), HORIZONTAL_ALIGNMENT_LEFT, true))
+			if k == 3:
+				for u in [1, 2, 3]:
+					var ad := []
+					for kj in Eyes.KETSU_USTALIK:
+						if int(Eyes.KETSU_USTALIK[kj]) == u:
+							var kd: Dictionary = Data.jutsu.get(kj, {})
+							ad.append(String(kd.get("name", kj)).trim_prefix("Ketsuryūgan: ") + ("" if kj in pr["learned"] else " (%s %d)" % [Lk.t(LazyFx.g("Mastery").sart_ad(kd)), LazyFx.g("Mastery").sart_sayi(kd)]))
+					var kl = LazyFx.g("UI").label(Lk.t("Ustalık %d") % u + ":  " + ",  ".join(ad), 14, LazyFx.g("UI").TEXT if ul >= u else LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
+					kl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					dv.add_child(kl)
+			else:
+				dv.add_child(LazyFx.g("UI").label(Lk.t("Ustalık arttıkça göz teknikleri güçlenir."), 14, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
 		var sk = Eyes.SKILLS.get(k, [])
 		if not sk.is_empty():
 			var si = sk[0 if _eq_slot == "sag_goz" else 1]
@@ -713,25 +777,30 @@ static func main_menu(main: Node) -> void:
 	grad.offset_right = 900
 	grad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(grad)
-	var col = LazyFx.g("UI").vbox(0)
-	col.position = Vector2(110, 120)
+	var col = LazyFx.g("UI").vbox(2)
+	col.position = Vector2(110, 150)
 	root.add_child(col)
-	var kanji = LazyFx.g("UI").label("忍 の 戦 士", 22, LazyFx.g("UI").ACCENT, HORIZONTAL_ALIGNMENT_LEFT, true)
-	col.add_child(kanji)
-	var logo = LazyFx.g("UI").label("CHAKRA", 112, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
-	logo.add_theme_constant_override("line_spacing", -20)
-	col.add_child(logo)
-	var logo2 = LazyFx.g("UI").label("W A R R I O R S", 40, LazyFx.g("UI").CREAM, HORIZONTAL_ALIGNMENT_LEFT, true)
-	col.add_child(logo2)
-	col.add_child(LazyFx.g("UI").brush_line(250))
-	col.add_child(LazyFx.g("UI").spacer(0, 14, false))
-	col.add_child(LazyFx.g("UI").label("Beş Büyük Ülke'nin dünyasında kendi efsaneni yaz.", 19, LazyFx.g("UI").MUTED))
-	col.add_child(LazyFx.g("UI").spacer(0, 54, false))
-	var items = [["Yeni Oyun", "play", func(): slot_select(main, true)], ["Devam Et", "save", func(): slot_select(main, false)],
-		["Ayarlar", "settings", func(): settings(func(): main_menu(main))], ["Çıkış", "exit", func(): main.get_tree().quit()]]
+	col.add_child(LazyFx.g("UI").label("CHAKRA", 96, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
+	col.add_child(LazyFx.g("UI").label("W A R R I O R S", 32, Color(1.0, 0.62, 0.2), HORIZONTAL_ALIGNMENT_LEFT, true))
+	col.add_child(LazyFx.g("UI").spacer(0, 56, false))
+	# Devam Et: son oynanan karakterle tek tıkla; öbür karakterler listede
+	var son: Dictionary = Game.Kayitlar.son_oynanan()
+	var items = [["Yeni Oyun", "plus", func(): slot_select(main, true)], ["Hayat Modu", "leaf", func(): preload("res://scripts/core/hayat.gd").ac(main)],
+		["Ayarlar", "settings", func(): settings(func(): main_menu(main))],
+		["Çıkış", "exit", func(): main.get_tree().quit()]]
+	if not Game.Kayitlar.numaralar().is_empty():
+		items.push_front(["Karakterler", "person", func(): slot_select(main, false)])
+	if not son.is_empty():
+		items.push_front(["Devam Et", "play", func(): main.load_slot(int(son["no"]))])
 	for i in items.size():
 		var b = _menu_entry(items[i][0], items[i][1], items[i][2])
 		col.add_child(b)
+		if i == 0 and not son.is_empty():
+			var kim = MarginContainer.new()
+			kim.add_theme_constant_override("margin_left", 68)
+			kim.add_theme_constant_override("margin_bottom", 8)
+			kim.add_child(KayitMenu._ad(LazyFx.g("UI").label(KayitMenu.kisa(son), 15, LazyFx.g("UI").GOLD)))
+			col.add_child(kim)
 		LazyFx.g("UI").slide_in(b, -30.0, 0.05 * i)
 	var ver = LazyFx.g("UI").label("v%s %s   •   Kanon karakter içermez; Naruto evreninde geçen özgün bir hikâye." % [Game.version, "(TEST)" if Game.build_tag == "test" else ""], 13, Color(LazyFx.g("UI").MUTED, 0.8))
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -739,7 +808,7 @@ static func main_menu(main: Node) -> void:
 	root.add_child(ver)
 
 
-## Ana menü satırı: sade yazı; üzerine gelince / seçiliyken arkasında kırmızı fırça darbesi (Tsushima ana menüsü)
+## Ana menü satırı: sade yazı; üzerine gelince / seçiliyken solunda turuncu çizgi
 static func _menu_entry(text: String, icon: String, cb: Callable) -> Button:
 	var b = Button.new()
 	b.text = text
@@ -758,7 +827,11 @@ static func _menu_entry(text: String, icon: String, cb: Callable) -> Button:
 	b.add_theme_constant_override("h_separation", 18)
 	var n = StyleBoxEmpty.new()
 	n.content_margin_left = 22
-	var h = LazyFx.g("UI").brush(LazyFx.g("UI").ACCENT, "a", 0)
+	var h := StyleBoxFlat.new()
+	h.bg_color = Color(1.0, 0.55, 0.15, 0.16)
+	h.border_color = Color(1.0, 0.6, 0.18)
+	h.border_width_left = 4
+	h.set_corner_radius_all(4)
 	h.content_margin_left = 22
 	for k in [["normal", n], ["hover", h], ["pressed", h], ["focus", h]]:
 		b.add_theme_stylebox_override(k[0], k[1])
@@ -769,122 +842,13 @@ static func _menu_entry(text: String, icon: String, cb: Callable) -> Button:
 	return b
 
 
+## Karakter listesi (kaydırmalı; sayı sınırı yok). Yeni oyun yuva sormaz: doğrudan karakter yaratma
+const KayitMenu := preload("res://scripts/ui/kayit_menu.gd")
 static func slot_select(main: Node, new_game: bool) -> void:
-	var bg = _full(0.65)
-	var cc = CenterContainer.new()
-	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.add_child(cc)
-	var root = LazyFx.g("UI").vbox(28)
-	cc.add_child(root)
-	root.add_child(LazyFx.g("UI").header("YENİ OYUN — BİR KAYIT YUVASI SEÇ" if new_game else "KAYITLI OYUNU YÜKLE", 28))
-	var row = LazyFx.g("UI").hbox(22)
-	root.add_child(row)
-	for s in [1, 2, 3]:
-		var info = Game.slot_summary(s)
-		var card = Button.new()
-		card.text = "Yuva %d" % s
-		card.custom_minimum_size = Vector2(320, 360)
-		# düğme yazısı test/erişilebilirlik için durur ama görünmez; içerik elle yerleştirilir
-		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
-			card.add_theme_color_override(k, Color(0, 0, 0, 0))
-		var n = LazyFx.g("UI").glass(16, 26, 0.75)
-		var h = n.duplicate()
-		h.border_color = LazyFx.g("UI").GOLD
-		h.bg_color = Color(0.1, 0.11, 0.14, 0.9)
-		for k in [["normal", n], ["hover", h], ["focus", h], ["pressed", h], ["disabled", n]]:
-			card.add_theme_stylebox_override(k[0], k[1])
-		var ic = LazyFx.g("Icons").view("person" if info != "" else "plus", 96, LazyFx.g("UI").GOLD if info != "" else Color(LazyFx.g("UI").TEXT, 0.3))
-		ic.position = Vector2(112, 56)
-		card.add_child(ic)
-		var tl = LazyFx.g("UI").label("YUVA %d" % s, 26, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
-		tl.position = Vector2(0, 182)
-		tl.size = Vector2(320, 34)
-		card.add_child(tl)
-		var parts = info.split("(") if info != "" else []
-		var dl = LazyFx.g("UI").label(parts[0].strip_edges() if info != "" else "Boş yuva", 16, LazyFx.g("UI").GOLD if info != "" else LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_CENTER, true)
-		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		dl.position = Vector2(20, 226)
-		dl.size = Vector2(280, 50)
-		card.add_child(dl)
-		var dd = LazyFx.g("UI").label(("(" + parts[1]) if parts.size() > 1 else ("Yeni bir hikâye başlat" if new_game else ""), 13, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-		dd.position = Vector2(20, 290)
-		dd.size = Vector2(280, 20)
-		card.add_child(dd)
-		card.pressed.connect(func():
-			Sfx.play("click")
-			if new_game:
-				main.start_creator(s)
-			elif info != "":
-				main.load_slot(s))
-		if not new_game and info == "":
-			card.disabled = true
-		if info != "":
-			# sağ üst köşede sil düğmesi: önce onay sorulur
-			var del = Button.new()
-			del.icon = LazyFx.g("Icons").tex("close", 40, LazyFx.g("UI").CREAM)
-			del.expand_icon = true   # simge düğmeye sığar (doğal 40 px boyu düğmeyi genişletiyordu)
-			del.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			del.custom_minimum_size = Vector2(34, 34)
-			del.add_theme_constant_override("h_separation", 0)
-			del.tooltip_text = "Kaydı sil"
-			del.focus_mode = Control.FOCUS_NONE
-			var dn = LazyFx.g("UI")._box(Color(0.03, 0.027, 0.025, 0.7), Color(LazyFx.g("UI").TEXT, 0.25), 1, 2, 9)
-			var dh = LazyFx.g("UI")._box(LazyFx.g("UI").ACCENT, Color(LazyFx.g("UI").TEXT, 0.4), 1, 2, 9)
-			for k in [["normal", dn], ["hover", dh], ["pressed", dh], ["focus", dn]]:
-				del.add_theme_stylebox_override(k[0], k[1])
-			del.position = Vector2(320 - 46, 12)
-			del.size = Vector2(34, 34)
-			var nm_s = String(parts[0]).strip_edges()
-			del.pressed.connect(func():
-				Sfx.play("click")
-				_slot_delete_ask(main, new_game, s, nm_s))
-			card.add_child(del)
-			del.size = Vector2(34, 34)
-		LazyFx.g("UI").hover_anim(card, 1.025)
-		row.add_child(card)
-	var back = LazyFx.g("UI").button("Geri", func(): main_menu(main), 200, "arrow")
-	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	root.add_child(back)
-
-
-## Kayıt silme onayı (geri alınamaz)
-static func _slot_delete_ask(main: Node, new_game: bool, slot: int, who: String) -> void:
-	var host = Hud.dialog_layer.get_child(Hud.dialog_layer.get_child_count() - 1)
-	var ov = ColorRect.new()
-	ov.color = Color(0, 0, 0, 0.6)
-	ov.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ov.mouse_filter = Control.MOUSE_FILTER_STOP
-	host.add_child(ov)
-	var cc = CenterContainer.new()
-	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ov.add_child(cc)
-	var p = PanelContainer.new()
-	p.add_theme_stylebox_override("panel", LazyFx.g("UI").ink_panel(0.97, 28))
-	cc.add_child(p)
-	var v = LazyFx.g("UI").vbox(14)
-	p.add_child(v)
-	var hd = LazyFx.g("UI").hbox(12)
-	hd.add_child(LazyFx.g("UI").seal("消", 34.0))
-	var t = LazyFx.g("UI").label("Yuva %d silinsin mi?" % slot, 26, LazyFx.g("UI").CREAM)
-	t.add_theme_font_override("font", LazyFx.g("UI").title_font())
-	hd.add_child(t)
-	v.add_child(hd)
-	var d = LazyFx.g("UI").label("%s — bu kayıt kalıcı olarak silinir, geri alınamaz." % who, 16, LazyFx.g("UI").MUTED)
-	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	d.custom_minimum_size = Vector2(520, 0)
-	v.add_child(d)
-	v.add_child(LazyFx.g("UI").spacer(0, 6, false))
-	var h = LazyFx.g("UI").hbox(12)
-	v.add_child(h)
-	var cancel = LazyFx.g("UI").button("Vazgeç", func(): ov.queue_free(), 200, "arrow")
-	h.add_child(cancel)
-	h.add_child(LazyFx.g("UI").spacer())
-	h.add_child(LazyFx.g("UI").primary("Kaydı Sil", func():
-		Game.delete_slot(slot)
-		Hud.msg("Yuva %d silindi." % slot, Color(1, 0.6, 0.5))
-		slot_select(main, new_game), 220, "close"))
-	cancel.call_deferred("grab_focus")
-	LazyFx.g("UI").pop_in(p, 0.96)
+	if new_game:
+		main.start_creator(Game.Kayitlar.bos())
+	else:
+		KayitMenu.ac(main)
 
 
 # ================================================================== karakter yaratma
@@ -892,6 +856,10 @@ static var _ctab := "kimlik"
 static var _cvsec := "Hazır Takımlar"   # VRoid yaratıcısında açık bölüm
 static var _cfocus := ""   # yaratıcıda en son değiştirilen ayar (kamera o bölgeye yaklaşır: göz, kaş, ağız, saç, gövde...)
 
+
+## Yaratıcıda günün saati (2026-12-27 oyuncu isteği: karanlıkta karakter seçilmiyordu); açılışta hep gündüz
+const ISIK := [["Gündüz", 0.42], ["Gün batımı", 0.72], ["Gece", 0.95], ["Şafak", 0.27]]
+static var _cisik := 0
 
 static func creator(main: Node, state: Dictionary, on_change: Callable, on_start: Callable) -> void:
 	var keep_scroll = _scroll_positions() if Hud.dialog_layer.get_child_count() > 0 and Hud.dialog_layer.get_child(0).has_meta("creator") else []
@@ -917,6 +885,7 @@ static func creator(main: Node, state: Dictionary, on_change: Callable, on_start
 	outer.add_child(head)
 	var tabs = LazyFx.g("UI").hbox(8)
 	for t in [["kimlik", "person", "Kimlik"], ["gorunum", "hair", "Görünüm"], ["kiyafet", "shirt", "Kıyafet"]]:
+		root.set_meta("cw_creator_tab", ["kimlik", "gorunum", "kiyafet"].find(_ctab))   # oyun kolu: LB / RB sekme
 		var tb = LazyFx.g("UI").chip(t[2], _ctab == t[0], func():
 			_ctab = t[0]
 			_cfocus = ""   # sekme değişince sekmenin genel çerçevesi
@@ -924,6 +893,7 @@ static func creator(main: Node, state: Dictionary, on_change: Callable, on_start
 				main._frame_creator_cam()
 			redraw.call(), 170)
 		tb.icon = LazyFx.g("Icons").tex(t[1], 40, LazyFx.g("UI").INK if _ctab == t[0] else LazyFx.g("UI").TEXT)
+		tb.set_meta("cw_creator_tab_button", ["kimlik", "gorunum", "kiyafet"].find(t[0]))
 		tb.expand_icon = false
 		tb.add_theme_constant_override("icon_max_width", 20)
 		tb.custom_minimum_size = Vector2(170, 44)
@@ -953,7 +923,7 @@ static func creator(main: Node, state: Dictionary, on_change: Callable, on_start
 	fit.call_deferred()
 	var card = func() -> VBoxContainer:
 		var pc = PanelContainer.new()
-		var csb = LazyFx.g("UI")._box(Color(0.03, 0.027, 0.025, 0.55), Color(0, 0, 0, 0), 0, 2, 12)
+		var csb = LazyFx.g("UI")._box(Color(0.045, 0.065, 0.115, 0.55), Color(0, 0, 0, 0), 0, 2, 12)
 		csb.content_margin_top = 8; csb.content_margin_bottom = 8
 		pc.add_theme_stylebox_override("panel", csb)
 		v.add_child(pc)
@@ -1079,6 +1049,7 @@ static func creator(main: Node, state: Dictionary, on_change: Callable, on_start
 			if cl_d.has("kg"):
 				note.call(cc, "Kekkei Genkai: " + String(cl_d["kg"]), LazyFx.g("UI").ACCENT)
 			note.call(cc, String(cl_d.get("desc", "")))
+			note.call(cc, LazyFx.g("Lang").t("Chakra rezervi: x%s   •   Chakra dolumu: x%s") % [str(cl_d.get("reserve", 1.0)), str(cl_d.get("regen", 1.0))], Color(0.55, 0.78, 1.0))
 			# Kazekage ailesi: üç ayrı soy (anime: Gaara kum, Rasa altın kum, Üçüncü demir kum — kimse hepsini kullanmaz)
 			if state["clan"] == "sabaku":
 				if not String(state.get("sand_line", "")) in ClanWorld.SAND_LINE_ORDER:
@@ -1096,6 +1067,17 @@ static func creator(main: Node, state: Dictionary, on_change: Callable, on_start
 			if not cj.is_empty():
 				var names = cj.map(func(x): return "%s (Güç %d)" % [String(x["name"]).split(" (")[0], int(x.get("level", 1))])
 				note.call(cc, "Klan teknikleri: " + ", ".join(names), LazyFx.g("UI").GOLD)
+			# eski karakterlerinle akrabalık (AtaDefteri)
+			var AD = LazyFx.g("AtaDefteri")
+			if not state.has("_atalar"):
+				state["_atalar"] = AD.liste(int(state.get("slot", -1))).map(func(x): return String(x["ad"]))
+			if not (state["_atalar"] as Array).is_empty():
+				var bag_c: VBoxContainer = carousel.call("Eski karakterinle bağın", "ata_bag", AD.BAG, AD.BAG.map(func(k): return AD.BAG_AD[k]))
+				note.call(bag_c, "Eski karakterlerin bu dünyada hatırlanır. Akraba seçersen köylüler seni onun adıyla tanır, köyünde ününün bir kısmı sana kalır.")
+				if String(state.get("ata_bag", "")) != "":
+					if not String(state.get("ata", "")) in state["_atalar"]:
+						state["ata"] = state["_atalar"][0]
+					carousel.call("Hangi karakterin", "ata", state["_atalar"], state["_atalar"])
 			# klansız: klan adı olmayan nadir kan soyu (Darui'nin Ranton'u, Pakura'nın Shakuton'u gibi) — yalnız o köyde doğar
 			var soy_ids: Array = [""]
 			if state["clan"] == "none":
@@ -1155,8 +1137,8 @@ static func creator(main: Node, state: Dictionary, on_change: Callable, on_start
 					if not sv.has(state.get(sl[1])):
 						state[sl[1]] = 0
 					carousel.call(sl[0], sl[1], sv, sv.map(func(i): return ("+%d" % i) if i > 0 else str(i)))
-			swatches.call("Saç Rengi", "hair", [Color(0.3, 0.2, 0.12), Color(0.08, 0.08, 0.1), Color(0.18, 0.12, 0.1), Color(0.95, 0.8, 0.25), Color(0.98, 0.92, 0.6), Color(0.75, 0.25, 0.15),
-				Color(0.95, 0.4, 0.15), Color(0.9, 0.9, 0.92), Color(0.6, 0.6, 0.65), Color(0.2, 0.3, 0.6), Color(0.15, 0.18, 0.35), Color(0.9, 0.55, 0.7), Color(0.55, 0.3, 0.6), Color(0.25, 0.45, 0.25)])
+			swatches.call("Saç Rengi", "hair", CharacterModel.SAC_RENK)
+			_sac2_yaratici(state, carousel, swatches)
 			if state["clan"] == "hoshigaki":
 				# Hoshigaki: mavi / soluk gri ten (normal ten seçenekleri yok)
 				if not ClanWorld.HOSHIGAKI_SKINS.has(state["skin"]):
@@ -1203,6 +1185,21 @@ static func creator(main: Node, state: Dictionary, on_change: Callable, on_start
 	sv.add_child(LazyFx.g("UI").label(nm if nm != "" else "İsimsiz Ninja", 24, LazyFx.g("UI").CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
 	var cname = String(Data.clans.get(state["clan"], {}).get("name", "Klansız"))
 	sv.add_child(LazyFx.g("UI").label("%s  •  %s  •  %s" % [LazyFx.g("Lang").t(String(Game.village(String(state.get("village", "konoha"))).get("name", ""))), cname, LazyFx.g("Lang").t(String(el_names.get(String(state["element"]), "")))], 14, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_RIGHT))
+	var ir = LazyFx.g("UI").hbox(10)
+	ir.alignment = BoxContainer.ALIGNMENT_END
+	sv.add_child(ir)
+	var il = LazyFx.g("UI").label(LazyFx.g("Lang").upper(LazyFx.g("Lang").t("Işık")), 13, LazyFx.g("UI").GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
+	il.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ir.add_child(il)
+	var isik_sec = func(d: int) -> void:
+		_cisik = posmod(_cisik + d, ISIK.size())
+		redraw.call()
+	ir.add_child(_arrow_btn("◀", isik_sec.bind(-1)))
+	var ia = LazyFx.g("UI").label(LazyFx.g("Lang").t(String(ISIK[_cisik][0])), 17, LazyFx.g("UI").CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	ia.custom_minimum_size = Vector2(120, 0)
+	ia.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ir.add_child(ia)
+	ir.add_child(_arrow_btn("▶", isik_sec.bind(1)))
 	# sağ alt: eylemler
 	var bar = LazyFx.g("UI").hbox(12)
 	bar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -1288,7 +1285,7 @@ static func _tab_relations(main: Node, body: Control) -> void:
 		for k in kids:
 			var cl: Array = k.get("clans", [])
 			var mix = ("  [%s melezi]" % " × ".join(cl.map(func(c): return ClanWorld.clan_name(c)))) if cl.size() >= 2 and cl[0] != cl[1] else ""
-			var rel = "Kızın" if k["gender"] == "f" else "Oğlun"
+			var rel = LazyFx.g("FamilyTab").cocuk_yakinlik(k)   # yol çocuğa geçince evde kalan küçükler kardeş / teyze / amca
 			var kname = String(k["name"])
 			var kfid = ""
 			if k.get("grad", false):
@@ -1417,6 +1414,8 @@ static func _friends_card(main: Node, left: Control) -> void:
 		st_txt = "  •  " + LazyFx.g("Lang").t(String(LazyFx.g("Friends").JOB_NAMES.get(LazyFx.g("Friends").job_of(f), "Evde")))
 	if LazyFx.g("BeastTransfer").holds(f, String(id)):
 		st_txt += "  •  " + LazyFx.g("Lang").t("Jinchūriki: %s") % TailedBeasts._bname(String(f["beast"]))
+	if LazyFx.g("Friends").dahi(f):
+		st_txt += "  •  " + LazyFx.g("Lang").t("Dâhi")
 	var rm = LazyFx.g("Friends").romance_of(id)
 	if rm != "":
 		st_txt += "  •  %s ♥" % LazyFx.g("Lang").t(String({"eş": "Eşin", "sevgili": "Sevgilin", "flört": "Flört"}.get(rm, rm)))
@@ -1541,7 +1540,7 @@ static func _arrow_btn(text: String, cb: Callable) -> Button:
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.add_theme_font_override("font", LazyFx.g("UI").font(true))
 	b.add_theme_font_size_override("font_size", 16)
-	var n = LazyFx.g("UI")._box(Color(0.03, 0.027, 0.025, 0.8), Color(LazyFx.g("UI").TEXT, 0.22), 1, 2, 6)
+	var n = LazyFx.g("UI")._box(Color(0.045, 0.065, 0.115, 0.8), Color(LazyFx.g("UI").TEXT, 0.22), 1, 2, 6)
 	var h = LazyFx.g("UI")._box(LazyFx.g("UI").ACCENT, Color(LazyFx.g("UI").TEXT, 0.4), 1, 2, 6)
 	b.add_theme_stylebox_override("normal", n)
 	b.add_theme_stylebox_override("hover", h)
@@ -1551,6 +1550,7 @@ static func _arrow_btn(text: String, cb: Callable) -> Button:
 	for k in ["font_hover_color", "font_pressed_color"]:
 		b.add_theme_color_override(k, Color(1, 0.97, 0.93))
 	b.focus_mode = Control.FOCUS_NONE
+	b.set_meta("cw_carousel_arrow", true)   # oyun kolu kullanılırken odak alır (controller_native.gd)
 	b.pressed.connect(func():
 		Sfx.play("click")
 		cb.call())
@@ -1603,13 +1603,13 @@ static func _creator_vroid(state: Dictionary, card: Callable, carousel: Callable
 		row.add_child(_arrow_btn("▶", func(): setter.call(posmod(idx + 1, n))))
 		cv.add_child(row)
 	# bölüm seçici
-	var sc: VBoxContainer = card.call()
 	var si = maxi(0, VR_SECTIONS.find(_cvsec))
-	arow.call(sc, "Bölüm", VR_SECTIONS.size(), si, Lang.t(VR_SECTIONS[si]), func(i):
-		_cvsec = VR_SECTIONS[i]
-		_cfocus = "vr_" + _cvsec
-		on_change.call()
-		redraw.call())
+	if not state.get("_berber", false):
+		arow.call(card.call(), "Bölüm", VR_SECTIONS.size(), si, Lang.t(VR_SECTIONS[si]), func(i):
+			_cvsec = VR_SECTIONS[i]
+			_cfocus = "vr_" + _cvsec
+			on_change.call()
+			redraw.call())
 	var sec: String = VR_SECTIONS[si]
 	var cv: VBoxContainer = card.call()
 	var p: Dictionary = vr.get("p", {})
@@ -1700,8 +1700,8 @@ static func _creator_vroid(state: Dictionary, card: Callable, carousel: Callable
 					b[bp[1]] = float(i - 10) / 10.0
 					changed.call(sec))
 		"Renk":
-			swatches.call("Saç Rengi", "hair", [Color(0.3, 0.2, 0.12), Color(0.08, 0.08, 0.1), Color(0.18, 0.12, 0.1), Color(0.95, 0.8, 0.25), Color(0.98, 0.92, 0.6), Color(0.75, 0.25, 0.15),
-				Color(0.95, 0.4, 0.15), Color(0.9, 0.9, 0.92), Color(0.6, 0.6, 0.65), Color(0.2, 0.3, 0.6), Color(0.15, 0.18, 0.35), Color(0.9, 0.55, 0.7), Color(0.55, 0.3, 0.6), Color(0.25, 0.45, 0.25)])
+			swatches.call("Saç Rengi", "hair", CharacterModel.SAC_RENK)
+			_sac2_yaratici(state, carousel, swatches)
 			if state["clan"] == "hoshigaki":
 				if not ClanWorld.HOSHIGAKI_SKINS.has(state["skin"]):
 					state["skin"] = ClanWorld.HOSHIGAKI_SKINS[0]
@@ -1727,7 +1727,29 @@ static func _creator_vroid(state: Dictionary, card: Callable, carousel: Callable
 				slide_row.call(pr)
 
 
+## Yaratıcıda iki renkli saç satırları
+static func _sac2_yaratici(state: Dictionary, carousel: Callable, swatches: Callable) -> void:
+	var LG = LazyFx.g("Lang")
+	var dk: Array = CharacterModel.SAC2.keys()
+	carousel.call("İkinci Renk", "sac2", dk, dk.map(func(k): return LG.t(CharacterModel.SAC2[k])))
+	if String(state.get("sac2", "yok")) == "yok":
+		return
+	if not state.get("sac2_c") is Color:
+		state["sac2_c"] = CharacterModel.SAC_RENK[7]
+	if not state.has("sac2_n"):
+		state["sac2_n"] = 3
+	if not state.has("sac2_k"):
+		state["sac2_k"] = false
+	swatches.call("İkinci Saç Rengi", "sac2_c", CharacterModel.SAC_RENK)
+	carousel.call("Miktar", "sac2_n", [1, 2, 3, 4, 5], ["1", "2", "3", "4", "5"])
+	if String(state["sac2"]) in ["uc", "dip"]:
+		carousel.call("Geçiş", "sac2_k", [false, true], [LG.t("Yumuşak"), LG.t("Keskin")])
+
+
 static func _creator_random(state: Dictionary) -> void:
+	for s2 in CharacterModel.SAC2_KEYS:
+		state.erase(s2)
+	CharacterModel.sac2_rastgele(state, 0.25)
 	state["gender"] = ["m", "f"].pick_random()
 	if CharacterModel.VROID_ON:
 		var VF = preload("res://scripts/actors/vroid_face.gd")
@@ -1745,6 +1767,7 @@ static func _creator_random(state: Dictionary) -> void:
 	state["hair"] = [Color(0.3, 0.2, 0.12), Color(0.08, 0.08, 0.1), Color(0.95, 0.8, 0.25), Color(0.75, 0.25, 0.15), Color(0.9, 0.9, 0.92), Color(0.2, 0.3, 0.6), Color(0.9, 0.55, 0.7), Color(0.95, 0.4, 0.15)].pick_random()
 	state["skin"] = [Color(0.98, 0.88, 0.8), Color(0.96, 0.8, 0.66), Color(0.86, 0.68, 0.52), Color(0.68, 0.5, 0.36)].pick_random()
 	state["eye"] = [Color(0.25, 0.45, 0.8), Color(0.3, 0.2, 0.12), Color(0.25, 0.55, 0.3), Color(0.1, 0.1, 0.1)].pick_random()
+	state["start_set"] = LazyFx.g("Gear").start_sets(String(state["gender"])).pick_random()
 	state["top_style"] = CharacterModel.TOP_STYLES.keys().pick_random()
 	state["pants_style"] = CharacterModel.PANTS_STYLES.keys().pick_random()
 	var oc = [Color(0.15, 0.2, 0.33), Color(0.15, 0.15, 0.17), Color(0.45, 0.15, 0.15), Color(0.95, 0.5, 0.12), Color(0.2, 0.38, 0.22), Color(0.35, 0.25, 0.45), Color(0.85, 0.82, 0.75), Color(0.15, 0.4, 0.45)]
@@ -1760,7 +1783,7 @@ static func pause(main: Node) -> void:
 	root.position = Vector2(110, 110)
 	bg.add_child(root)
 	root.add_child(LazyFx.g("UI").label("DURAKLATILDI", 15, LazyFx.g("UI").ACCENT, HORIZONTAL_ALIGNMENT_LEFT, true))
-	root.add_child(LazyFx.g("UI").label(String(Game.profile.get("name", "")), 54, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
+	root.add_child(KayitMenu._ad(LazyFx.g("UI").label(String(Game.profile.get("name", "")), 54, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)))
 	root.add_child(LazyFx.g("UI").label("%s  •  %d yaşında  •  %s" % [Orgs.rogue_rank_name() if Orgs.is_rogue() else Data.RANKS[clampi(int(Game.profile.get("rank", 0)), 0, Data.RANKS.size() - 1)], int(Aging.player_years()), Game.region_name(Game.player.global_position) if Game.player else ""], 17, LazyFx.g("UI").MUTED))
 	root.add_child(LazyFx.g("UI").spacer(0, 26, false))
 	var items = [["Devam", "play", func(): main.resume()], ["Ninja Menüsü", "bag", func(): ninja_menu(main, last_tab())],
@@ -1897,6 +1920,7 @@ static func controls(back: Callable, keep := false) -> void:
 	# değişmeyen tuşlar ve tuş birleşimleri (atanan tuşla yazılır)
 	var fixed = [["Fare", "Kamera"], ["Fare tekerleği", "Kamera uzaklığı"], ["Esc", "Menü / geri"], 
 		["Duvarda %s" % Keys.name("leap"), "Duvar atılımı (chakra)"],
+		["%s basılı" % Keys.name("leap"), "Uzun atlayış (menzil hız ustalığına göre)"],
 		["Havada %s" % Keys.name("attack"), "Hava kombosu (rakip yakınsa) / dalış tekmesi"]]
 	var fs = _set_section(colv[ncol - 1], "lock", "Sabit")
 	for f in fixed:
@@ -2106,18 +2130,21 @@ const SET_DESC := {
 	"Otomatik kayıt": "Oyun akarken belirli aralıkla kaydeder. Dövüş sırasında kaydetmez, dövüş bitince kaydeder.",
 	"Kamera sarsıntısı": "Darbelerde ve patlamalarda kameranın sarsılması. Baş dönmesi yapıyorsa azalt.",
 	"Kan efekti": "Vuruşlarda kan sıçraması.",
+	"Discord'da göster": "Discord profilinde oyunu, karakterinin adını, rütbesini ve bulunduğun yeri gösterir.",
 	"Ekran modu": "Çerçevesiz tam ekran: masaüstüne hızlı geçiş. Tam ekran: oyun ekranı tek başına kullanır. Pencere: seçilen boyutta pencere.",
 	"Çözünürlük": "Pencerede pencere boyutu. Tam ekranda oyunun çizildiği çözünürlük: düşük seçmek kare hızını artırır, arayüz keskin kalır.",
 	"Arayüz ölçeği": "Menülerin ve yazıların büyüklüğü. Küçük ekranlarda küçült.",
 	"Grafik kalitesi": "Aşağıdaki ayrıntıları birlikte kurar (gölge, kenar yumuşatma, görüş mesafesi…). Sonra tek tek değiştirebilirsin.",
 	"Gölgeler": "Güneş ve fener gölgeleri. Kapatmak FPS'i belirgin artırır.",
-	"Kenar yumuşatma": "Kenarlardaki tırtıkları giderir. MSAA daha temiz ama daha ağır; FXAA hafif ama biraz bulanık.",
+	"Kenar yumuşatma": "Kenarlardaki tırtıkları giderir. MSAA en temizi (parlak efekt kenarlarını da ayrıca düzeltir) ama daha ağır; FXAA hafif ama biraz bulanık.",
 	"Ortam gölgesi (SSAO)": "Köşelerde ve temas noktalarında yumuşak gölge. Orta ağırlıkta.",
 	"Çözünürlük ölçeği": "Sahneyi daha düşük çözünürlükte çizip büyütür. Düşürmek FPS'i en çok artıran ayardır.",
 	"Görüntü yükseltme": "Sahneyi düşük çözünürlükte çizip AMD FSR ile keskin büyütür. FSR 2.2 daha temiz, kenar yumuşatmayı da kendisi yapar.",
 	"Yükseltme kipi": "İç çözünürlük: Kalite %67, Dengeli %59, Performans %50, Ultra Performans %33. Yerel tam çözünürlükte yalnız yumuşatır.",
 	"Anime çizgileri": "Karakterlerin ve nesnelerin kenarlarındaki koyu çizgi.",
 	"Yumuşak filtre": "Hafif ışıltı ve yumuşak renk filtresi.",
+	"Parlaklık": "Bütün görüntünün parlaklığı: gündüz, gece ve ev içi. Kaydırırken hemen görürsün.",
+	"Gece aydınlığı": "Yalnız gecelerin ne kadar aydınlık olacağı; gündüz değişmez. Gece karanlığı Zifiri seçiliyken etkisi yoktur.",
 	"Görüş mesafesi": "Uzaktaki yapıların ve ağaçların ne kadar uzaktan görüneceği. Kaydırırken hemen görürsün.",
 	"Çimen yoğunluğu": "Etrafındaki çimenin miktarı ve uzanma mesafesi.",
 	"Kalabalık yoğunluğu": "Köylerdeki insan sayısı. Hemen uygulanır; fazlalar sen bakmazken dağılır.",
@@ -2195,11 +2222,11 @@ static func _set_frame(bg: Control, title: String, active: String, on_tab: Calla
 	var mat: ShaderMaterial = bg.material
 	mat.set_shader_parameter("dim", 0.42)
 	mat.set_shader_parameter("blur", 2.2)
-	mat.set_shader_parameter("tint", Color(0.05, 0.035, 0.03))
+	mat.set_shader_parameter("tint", Color(0.035, 0.045, 0.075))
 	var vw = bg.get_viewport_rect().size.x
 	var rw := 300 if vw >= 1150.0 else 210
 	var rail = Panel.new()
-	var rsb = LazyFx.g("UI")._box(Color(0.035, 0.031, 0.028, 0.92), Color(0, 0, 0, 0), 0, 0, 0)
+	var rsb = LazyFx.g("UI")._box(Color(0.04, 0.056, 0.1, 0.92), Color(0, 0, 0, 0), 0, 0, 0)
 	rsb.border_width_right = 1
 	rsb.border_color = LazyFx.g("UI").LINE
 	rail.add_theme_stylebox_override("panel", rsb)
@@ -2277,7 +2304,7 @@ static func _set_section(body: Container, icon: String, title: String) -> VBoxCo
 	ban.add_child(bh)
 	wrap.add_child(ban)
 	var card = PanelContainer.new()
-	var csb = LazyFx.g("UI")._box(Color(0.035, 0.031, 0.028, 0.86), Color(0, 0, 0, 0), 0, 2, 0)
+	var csb = LazyFx.g("UI")._box(Color(0.04, 0.056, 0.1, 0.86), Color(0, 0, 0, 0), 0, 2, 0)
 	csb.content_margin_left = 26; csb.content_margin_right = 26; csb.content_margin_top = 8; csb.content_margin_bottom = 12
 	card.add_theme_stylebox_override("panel", csb)
 	wrap.add_child(card)
@@ -2381,7 +2408,7 @@ static func settings(back: Callable) -> void:
 	bg.add_child(area)
 	# açıklama şeridi: üstüne gelinen / seçilen ayarın ne işe yaradığı
 	var dp = PanelContainer.new()
-	var dsb = LazyFx.g("UI")._box(Color(0.02, 0.018, 0.016, 0.85), Color(0, 0, 0, 0), 0, 6, 10)
+	var dsb = LazyFx.g("UI")._box(Color(0.04, 0.06, 0.11, 0.85), Color(0, 0, 0, 0), 0, 6, 10)
 	dsb.border_width_left = 3
 	dsb.border_color = LazyFx.g("UI").ACCENT
 	dsb.content_margin_left = 16
@@ -2509,6 +2536,13 @@ static func settings(back: Callable) -> void:
 		mark.call(sl, bsb)
 		dirty.call(h, [key])
 		var hl: Label = h.get_child(h.get_child_count() - 2) if h.get_child(0) is Panel else h.get_child(0)
+		if key in ["brightness", "night_light"] and Game.world:   # sürüklerken menü saydamlaşır: arkadaki dünya görünsün
+			var see = func(on: bool) -> void:
+				bg.modulate.a = 0.35 if on else 1.0
+				bg.material.set_shader_parameter("dim", 0.0 if on else 0.42)
+				bg.material.set_shader_parameter("blur", 0.0 if on else 2.2)
+			sl.drag_started.connect(see.bind(true))
+			sl.drag_ended.connect(func(_ch): see.call(false))
 		sl.value_changed.connect(func(x):
 			s[key] = x
 			vl.text = fmt.call(x)
@@ -2517,6 +2551,8 @@ static func settings(back: Callable) -> void:
 			if key in ["master", "music"]:
 				Game.apply_audio()
 				Sfx.music_a.volume_db = linear_to_db(maxf(0.001, float(s["music"]) * 0.6))
+			if key in ["brightness", "night_light"] and Game.world and is_instance_valid(Game.world.env):
+				Game.world.env.refresh_look()   # kaydırırken hemen görünsün
 			if key == "view":   # kaydırma durunca dünyaya uygula (her adımda tüm dünyayı taramasın)
 				sl.get_tree().create_timer(0.3).timeout.connect(func():
 					if is_equal_approx(float(s["view"]), x):
@@ -2609,15 +2645,47 @@ static func settings(back: Callable) -> void:
 	match _set_tab:
 		"general":
 			var g = _set_section(body, "leaf", "Oyun")
+			choose.call(g, "Açlık ve yorgunluk", "hayatta_kalma", ["hafif", "gercek", "zor"], ["Cezasız", "Gerçekçi", "Zorlu"], "hafif")
+			note.call(g, "Gerçekçi ve Zorlu: uzun süre yemez ya da uyumazsan yavaşlarsın, chakran ve nefesin geç toparlanır. Kaçaklar daha çabuk acıkır.")
+			choose.call(g, "Dünya haberleri", "haber_tarzi", ["yol", "yakin", "hepsi"], ["Yoldan gelir", "Yalnız çevrem", "Anında"], LazyFx.g("HaberAgi").tarz())
+			note.call(g, "Yoldan gelir: başka köyde olanı ancak haberi ulaşınca, bir köyde ya da handayken duyarsın. Yalnız çevrem: aile, dost, klan, köy ve savaş haberleri.")
 			# dil: hemen uygulanır (ekrandaki yazılar kendiliğinden çevrilir)
-			var lr = pick.call(g, "Dil / Language", LazyFx.g("Lang").NAMES[Game.lang()], func(d):
-				s["lang"] = LazyFx.g("Lang").CODES[posmod(LazyFx.g("Lang").CODES.find(Game.lang()) + d, LazyFx.g("Lang").CODES.size())]
-				LazyFx.g("Lang").apply(s["lang"]), true, Vector2i(LazyFx.g("Lang").CODES.find(Game.lang()), LazyFx.g("Lang").CODES.size()))
+			var LG = LazyFx.g("Lang")
+			var lks: Array = LG.kodlar()
+			var lki := maxi(0, lks.find(Game.lang()))
+			var lr = pick.call(g, "Dil / Language", LG.adi(lks[lki]), func(d):
+				s["lang"] = lks[posmod(lki + d, lks.size())]
+				LG.apply(s["lang"])
+				if not LG.hatali.is_empty():
+					Hud.msg(LG.t("Bu dil dosyasında %d satır atlandı (%%s / %%d işaretleri uymuyor).") % LG.hatali.size(), Color(1.0, 0.8, 0.45), 8.0), true, Vector2i(lki, lks.size()))
 			dirty.call(lr, ["lang"])
 			if Game.lang() == "en":   # FORK: jutsu adları Japonca / İngilizce
 				dirty.call(pick.call(g, "Jutsu ve element adları", "İngilizce" if bool(s.get("jutsu_en", true)) else "Japonca", func(_d):
 					s["jutsu_en"] = not bool(s.get("jutsu_en", true))
 					LazyFx.g("Lang").apply(Game.lang()), false, Vector2i(int(bool(s.get("jutsu_en", true))), 2)), ["jutsu_en"])
+			pick.call(g, "Kendi dilini ekle", LG.t("Çeviri dosyası oluştur"), func(_d):
+				var yol: String = LG.sablon_yaz()
+				if yol == "":
+					Hud.msg(LG.t("Çeviri dosyası yazılamadı."), Color(1.0, 0.45, 0.35))
+				else:
+					Hud.msg(LG.t("Çeviri dosyası hazır: %s") % yol, Color(0.6, 1.0, 0.6), 9.0)
+					OS.shell_open(yol.get_base_dir()), false, Vector2i(0, 1))
+			note.call(g, "Kendi dilini ekle: bütün yazıları içeren bir dosya oluşturur ve klasörü açar. Doldurup aynı klasöre dil koduyla (fr.json gibi) kaydedince yukarıdaki listede çıkar.")
+			pick.call(g, "Çeviriyi düzelt", LG.t("Düzeltme penceresini aç"), func(_d):
+				if LG.duzelt_ac(_set_bg) == null:
+					Hud.msg("Türkçe oyunun asıl yazısı. Düzeltmek için önce yukarıdan başka bir dil seç.", Color(1.0, 0.8, 0.45), 6.0), false, Vector2i(0, 1))
+			note.call(g, "Çeviriyi düzelt: yanlış ya da garip duran bir yazıyı oyunun içinden ara, doğrusunu yaz, kaydet. Yalnız seçili dilde ve yalnız sende değişir; dışa aktarıp başkalarına da gönderebilirsin.")
+			var KM = LazyFx.g("Modlar")
+			pick.call(g, "Oyuncu modları", LG.t("Klasörü hazırla ve aç"), func(_d):
+				var ky: String = KM.hazirla()
+				if ky == "":
+					Hud.msg("Mod klasörü yazılamadı.", Color(1.0, 0.45, 0.35))
+				else:
+					Hud.msg(LG.t("Bulunan modlar: %d kıyafet, %d silah, %d jutsu, %d animasyon dosyası") % KM.sayim(), Color(0.6, 1.0, 0.6), 7.0)
+					for he in KM.hatalar + LazyFx.g("KiyafetMod").hatalar:
+						Hud.msg(LG.t("Mod yüklenemedi: %s") % String(he), Color(1.0, 0.55, 0.4), 9.0)
+					OS.shell_open(ky), false, Vector2i(0, 1))
+			note.call(g, "Oyuncu modları: kendi kıyafetini, silahını, jutsunu ve animasyonunu ekle. Şablonları ve anlatımı koyup klasörü açar. Kıyafet ve silah dükkânlarda satılır, jutsuyu köy eğitmeni öğretir, animasyon oyun açılınca karakterinde görünür.")
 			choose.call(g, "Otomatik kayıt", "autosave", [0, 5, 10, 15], ["Kapalı", "5 dakikada bir", "10 dakikada bir", "15 dakikada bir"], 10)
 			# kayıt yeri (2026-12-04: C sürücüsü dolu oyuncunun kaydı yazılamıyordu): seçince kayıtlar yeni yere kopyalanır, hemen geçerli
 			var sdo: Array = Game.save_dir_options()
@@ -2635,6 +2703,20 @@ static func settings(back: Callable) -> void:
 					Hud.msg(LazyFx.g("Lang").t("Bu yere yazılamıyor, kayıt yeri değişmedi."), Color(1.0, 0.45, 0.35)), true, Vector2i(sdi, sdo.size()))
 			note.call(g, "Kayıt yeri: diskin doluysa ya da kayıtların silinmesin istiyorsan başka bir sürücü seç. Mevcut kayıtların oraya kopyalanır.")
 			toggle.call(g, "Kan efekti", "blood", true)
+			choose.call(g, "Mini harita", "mm_zoom", [0, 1, 2], ["Geniş", "Yakın", "Çok yakın"], 0)
+			if Game.player != null:   # yaşlanma hızı karaktere ait: kayıtla saklanır, istediğin an değişir (2026-12-31)
+				var yi := maxi(0, Aging.YIL_DK.find(int(Game.profile.get("yil_dk", 80))))
+				pick.call(g, "Yaşlanma hızı", ["40 dakikada 1 yıl", "60 dakikada 1 yıl", "80 dakikada 1 yıl"][yi], func(d):
+					Game.profile["yil_dk"] = Aging.YIL_DK[clampi(yi + d, 0, 2)], false, Vector2i(yi, 3))
+				note.call(g, "Yaşlanma hızı: sen, ailen ve dünyadaki herkes bu hızla yaşlanır. İstediğin an değiştir; geçmiş yaşlar değişmez.")
+			toggle.call(g, "Ctrl ile süper zıplama", "super_zipla", true)
+			note.call(g, "Kapatırsan Ctrl'yi basılı tutunca süper zıplama olmaz. Dala ve çatıya atlama ile duvar atılışı çalışmaya devam eder.")
+			toggle.call(g, "Ctrl ile dala ve çatıya atlama", "dal_atlama", true)
+			note.call(g, "Kapatırsan ağaca, dala ya da çatıya kendiliğinden atlamazsın.")
+			if LazyFx.g("DiscordPresence").enabled():
+				toggle.call(g, "Discord'da göster", "discord", true)
+			choose.call(g, "Atlama işareti", "leap_mark", [0, 1, 2], ["Halka ve tuş", "Yalnız halka", "Gizli"], 0)
+			note.call(g, "Atlama işareti: ağaç dalına ve çatıya atlarken ineceğin yeri gösteren halka. Gizlesen de tuş çalışmaya devam eder.")
 		"graphics":
 			var e = _set_section(body, "monitor", "Ekran")
 			# ekran modu: ◀ Çerçevesiz tam ekran / Tam ekran / Pencere ▶ ; çözünürlük: ◀ ekran / 1920 × 1080 ... ▶ (ekrana sığanlar)
@@ -2664,30 +2746,43 @@ static func settings(back: Callable) -> void:
 				s["ui_scale"] = scales[posmod(si + d, scales.size())]
 				Game.apply_settings(), false, Vector2i(si, scales.size()))
 			dirty.call(ur, ["ui_scale"])
+			slider.call(e, "Parlaklık", "brightness", 0.5, 1.8, 0.05, true)
+			slider.call(e, "Gece aydınlığı", "night_light", 0.5, 2.0, 0.05, true)
 			var g = _set_section(body, "monitor", "Grafik")
 			var q = int(s.get("quality", 2))
 			var q4: int = Game.quality4()
 			dirty.call(pick.call(g, "Grafik kalitesi", Game.QUALITY4_NAMES[q4], func(d): Game.set_quality4(posmod(q4 + d, 4)), false, Vector2i(q4, 4)), ["quality", "potato"])
 			toggle.call(g, "Gölgeler", "shadows", true)
-			choose.call(g, "Kenar yumuşatma", "aa", [0, 1, 2, 3], ["Kapalı", "FXAA", "MSAA 2x", "MSAA 4x"], 2)
+			if Game.dx11:   # DirectX 11: MSAA ve FSR yok
+				var on := int(s.get("aa", 2)) > 0
+				dirty.call(pick.call(g, "Kenar yumuşatma", "FXAA" if on else "Kapalı", func(d): s["aa"] = 1 if d > 0 else 0, false, Vector2i(1 if on else 0, 2)), ["aa"])
+			else:
+				choose.call(g, "Kenar yumuşatma", "aa", [0, 1, 2, 3], ["Kapalı", "FXAA", "MSAA 2x", "MSAA 4x"], 2)
 			toggle.call(g, "Ortam gölgesi (SSAO)", "ssao", true)
-			var upon := int(s.get("upscale", 0)) > 0
+			var upon := int(s.get("upscale", 0)) > 0 and not Game.dx11
 			var rs := [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1.0]
 			var ri = rs.find(snappedf(float(s.get("res_scale", 1.0)), 0.05))
 			ri = rs.size() - 1 if ri < 0 else ri
 			if not upon:   # yükseltme açıkken iç çözünürlüğü yükseltme kipi belirler
 				dirty.call(pick.call(g, "Çözünürlük ölçeği", "%d%%" % roundi(rs[ri] * 100.0), func(d): s["res_scale"] = rs[clampi(ri + d, 0, rs.size() - 1)], false, Vector2i(ri, rs.size())), ["res_scale"])
-			choose.call(g, "Görüntü yükseltme", "upscale", [0, 1, 2], ["Kapalı", "FSR 1.0", "FSR 2.2"], 0)   # çözünürlük ölçeği %100'ün altındayken keskin büyütme; FSR 2.2 kendi kenar yumuşatmasını yapar
+			if not Game.dx11:
+				choose.call(g, "Görüntü yükseltme", "upscale", [0, 1, 2], ["Kapalı", "FSR 1.0", "FSR 2.2"], 0)   # çözünürlük ölçeği %100'ün altındayken keskin büyütme; FSR 2.2 kendi kenar yumuşatmasını yapar
 			if upon:
 				choose.call(g, "Yükseltme kipi", "up_mode", [0, 1, 2, 3, 4, 5], Game.UPSCALE_MODE_NAMES, 2)
 			toggle.call(g, "Anime çizgileri", "outline", true)
 			choose.call(g, "Saç / kumaş fiziği", "dangle_phys", [true, false], ["Açık", "Kapalı (sabit)"], true)
 			note.call(g, "Saç, kıyafet eteği, alın bandı kuyruğu, pelerin gibi sarkan parçaların sallanması. Kapalıyken sabit durur; kalabalıkta işlemci yükü azalır.")
+			toggle.call(g, "Yara izleri", "yara_izi", true)
+			note.call(g, "Yenilgilerden kalan kalıcı yara izleri görünsün mü. Kapatırsan hiç kimsede görünmez; yeniden açınca geri gelir.")
+			toggle.call(g, "Kıyafet yırtılması", "yirtilma", true)
+			note.call(g, "Dövüşte yenen darbeler kıyafeti yırtar ya da yakar. Yalnız görünüştür; evinde uyuyunca ya da terziye uğrayınca onarılır.")
 			toggle.call(g, "Yumuşak filtre", "dreamy", false)
 			choose.call(g, "Atmosfer", "atmosphere_quality", [0, 1, 2], ["Klasik", "Sinematik", "Hacimsel ışık"], 1)
 			note.call(g, "Sinematik: güneş ve uzak pus. Hacimsel ışık: gerçek ışık huzmeleri (Forward+, daha yüksek GPU yükü).")
 			choose.call(g, "Gece karanlığı", "dark_night", [false, true], ["Normal", "Zifiri"], false)
 			note.call(g, "Zifiri: gece ışık kaynaklarından uzakta neredeyse hiçbir şey görünmez.")
+			choose.call(g, "Gece ışıkları", "night_lights", [0, 1, 2, 3], ["Kapalı", "Az", "Orta", "Çok"], clampi(Game.quality4(), 1, 3))
+			note.call(g, "Fenerlerin ve yanan pencerelerin çevresini ne kadar uzağa kadar aydınlattığı. FPS düşükse azalt.")
 			var w = _set_section(body, "tree", "Dünya")
 			slider.call(w, "Görüş mesafesi", "view", 0.4, 1.6, 0.05, false)
 			choose.call(w, "Çimen yoğunluğu", "grass", [0, 1, 2, 3], ["Kapalı", "Az", "Orta", "Çok"], 3)
@@ -2695,6 +2790,8 @@ static func settings(back: Callable) -> void:
 			var c = _set_section(body, "eye", "Kamera")
 			slider.call(c, "Görüş alanı (FOV)", "fov", 55.0, 100.0, 1.0, false)
 			choose.call(c, "Kamera sarsıntısı", "shake", [0, 1, 2], ["Kapalı", "Az", "Normal"], 2)
+			choose.call(c, "Kamera tarzı", "cam_style", [0, 1], ["Serbest", "Arkadan kilitli"], 0)
+			note.call(c, "Arkadan kilitli: kamera hep karakterin arkasında durur. Dövüşte kamera omzunun üstünden rakibe bakar, karakter rakibe döner; koşarken kamera kendiliğinden arkasına geçer.")
 			var f = _set_section(body, "hourglass", "Kare Hızı")
 			toggle.call(f, "Dikey eşitleme (VSync)", "vsync", true)
 			var fl: Array = Game.FPS_LIMITS
@@ -2702,9 +2799,9 @@ static func settings(back: Callable) -> void:
 			note.call(f, "Ekran kartı ısınıyorsa sınırı 60 ya da 45 yap: kart daha az çalışır, daha serin kalır. Menüde ve duraklatmada oyun kendiliğinden 30'a, arka plandayken 10'a iner.")
 			toggle.call(f, "FPS göster", "show_fps", false)
 			if OS.get_name() == "Windows":
-				choose.call(f, "Çizim sürücüsü", "render_driver", ["vulkan", "d3d12"], ["Vulkan", "DirectX 12"], "vulkan")
-				note.call(f, "Oyunu yeniden başlatınca geçerli olur. Oyun açılışta çöküyorsa ya da görüntü bozuluyorsa öbürünü dene (eski AMD sürücülerinde DirectX 12).")
-			if not OS.has_feature("mobile"):
+				choose.call(f, "Çizim sürücüsü", "render_driver", ["vulkan", "d3d12", "d3d11"], ["Vulkan", "DirectX 12", "DirectX 11"], "vulkan")
+				note.call(f, "Oyunu yeniden başlatınca geçerli olur. Oyun açılışta çöküyorsa ya da görüntü bozuluyorsa öbürünü dene (eski AMD sürücülerinde DirectX 12, eski ekran kartlarında DirectX 11). DirectX 11'de ilk açılış birkaç dakika sürebilir.")
+			if not OS.has_feature("mobile") and not Game.dx11 and Game.gpu_tier() > 0:   # tümleşik kartta sürücüyü çökertiyor
 				toggle.call(f, "Çok çekirdekli çizim (deneysel)", "render_thread", false)
 				note.call(f, "Çizimi ayrı işlemci çekirdeğinde yapar; kalabalık savaşlarda FPS artar. Oyunu yeniden başlatınca geçerli olur. Çökme ya da görüntü bozulması olursa kapat.")
 			if bool(s.get("vsync", true)):
@@ -2716,6 +2813,7 @@ static func settings(back: Callable) -> void:
 			slider.call(a, "Efektler", "sfx", 0.0, 1.0, 0.05, true)
 			slider.call(a, "Arayüz sesleri", "ui_vol", 0.0, 1.0, 0.05, true)
 			toggle.call(a, "Oyun arka plandayken sesi kapat", "bg_mute", false)
+
 		"controls":
 			var k = _set_section(body, "controls", "Fare ve Tuşlar")
 			slider.call(k, "Fare hassasiyeti", "sens", 0.2, 3.0, 0.05, false)
@@ -2759,8 +2857,8 @@ static func settings(back: Callable) -> void:
 
 # ================================================================== ninja menüsü [Tab]
 const TABS := [["inv", "bag", "Envanter"], ["wardrobe", "armor", "Ekipman"], ["eyes", "eye", "Gözler"], ["jutsu", "scroll", "Jutsular"], ["skills", "star", "Ustalık"],
-	["beasts", "flame", "Canavarlar"], ["summons", "seal", "Kuchiyose"], ["relations", "heart", "İlişkiler"], ["people", "person", "Kişiler"], ["modes", "chakra", "Modlar"], ["missions", "mission", "Görevler"], ["paths", "book", "Yollar"], ["map", "map", "Harita"]]
-const TAB_TITLES := {"beasts": "KUYRUKLU CANAVARLAR", "summons": "KUCHİYOSE SÖZLEŞMELERİ", "inv": "ENVANTER", "wardrobe": "EKİPMAN", "jutsu": "JUTSULAR", "skills": "USTALIK (YAPTIKÇA GELİŞME)", "missions": "GÖREVLER", "relations": "İLİŞKİLER", "family": "AİLE — SOY AĞACI", "people": "KİŞİLER", "modes": "MODLAR", "eyes": "GÖZLER (DŌJUTSU)", "paths": "EFSANE YOLLARI"}
+	["beasts", "flame", "Canavarlar"], ["summons", "seal", "Kuchiyose"], ["relations", "heart", "İlişkiler"], ["people", "person", "Kişiler"], ["team", "headband", "Takım"], ["clan", "person", "Klan"], ["modes", "chakra", "Modlar"], ["missions", "mission", "Görevler"], ["paths", "book", "Yollar"], ["map", "map", "Harita"]]
+const TAB_TITLES := {"people": "KİŞİLER", "team": "TAKIM VE ÖĞRENCİLER", "clan": "KLAN", "beasts": "KUYRUKLU CANAVARLAR", "summons": "KUCHİYOSE SÖZLEŞMELERİ", "inv": "ENVANTER", "wardrobe": "EKİPMAN", "jutsu": "JUTSULAR", "skills": "USTALIK (YAPTIKÇA GELİŞME)", "missions": "GÖREVLER", "relations": "İLİŞKİLER", "family": "AİLE — SOY AĞACI", "modes": "MODLAR", "eyes": "GÖZLER (DŌJUTSU)", "paths": "EFSANE YOLLARI"}
 const SWATCHES := [Color(0.15, 0.2, 0.33), Color(0.12, 0.12, 0.14), Color(0.45, 0.15, 0.15), Color(0.95, 0.5, 0.12), Color(0.2, 0.38, 0.22),
 	Color(0.35, 0.25, 0.45), Color(0.85, 0.82, 0.75), Color(0.15, 0.4, 0.45), Color(0.55, 0.42, 0.3), Color(0.75, 0.2, 0.25),
 	# genişletilmiş renkler: açık / koyu tonlar, ninja kıyafetinin sık renkleri (çivit, haki, bordo, kül, mor, altın)
@@ -2821,7 +2919,7 @@ static func ninja_menu(main: Node, tab := "inv", picked := "") -> void:
 	var pr = Game.profile
 	# sol ray
 	var rail_bg = Panel.new()
-	var rsb = LazyFx.g("UI")._box(Color(0.035, 0.031, 0.028, 0.78), Color(0, 0, 0, 0), 0, 0, 0)
+	var rsb = LazyFx.g("UI")._box(Color(0.04, 0.056, 0.1, 0.78), Color(0, 0, 0, 0), 0, 0, 0)
 	rsb.border_width_right = 1
 	rsb.border_color = LazyFx.g("UI").LINE
 	rail_bg.add_theme_stylebox_override("panel", rsb)
@@ -2843,21 +2941,18 @@ static func ninja_menu(main: Node, tab := "inv", picked := "") -> void:
 	var rkeep = _scroll_mem.get("__rail", 0)
 	(func(): if is_instance_valid(rsc): rsc.scroll_vertical = int(rkeep)).call_deferred()
 	rsc.get_v_scroll_bar().value_changed.connect(func(vv): _scroll_mem["__rail"] = vv)
-	var emb = LazyFx.g("Icons").view("leaf", 44, LazyFx.g("UI").ACCENT)
-	emb.position = Vector2(34, 30)
+	var emb = LazyFx.g("UI").girdap(50.0, LazyFx.g("UI").ACCENT)
+	emb.position = Vector2(31, 26)
 	rail_bg.add_child(emb)
 	for t in TABS:
 		rail.add_child(LazyFx.g("UI").icon_button(t[1], t[2], func(): ninja_menu(main, t[0]), 66, t[0] == tab))   # 11 sekme 16:9 ve daha basık ekranlara sığsın
 	# üst çubuk: başlık + oyuncu bilgisi
-	var title = LazyFx.g("UI").label(TAB_TITLES.get(tab, ""), 34, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
-	title.position = Vector2(150, 24)
+	var title = LazyFx.g("UI").baslik(TAB_TITLES.get(tab, ""))
+	title.position = Vector2(138, 8)
 	bg.add_child(title)
-	var tline = LazyFx.g("UI").brush_line(150)
-	tline.position = Vector2(146, 70)
-	bg.add_child(tline)
-	# oyun içi saat (2026-12-09 Discord: menünün üstüne saat): başlık çizgisinin altında, menü açıkken de işler
+	# oyun içi saat (2026-12-09 Discord: menünün üstüne saat): başlığın altında, menü açıkken de işler
 	var clk = LazyFx.g("UI").label("", 17, LazyFx.g("UI").TEXT.darkened(0.1), HORIZONTAL_ALIGNMENT_LEFT)
-	clk.position = Vector2(150, 74)
+	clk.position = Vector2(152, 69)
 	bg.add_child(clk)
 	var clk_set := func():
 		if Game.world == null or not is_instance_valid(clk):
@@ -2930,6 +3025,10 @@ static func ninja_menu(main: Node, tab := "inv", picked := "") -> void:
 			_tab_eyes(main, body)
 		"paths":
 			LazyFx.g("PathsTab").build(main, body)
+		"team":
+			LazyFx.g("TeamTab").build(main, body)
+		"clan":
+			LazyFx.g("ClanTab").build(main, body)
 		"beasts":
 			_tab_beasts(main, body)
 		"summons":
@@ -2964,10 +3063,12 @@ static func _tab_inventory(main: Node, body: Control) -> void:
 	h.add_child(left)
 	var chips = LazyFx.g("UI").hbox(8)
 	left.add_child(chips)
-	for f in [["all", "Tümü"], ["throw", "Aletler"], ["use", "Tüketilebilir"], ["scroll", "Parşömenler"], ["gear", "Ekipman"]]:
-		chips.add_child(LazyFx.g("UI").chip(f[1], _inv_filter == f[0], func():
-			_inv_filter = f[0]
-			ninja_menu(main, "inv")))
+	var bolum := [["all", "Tümü"], ["scroll", "Parşömenler ve çalışmalar"], ["throw", "Aletler"], ["use", "İlaçlar"], ["gear", "Ekipman"], ["misc", "Diğer"]]
+	var bi := maxi(0, bolum.map(func(f): return f[0]).find(_inv_filter))
+	chips.add_child(_arrow_row("Bölüm", bolum.map(func(f): return f[1]), bi, func(k):
+		_inv_filter = bolum[k][0]
+		_inv_sel = ""
+		(func(): ninja_menu(main, "inv")).call_deferred()))
 	var sc = ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -2984,8 +3085,8 @@ static func _tab_inventory(main: Node, body: Control) -> void:
 			continue
 		var it: Dictionary = Data.items.get(id, {"name": id, "desc": "", "kind": "misc"})
 		var kind = String(it.get("kind", "misc"))
-		if _inv_filter in ["all", kind]:
-			entries.append({"type": "item", "id": id, "name": it["name"], "count": int(inv[id]), "kind": kind, "desc": it.get("desc", ""), "unlimited": LazyFx.g("Stats").unlimited(id)})
+		if _inv_filter in ["all", kind if kind in ["scroll", "throw", "use"] else "misc"]:
+			entries.append({"type": "item", "id": id, "jutsu": String(it.get("jutsu", "")) if kind == "scroll" else "", "name": it["name"], "count": int(inv[id]), "kind": kind, "desc": it.get("desc", ""), "unlimited": LazyFx.g("Stats").unlimited(id)})
 	# Senju hücresi kavanozu (Eyes._take_cells): envanterde görünsün, ne işe yaradığı yazsın (2026-12-09 kullanıcı)
 	var jar := int(pr.get("flags", {}).get("senju_jar", 0))
 	if jar > 0 and _inv_filter == "all":
@@ -3003,10 +3104,28 @@ static func _tab_inventory(main: Node, body: Control) -> void:
 			if gi.is_empty():
 				continue
 			entries.append({"type": "gear", "id": gid, "name": gi["name"], "count": counts[gid], "kind": "gear", "desc": gi.get("desc", "")})
-	if _inv_sel == "" and not entries.is_empty():
-		_inv_sel = entries[0]["id"]
+	var JC = LazyFx.g("JutsuCalisma")
+	if _inv_filter in ["all", "scroll"]:   # hocanın gösterdiği, henüz oturmamış teknikler
+		for nj in JC.notlar():
+			if JC.parsomen(nj) == "":
+				entries.append({"type": "item", "id": "not_" + nj, "jutsu": nj, "name": String(Data.jutsu[nj]["name"]), "count": 1, "kind": "scroll", "desc": String(Data.jutsu[nj].get("desc", ""))})
+	var sirala := ["scroll", "throw", "wear", "use", "clan", "senju", "misc", "gear"]
+	entries.sort_custom(func(a, b):
+		var ka := sirala.find(a["kind"]) if a["kind"] in sirala else 5
+		var kb := sirala.find(b["kind"]) if b["kind"] in sirala else 5
+		return ka < kb if ka != kb else String(a["name"]) < String(b["name"]))
+	if not entries.any(func(e): return e["id"] == _inv_sel):
+		_inv_sel = entries[0]["id"] if not entries.is_empty() else ""
 	var sel = {}
+	var son_bolum := ""
 	for e in entries:
+		var bad: String = {"scroll": "Parşömenler ve çalışmalar", "throw": "Aletler", "use": "İlaçlar", "wear": "Aletler", "gear": "Ekipman"}.get(e["kind"], "Diğer")
+		if bad != son_bolum and _inv_filter == "all":   # her bölüm kendi başlığıyla yeni satırdan başlar
+			son_bolum = bad
+			var bh = LazyFx.g("UI").label(bad, 18, LazyFx.g("UI").GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
+			bh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bh.custom_minimum_size = Vector2(maxf(300.0, body.get_viewport_rect().size.x - 720.0), 28)
+			grid.add_child(bh)
 		var view = LazyFx.g("Thumbs").gear_view(e["id"], 72) if e["type"] == "gear" else LazyFx.g("Thumbs").item_view(e["id"], 72)
 		var acc = LazyFx.g("UI").RARITY[LazyFx.g("UI").rarity_of_gear(e["id"])] if e["type"] == "gear" else LazyFx.g("UI").RARITY[0]
 		grid.add_child(_tile(view, e["name"], acc, e["id"] == _inv_sel, func():
@@ -3048,6 +3167,25 @@ static func _tab_inventory(main: Node, body: Control) -> void:
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.custom_minimum_size = Vector2(380, 0)
 		dv.add_child(d)
+		if String(sel.get("jutsu", "")) != "":
+			var sj := String(sel["jutsu"])
+			var ms: Array = Data.jutsu[sj].get("seals", [])
+			var ml = LazyFx.g("UI").label(" · ".join(ms) if not ms.is_empty() else LazyFx.g("Lang").t("Mühürsüz: chakra dengesiyle öğrenilir"), 17, LazyFx.g("UI").GOLD)
+			ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			ml.custom_minimum_size = Vector2(380, 0)
+			dv.add_child(ml)
+			var pb = LazyFx.g("UI").bar(LazyFx.g("UI").GOLD, 380.0, 10.0)
+			pb.max_value = JC.gerekli(sj)
+			pb.value = JC.yapilan(sj)
+			dv.add_child(pb)
+			dv.add_child(LazyFx.g("UI").label(LazyFx.g("Lang").t("Kusursuz tekrar: %d / %d") % [JC.yapilan(sj), JC.gerekli(sj)], 15, LazyFx.g("UI").TEXT))
+			var en: String = JC.engel(sj)
+			if en != "":
+				dv.add_child(LazyFx.g("UI").icon_label("lock", en, 15, LazyFx.g("UI").BAD))
+			else:
+				dv.add_child(LazyFx.g("UI").primary("Aç ve çalış", func():
+					main.resume()
+					load("res://scripts/ui/muhur_calisma.gd").ac(sj), 380, "scroll"))
 		if sel["kind"] == "throw":
 			var on: bool = pr["throw_sel"] == sel["id"]
 			var b = LazyFx.g("UI").primary("Kuşanıldı" if on else LazyFx.g("Lang").t("Kuşan [%s]") % Keys.name("throw"), func():
@@ -3081,6 +3219,14 @@ static func _tab_inventory(main: Node, body: Control) -> void:
 				ninja_menu(main, "inv"), 380, "swap"))
 		elif sel["kind"] == "senju":
 			dv.add_child(LazyFx.g("UI").primary("Nakil (Gözler sekmesi)", func(): ninja_menu(main, "eyes"), 380, "eye"))
+		elif sel["kind"] == "wear":
+			var OM = load("res://scripts/combat/omori.gd")
+			var tk: bool = OM.takili(pr)
+			dv.add_child(LazyFx.g("UI").primary("Çıkar" if tk else "Ayağına tak", func():
+				OM.kusan(not tk)
+				ninja_menu(main, "inv"), 380, "swap" if tk else "check"))
+			if tk:
+				dv.add_child(LazyFx.g("UI").label(LazyFx.g("Lang").t("Takılı. Oyunda [%s] ile yere bırakır, yine aynı tuşla takarsın.") % Keys.name("omori"), 14, LazyFx.g("UI").GOOD))
 		elif sel["kind"] == "use":
 			dv.add_child(LazyFx.g("UI").primary("Kullan", func():
 				main.use_item(sel["id"])
@@ -3106,7 +3252,15 @@ static func _tab_inventory(main: Node, body: Control) -> void:
 		sv.add_child(r)
 	if pl:
 		stat_row.call("heart", "Can", "%d / %d" % [int(pl.hp), int(pl.max_hp)], LazyFx.g("UI").GOOD)
-		stat_row.call("chakra", "Chakra", "%d / %d" % [int(pl.chakra), int(pl.max_chakra)], Color(0.5, 0.75, 1.0))
+		stat_row.call("chakra", "Chakra rezervi", "%d / %d" % [int(pl.chakra), int(pl.max_chakra)], Color(0.5, 0.75, 1.0))
+		var SR = LazyFx.g("Stats")
+		var rz = LazyFx.g("UI").label(SR.rezerv_yazi(pr), 13, LazyFx.g("UI").MUTED)
+		rz.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rz.custom_minimum_size = Vector2(340, 0)
+		sv.add_child(rz)
+		var jr: Array = SR.jin_of(pr)
+		var dl: Array = [0.0, 60.0].map(func(q): return SR.chakra_dolum(LazyFx.g("Mastery").get_v(pr, "chakra"), String(pr.get("clan", "")), Eyes.has_senju_dna(pr), q) * SR.jin_dolum(jr[0], jr[1]))
+		stat_row.call("chakra", "Chakra dolumu", LazyFx.g("Lang").t("%.1f/sn, dinlenince %.1f/sn") % dl, Color(0.5, 0.75, 1.0))
 	stat_row.call("star", "Toplam Ustalık", "%d" % int(LazyFx.g("Mastery").total(pr)))
 	stat_row.call("leaf", "Klan", Data.clans.get(pr["clan"], {}).get("name", "Klansız"))
 	if LazyFx.g("KgPaths").SOY.has(String(pr.get("soy", ""))):
@@ -3238,7 +3392,7 @@ static func _tab_wardrobe(main: Node, body: Control) -> void:
 	dv.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dv.add_child(LazyFx.g("UI").header(LazyFx.g("Lang").upper(LazyFx.g("Lang").t(_slot_name(_eq_slot))), 22))
 	if _eq_slot == "sac":
-		_hair_panel(dv, pr["look"], refresh)
+		_hair_info(main, dv, pr)
 		return
 	if _eq_slot == "susanoo":
 		_susanoo_panel(main, dv, null)
@@ -3334,6 +3488,7 @@ static func _tab_wardrobe(main: Node, body: Control) -> void:
 		else:
 			detail_v.add_child(LazyFx.g("UI").primary("Giy / Kuşan", func():
 				pr["equip"][_eq_slot] = int(g["uid"])
+				LazyFx.g("Gear").maske_goster(pr, _eq_slot, String(g["id"]))
 				refresh.call(), 460, "check"))
 	for g in list:
 		var it = LazyFx.g("Gear").item(g["id"])
@@ -3352,6 +3507,7 @@ static func _tab_wardrobe(main: Node, body: Control) -> void:
 				Hud.msg("Bu eşya başka bir yuvada takılı.", Color(1, 0.8, 0.5))
 				return
 			pr["equip"][_eq_slot] = int(g["uid"])
+			LazyFx.g("Gear").maske_goster(pr, _eq_slot, String(g["id"]))
 			refresh.call(), 92, "✓" if on else ("◐" if used_other else ("Kilitli" if why != "" else "")))
 		if why != "" and not on:
 			t.modulate = Color(1, 1, 1, 0.5)
@@ -3597,7 +3753,7 @@ static func _susanoo_panel(main: Node, v: VBoxContainer, _h) -> void:
 	var nxt = mt + 1
 	var info = Lang.t("Ustalık: %d sn") % int(m)
 	if nxt <= 5:
-		info += Lang.t("   •   Kademe %d için %d sn%s") % [nxt, int(Susanoo.MASTERY_STEPS[nxt]), (" " + Lang.t("(Ebedi Mangekyō)")) if nxt >= 4 else ""]
+		info += Lang.t("   •   Kademe %d için %d sn%s") % [nxt, int(Susanoo.step_need(nxt)), (" " + Lang.t("(Ebedi Mangekyō)")) if nxt >= 4 else ""]
 	# Discord 2026-12-14: "iki gözde Ebedi var ama 3'te kaldı" — tam beden iki gözün de Ebedi (ya da Rinnegan) olmasını ister; hangisi değil, söyle
 	if nxt == 4:
 		var miss := []
@@ -3610,7 +3766,7 @@ static func _susanoo_panel(main: Node, v: VBoxContainer, _h) -> void:
 	v.add_child(LazyFx.g("UI").label(info, 14, Color(0.78, 0.7, 1.0)))
 	if nxt <= 5:
 		var pb = LazyFx.g("UI").bar(Color(0.65, 0.5, 1.0), 460, 8)
-		pb.max_value = Susanoo.MASTERY_STEPS[nxt]
+		pb.max_value = Susanoo.step_need(nxt)
 		pb.value = m
 		v.add_child(pb)
 	var opt_row = func(title: String, labels: Array, cur, key: String, values: Array, limit := 99) -> void:
@@ -3675,11 +3831,73 @@ static func _susanoo_panel(main: Node, v: VBoxContainer, _h) -> void:
 	v.add_child(LazyFx.g("UI").icon_label("info", "Gözler açıkken V basılı tut. Sol tık dev savuruş, sağ tık silah saldırısı.", 13, LazyFx.g("UI").MUTED))
 
 
+## Saç bu pencereden değişmez: köyün berberinde koltuğa oturulur (kaçaksan sığınağındaki Kara Terzi makası verir)
+static func _hair_info(main: Node, v: VBoxContainer, pr: Dictionary) -> void:
+	var U = LazyFx.g("UI")
+	var kacak: bool = Orgs.is_rogue()
+	v.add_child(U.label("Saçını ve yüzünü sığınağındaki Kara Terzi'nin aynasında kendin değiştirirsin." if kacak else "Saçın, yüzün, gözün ve bedenin köyün berberinde değişir. Her köyde bir berber var.", 16, U.TEXT))
+	if kacak:
+		return
+	var iyi := {}
+	for it in Interact.items:
+		if String(it.get("room", "")) == "berber" and it.get("pos") is Vector3 and Game.player:
+			if iyi.is_empty() or Game.player.global_position.distance_to(it["pos"]) < Game.player.global_position.distance_to(iyi["pos"]):
+				iyi = it
+	if iyi.is_empty():
+		v.add_child(U.label("Yakında berber yok; bir köye uğra.", 14, U.MUTED))
+		return
+	v.add_child(U.button(LazyFx.g("Lang").t("Berberi haritada işaretle (%d m)") % int(Game.player.global_position.distance_to(iyi["pos"])), func():
+		var q: Vector3 = iyi["pos"]
+		Game.profile["waypoint"] = [q.x, q.y, q.z, LazyFx.g("Lang").t("Berber")]
+		Game.profile["track"] = "waypoint"
+		main.resume(), 340))
+
+
 static var _hair_detail := false   # berberde "Ayrıntılı Saç" açık mı
 
 
+## Berberde görünüşün geri kalanı (yüz, göz, beden, ten...): karakter yaratma ekranının aynı satırları, seçim doğrudan look'a yazılır
+static func berber_bolum(v: VBoxContainer, look: Dictionary, sec: String, refresh: Callable, redraw: Callable) -> void:
+	var LG = LazyFx.g("Lang")
+	var eski_sec := _cvsec
+	_cvsec = sec
+	look["_berber"] = true
+	var klan_yok: bool = not look.has("clan")
+	if klan_yok:
+		look["clan"] = String(Game.profile.get("clan", ""))
+	if not look.has("face_paint_col_name"):
+		look["face_paint_col_name"] = CharacterModel.FACE_PAINT_COLORS.keys()[0]
+		for k in CharacterModel.FACE_PAINT_COLORS:
+			if look.get("face_paint_col") is Color and (CharacterModel.FACE_PAINT_COLORS[k] as Color).is_equal_approx(look["face_paint_col"]):
+				look["face_paint_col_name"] = k
+	var kart = func() -> VBoxContainer: return v
+	var secici = func(title: String, key: String, vals: Array, labs: Array) -> VBoxContainer:
+		v.add_child(_arrow_row(title, labs.map(func(l): return LG.t(String(l))), maxi(0, vals.find(look.get(key))), func(i):
+			look[key] = vals[i]
+			if key == "face_paint_col_name":
+				look["face_paint_col"] = CharacterModel.FACE_PAINT_COLORS[vals[i]]
+			refresh.call()
+			redraw.call()))
+		return v
+	var renkler = func(title: String, key: String, cols: Array) -> void:
+		v.add_child(LazyFx.g("UI").label(LG.t(title), 14, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+		var f = HFlowContainer.new()
+		f.add_theme_constant_override("h_separation", 8)
+		for c in cols:
+			f.add_child(_swatch(c, look.get(key) is Color and (look[key] as Color).is_equal_approx(c), func():
+				look[key] = c
+				refresh.call()
+				redraw.call()))
+		v.add_child(f)
+	_creator_vroid(look, kart, secici, renkler, refresh, redraw)
+	_cvsec = eski_sec
+	look.erase("_berber")
+	look.erase("face_paint_col_name")
+	if klan_yok:
+		look.erase("clan")
+
+
 static func _hair_panel(v: VBoxContainer, look: Dictionary, refresh: Callable) -> void:
-	v.add_child(LazyFx.g("UI").label("Berber ücretsiz", 14, LazyFx.g("UI").MUTED))
 	if CharacterModel.VROID_ON and not look.get("no_vr", false):
 		# 2026-12-14 kullanıcı: saç ayarı yeni (VRoid) sisteme göre; eski saç listesi VRoid'de rastgele bir saça eşleniyordu
 		var VF = preload("res://scripts/actors/vroid_face.gd")
@@ -3756,11 +3974,35 @@ static func _hair_panel(v: VBoxContainer, look: Dictionary, refresh: Callable) -
 	v.add_child(LazyFx.g("UI").label("Renk", 14, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var cg = HFlowContainer.new()
 	cg.add_theme_constant_override("h_separation", 8)
-	for c in [Color(0.3, 0.2, 0.12), Color(0.08, 0.08, 0.1), Color(0.95, 0.8, 0.25), Color(0.75, 0.25, 0.15), Color(0.9, 0.9, 0.92), Color(0.2, 0.3, 0.6), Color(0.9, 0.55, 0.7), Color(0.25, 0.45, 0.25)]:
+	for c in CharacterModel.SAC_RENK:
 		cg.add_child(_swatch(c, Color(look.get("hair", Color.BLACK)).is_equal_approx(c), func():
 			look["hair"] = c
 			refresh.call()))
 	v.add_child(cg)
+	# iki renkli saç
+	var LG = LazyFx.g("Lang")
+	var dk: Array = CharacterModel.SAC2.keys()
+	var des := String(look.get("sac2", "yok"))
+	v.add_child(_arrow_row("İkinci Renk", dk.map(func(k): return LG.t(CharacterModel.SAC2[k])), maxi(0, dk.find(des)), func(i):
+		look["sac2"] = dk[i]
+		if not look.has("sac2_c"):
+			look["sac2_c"] = CharacterModel.SAC_RENK[7]
+		refresh.call()))
+	if des != "yok":
+		v.add_child(_arrow_row("Miktar", range(1, 6).map(func(k): return str(k)), clampi(int(look.get("sac2_n", 3)) - 1, 0, 4), func(i):
+			look["sac2_n"] = i + 1
+			refresh.call()))
+		if des in ["uc", "dip"]:
+			v.add_child(_arrow_row("Geçiş", [LG.t("Yumuşak"), LG.t("Keskin")], 1 if bool(look.get("sac2_k", false)) else 0, func(i):
+				look["sac2_k"] = i == 1
+				refresh.call()))
+		var cg2 = HFlowContainer.new()
+		cg2.add_theme_constant_override("h_separation", 8)
+		for c in CharacterModel.SAC_RENK:
+			cg2.add_child(_swatch(c, look.get("sac2_c") is Color and (look["sac2_c"] as Color).is_equal_approx(c), func():
+				look["sac2_c"] = c
+				refresh.call()))
+		v.add_child(cg2)
 
 
 ## Önizleme / portrede dōjutsu görünsün (Bingo Book, envanter): look'taki göz eşyaları (eye_r / eye_l) ya da "dojutsu" sayısı
@@ -3801,7 +4043,7 @@ static func _model_preview(look: Dictionary, cam_pos := Vector3(0, 1.0, -4.4), t
 	var sv = SubViewport.new()
 	sv.own_world_3d = true
 	sv.transparent_bg = true
-	sv.msaa_3d = Viewport.MSAA_4X
+	sv.msaa_3d = Game.kucuk_msaa(Viewport.MSAA_4X)
 	svc.add_child(sv)
 	var env = WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -3840,22 +4082,56 @@ static func _model_preview(look: Dictionary, cam_pos := Vector3(0, 1.0, -4.4), t
 
 # ------------------------------------------------------------------ jutsular
 static var _jf_mode := "learned"
-static var _jf_cat := ""
-static var _jf_el := ""
 static var _jf_text := ""
 static var _jf_page := 0
-const JF_PER := 120
+static var _jf_gizli := 0   # 0 sade (gizlenenler yok), 1 hepsi, 2 yalnız gizlenenler
+
+
+## Oyuncunun jutsu listesinden kaldırdıkları (kayıtta): {"id": [teknik], "el": [element]}. Yalnız görünüm: teknik bilinir, yuvada durur, atılır
+static func _jutsu_gizli(pr: Dictionary) -> Dictionary:
+	if not pr.get("jutsu_gizli") is Dictionary:
+		pr["jutsu_gizli"] = {"id": [], "el": []}
+	return pr["jutsu_gizli"]
+
+
+static func _jutsu_gizli_mi(pr: Dictionary, jid: String) -> bool:
+	if jid in pr["slots"]:
+		return false
+	var g := _jutsu_gizli(pr)
+	return jid in g["id"] or String(Data.jutsu.get(jid, {}).get("element", "")) in g["el"]
+
+
+## Ayrıntı panelindeki satırlar: bu tekniği / bu elementi ◀ Görünsün / Gizli ▶
+static func _gizle_satirlari(main: Node, rv: Control, picked: String, el: String) -> void:
+	var g := _jutsu_gizli(Game.profile)
+	for a in [["Bu teknik", "id", picked], [_el_name(el), "el", el]]:
+		if String(a[2]) == "":
+			continue
+		rv.add_child(_arrow_row(String(a[0]), ["Listede görünsün", "Listede gizli"], 1 if a[2] in g[a[1]] else 0, func(k):
+			(g[a[1]] as Array).erase(a[2])
+			if k == 1:
+				(g[a[1]] as Array).append(a[2])
+			Game.save_soon()
+			(func(): ninja_menu(main, "jutsu", picked)).call_deferred()))
 const JUTSU_CATS := [["", "Tümü"], ["ninjutsu", "Ninjutsu"], ["taijutsu", "Taijutsu"], ["genjutsu", "Genjutsu"], ["fuinjutsu", "Fūinjutsu"], ["kekkei_genkai", "Kekkei Genkai"],
 	["dojutsu", "Dōjutsu"], ["bijuu", "Kuyruklu Canavar"], ["hiden", "Hiden"], ["senjutsu", "Senjutsu"], ["kinjutsu", "Kinjutsu"], ["medical", "Tıbbi"], ["space_time", "Uzay-Zaman"], ["summoning", "Çağırma"]]
-const JUTSU_ELEMS := [["", "Tüm elementler"], ["katon", "Katon"], ["suiton", "Suiton"], ["fuuton", "Fūton"], ["raiton", "Raiton"], ["doton", "Doton"],
+const JUTSU_ELEMS := [["", "Tüm elementler"], ["yok", "Elementsiz"], ["katon", "Katon"], ["suiton", "Suiton"], ["fuuton", "Fūton"], ["raiton", "Raiton"], ["doton", "Doton"],
 	["mokuton", "Mokuton"], ["hyoton", "Hyōton"], ["yoton", "Yōton"], ["futton", "Futton"], ["ranton", "Ranton"], ["bakuton", "Bakuton"], ["jinton", "Jinton"],
 	["shakuton", "Shakuton"], ["jiton", "Jiton"], ["shoton", "Shōton"], ["koton", "Kōton"], ["taiton", "Taiton"], ["meiton", "Meiton"], ["jinton_swift", "Jinton (Hız)"], ["deiton", "Deiton"]]
+
+
+## Arama metni: küçük harf, uzatma işaretsiz (Chūnin = chunin, Gōkakyū = gokakyu)
+static func _sade(s: String) -> String:
+	s = s.to_lower()
+	for r in [["ā", "a"], ["ī", "i"], ["ū", "u"], ["ē", "e"], ["ō", "o"], ["ı", "i"], ["ş", "s"], ["ç", "c"], ["ğ", "g"], ["ü", "u"], ["ö", "o"], ["-", " "], ["_", " "]]:
+		s = s.replace(r[0], r[1])
+	return s
 
 
 ## Doğanın romaji adı (Katon, Fūton, Hyōton...): iç kimlik oyuncuya yazılmaz
 static func _el_name(e: String) -> String:
 	for r in JUTSU_ELEMS:
-		if r[0] == e and e != "":
+		if r[0] == e and e != "" and e != "yok":
 			return LazyFx.g("JutsuNames").element(e, r[1])
 	return String(LazyFx.g("Elements").NAMES.get(e, e.capitalize()))
 
@@ -3870,97 +4146,16 @@ static func _tab_jutsu(main: Node, body: Control, picked: String) -> void:
 	h.add_child(left)
 	# göz ve kuyruklu canavar teknikleri de slota konabilir (sanal jutsu)
 	var learned: Array = (pr["learned"] as Array) + LazyFx.g("SpecialSlots").refresh(pr)
-	if picked == "" and not learned.is_empty():
-		picked = learned[0]
-	# filtreler: öğrendiklerim / jutsu kitabı (tümü), kategori, element, arama
-	var fbar = LazyFx.g("UI").hbox(8)
-	left.add_child(fbar)
+	# Susanoo kademesi yetmediği için henüz atılamayan teknikler listede yer kaplamaz (Jutsu Kitabı'nda durur; yuvadaki kalır)
+	var smt: int = Susanoo.max_tier(pr)
+	var acik: Array = learned.filter(func(id): return id in pr["slots"] or maxi(Susanoo.need_tier(String(id)), 1 if String(id).begins_with("susanoo") or id == "iso_susanoo" else 0) <= smt)
+	if picked == "" and not acik.is_empty():
+		picked = acik[0]
+	# arama + süzgeçler + sonuç listesi: jutsu_ara.gd
 	var my_clan = String(pr.get("clan", "none"))
-	var clan_ids: Array = ClanWorld.clan_jutsu_ids(my_clan, String(pr.get("sand_line", "")))
-	var modes = [["learned", "Öğrendiklerim (%d)" % learned.size()], ["all", "Jutsu Kitabı (%d)" % Data.jutsu.size()]]
-	if not clan_ids.is_empty():
-		modes.append(["clan", "%s Teknikleri (%d)" % [Data.clans.get(my_clan, {}).get("name", my_clan), clan_ids.size()]])
-	for m in modes:
-		fbar.add_child(LazyFx.g("UI").chip(m[1], _jf_mode == m[0], func():
-			_jf_mode = m[0]
-			_jf_page = 0
-			ninja_menu(main, "jutsu", picked)))
-	var search = LineEdit.new()
-	search.placeholder_text = "Ara..."
-	search.text = _jf_text
-	search.custom_minimum_size = Vector2(200, 36)
-	search.text_submitted.connect(func(t):
-		_jf_text = t
-		_jf_page = 0
-		ninja_menu(main, "jutsu", picked))
-	fbar.add_child(search)
-	var cbar = HFlowContainer.new()
-	cbar.add_theme_constant_override("h_separation", 6)
-	left.add_child(cbar)
-	for c in JUTSU_CATS:
-		cbar.add_child(LazyFx.g("UI").chip(c[1], _jf_cat == c[0], func():
-			_jf_cat = c[0]
-			_jf_page = 0
-			ninja_menu(main, "jutsu", picked)))
-	var ebar = HFlowContainer.new()
-	ebar.add_theme_constant_override("h_separation", 6)
-	left.add_child(ebar)
-	for e in JUTSU_ELEMS:
-		ebar.add_child(LazyFx.g("UI").chip(e[1], _jf_el == e[0], func():
-			_jf_el = e[0]
-			_jf_page = 0
-			ninja_menu(main, "jutsu", picked)))
-	var shown: Array = []
-	for jid in (learned if _jf_mode == "learned" else (clan_ids if _jf_mode == "clan" else Data.jutsu.keys())):
-		if String(jid).begins_with("_"):
-			continue
-		var jj: Dictionary = Data.jutsu.get(jid, {})
-		if _jf_cat != "" and String(jj.get("category", "")) != _jf_cat:
-			continue
-		if _jf_el != "" and String(jj.get("element", "")) != _jf_el and not _jf_el in jj.get("elements", []):
-			continue
-		if _jf_text != "" and not LazyFx.g("JutsuNames").matches(String(jid), jj, _jf_text):
-			continue
-		shown.append(jid)
-	# sayfalama: liste ne kadar uzun olursa olsun hepsi görülebilir (◀ ▶)
-	var pages := maxi(1, int(ceil(shown.size() / float(JF_PER))))
-	_jf_page = clampi(_jf_page, 0, pages - 1)
-	var total_shown := shown.size()
-	shown = shown.slice(_jf_page * JF_PER, (_jf_page + 1) * JF_PER)
-	var sc = ScrollContainer.new()
-	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	left.add_child(sc)
-	var grid = HFlowContainer.new()
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sc.add_child(grid)
-	if learned.is_empty() and _jf_mode == "learned":
-		left.add_child(LazyFx.g("UI").label("Henüz bir jutsu bilmiyorsun. Akademi hocanla konuş!", 16, LazyFx.g("UI").MUTED))
-	for jid in shown:
-		var card = _jutsu_card(jid, jid == picked, func(): ninja_menu(main, "jutsu", jid))
-		if not jid in learned:
-			card.modulate = Color(1, 1, 1, 0.45)
-		else:
-			# sürükle: öğrenilmiş jutsu kartı slot çubuğuna bırakılabilir
-			var cref = card
-			var drag_card = func(_at):
-				cref.set_drag_preview(_jutsu_drag_preview(jid))
-				return {"jutsu": jid, "from_slot": -1}
-			card.set_drag_forwarding(drag_card, Callable(), Callable())
-		grid.add_child(card)
-	if pages > 1:
-		var pg = LazyFx.g("UI").hbox(10)
-		pg.alignment = BoxContainer.ALIGNMENT_CENTER
-		left.add_child(pg)
-		pg.add_child(LazyFx.g("UI").chip("◀", false, func():
-			_jf_page = (_jf_page - 1 + pages) % pages
-			ninja_menu(main, "jutsu", picked)))
-		pg.add_child(LazyFx.g("UI").label("Sayfa %d / %d  (%d teknik)" % [_jf_page + 1, pages, total_shown], 14, LazyFx.g("UI").MUTED))
-		pg.add_child(LazyFx.g("UI").chip("▶", false, func():
-			_jf_page = (_jf_page + 1) % pages
-			ninja_menu(main, "jutsu", picked)))
+	LazyFx.g("JutsuAra").kur(left, {"main": main, "picked": picked, "learned": learned, "acik": acik,
+		"klan": ClanWorld.clan_jutsu_ids(my_clan, String(pr.get("sand_line", ""))), "klan_ad": String(Data.clans.get(my_clan, {}).get("name", my_clan)),
+		"gizli": func(id): return _jutsu_gizli_mi(pr, String(id)), "gizli_n": acik.filter(func(id): return _jutsu_gizli_mi(pr, String(id))).size()})
 	# slot çubuğu
 	var bar = LazyFx.g("UI").card()
 	left.add_child(bar)
@@ -4000,7 +4195,7 @@ static func _tab_jutsu(main: Node, body: Control, picked: String) -> void:
 		var cur = pr["slots"][i] if i < pr["slots"].size() else ""
 		var j: Dictionary = Data.jutsu.get(cur, {}) if cur != null and cur != "" else {}
 		var el = String(j.get("element", ""))
-		var view = LazyFx.g("Icons").view(LazyFx.g("UI").ELEMENT_ICONS.get(el, "chakra") if not j.is_empty() else "plus", 40, LazyFx.g("UI").ELEMENT_COLORS.get(el, LazyFx.g("UI").TEXT) if not j.is_empty() else Color(1, 1, 1, 0.15))
+		var view = LazyFx.g("Icons").view(LazyFx.g("UI").jutsu_icon(j) if not j.is_empty() else "plus", 40, LazyFx.g("UI").ELEMENT_COLORS.get(el, LazyFx.g("UI").TEXT) if not j.is_empty() else Color(1, 1, 1, 0.15))
 		var nm = LazyFx.g("JutsuNames").short_of(String(cur), j, "Boş")
 		var t = _tile(view, "[%d] %s" % [i + 1, nm], LazyFx.g("UI").ELEMENT_COLORS.get(el, Color(1, 1, 1, 0.2)) if not j.is_empty() else Color(1, 1, 1, 0.15), false, func():
 			if picked != "" and picked in learned:
@@ -4075,13 +4270,14 @@ static func _tab_jutsu(main: Node, body: Control, picked: String) -> void:
 			else:
 				txt = LazyFx.g("Lang").t("Köy eğitmeni ya da Akademi yardımcı hocası öğretir")
 		elif lp.begins_with("quest:"):
-			txt = LazyFx.g("Lang").t("Özel görevle öğrenilir")
+			var qpn: String = LegendPaths.quest_path_name(picked)
+			txt = LazyFx.g("Lang").t("Özel görevle öğrenilir") if qpn == "" else LazyFx.g("Lang").t("Efsane Yolu: %s ustası özel sınavla öğretir") % LazyFx.g("Lang").t(qpn)
 		elif lp.begins_with("path:"):
 			txt = LazyFx.g("Lang").t("Efsane Yolu: %s ustası öğretir") % LazyFx.g("Lang").t(String(LegendPaths.PATHS.get(lp.substr(5), {}).get("name", "bir yolun")))
 		elif lp.begins_with("locked:"):
 			txt = LazyFx.g("Lang").t("Şu an öğrenilemez")
 		elif lp.begins_with("clan:"):
-			txt = LazyFx.g("Lang").t("%s klan tekniği — klan üyeleri Güç %d'de kendiliğinden öğrenir") % [Data.clans.get(lp.substr(5), {}).get("name", lp.substr(5)), int(j.get("level", 1))]
+			txt = LazyFx.g("Lang").t("%s klan tekniği — klan üyeleri kendiliğinden öğrenir (%s)") % [Data.clans.get(lp.substr(5), {}).get("name", lp.substr(5)), LazyFx.g("Mastery").sart_yazi(j)]
 		elif lp == "element":
 			txt = LazyFx.g("Lang").t("İlk element tekniği: mezuniyetten sonra Antrenman Alanı'nda hocanın chakra kâğıdı testiyle öğrenilir (o doğa sende olmalı)")
 		elif lp.begins_with("kg"):
@@ -4099,13 +4295,13 @@ static func _tab_jutsu(main: Node, body: Control, picked: String) -> void:
 		elif lp.begins_with("special") or lp == "signature":
 			txt = LazyFx.g("Lang").t("Özel görev ile açılır")
 		if picked in Data.clans.get(String(Game.profile.get("clan", "")), {}).get("family_arts", []):
-			txt = LazyFx.g("Lang").t("Aile öğretisi: Güç %d olunca ailen öğretir (rütbe gerekmez)") % int(j.get("level", 1))
+			txt = LazyFx.g("Lang").t("Aile öğretisi: ailen öğretir (%s, rütbe gerekmez)") % LazyFx.g("Mastery").sart_yazi(j)
 		rv.add_child(LazyFx.g("UI").label(LazyFx.g("Lang").t("🔒 Öğrenilmedi — ") + LazyFx.g("Lang").t(txt if txt != "" else lp) + ((".  " + LazyFx.g("Lang").t(why)) if why != "" and not LazyFx.g("Lang").t(txt).contains(LazyFx.g("Lang").t(why)) else ""), 14, Color(1, 0.75, 0.45), HORIZONTAL_ALIGNMENT_LEFT, true))
 	var top = LazyFx.g("UI").hbox(14)
 	var badge = Panel.new()
 	badge.custom_minimum_size = Vector2(76, 76)
 	badge.add_theme_stylebox_override("panel", LazyFx.g("UI")._box(Color(ec, 0.18), Color(ec, 0.8), 2, 38, 0))
-	var bi = LazyFx.g("Icons").view(LazyFx.g("UI").ELEMENT_ICONS.get(el, "chakra"), 44, ec)
+	var bi = LazyFx.g("Icons").view(LazyFx.g("UI").jutsu_icon(j), 44, ec)
 	bi.position = Vector2(16, 16)
 	badge.add_child(bi)
 	top.add_child(badge)
@@ -4121,6 +4317,10 @@ static func _tab_jutsu(main: Node, body: Control, picked: String) -> void:
 	stats.add_child(LazyFx.g("UI").icon_label("chakra", _cost_text(j), 15, Color(1.0, 0.75, 0.4) if LazyFx.g("Stats").is_taijutsu(j) else Color(0.55, 0.78, 1.0)))
 	stats.add_child(LazyFx.g("UI").icon_label("hourglass", "%.1f sn" % (Combat.jutsu_cd(j) * Combat.shuri_cd(String(picked), LazyFx.g("Mastery").get_v(Game.profile, "shurikenjutsu"))), 15, LazyFx.g("UI").MUTED))
 	rv.add_child(stats)
+	if String(picked) in Game.profile.get("learned", []):   # tekniğe hâkimiyet (Combat.jutsu_ustalik)
+		var h_n := int(Game.profile.get("jcast", {}).get(String(picked), 0))
+		var h_g := int(Combat.HAKIM_ATIS[clampi(int(j.get("tier", 2)), 0, 5)])
+		rv.add_child(LazyFx.g("UI").label(LazyFx.g("Lang").t("Hâkimiyet: %d / %d kullanım") % [h_n, h_g] if h_n < h_g else (LazyFx.g("Lang").t("Hâkimsin (%d / %d: usta)") % [h_n, h_g * 5] if h_n < h_g * 5 else LazyFx.g("Lang").t("Bu teknikte ustasın")), 14, Color(0.6, 0.85, 1.0), HORIZONTAL_ALIGNMENT_LEFT, true))
 	var seals: Array = j.get("seals", [])
 	if not seals.is_empty():
 		rv.add_child(LazyFx.g("UI").label("Mühürler", 13, LazyFx.g("UI").MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
@@ -4149,6 +4349,8 @@ static func _tab_jutsu(main: Node, body: Control, picked: String) -> void:
 		fl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		fl2.custom_minimum_size = Vector2(380, 0)
 		rv.add_child(fl2)
+	if picked in learned:
+		_gizle_satirlari(main, rv, picked, el)
 
 
 ## Jutsunun sayısal etkisi: tahmini hasar (oyuncunun gücüyle), element etkileri
@@ -4192,7 +4394,7 @@ static func _jutsu_drag_preview(jid: String) -> Control:
 	p.add_theme_stylebox_override("panel", LazyFx.g("UI")._box(Color(0.05, 0.06, 0.09, 0.92), ec, 2, 14, 8))
 	var hb = LazyFx.g("UI").hbox(8)
 	p.add_child(hb)
-	hb.add_child(LazyFx.g("Icons").view(LazyFx.g("UI").ELEMENT_ICONS.get(el, "chakra"), 32, ec))
+	hb.add_child(LazyFx.g("Icons").view(LazyFx.g("UI").jutsu_icon(j), 32, ec))
 	hb.add_child(LazyFx.g("UI").label(LazyFx.g("JutsuNames").of(jid, j).split("(")[0].strip_edges(), 15, LazyFx.g("UI").TEXT))
 	p.position = Vector2(-20, -20)
 	return p
@@ -4218,15 +4420,16 @@ static func _jutsu_card(jid: String, selected: bool, cb: Callable) -> Button:
 	b.add_theme_stylebox_override("hover", s if selected else hh)
 	b.add_theme_stylebox_override("pressed", s)
 	b.add_theme_stylebox_override("focus", s if selected else hh)
-	var ic = LazyFx.g("Icons").view(LazyFx.g("UI").ELEMENT_ICONS.get(el, "chakra"), 38, ec)
+	var ic = LazyFx.g("Icons").view(LazyFx.g("UI").jutsu_icon(j), 38, ec)
 	ic.position = Vector2(16, 26)
 	b.add_child(ic)
 	var nm = LazyFx.g("UI").label(LazyFx.g("JutsuNames").short_of(jid, j) if LazyFx.g("JutsuNames").on() else String(j.get("name", jid)).split("(")[0].strip_edges(), 16, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
 	nm.position = Vector2(66, 16)
-	nm.size = Vector2(222, 22)
+	nm.autowrap_mode = TextServer.AUTOWRAP_OFF
 	nm.clip_text = true
-	if LazyFx.g("JutsuNames").on():   # kart dar: kısa ad + üç nokta, tam ad ipucunda
-		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nm.size = Vector2(222, 22)
+	if LazyFx.g("JutsuNames").on():
 		b.tooltip_text = LazyFx.g("JutsuNames").of(jid, j)
 	b.add_child(nm)
 	var sub = LazyFx.g("UI").label("%s-rank  •  %s  •  %d mühür" % [j.get("canon_rank", "?"), _cost_text(j), (j.get("seals", []) as Array).size()], 12, LazyFx.g("UI").MUTED)
@@ -4237,8 +4440,8 @@ static func _jutsu_card(jid: String, selected: bool, cb: Callable) -> Button:
 	var dmg = _jutsu_dmg(j)
 	if dmg > 0:
 		var dl = LazyFx.g("UI").label("%d hasar" % dmg, 12, Color(1, 0.6, 0.45), HORIZONTAL_ALIGNMENT_RIGHT, true)
-		dl.position = Vector2(196, 66)
-		dl.size = Vector2(96, 18)
+		dl.position = Vector2(128, 66)
+		dl.size = Vector2(158, 18)
 		b.add_child(dl)
 	var fx = _jutsu_effects(jid, j)
 	b.tooltip_text = ("“%s”
@@ -4278,6 +4481,8 @@ static func _tab_skills(_main: Node, body: Control) -> void:
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	body.add_child(v)
 	v.add_child(LazyFx.g("UI").label("Güç %d  —  seviye yok: yaptıkça gelişirsin" % int(pr.get("level", 1)), 24, LazyFx.g("UI").CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
+	if LazyFx.g("Mastery").el_bekliyor(pr):
+		v.add_child(LazyFx.g("UI").button("Yeni chakra doğası seç", func(): _pick_element(null), 360, "plus"))
 	# dövüş tarzı: silahsız düz vuruş kombosu (klan/yol/bijū ile açılır); silah kuşanınca silahın kombosu geçerli
 	var styles: Array = LazyFx.g("FightingStyles").available(pr)
 	var cur = String(pr.get("fight_style", ""))
@@ -4297,7 +4502,7 @@ static func _tab_skills(_main: Node, body: Control) -> void:
 	var ovr := ""
 	var mk := String(LazyFx.g("Modes").player_style())
 	if mk != "":
-		ovr = LazyFx.g("Lang").t("Şu an açık modun tarzı geçerli: %s. Mod kapanınca seçtiğin tarza dönersin.") % LazyFx.g("FightingStyles").name_of(mk.substr(6) if LazyFx.g("FightingStyles").STYLES.has(mk.substr(6)) else "")
+		ovr = LazyFx.g("Lang").t("Şu an açık modun tarzı geçerli: %s. Mod kapanınca seçtiğin tarza dönersin.") % ("Juin (lanetli mühür)" if mk.begins_with("style_juin_") else LazyFx.g("FightingStyles").name_of("jin_" + mk.substr(13)) if mk.begins_with("style_mod_o") else LazyFx.g("FightingStyles").name_of("kapi" if mk.begins_with("style_kapi_") else mk.substr(6) if LazyFx.g("FightingStyles").STYLES.has(mk.substr(6)) else ""))
 	elif bool(pr.get("weapon_drawn", false)) and not LazyFx.g("Gear").weapon(pr).is_empty():
 		ovr = LazyFx.g("Lang").t("Elinde silah çekili: silahın kombosu geçerli. Seçtiğin tarz için silahı kınına koy [%s].") % Keys.name("weapon_draw")
 	if ovr != "":
@@ -4307,8 +4512,8 @@ static func _tab_skills(_main: Node, body: Control) -> void:
 		v.add_child(ol)
 	var how = {"ninjutsu": "Jutsu attıkça (mühür bozulsa da biraz). Yüksek rütbe teknikler için gerekli; mühür hızı.",
 		"taijutsu": "Yumrukla vurdukça; antrenman kuklası 2 kat.", "kenjutsu": "Silahla vurdukça; antrenman kuklası 2 kat.",
-		"chakra": LazyFx.g("Lang").t("Jutsu attıkça, %s ile meditasyon, duvar/ağaç tırmanma, su üstünde yürüme. Chakra havuzu ve toplama hızı.") % Keys.name("charge"),
-		"dayaniklilik": "Hasar aldıkça, taijutsu tekniği yaptıkça, asılı kütükle (Tsuri Maruta) ve kaya tırmanarak. Can ve stamina.",
+		"chakra": LazyFx.g("Lang").t("Jutsu attıkça, %s ile meditasyon, duvar/ağaç tırmanma, su üstünde yürüme. Chakra rezervi ve dolum hızı.") % Keys.name("charge"),
+		"dayaniklilik": "Hasar aldıkça, darbe blokladıkça, taijutsu tekniği yaptıkça, asılı kütükle (Tsuri Maruta) ve kaya tırmanarak. Can ve stamina.",
 		"hiz": LazyFx.g("Lang").t("Ninja koşusunda (%s) koştukça, kaçış / atılma / süper zıplamayla ve ağırlıkla yürüyünce. Hareket hızı.") % Keys.name("dash"),
 		"genjutsu": "Genjutsu yaptıkça. Genjutsu gücü + sana atılan genjutsunun etkisi azalır.", "fuinjutsu": "Mühürleme teknikleri yaptıkça. Fūinjutsu gücü.", "iryo": "Tıbbi teknikler yaptıkça (Shōsen...). İyileştirme gücü.",
 		"senjutsu": "Senjutsu teknikleri yaptıkça. Senjutsu gücü + Sage Modu güçlenir.", "kuchiyose": "Çağırma teknikleri yaptıkça. Çağrının canı ve hasarı artar.", "shurikenjutsu": "Kunai, shuriken, senbon ve shurikenjutsu teknikleri attıkça. Atış hasarı artar, alet ve teknik bekleme süresi kısalır.", "gizlilik": "Fark edilmeden sızdıkça, şüpheden sıyrıldıkça, sorgudan kurtuldukça, sessiz suikastla. Lay Low hızlanır, sessizleşir, chakra izin küçülür; sorguda inandırıcı olursun."}
@@ -4410,7 +4615,7 @@ static func _tab_missions(main: Node, body: Control) -> void:
 		if sqd.get("on_mission", false):
 			tv.add_child(LazyFx.g("UI").label("Takım görevde, yanında. Görev bitince dağılırsınız.", 13, LazyFx.g("UI").MUTED))
 		elif sqd.has("meet"):
-			tv.add_child(LazyFx.g("UI").label("Buluşma: antrenman alanı — oraya gidince görev başlar.", 13, LazyFx.g("UI").GOLD))
+			tv.add_child(LazyFx.g("UI").label("Takımın buluşma yerinde bekliyor; haritada işaretli. Oraya gidince görev başlar.", 13, LazyFx.g("UI").GOLD))
 		else:
 			tv.add_child(LazyFx.g("UI").button("Hocana haber gönder (görev iste)", func():
 				main.resume()
@@ -4427,6 +4632,21 @@ static func _tab_missions(main: Node, body: Control) -> void:
 	st.custom_minimum_size = Vector2(700, 0)
 	sv.add_child(st)
 	LazyFx.g("JournalUI").build_story(main, sv)   # kişisel hedefler, yaşam yolu, rakip (sabit hikâye yok)
+	# jōnin dosyası (Tokumu)
+	var dos: Dictionary = LazyFx.g("Tokumu").dosyam()
+	if not dos.is_empty():
+		var dc = LazyFx.g("UI").card(LazyFx.g("UI").GOLD)
+		left.add_child(dc)
+		var dv = LazyFx.g("UI").hbox(16)
+		dc.add_child(dv)
+		var dt = LazyFx.g("UI").vbox(4)
+		dt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		dv.add_child(dt)
+		dt.add_child(LazyFx.g("UI").icon_label("book", "JŌNİN DOSYASI", 15, LazyFx.g("UI").GOLD))
+		dt.add_child(LazyFx.g("UI").label(LazyFx.g("Lang").t("Gizli örgüt: %s") % String(dos["ad"]), 18))
+		dv.add_child(LazyFx.g("UI").primary("Dosyayı aç", func():
+			main.resume()
+			LazyFx.g("Tokumu").ac(), 220))
 	# aktif görev
 	var m: Dictionary = pr.get("active_mission", {})
 	var mc = LazyFx.g("UI").card()
@@ -4601,9 +4821,15 @@ static func mission_board(village_id: String) -> void:
 	flow.add_theme_constant_override("h_separation", 26)
 	flow.add_theme_constant_override("v_separation", 30)
 	flow.alignment = FlowContainer.ALIGNMENT_CENTER
-	flow.set_anchors_preset(Control.PRESET_FULL_RECT)
-	flow.offset_left = 50; flow.offset_right = -50; flow.offset_top = 110; flow.offset_bottom = -30
-	board.add_child(flow)
+	# ilan çoksa tahtanın içinde kayar (alttaki sıra tahtanın dışına taşıyordu: 2026-12-30 Discord)
+	var kay = ScrollContainer.new()
+	kay.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	kay.follow_focus = true
+	kay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	kay.offset_left = 50; kay.offset_right = -50; kay.offset_top = 110; kay.offset_bottom = -24
+	board.add_child(kay)
+	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kay.add_child(flow)
 	if list.is_empty():
 		var l = LazyFx.g("UI").label("Şu an rütbene uygun görev yok. Daha sonra tekrar bak.", 20, LazyFx.g("UI").CREAM, HORIZONTAL_ALIGNMENT_CENTER)
 		flow.add_child(l)
@@ -4671,8 +4897,8 @@ static func _hanging_scroll(m: Dictionary, cb: Callable) -> Button:
 		dl.position = Vector2(20, 186)
 		dl.size = Vector2(160, 16)
 		b.add_child(dl)
-	if m.get("local", false):
-		var loc = LazyFx.g("UI").label("★ köye özgü", 12, Color(0.6, 0.15, 0.1), HORIZONTAL_ALIGNMENT_CENTER, true)
+	if m.get("local", false) or m.has("tokumu"):
+		var loc = LazyFx.g("UI").label("◆ jōnin dosyası" if m.has("tokumu") else "★ köye özgü", 12, Color(0.6, 0.15, 0.1), HORIZONTAL_ALIGNMENT_CENTER, true)
 		loc.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
 		loc.position = Vector2(20, 186)
 		loc.size = Vector2(160, 16)
@@ -5037,8 +5263,8 @@ static func shop_screen(title: String, entries: Array, buy: Callable, sell := Ca
 	_last_shop = title
 	Game.mouse(false)
 	var bg = _full(0.55)
-	var head = LazyFx.g("UI").label(LazyFx.g("Lang").upper(LazyFx.g("Lang").t(title)), 34, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
-	head.position = Vector2(110, 40)
+	var head = LazyFx.g("UI").baslik(LazyFx.g("Lang").upper(LazyFx.g("Lang").t(title)))
+	head.position = Vector2(100, 30)
 	bg.add_child(head)
 	var ryo = LazyFx.g("UI").icon_label("coin", "%d Ryō" % int(Game.profile.get("ryo", 0)), 20, LazyFx.g("UI").GOLD)
 	ryo.anchor_left = 1.0; ryo.anchor_right = 1.0
@@ -5143,8 +5369,8 @@ static func sell_screen(title: String, buyer: String, back: Callable) -> void:
 	var pr = Game.profile
 	var entries = SHOP_SELL.entries(pr, buyer)
 	var bg = _full(0.55)
-	var head = LazyFx.g("UI").label(LazyFx.g("Lang").upper(LazyFx.g("Lang").t(title)) + "  —  " + LazyFx.g("Lang").upper(LazyFx.g("Lang").t("Satış")), 34, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
-	head.position = Vector2(110, 40)
+	var head = LazyFx.g("UI").baslik(LazyFx.g("Lang").upper(LazyFx.g("Lang").t(title)) + "  —  " + LazyFx.g("Lang").upper(LazyFx.g("Lang").t("Satış")))
+	head.position = Vector2(100, 30)
 	bg.add_child(head)
 	var ryo = LazyFx.g("UI").icon_label("coin", "%d Ryō" % int(pr.get("ryo", 0)), 20, LazyFx.g("UI").GOLD)
 	ryo.anchor_left = 1.0; ryo.anchor_right = 1.0
@@ -5253,202 +5479,232 @@ static func sell_screen(title: String, buyer: String, back: Callable) -> void:
 
 
 # ================================================================== dünya haritası + hızlı seyahat
-## Bölgesel harita: oyuncunun çevresi (1.6 km) yakın plan; yollar, nehirler, binalar ve dükkân / önemli yer ikonları.
-## Sağ panelden yere tıklayınca ok oraya yönlendirir. [Dünya Haritası] düğmesiyle dünya haritasına geçilir.
-## Haritaya oyuncunun kendi işaretçisi: sol tık (telefonda dokunuş) koyar, sağ tık kaldırır; ok oraya yol gösterir.
-## to_world: harita pikseli -> dünya konumu, to_px: dünya konumu -> harita pikseli
-static func _map_marker(tr: Control, to_world: Callable, to_px: Callable) -> void:
-	tr.mouse_filter = Control.MOUSE_FILTER_STOP
-	var mk = Control.new()
-	mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tr.add_child(mk)
-	mk.draw.connect(func():
-		mk.draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(-9, -18), Vector2(9, -18)]), Color(0.95, 0.3, 0.25))
-		mk.draw_circle(Vector2(0, -22), 10.0, Color(0.95, 0.3, 0.25))
-		mk.draw_circle(Vector2(0, -22), 4.0, Color.WHITE)
-		mk.draw_arc(Vector2(0, -22), 10.0, 0.0, TAU, 20, Color(0, 0, 0, 0.7), 2.0, true))
-	var place = func():
-		var wp = Game.profile.get("waypoint")
-		mk.visible = wp is Array and wp.size() >= 4 and String(wp[3]) == "İşaret"
-		if mk.visible:
-			mk.position = to_px.call(Vector3(float(wp[0]), float(wp[1]), float(wp[2])))
-		mk.queue_redraw()
-	place.call()
-	tr.gui_input.connect(func(e: InputEvent):
-		if not (e is InputEventMouseButton and e.pressed):
-			return
-		if e.button_index == MOUSE_BUTTON_LEFT:
-			var w: Vector3 = to_world.call(e.position)
-			w.y = Game.ground_height(w.x, w.z)
-			Game.profile["waypoint"] = [w.x, w.y, w.z, "İşaret"]
-			Game.profile["track"] = "waypoint"
-			Hud.msg(LazyFx.g("Lang").t("İşaret kondu (%d m) — sağ tık: kaldır") % int(w.distance_to(Game.player.global_position)) if Game.player else "", Color(1, 0.85, 0.4))
-			Sfx.play("click")
-		elif e.button_index == MOUSE_BUTTON_RIGHT:
-			var wp = Game.profile.get("waypoint")
-			if wp is Array and wp.size() >= 4 and String(wp[3]) == "İşaret":
-				Game.profile.erase("waypoint")
-				if String(Game.profile.get("track", "")) == "waypoint":
-					Game.profile["track"] = ""
-				Hud.msg("İşaret kaldırıldı", Color(0.85, 0.85, 0.9))
-		place.call())
-	var hint = LazyFx.g("UI").label("Sol tık: işaret koy  •  Sağ tık: kaldır", 13, LazyFx.g("UI").CREAM)
-	hint.position = Vector2(14, 12)
-	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tr.add_child(hint)
-
-
+## Harita (kullanıcı 2026-12-24): tek kaydırmalı dünya haritası (map_view.gd); yanda ◀ YERLER / HIZLI SEYAHAT ▶ listesi.
+## region_map: oyuncunun çevresinden açılır; world_map: bütün dünya görünür ve hızlı seyahat listesi açık gelir.
 static func region_map(main: Node) -> void:
-	if Game.has_meta("kamui_space"):
+	_harita(main, 0)
+
+
+static func world_map(main: Node) -> void:
+	_harita(main, 1)
+
+
+static func _harita(main: Node, sekme: int) -> void:
+	if Game.has_meta("kamui_space") or Game.world == null:
 		kamui_map(main)
 		return
-	if LazyFx.g("MapView").open(main):   # fork: one modern map for both; the old pictures stay as fallback
-		return
-	var rm = Game.world.get("road_map") if Game.world else null
-	if rm == null or rm.local_map == null or rm.local_rect.z <= 0.0 or Game.player == null:
-		world_map(main)
-		return
+	var U = LazyFx.g("UI")
+	var L = LazyFx.g("Lang")
 	var bg = _full(0.7)
 	var vp = bg.get_viewport_rect().size
+	vp = vp / maxf(0.01, float(Game.settings.get("ui_scale", 1.0))) if vp.x > 3000.0 else vp
 	var side_w = 330.0
-	var r: Vector4 = rm.local_rect
-	vp = vp / maxf(0.01, float(Game.settings.get("ui_scale", 1.0))) if bg.get_viewport_rect().size.x > 3000.0 else vp
-	var sz = Vector2.ONE * minf(vp.x - side_w - 180, vp.y - 140)
-	var ox = maxf(40.0, (vp.x - (sz.x + 40.0 + side_w)) * 0.5)   # harita + yer listesi ortada yan yana (liste sağ köşeye yapışıyordu)
+	var kose = Vector2(44, 92)
 	var frame = Panel.new()
-	frame.add_theme_stylebox_override("panel", LazyFx.g("UI").glass(16, 0, 0.6))
-	frame.position = Vector2(ox, (vp.y - sz.y) * 0.5 + 10) - Vector2(10, 10)
-	frame.size = sz + Vector2(20, 20)
+	frame.add_theme_stylebox_override("panel", U.plaka())
+	frame.position = kose - Vector2(12, 12)
+	frame.size = Vector2(vp.x - side_w - 116.0, vp.y - kose.y - 40.0) + Vector2(24, 24)
 	bg.add_child(frame)
-	var tr = TextureRect.new()
-	tr.texture = rm.local_map
-	tr.stretch_mode = TextureRect.STRETCH_SCALE
-	tr.size = sz
-	tr.position = Vector2(ox, (vp.y - sz.y) * 0.5 + 10)
-	tr.clip_contents = true
-	bg.add_child(tr)
-	var pm = Game.to_map(Game.player.global_position)
-	var region = ""
-	var region_vid = ""
-	for v in Game.world_info["villages"]:
-		if pm.distance_to(Vector2(v["x"], v["y"])) < float(v["r"]) * 1.3:
-			region = String(v["name"])
-			region_vid = String(v["id"])
-	var title = LazyFx.g("UI").label("BÖLGE HARİTASI" + ("  —  " + region.to_upper() if region != "" else ""), 30, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
-	title.position = Vector2(tr.position.x, tr.position.y - 50)
+	var h = LazyFx.g("MapIcons").new()
+	h.position = kose
+	h.size = frame.size - Vector2(24, 24)
+	bg.add_child(h)
+	var title = U.baslik(L.upper(L.t("Harita")))
+	title.position = Vector2(kose.x - 12.0, 20)
 	bg.add_child(title)
-	var to_px = func(wp: Vector3) -> Vector2:
-		return Vector2((wp.x - r.x) / r.z, (wp.z - r.y) / r.z) * sz
-	var lms = Interact.landmarks(Game.player.global_position, r.z * 0.7)
-	# bağışladığın kaçak dostların gizli kampları (2026-12-08 Discord: "kampı haritada işaretli" deniyordu ama haritada yoktu;
-	# yalnız İlişkiler > Haritada göster ile çıkıyordu). Hep önemli yerlerde, bölgedeyse haritada da işaretli.
+	var ipucu = U.label("Sürükle: kaydır  •  Tekerlek: yakınlaş  •  Sol tık: işaret koy  •  Sağ tık: kaldır", 14, U.MUTED)
+	ipucu.position = Vector2(kose.x + 240.0, 40)
+	bg.add_child(ipucu)
+	var pp: Vector3 = Game.player.global_position if Game.player else Vector3.ZERO
+	# yerler: kurulu bütün köylerin dükkân ve önemli yerleri + gizli kamplar + klan mahalleleri
+	var lms: Array = Interact.landmarks(pp, 1.0e6)
+	# bağışladığın kaçak dostların gizli kampları (2026-12-08 Discord: "kampı haritada işaretli" deniyordu ama haritada yoktu)
 	for fid in LazyFx.g("Friends").all():
 		var ff: Dictionary = LazyFx.g("Friends").all()[fid]
 		if String(ff.get("status", "")) == "kaçak" and ff.has("lair"):
 			var cp: Vector3 = LazyFx.g("Friends").where(String(fid))
 			if cp != Vector3.INF:
-				lms.append({"pos": cp, "name": LazyFx.g("Lang").t("Kaçak kampı: %s") % String(ff["name"]), "glyph": "▲", "col": Color(0.75, 0.9, 0.7), "important": true})
-	# klan mahalleleri (2026-12-17 oyuncu: "Konoha'da Senju bulamadım"): her klanın gerçek evlerinin ortası; sakinleri orada doğar
-	var clan_lms: Array = []
-	if region_vid != "":
-		for c in ClanWorld._clans_of(region_vid):
-			if LazyFx.g("ClanFolk").is_fam(String(c)) or LazyFx.g("ClanFolk").clan_doors(region_vid, String(c)).is_empty():
-				continue
-			var dp: Vector3 = LazyFx.g("ClanScene").district(region_vid, String(c))
-			clan_lms.append({"pos": dp, "name": LazyFx.g("Lang").t("%s mahallesi") % ClanWorld.clan_name(String(c)), "glyph": "⌂", "col": Color(0.85, 0.75, 0.95)})
-		clan_lms.sort_custom(func(a, b): return String(a["name"]) < String(b["name"]))
-	for lm in lms + clan_lms:
-		var q: Vector2 = to_px.call(lm["pos"])
-		if q.x < 0 or q.y < 0 or q.x > sz.x or q.y > sz.y:
-			continue
-		var dot = Control.new()
-		dot.position = q
-		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var col: Color = lm["col"]
-		var gl: String = lm["glyph"]
-		dot.draw.connect(func():
-			dot.draw_circle(Vector2.ZERO, 11, Color(0, 0, 0, 0.6))
-			dot.draw_circle(Vector2.ZERO, 9, col.darkened(0.45))
-			dot.draw_string(ThemeDB.fallback_font, Vector2(-5, 5), gl, HORIZONTAL_ALIGNMENT_CENTER, -1, 14, Color.WHITE))
-		tr.add_child(dot)
-	var me = Control.new()
-	me.position = to_px.call(Game.player.global_position)
-	me.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var yaw = deg_to_rad(Game.player.yaw)
-	me.draw.connect(func():
-		var f = Vector2(sin(yaw), -cos(yaw)) * -1.0
-		var s = Vector2(-f.y, f.x)
-		me.draw_colored_polygon(PackedVector2Array([f * 14.0, -f * 7.0 + s * 8.0, -f * 4.0, -f * 7.0 - s * 8.0]), Color(0.25, 0.6, 1.0))
-		me.draw_polyline(PackedVector2Array([f * 14.0, -f * 7.0 + s * 8.0, -f * 4.0, -f * 7.0 - s * 8.0, f * 14.0]), Color.WHITE, 2.0, true))
-	tr.add_child(me)
-	if Missions.has_marker:
-		var mq: Vector2 = to_px.call(Missions.target_marker)
-		if mq.x >= 0 and mq.y >= 0 and mq.x <= sz.x and mq.y <= sz.y:
-			var mk = LazyFx.g("Icons").view("target", 30, LazyFx.g("UI").GOLD)
-			mk.position = mq - Vector2(15, 15)
-			tr.add_child(mk)
-	_map_marker(tr, func(px: Vector2) -> Vector3: return Vector3(r.x + px.x / sz.x * r.z, 0.0, r.y + px.y / sz.y * r.z), to_px)
-	var scl = LazyFx.g("UI").label("%d m" % int(r.z * 0.25), 13, LazyFx.g("UI").CREAM)
-	scl.position = Vector2(14, sz.y - 30)
-	tr.add_child(scl)
-	var bar = ColorRect.new()
-	bar.color = LazyFx.g("UI").CREAM
-	bar.position = Vector2(14, sz.y - 10)
-	bar.size = Vector2(sz.x * 0.25, 3)
-	tr.add_child(bar)
-	# yan panel: yerler listesi (tıkla -> yol göster) + dünya haritası
-	var side = PanelContainer.new()
-	side.add_theme_stylebox_override("panel", LazyFx.g("UI").glass(16, 20, 0.8))
-	side.position = Vector2(ox + sz.x + 40.0, (vp.y - sz.y) * 0.5 + 10)
-	side.size = Vector2(side_w, sz.y)
-	side.custom_minimum_size = Vector2(side_w, 0)
-	bg.add_child(side)
-	var scroll = ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	side.add_child(scroll)
-	var sv = LazyFx.g("UI").vbox(8)
-	sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(sv)
-	sv.add_child(LazyFx.g("UI").button("Dünya Haritası  ▶", func():
-		bg.queue_free()
-		world_map(main), side_w - 40, "map"))
-	# köyün önemli yerleri (akademi, Kage kulesi, hastane, antrenman...) uzaklığa bakılmadan hep üstte; yakındaki dükkânlar ve
-	# yatırım yerleri altta (2026-12-05 oyuncu: "akademiyi bulmak için çok uğraştım", liste en yakın 18 yerle doluyordu)
-	lms.sort_custom(func(a, b): return a["pos"].distance_to(Game.player.global_position) < b["pos"].distance_to(Game.player.global_position))
-	var imp: Array = []
-	var imp_seen := {}
-	for l in lms:
-		if bool(l.get("important", false)) and not imp_seen.has(l["name"]):   # aynı addan yalnız en yakını (iki kule kapısı, iki han)
-			imp_seen[l["name"]] = true
-			imp.append(l)
+				lms.append({"pos": cp, "name": L.t("Kaçak kampı: %s") % String(ff["name"]), "glyph": "▲", "col": Color(0.75, 0.9, 0.7), "important": true})
+	# keşfedilen gizli yerler kalıcı: Akatsuki mağarası (üye / sınavdaki baştan bilir), ustaların inleri
+	lms.append_array(Progress.gizli_yerler())
 	if LazyFx.g("PlayerOrg").exists() or Orgs.is_rogue():
 		# kendi örgütünün / kaçak sığınağın her zaman listede (oyuncu bildirimi: işaret bir kez konuyordu, başka hedef seçilince kayboluyordu)
-		imp.push_front({"pos": Orgs.hideout_pos(), "name": LazyFx.g("Lang").t("Örgütün sığınağı") if LazyFx.g("PlayerOrg").exists() else LazyFx.g("Lang").t("Sığınak"),
-			"glyph": "◆", "col": Color(0.95, 0.78, 0.42)})
-	var rest: Array = lms.filter(func(l): return not bool(l.get("important", false)))
+		lms.append({"pos": Orgs.hideout_pos(), "name": "Örgütün sığınağı" if LazyFx.g("PlayerOrg").exists() else "Sığınak",
+			"glyph": "◆", "col": Color(0.95, 0.78, 0.42), "important": true})
+	# klan mahalleleri (2026-12-17 oyuncu: "Konoha'da Senju bulamadım"): her klanın gerçek evlerinin ortası; sakinleri orada doğar
+	var pm = Game.to_map(pp)
+	var vid = ""
+	for v in Game.world_info["villages"]:
+		if pm.distance_to(Vector2(v["x"], v["y"])) < float(v["r"]) * 1.3:
+			vid = String(v["id"])
+	var clan_lms: Array = []
+	if vid != "":
+		for c in ClanWorld._clans_of(vid):
+			if LazyFx.g("ClanFolk").is_fam(String(c)) or LazyFx.g("ClanFolk").clan_doors(vid, String(c)).is_empty():
+				continue
+			clan_lms.append({"pos": LazyFx.g("ClanScene").district(vid, String(c)), "name": L.t("%s mahallesi") % ClanWorld.clan_name(String(c)), "glyph": "⌂", "col": Color(0.85, 0.75, 0.95)})
+		clan_lms.sort_custom(func(a, b): return String(a["name"]) < String(b["name"]))
+	h.yerler = lms + clan_lms
+	h.ayarla(Vector2(pp.x, pp.z) if sekme == 0 else Vector2(Game.x0 + Game.hw * Game.res * 0.5, -Game.y1 + Game.hh * Game.res * 0.5), 1.5 if sekme == 0 else 1.0e6)
+	# haritanın üstündeki düğmeler
+	var dg = U.vbox(6)
+	dg.position = kose + Vector2(h.size.x - 58.0, h.size.y - 226.0)
+	bg.add_child(dg)
+	for q in [["+", "Yakınlaş", func(): h.yakinlas(0.55)], ["−", "Uzaklaş", func(): h.yakinlas(1.8)], ["", "Beni bul", func(): h.git(pp, 1.5)], ["", "Bütün dünya", func(): h.yakinlas(1.0e6)]]:
+		var d = U.button(q[0], q[2], 46, "" if q[0] != "" else ("person" if q[1] == "Beni bul" else "map"))
+		d.custom_minimum_size = Vector2(46, 46)
+		d.tooltip_text = q[1]
+		var ds = U._box(Color(0.05, 0.07, 0.11, 0.9), Color(0.75, 0.8, 0.88, 0.35), 1, 8, 6)
+		var dh = U._box(U.ACCENT, Color(1, 1, 1, 0.5), 1, 8, 6)
+		for st in [["normal", ds], ["hover", dh], ["pressed", dh], ["focus", ds]]:
+			d.add_theme_stylebox_override(st[0], st[1])
+		d.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		dg.add_child(d)
+	# yan panel
+	var side = PanelContainer.new()
+	side.add_theme_stylebox_override("panel", U.glass(16, 18, 0.86))
+	side.position = Vector2(vp.x - side_w - 40.0, kose.y - 12.0)
+	side.size = Vector2(side_w, frame.size.y)
+	side.custom_minimum_size = Vector2(side_w, frame.size.y)
+	bg.add_child(side)
+	var sut = U.vbox(10)
+	side.add_child(sut)
+	var ust = U.hbox(6)
+	sut.add_child(ust)
+	var scroll = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sut.add_child(scroll)
+	var sek_ad = U.label("", 18, U.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	sek_ad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sek_ad.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var durum := [sekme]
+	var doldur := func():
+		for c in scroll.get_children():
+			c.queue_free()
+		sek_ad.text = ["YERLER", "HIZLI SEYAHAT"][durum[0]]
+		var sv = U.vbox(8)
+		sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(sv)
+		scroll.scroll_vertical = 0
+		if durum[0] == 0:
+			_harita_yerler(sv, h, lms, clan_lms, side_w)
+		else:
+			_harita_seyahat(sv, main, side_w)
+		for c in sv.get_children():   # uzun adlar paneli ekrandan taşırmasın
+			if c is Button:
+				c.clip_text = true
+				c.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				c.tooltip_text = c.text
+			elif c is Label:
+				c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				c.custom_minimum_size.x = side_w - 60
+	for yn in ["◀", "▶"]:
+		var ob = U.button(yn, func():
+			durum[0] = 1 - durum[0]
+			doldur.call(), 44)
+		ob.custom_minimum_size = Vector2(44, 40)
+		ust.add_child(ob)
+	ust.add_child(sek_ad)
+	ust.move_child(sek_ad, 1)
+	doldur.call()
+	_close_button(bg, func(): main.resume())
+
+
+## Yerler listesi: tıklayınca harita oraya kayar ve yol gösterilir. Köyün önemli yerleri (akademi, Kage kulesi, hastane...) üstte; yakındaki
+## dükkânlar altta (2026-12-05 oyuncu: "akademiyi bulmak için çok uğraştım", liste en yakın 18 yerle doluyordu)
+static func _harita_yerler(sv: VBoxContainer, h: Control, lms: Array, clan_lms: Array, side_w: float) -> void:
+	var U = LazyFx.g("UI")
+	var pp: Vector3 = Game.player.global_position if Game.player else Vector3.ZERO
+	var sira := lms.duplicate()
+	sira.sort_custom(func(a, b): return a["pos"].distance_to(pp) < b["pos"].distance_to(pp))
+	var imp: Array = []
+	var gor := {}
+	for l in sira:
+		if bool(l.get("important", false)) and not gor.has(l["name"]) and (l["pos"].distance_to(pp) < 2600.0 or String(l["glyph"]) in ["◆", "▲"]):
+			gor[l["name"]] = true   # aynı addan yalnız en yakını (iki kule kapısı, iki han)
+			imp.append(l)
 	var shown := []
 	if not imp.is_empty():
 		shown.append("ÖNEMLİ YERLER")
 		shown.append_array(imp)
-	shown.append("BU BÖLGEDE")
-	shown.append_array(rest.slice(0, 18))
+	var rest: Array = sira.filter(func(l): return not bool(l.get("important", false)) and l["pos"].distance_to(pp) < 2600.0)
+	if not rest.is_empty():
+		shown.append("BU BÖLGEDE")
+		shown.append_array(rest.slice(0, 18))
 	if not clan_lms.is_empty():
 		shown.append("KLAN MAHALLELERİ")
 		shown.append_array(clan_lms)
 	for lm in shown:
 		if lm is String:
-			sv.add_child(LazyFx.g("UI").header(lm, 18))
+			sv.add_child(U.header(lm, 18))
 			continue
-		var lp: Vector3 = lm["pos"]
-		var nm: String = lm["name"]
-		var b = LazyFx.g("UI").button("%s  %s  (%d m)" % [lm["glyph"], nm, int(lp.distance_to(Game.player.global_position))], func():
-			Game.profile["waypoint"] = [lp.x, lp.y, lp.z, nm]
-			Game.profile["track"] = "waypoint"
-			Hud.msg("Yol gösteriliyor: %s" % nm, Color(1, 0.85, 0.4))
-			main.resume(), side_w - 40)
+		var b = U.button("%s  %s  (%d m)" % [lm["glyph"], LazyFx.g("Lang").t(String(lm["name"])), int((lm["pos"] as Vector3).distance_to(pp))], func():
+			h.git(lm["pos"], minf(h.olcek, 1.5))
+			h.yol_goster(lm), side_w - 48)
+		var ic = LazyFx.g("MapIcons").place(lm)
+		if ic:
+			b.icon = ic
+			b.text = b.text.trim_prefix(String(lm["glyph"]) + "  ")
+			b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			b.add_theme_constant_override("icon_max_width", 22)
+			for st in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
+				b.add_theme_color_override(st, lm["col"])
 		b.add_theme_color_override("font_color", lm["col"])
 		sv.add_child(b)
-	_close_button(bg, func(): main.resume())
+
+
+## Hızlı seyahat listesi: keşfedilen köyler, bölgeler, yerler
+static func _harita_seyahat(sv: VBoxContainer, main: Node, side_w: float) -> void:
+	sv.add_child(LazyFx.g("UI").label("Keşfettiğin köylere, haritadaki bölgelere ve yerlere ışınlan.", 13, LazyFx.g("UI").MUTED))
+	if Orgs.is_rogue():   # 2026-12-05 Discord: büyük köyler listede yoktu, oyuncu nedenini bilmiyordu
+		var rl = LazyFx.g("UI").label(LazyFx.g("Lang").t("Kaçak ninjasın: gizli köylere (%s dahil) ışınlanamazsın. Affedilmek için köy kapısındaki nöbetçiyle konuş.") % Game.village(String(Orgs.flags().get("rogue_from", Progress.home()))).get("name", ""), 13, Color(1, 0.5, 0.45))
+		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rl.custom_minimum_size.x = side_w - 40
+		sv.add_child(rl)
+	for v in Game.world_info["villages"]:
+		var visited: bool = v["id"] in Game.profile.get("visited", [])
+		if not visited:
+			continue
+		var vid: String = v["id"]
+		if Orgs.is_rogue() and vid in Orgs.ROGUE_BANNED and not Orgs.welcome(vid):
+			continue   # kaçak gizli köylere ışınlanamaz
+		sv.add_child(LazyFx.g("UI").button(v["name"], func(): main.fast_travel(vid), side_w - 40, "village"))
+	# köylerinde yaşayan jinchūriki'ler: kim nerede (gidip bulmak için)
+	# yalnız duyduğun taşıyıcılar, son duyulan yerleriyle (gezerler; köylülere sorarak öğrenilir)
+	var HA = LazyFx.g("HaberAgi")
+	sv.add_child(LazyFx.g("UI").header("JİNCHŪRİKİ", 16))
+	var bilinen := 0
+	for bid in TailedBeasts.LAIRS:
+		var hb: Dictionary = HA.bilinen(bid)
+		if hb.is_empty():
+			continue
+		bilinen += 1
+		sv.add_child(LazyFx.g("UI").button("%s — %s (%s, %s)" % [String(hb["kim"]), TailedBeasts._bname(bid), String(hb["ad"]), HA.once(float(hb["t"]))], func():
+			HA.izle(bid)
+			main.resume(), side_w - 40, "person"))
+	if bilinen == 0:
+		var jl = LazyFx.g("UI").label(LazyFx.g("Lang").t("Nerede olduklarını duymadın. Köylülere ve yolculara sor."), 13, LazyFx.g("UI").MUTED)
+		jl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		jl.custom_minimum_size.x = side_w - 40
+		sv.add_child(jl)
+	# haritadaki her bölge ve önemli yer (aşırı hızlı koşmaya gerek kalmasın)
+	sv.add_child(LazyFx.g("UI").header("BÖLGELER", 16))
+	for c in Game.world_info.get("countries", []):
+		var cx = float(c["x"]); var cy = float(c["y"]); var cn = String(c["name"])
+		sv.add_child(LazyFx.g("UI").button(cn, func(): main.travel_to_map(cx, cy, cn), side_w - 40, "map"))
+	sv.add_child(LazyFx.g("UI").header("YERLER", 16))
+	for l in Game.world_info.get("landmarks", []):
+		var lx = float(l["x"]); var ly = float(l["y"]); var ln = String(l["name"])
+		sv.add_child(LazyFx.g("UI").button(ln, func(): main.travel_to_map(lx, ly, ln), side_w - 40, "map"))
+	# keşfedilen gizli yerler (Akatsuki mağarasının kapısı, ustaların inleri)
+	for gy in Progress.gizli_yerler():
+		var gp: Vector3 = gy["git"]
+		sv.add_child(LazyFx.g("UI").button(LazyFx.g("Lang").t(String(gy["name"])), func():
+			main.isinlan(gp, 8.0), side_w - 40, "map"))
+	if Orgs.is_rogue():
+		sv.add_child(LazyFx.g("UI").button("Kaçak Sığınağı", func():
+			main.isinlan(Orgs.hideout_spawn(), 6.0), side_w - 40, "village"))
 
 
 ## Kamui Kūkan'dayken harita: dünya yerine boyutun kendi kütle haritası (Hud.draw_kamui_map), tutsaklar ve çıkış girdabı
@@ -5472,185 +5728,6 @@ static func kamui_map(main: Node) -> void:
 	hint.position = Vector2(0, cv.position.y + D + 8)
 	hint.size = Vector2(vp.x, 28)
 	bg.add_child(hint)
-	_close_button(bg, func(): main.resume())
-
-
-static func world_map(main: Node) -> void:
-	if Game.has_meta("kamui_space"):
-		kamui_map(main)
-		return
-	if LazyFx.g("MapView").open(main, true):   # fork: one modern map for both; the old pictures stay as fallback
-		return
-	var bg = _full(0.7)
-	var tex: Texture2D = Game.world_map_tex()
-	var vp = bg.get_viewport_rect().size
-	var side_w = 330.0
-	var scale = minf((vp.x - side_w - 180) / tex.get_width(), (vp.y - 140) / tex.get_height())
-	var sz = Vector2(tex.get_width(), tex.get_height()) * scale
-	var ox = maxf(40.0, (vp.x - (sz.x + 40.0 + side_w)) * 0.5)   # harita + yer listesi ortada yan yana (liste sağ köşeye yapışıyordu)
-	var frame = Panel.new()
-	frame.add_theme_stylebox_override("panel", LazyFx.g("UI").glass(16, 0, 0.6))
-	frame.position = Vector2(ox, (vp.y - sz.y) * 0.5 + 10) - Vector2(10, 10)
-	frame.size = sz + Vector2(20, 20)
-	bg.add_child(frame)
-	var tr = TextureRect.new()
-	tr.texture = tex
-	tr.stretch_mode = TextureRect.STRETCH_SCALE
-	tr.size = sz
-	tr.position = Vector2(ox, (vp.y - sz.y) * 0.5 + 10)
-	bg.add_child(tr)
-	var title = LazyFx.g("UI").label("SHINOBİ DÜNYASI", 30, LazyFx.g("UI").TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
-	title.position = Vector2(tr.position.x, tr.position.y - 50)
-	bg.add_child(title)
-	var W = Game.hw * Game.res
-	var H = Game.hh * Game.res
-	var to_px = func(mx: float, my: float) -> Vector2:
-		return Vector2((mx - Game.x0) / W * sz.x, (Game.y1 - my) / H * sz.y)
-	for c in Game.world_info["countries"]:
-		var l = LazyFx.g("UI").label(String(c["name"]).to_upper(), 13, Color(0.22, 0.16, 0.1, 0.8), HORIZONTAL_ALIGNMENT_LEFT, true)
-		l.add_theme_color_override("font_shadow_color", Color(1, 0.97, 0.9, 0.5))
-		l.position = to_px.call(c["x"], c["y"]) + Vector2(-50, 24)
-		tr.add_child(l)
-	for v in Game.world_info["villages"]:
-		var visited: bool = v["id"] in Game.profile.get("visited", [])
-		var dot = Control.new()
-		dot.position = to_px.call(v["x"], v["y"])
-		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		dot.draw.connect(func():
-			dot.draw_circle(Vector2.ZERO, 7, Color(0, 0, 0, 0.5))
-			dot.draw_circle(Vector2.ZERO, 5, Color(0.85, 0.15, 0.1) if visited else Color(0.4, 0.35, 0.3)))
-		tr.add_child(dot)
-		var l = LazyFx.g("UI").label(v["name"], 13, Color(0.15, 0.08, 0.05) if visited else Color(0.35, 0.3, 0.25), HORIZONTAL_ALIGNMENT_LEFT, true)
-		l.add_theme_color_override("font_shadow_color", Color(1, 0.97, 0.9, 0.6))
-		l.position = to_px.call(v["x"], v["y"]) + Vector2(9, -10)
-		tr.add_child(l)
-	for l in Game.world_info["landmarks"]:
-		var lb = LazyFx.g("UI").label("· " + l["name"], 11, Color(0.3, 0.25, 0.4))
-		lb.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0.3))
-		lb.position = to_px.call(l["x"], l["y"]) - Vector2(4, 8)
-		tr.add_child(lb)
-	# Akatsuki mağarası: yalnız üyeye / sınavdakine görünür (gizli sığınak)
-	if WorldAkatsuki.exists() and (WorldAkatsuki.player_in() or String((WorldAkatsuki.D()["me"] as Dictionary).get("test", "")) != ""):
-		var am: Vector2 = Game.to_map(WorldAkatsuki.cave_pos())
-		var al = LazyFx.g("UI").label("· " + LazyFx.g("Lang").t("Akatsuki Mağarası"), 12, Color(0.7, 0.1, 0.12), HORIZONTAL_ALIGNMENT_LEFT, true)
-		al.position = to_px.call(am.x, am.y) - Vector2(4, 8)
-		tr.add_child(al)
-	# bağışladığın kaçak dostların gizli kampları (bölge haritasıyla aynı)
-	for fid in LazyFx.g("Friends").all():
-		var ff: Dictionary = LazyFx.g("Friends").all()[fid]
-		if String(ff.get("status", "")) == "kaçak" and ff.has("lair"):
-			var cl = LazyFx.g("UI").label("▲ " + LazyFx.g("Lang").t("Kaçak kampı: %s") % String(ff["name"]), 12, Color(0.2, 0.42, 0.18), HORIZONTAL_ALIGNMENT_LEFT, true)
-			cl.position = to_px.call(float(ff["lair"][0]), float(ff["lair"][1])) - Vector2(6, 8)
-			tr.add_child(cl)
-	if Game.player:
-		var pm = Game.to_map(Game.player.global_position)
-		var me = Control.new()
-		me.position = to_px.call(pm.x, pm.y)
-		me.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		me.draw.connect(func():
-			me.draw_circle(Vector2.ZERO, 11, Color(0.2, 0.55, 1.0, 0.35))
-			me.draw_circle(Vector2.ZERO, 6, Color(0.25, 0.6, 1.0))
-			me.draw_arc(Vector2.ZERO, 6, 0, TAU, 20, Color.WHITE, 2.0, true))
-		tr.add_child(me)
-	var rb = LazyFx.g("UI").button("◀  Bölge Haritası", func():
-		bg.queue_free()
-		region_map(main), 240, "map")
-	rb.position = Vector2(tr.position.x + sz.x - 240, tr.position.y - 56)
-	bg.add_child(rb)
-	if Missions.has_marker:
-		var mm = Game.to_map(Missions.target_marker)
-		var mk = LazyFx.g("Icons").view("target", 30, LazyFx.g("UI").GOLD)
-		mk.position = to_px.call(mm.x, mm.y) - Vector2(15, 15)
-		tr.add_child(mk)
-	_map_marker(tr, func(px: Vector2) -> Vector3: return Game.from_map(Vector2(Game.x0 + px.x / sz.x * W, Game.y1 - px.y / sz.y * H)),
-		func(wp: Vector3) -> Vector2:
-			var m2 = Game.to_map(wp)
-			return to_px.call(m2.x, m2.y))
-	# yan panel: hızlı seyahat
-	var side = PanelContainer.new()
-	side.add_theme_stylebox_override("panel", LazyFx.g("UI").glass(16, 20, 0.8))
-	side.position = Vector2(ox + sz.x + 40.0, (vp.y - sz.y) * 0.5 + 10)
-	side.size = Vector2(side_w, sz.y)
-	side.custom_minimum_size = Vector2(side_w, 0)
-	bg.add_child(side)
-	# liste uzun olunca tekerlekle aşağı kaydırılabilsin
-	var scroll = ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	side.add_child(scroll)
-	var sv = LazyFx.g("UI").vbox(8)
-	sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(sv)
-	sv.add_child(LazyFx.g("UI").header("HIZLI SEYAHAT", 18))
-	sv.add_child(LazyFx.g("UI").label("Keşfettiğin köylere, haritadaki bölgelere ve yerlere ışınlan.", 13, LazyFx.g("UI").MUTED))
-	if Orgs.is_rogue():   # 2026-12-05 Discord: büyük köyler listede yoktu, oyuncu nedenini bilmiyordu
-		var rl = LazyFx.g("UI").label(LazyFx.g("Lang").t("Kaçak ninjasın: gizli köylere (%s dahil) ışınlanamazsın. Affedilmek için köy kapısındaki nöbetçiyle konuş.") % Game.village(String(Orgs.flags().get("rogue_from", Progress.home()))).get("name", ""), 13, Color(1, 0.5, 0.45))
-		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		rl.custom_minimum_size.x = side_w - 40
-		sv.add_child(rl)
-	for v in Game.world_info["villages"]:
-		var visited: bool = v["id"] in Game.profile.get("visited", [])
-		if not visited:
-			continue
-		var vid: String = v["id"]
-		if Orgs.is_rogue() and vid in Orgs.ROGUE_BANNED and not Orgs.welcome(vid):
-			continue   # kaçak gizli köylere ışınlanamaz
-		sv.add_child(LazyFx.g("UI").button(v["name"], func(): main.fast_travel(vid), side_w - 40, "village"))
-	# köylerinde yaşayan jinchūriki'ler: kim nerede (gidip bulmak için)
-	if not TailedBeasts.host_list().is_empty():
-		sv.add_child(LazyFx.g("UI").header("JİNCHŪRİKİ", 16))
-		for row in TailedBeasts.host_list():
-			var hv = String(row[3]); var hn = String(row[0])
-			sv.add_child(LazyFx.g("UI").button("%s — %s (%s)" % [hn, row[1], row[2]], func():
-				var at = Exams.find_point(["training"], hv)
-				Game.profile["waypoint"] = [at.x, at.y, at.z, "%s (%s)" % [hn, row[2]]]
-				Game.profile["track"] = "waypoint"
-				Hud.msg("Yol gösteriliyor: %s, %s antrenman alanında." % [hn, row[2]], Color(1, 0.8, 0.5))
-				main.resume(), side_w - 40, "person"))
-	# haritadaki her bölge ve önemli yer (aşırı hızlı koşmaya gerek kalmasın)
-	sv.add_child(LazyFx.g("UI").header("BÖLGELER", 16))
-	for c in Game.world_info.get("countries", []):
-		var cx = float(c["x"]); var cy = float(c["y"]); var cn = String(c["name"])
-		sv.add_child(LazyFx.g("UI").button(cn, func(): main.travel_to_map(cx, cy, cn), side_w - 40, "map"))
-	sv.add_child(LazyFx.g("UI").header("YERLER", 16))
-	for l in Game.world_info.get("landmarks", []):
-		var lx = float(l["x"]); var ly = float(l["y"]); var ln = String(l["name"])
-		sv.add_child(LazyFx.g("UI").button(ln, func(): main.travel_to_map(lx, ly, ln), side_w - 40, "map"))
-	# Akatsuki mağarası (tek yer: mühürlü kaya, sınav orada): üyeye / sınavdakine ışınlanma (eski "Kızıl Bulut Sığınağı" yerine)
-	if WorldAkatsuki.exists() and (WorldAkatsuki.player_in() or String((WorldAkatsuki.D()["me"] as Dictionary).get("test", "")) != ""):
-		sv.add_child(LazyFx.g("UI").button(LazyFx.g("Lang").t("Akatsuki Mağarası"), func():
-			main.resume()
-			var gp: Vector3 = AkatsukiCave.gate_pos()
-			Game.player.respawn(Missions.open_ground(gp, 8.0)), side_w - 40, "map"))
-	if Orgs.is_rogue():
-		sv.add_child(LazyFx.g("UI").button("Kaçak Sığınağı", func():
-			main.resume()
-			Game.player.respawn(Missions.open_ground(Orgs.hideout_spawn(), 6.0)), side_w - 40, "village"))
-	# yakındaki önemli yerler: tıkla -> ok ve ışık sütunu oraya yönlendirir
-	if Game.player:
-		var near = Interact.landmarks(Game.player.global_position, 2500.0)
-		near.sort_custom(func(a, b): return a["pos"].distance_to(Game.player.global_position) < b["pos"].distance_to(Game.player.global_position))
-		if not near.is_empty():
-			sv.add_child(LazyFx.g("UI").spacer(0, 8, false))
-			sv.add_child(LazyFx.g("UI").header("YAKINDAKİ YERLER", 18))
-			sv.add_child(LazyFx.g("UI").label("Tıkla: ok seni oraya götürsün.", 13, LazyFx.g("UI").MUTED))
-			var seen = {}
-			for lm in near:
-				if seen.has(lm["name"]) or seen.size() >= 12:
-					continue
-				seen[lm["name"]] = true
-				var d = int(lm["pos"].distance_to(Game.player.global_position))
-				var lp: Vector3 = lm["pos"]
-				var nm: String = lm["name"]
-				var b = LazyFx.g("UI").button("%s  %s  (%d m)" % [lm["glyph"], nm, d], func():
-					Game.profile["waypoint"] = [lp.x, lp.y, lp.z, nm]
-					Game.profile["track"] = "waypoint"
-					Hud.msg("Yol gösteriliyor: %s" % nm, Color(1, 0.85, 0.4))
-					main.resume(), side_w - 40)
-				b.add_theme_color_override("font_color", lm["col"])
-				sv.add_child(b)
-	sv.add_child(LazyFx.g("UI").spacer(0, 10, false))
-	sv.add_child(LazyFx.g("UI").icon_label("person", "Sen", 14, Color(0.4, 0.7, 1.0)))
-	sv.add_child(LazyFx.g("UI").icon_label("target", "Görev hedefi", 14, LazyFx.g("UI").GOLD))
 	_close_button(bg, func(): main.resume())
 
 

@@ -93,6 +93,9 @@ static func change(a: String, b: String, n: int) -> void:
 	if String(D()["pact"].get(k, "")) == "ittifak" and rel(a, b) < 20:
 		D()["pact"].erase(k)
 		_hist("%s ile %s arasındaki ittifak bozuldu." % [vn(a), vn(b)])
+		for p in [[a, b], [b, a]]:
+			if annexed(p[0]) == p[1]:
+				secede(p[0], Lang.t("ittifak bozuldu"))
 	elif String(D()["pact"].get(k, "")) == "ticaret" and rel(a, b) < 0:
 		D()["pact"].erase(k)
 
@@ -100,7 +103,7 @@ static func change(a: String, b: String, n: int) -> void:
 # ====================================================================== antlaşmalar (zirvede / yüz yüze imzalanır)
 ## Süreli antlaşma: "ateskes" (savaş biter, bir yıl silah yok), "saldirmazlik" (sınır çatışması / kaçırma / casusluk yok).
 ## Bozan taraf: karşı köyle ilişki −25, öbür büyük köyler de güvenini yitirir (−8: "sözünü tutmaz").
-const TREATY_LEN := 450.0   # bir yıl (Aging saati)
+const TREATY_LEN := Aging.YEAR   # bir yıl (450'de kalmıştı: "bir yıllık ateşkes" 7 dakikada bitiyordu)
 static func treaty(a: String, b: String) -> String:
 	var t: Dictionary = (D().get("treaty", {}) as Dictionary).get(key(a, b), {})
 	if t.is_empty() or Aging.clock() > float(t.get("until", 0.0)):
@@ -194,6 +197,8 @@ static func recent() -> Array:
 
 
 static func _news(text: String, col := Color(1, 0.85, 0.6)) -> void:
+	if LazyFx.g("HaberAgi").beklet("iliski", text, col):
+		return
 	_hist(text)
 	WorldNews.headline(text, col)
 
@@ -359,6 +364,8 @@ static func _event(k: String) -> void:
 			else:
 				WorldPeople.log_event(s, "%s topraklarına sızıp sırlarını çaldı" % vn(b))
 				change(a, b, -4)
+				if b == home:
+					LazyFx.g("KageOrders").bizden_cal(a)   # planlarımız bir yıl onlarda (cephede üstünlük); ANBU kampı dağıtınca biter
 				_hist("Söylenti: %s karargâhından gizli belgeler çalınmış." % vn(b))
 		"kacirma":
 			_kidnap(a, b, false)
@@ -381,7 +388,7 @@ static func _event(k: String) -> void:
 			else:
 				_news("%s ile %s resmi ittifak kurdu!" % [vn(a), vn(b)], Color(0.7, 1.0, 0.7))
 			if home in [a, b]:
-				Hud.banner("İTTİFAK", "%s ile %s artık müttefik." % [vn(a), vn(b)], Color(0.7, 1.0, 0.7))
+				Hud.news("İTTİFAK", "%s ile %s artık müttefik." % [vn(a), vn(b)], Color(0.7, 1.0, 0.7))
 
 
 ## Sınır çatışması: iki köyün gerçek ninjaları karşılaşır; biri (bazen ikisi) ölür
@@ -478,8 +485,11 @@ static func front_of(a: String, b: String) -> String:
 static func declare_war(a: String, b: String) -> void:
 	var d = D()
 	var k = key(a, b)
-	if d["war"].has(k) or annexed(a) == b or annexed(b) == a:
-		return   # ilhak edilen köy ilhak edenle savaşmaz
+	if d["war"].has(k):
+		return
+	for p in [[a, b], [b, a]]:
+		if annexed(p[0]) == p[1]:
+			secede(p[0], Lang.t("aralarında savaş çıktı"))   # 2026-12-27 Discord: ilhaklı köy ittifaktan ayrılınca savaş bir daha açılamıyordu
 	d["pact"].erase(k)
 	d["pairs"][k] = mini(int(d["pairs"].get(k, 0)), WAR_AT)
 	var fr = front_of(a, b)
@@ -562,6 +572,22 @@ static func annexed(v: String) -> String:
 	return String(ax.get(v, "")) if ax is Dictionary else ""
 
 
+## İlhak biter: köy bağımsızlığını ilan eder, kendi üniformasına ve Kage'sine döner; eski sahibiyle yeniden savaşılabilir / antlaşma yapılabilir
+static func secede(v: String, why := "") -> void:
+	var by := annexed(v)
+	if by == "":
+		return
+	(Game.profile["annexed"] as Dictionary).erase(v)
+	var d = D()
+	d["pact"].erase(key(v, by))
+	if String(d["sway"].get(v, "")) == by:
+		d["sway"].erase(v)
+	_news(Lang.t("%s, %s'den ayrılıp bağımsızlığını ilan etti: %s.") % [vn(v), vn(by), why], Color(1, 0.7, 0.45))
+	if Progress.home() in [v, by]:
+		Hud.banner(Lang.t("BAĞIMSIZLIK"), Lang.t("%s artık %s'in parçası değil. İki köy arasında yeniden savaş çıkabilir.") % [vn(v), vn(by)], Color(1, 0.7, 0.45))
+		Journal.add(Lang.t("%s, %s'den ayrıldı.") % [vn(v), vn(by)], "milestone")
+
+
 static func annex(v: String, by: String) -> void:
 	if not Game.profile.has("annexed") or not Game.profile["annexed"] is Dictionary:
 		Game.profile["annexed"] = {}
@@ -577,7 +603,7 @@ static func annex(v: String, by: String) -> void:
 	if v in MINOR:
 		d["sway"][v] = by
 	Kage.succeed(v, "köy %s'e katıldı" % vn(by))
-	Hud.banner(Lang.t("%s İLHAK EDİLDİ") % vn(v).to_upper(), Lang.t("%s artık %s'in parçası. Ninjaları bizim üniformamızı giyecek.") % [vn(v), vn(by)], Color(0.95, 0.8, 0.4))
+	Hud.news(Lang.t("%s İLHAK EDİLDİ") % vn(v).to_upper(), Lang.t("%s artık %s'in parçası. Ninjaları bizim üniformamızı giyecek.") % [vn(v), vn(by)], Color(0.95, 0.8, 0.4))
 	Journal.add(Lang.t("%s'i ilhak ettim; artık köyümüzün parçası.") % vn(v), "milestone")
 	_hist(Lang.t("%s, %s'i ilhak etti.") % [vn(by), vn(v)])
 

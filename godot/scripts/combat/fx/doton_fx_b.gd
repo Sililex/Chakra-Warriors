@@ -302,9 +302,11 @@ static func kekkai_doro_domu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	pj.after(0.38, func():
 		DL.dust_ring(pj, at, R, R + 2.2, 7, 1.6, 1.1, pl["dust"]))
 	pj.st(tt, "bind", 5.0)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(5.0, 0.5, func(_i, _k):
-		if pj.live(tt):
-			tt.take_hit(pj.inf(c, "doton_kekkai_doro_domu", 0.1, {"knock": 0.0, "kind": "light"}))
+		var tt_can = VFX.canli(tt_kutu)
+		if pj.live(tt_can):
+			tt_can.take_hit(pj.inf(c, "doton_kekkai_doro_domu", 0.1, {"knock": 0.0, "kind": "light"}))
 			pj.chakra_gain(c, 4.0)
 			_drain_beads(pj, at, R, c), Callable())
 	# bitiş: taşlar çatlar, dökülür; kubbe gömülür
@@ -339,13 +341,17 @@ static func _drain_beads(pj: PathJutsu, at: Vector3, R: float, c: Node3D) -> voi
 		var delay = i * 0.08
 		var tw = b.create_tween()
 		tw.tween_interval(delay)
+		var c_k := [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+		var b_kutu := [b]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(u: float) -> void:
-			if not is_instance_valid(b):
+			var b_can = VFX.canli(b_kutu)
+			var c_g: Node3D = VFX.canli(c_k)
+			if not is_instance_valid(b_can):
 				return
-			var tgt = c.global_position + Vector3.UP * 1.3 if is_instance_valid(c) else p0
+			var tgt = c_g.global_position + Vector3.UP * 1.3 if is_instance_valid(c_g) else p0
 			var q = p0.lerp(tgt, u) + Vector3.UP * sin(u * PI) * lift
-			b.global_position = q
-			b.scale = Vector3.ONE * (1.0 - u * 0.6), 0.0, 1.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+			b_can.global_position = q
+			b_can.scale = Vector3.ONE * (1.0 - u * 0.6), 0.0, 1.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 		tw.tween_callback(b.queue_free)
 
 
@@ -392,11 +398,15 @@ static func _weight_marks(pj: PathJutsu, tt: Node3D, dur: float) -> void:
 		heap.add_child(lp)
 		lp.create_tween().tween_property(lp, "scale", Vector3(randf_range(0.26, 0.36), randf_range(0.14, 0.22), randf_range(0.22, 0.3)), 0.25).set_delay(0.2).set_trans(Tween.TRANS_BACK)
 	var lc = _line_mat(Color(0.18, 0.12, 0.08, 0.85))
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var heap_kutu := [heap]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(dur, 0.22, func(_i, _k):
-		if not pj.live(tt) or not is_instance_valid(heap):
+		var heap_can = VFX.canli(heap_kutu)
+		var tt_can: Node3D = VFX.canli(tt_kutu)
+		if not pj.live(tt_can) or not is_instance_valid(heap_can):
 			return
-		var p = pj.gp(tt.global_position)
-		heap.global_position = p
+		var p = pj.gp(tt_can.global_position)
+		heap_can.global_position = p
 		# yukarıdan inen baskı çizgileri
 		for j in 2:
 			var a = randf() * TAU
@@ -413,10 +423,11 @@ static func _weight_marks(pj: PathJutsu, tt: Node3D, dur: float) -> void:
 			tw.tween_property(ln, "global_position", top - Vector3.UP * (hgt * 0.75), 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			tw.tween_property(ln, "scale", Vector3(1, 0.2, 1), 0.2).set_delay(0.05)
 			tw.chain().tween_callback(ln.queue_free), func():
-		if is_instance_valid(heap):
-			var t2 = heap.create_tween()
-			t2.tween_property(heap, "position", heap.position - Vector3.UP * 0.35, 0.5)
-			t2.tween_callback(heap.queue_free))
+		var heap_can = VFX.canli(heap_kutu)
+		if is_instance_valid(heap_can):
+			var t2 = heap_can.create_tween()
+			t2.tween_property(heap_can, "position", heap_can.position - Vector3.UP * 0.35, 0.5)
+			t2.tween_callback(heap_can.queue_free))
 	DL.kill(pj, dur + 1.5, heap)
 
 
@@ -518,11 +529,17 @@ static func doryo_dango(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var tw = m.create_tween()
 	tw.tween_property(m, "global_position", c.global_position + Vector3.UP * 6.5, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(0.2)
+	var c_k := [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+	var target_kutu := [target]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var m_kutu := [m]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(u):
-		if is_instance_valid(m):
-			var a = c.global_position + Vector3.UP * 6.5 if pj.live(c) else m.global_position
-			m.global_position = a.lerp(target + Vector3.UP * 2.0, u) + Vector3.UP * sin(u * PI) * 3.0
-			m.rotate_x(0.04), 0.0, 1.0, 0.55)
+		var m_can = VFX.canli(m_kutu)
+		var target_can = VFX.canli(target_kutu)
+		var c_g: Node3D = VFX.canli(c_k)
+		if is_instance_valid(m_can):
+			var a = c_g.global_position + Vector3.UP * 6.5 if pj.live(c_g) else m_can.global_position
+			m_can.global_position = a.lerp(target_can + Vector3.UP * 2.0, u) + Vector3.UP * sin(u * PI) * 3.0
+			m_can.rotate_x(0.04), 0.0, 1.0, 0.55)
 	tw.tween_callback(func():
 		if is_instance_valid(drip):
 			drip.emitting = false
@@ -970,9 +987,11 @@ static func doryu_joheki(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		for k in 5:
 			var q = at + side * rng.randf_range(-8.0, 8.0) + d * 1.1 + Vector3.UP * rng.randf_range(5.0, 7.0)
 			DL.grit(pj, q, 14, pl["dust"], {"dir": Vector3.DOWN, "spread": 6.0, "vmin": 0.5, "vmax": 1.5, "r": 0.15, "life": 1.3, "g": 8.0, "size": 0.05, "burst": 0.2}))
+	var wall_kutu := [wall]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(9.5, 0.1, func(_i, _k):
+		var wall_can = VFX.canli(wall_kutu)
 		for p in pj.get_tree().get_nodes_in_group("projectiles"):
-			if p.get("shooter") != c and is_instance_valid(wall) and absf((p.global_position - at).dot(d)) < 1.2 and absf((p.global_position - at).dot(side)) < 9.0:
+			if p.get("shooter") != c and is_instance_valid(wall_can) and absf((p.global_position - at).dot(d)) < 1.2 and absf((p.global_position - at).dot(side)) < 9.0:
 				DL.grit(pj, p.global_position, 10, tone, {"vmin": 2.0, "vmax": 5.0, "spread": 140.0, "life": 0.6, "r": 0.2})
 				p.queue_free(), Callable())
 	pj.shake(0.9)
@@ -1019,9 +1038,11 @@ static func kengan_no_jutsu(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 			var p0 = DL.floor_at(c.global_position + Vector3(cos(a), 0, sin(a)) * randf_range(0.8, 1.4)) + Vector3.UP * 0.05
 			_add(pj, pb, p0)
 			var tw = pb.create_tween()
+			var pb_kutu := [pb]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 			tw.tween_method(func(u: float) -> void:
-				if is_instance_valid(pb):
-					pb.global_position = p0.lerp(hp, u) + Vector3.UP * sin(u * PI) * 0.5, 0.0, 1.0, 0.22 + i * 0.02).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				var pb_can = VFX.canli(pb_kutu)
+				if is_instance_valid(pb_can):
+					pb_can.global_position = p0.lerp(hp, u) + Vector3.UP * sin(u * PI) * 0.5, 0.0, 1.0, 0.22 + i * 0.02).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			tw.tween_callback(pb.queue_free)
 	if c is Player:
 		Buffs.add("kengan", 12.0, {"melee": 1.35, "_name": "Kaya Yumruk", "_desc": "yumruklar kaya kaplı: yakın dövüş +%35"})

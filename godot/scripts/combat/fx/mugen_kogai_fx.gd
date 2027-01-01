@@ -77,11 +77,15 @@ static func _stream(from: Vector3, t: Node3D, n: int) -> void:
 		Kit.scene().add_child(mi)
 		mi.global_position = from
 		var ph = randf() * TAU
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+		var t_kutu := [t]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		var fly = func(v: float) -> void:
-			if is_instance_valid(mi) and is_instance_valid(t):
-				var q = from.lerp(_chest(t), v * v)
-				mi.global_position = q + Vector3(cos(ph + v * 9.0), sin(ph + v * 7.0), sin(ph + v * 9.0)) * 0.22 * (1.0 - v)
-				mi.scale = Vector3.ONE * (1.0 - v * 0.7)
+			var mi_can = VFX.canli(mi_kutu)
+			var t_can: Node3D = VFX.canli(t_kutu)
+			if is_instance_valid(mi_can) and is_instance_valid(t_can):
+				var q = from.lerp(_chest(t_can), v * v)
+				mi_can.global_position = q + Vector3(cos(ph + v * 9.0), sin(ph + v * 7.0), sin(ph + v * 9.0)) * 0.22 * (1.0 - v)
+				mi_can.scale = Vector3.ONE * (1.0 - v * 0.7)
 		var tw = mi.create_tween()
 		tw.tween_interval(k * 0.025)
 		tw.tween_method(fly, 0.0, 1.0, 0.26)

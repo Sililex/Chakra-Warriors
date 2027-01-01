@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://31c0e6kpy3qy"
-path="res://.godot/imported/iwahibiki_iwahibiki_renk.png-6d8f9ea72b8341b8584b85bd042dc8bf.ctex"
+path.bptc="res://.godot/imported/iwahibiki_iwahibiki_renk.png-6d8f9ea72b8341b8584b85bd042dc8bf.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a5304dfd0a45bddba4bdd83aef682113"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/iwahibiki/iwahibiki_iwahibiki_renk.png"
-dest_files=["res://.godot/imported/iwahibiki_iwahibiki_renk.png-6d8f9ea72b8341b8584b85bd042dc8bf.ctex"]
+dest_files=["res://.godot/imported/iwahibiki_iwahibiki_renk.png-6d8f9ea72b8341b8584b85bd042dc8bf.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

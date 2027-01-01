@@ -148,7 +148,7 @@ static func accept(vid: String, grp: Dictionary, by_player := true) -> void:
 	var msg: String = L().t("%s ailesi (%d kişi) %s'ye yerleşti. Köyün nüfusu: %d.") % [String(grp["name"]), int(grp["n"]), WR().vn(vid), pop(vid)]
 	if by_player:
 		Kage.add_log(msg)
-		Hud.banner(L().t("YENİ AİLE"), msg, Color(0.9, 0.85, 0.6))
+		Hud.news(L().t("YENİ AİLE"), msg, Color(0.9, 0.85, 0.6))
 	else:
 		WR()._hist(msg)
 
@@ -228,7 +228,7 @@ static func rise(vid: String, by_player: bool) -> void:
 		Hud.banner(L().t("GİZLİ KÖY"), L().t("%s artık bir gizli köy. Sen %s'sin; sur inşa ediliyor.") % [vn, title], Color(1.0, 0.85, 0.45))
 		LazyFx.g("Journal").add(L().t("%s'yi gizli köy ilan ettim. Artık %s'yim.") % [vn, title], "milestone")
 	_rebuild(vid)
-	Game.save_game()
+	Game.save_soon()
 
 
 ## Köyü yerinde yeniden kur (sur gelsin); şehir köyün önbelleği ayrı tutulur (VillageBake)

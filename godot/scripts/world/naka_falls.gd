@@ -195,11 +195,11 @@ static func _falls() -> ShaderMaterial:
 	if _falls_mat == null:
 		_falls_mat = ShaderMaterial.new()
 		var sh = Shader.new()
-		sh.code = """
+		sh.code = Game.sh("""
 shader_type spatial;
 render_mode cull_disabled, specular_schlick_ggx;
 // şelale perdesi: UV.x enine (0..1), UV.y aşağı doğru metre/4; COLOR.g = 0 ağız, 1 dip
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y); }
 void vertex() {
@@ -235,7 +235,7 @@ void fragment() {
 	ALPHA = smoothstep(0.0, 0.05, edge - (s2 - 0.5) * 0.07 - (s3 - 0.5) * 0.04);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }
-"""
+""")
 		_falls_mat.shader = sh
 	return _falls_mat
 
@@ -244,12 +244,12 @@ static func _pool() -> ShaderMaterial:
 	if _pool_mat == null:
 		_pool_mat = ShaderMaterial.new()
 		var sh = Shader.new()
-		sh.code = """
+		sh.code = Game.sh("""
 shader_type spatial;
 render_mode cull_disabled, specular_schlick_ggx;
 // dip göleti: UV = çarpma noktasından normalize uzaklık (r = 0 merkez, 1 kenar); köpük halkaları dışa yayılır,
 // merkezde su kaynar (köşeler yukarı oynar), kenar nehir suyu rengine karışır
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y); }
 #include "res://shaders/water_ripples.gdshaderinc"
@@ -283,6 +283,6 @@ void fragment() {
 	SPECULAR = 0.5;
 	ALPHA = mix(0.88, 1.0, churn) * smoothstep(1.0, 0.86, r);
 }
-"""
+""")
 		_pool_mat.shader = sh
 	return _pool_mat

@@ -8,6 +8,13 @@ func _ready() -> void:
 	main._start_new_game()
 	var pl = main.player
 	await get_tree().create_timer(2.0).timeout
+	for i in 60:   # yeni oyun evde başlar (soğuk açılışta birkaç saniye geç): dışarı çıkılmadan takım gelmez
+		if Interiors.inst and Interiors.inst.inside != "":
+			break
+		await get_tree().create_timer(0.3).timeout
+	while Interiors.inst and (Interiors.inst.inside != "" or Interiors.inst.busy):
+		Interiors.inst.exit()
+		await get_tree().create_timer(0.3).timeout
 	Hud.close_dialog()
 	var pr = Game.profile
 	pr["rank"] = 1

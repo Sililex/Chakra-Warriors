@@ -8,25 +8,22 @@ extends Node
 
 # ------------------------------------------------------------------ mühür kütüphanesi
 ## Model uzayı: +Z karakterin önü, +X karakterin solu, +Y yukarı.
-## Her mühür: el yönleri (L/R) + parmak kıvrımları [işaret, orta, yüzük, serçe, başparmak] (rad, 0 = düz)
-## eller göğüs önünde birleşir: dirsek gövdeye yakın, ön kol merkeze doğru
-static var SEAL_ARMS_L := [Vector3(0.22, -0.85, 0.47), Vector3(-0.74, 0.42, 0.52)]   # eller göğüs ortasında buluşur (çapraz geçmez)
-static var SEAL_ARMS_R := [Vector3(-0.22, -0.85, 0.47), Vector3(0.74, 0.42, 0.52)]
+## Pozların kendisi Blender'dan: scripts/combat/muhur.gd + data/anim/muhur.json (her parmak ayrı, eller birbirinin içinden geçmez)
 const SEALS := {
-	"Ne": {"tr": "Fare", "L": Vector3(-0.2, 0.6, 0.75), "R": Vector3(0.1, 0.95, 0.2), "fL": [1.4, 1.4, 1.4, 1.4, 0.6], "fR": [0.0, 0.0, 1.5, 1.5, 0.9]},
-	"Ushi": {"tr": "Öküz", "L": Vector3(-0.2, 0.95, 0.2), "R": Vector3(0.95, 0.1, 0.3), "fL": [0.0, 0.0, 0.0, 0.0, 0.3], "fR": [0.9, 0.9, 0.9, 0.9, 0.3]},
-	"Tora": {"tr": "Kaplan", "L": Vector3(-0.15, 0.95, 0.25), "R": Vector3(0.15, 0.95, 0.25), "fL": [0.0, 0.0, 1.5, 1.5, 0.1], "fR": [0.0, 0.0, 1.5, 1.5, 0.1], "lift": 0.1},
-	"U": {"tr": "Tavşan", "L": Vector3(-0.2, 0.9, 0.35), "R": Vector3(0.3, -0.3, 0.9), "fL": [0.0, 0.0, 0.0, 0.0, 0.2], "fR": [1.4, 1.4, 1.4, 1.4, 0.8]},
-	"Tatsu": {"tr": "Ejderha", "L": Vector3(-0.4, 0.5, 0.75), "R": Vector3(0.4, 0.5, 0.75), "fL": [1.0, 1.0, 1.0, 1.0, 0.0], "fR": [1.0, 1.0, 1.0, 1.0, 0.0]},
-	"Mi": {"tr": "Yılan", "L": Vector3(-0.5, 0.3, 0.8), "R": Vector3(0.5, 0.3, 0.8), "fL": [1.3, 1.3, 1.3, 1.3, 0.5], "fR": [1.3, 1.3, 1.3, 1.3, 0.5], "lift": -0.1},
-	"Uma": {"tr": "At", "L": Vector3(-0.3, 0.85, 0.4), "R": Vector3(0.3, 0.85, 0.4), "fL": [0.0, 1.5, 1.5, 1.5, 0.0], "fR": [0.0, 1.5, 1.5, 1.5, 0.0], "lift": 0.15},
-	"Hitsuji": {"tr": "Koç", "L": Vector3(-0.2, 0.6, 0.75), "R": Vector3(0.15, 0.95, 0.2), "fL": [1.3, 1.3, 1.4, 1.4, 0.6], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "lift": 0.2},
-	"Saru": {"tr": "Maymun", "L": Vector3(-0.95, 0.15, 0.25), "R": Vector3(0.2, 0.95, 0.2), "fL": [0.0, 0.0, 0.0, 0.0, 0.2], "fR": [0.0, 0.0, 0.0, 0.0, 0.2]},
-	"Tori": {"tr": "Kuş", "L": Vector3(-0.3, 0.4, 0.85), "R": Vector3(0.3, 0.4, 0.85), "fL": [0.0, 0.0, 0.0, 1.2, 0.2], "fR": [0.0, 0.0, 0.0, 1.2, 0.2]},
-	"Inu": {"tr": "Köpek", "L": Vector3(-0.9, -0.1, 0.4), "R": Vector3(0.2, 0.2, 0.95), "fL": [0.0, 0.0, 0.0, 0.0, 0.0], "fR": [1.4, 1.4, 1.4, 1.4, 0.9], "lift": -0.15},
-	"I": {"tr": "Domuz", "L": Vector3(-0.2, -0.5, 0.85), "R": Vector3(0.2, -0.5, 0.85), "fL": [0.0, 0.0, 0.0, 0.0, 0.6], "fR": [0.0, 0.0, 0.0, 0.0, 0.6], "lift": -0.2},
-	"Bunshin": {"tr": "Klon", "L": Vector3(-0.95, 0.0, 0.3), "R": Vector3(0.1, 0.95, 0.2), "fL": [0.0, 0.0, 1.5, 1.5, 0.9], "fR": [0.0, 0.0, 1.5, 1.5, 0.9]},
-	"Tairitsu": {"tr": "Yüzleşme", "L": null, "R": Vector3(0.1, 0.95, 0.2), "fL": [], "fR": [0.0, 0.0, 1.5, 1.5, 0.9], "one": true},
+	"Ne": {"tr": "Fare"},
+	"Ushi": {"tr": "Öküz"},
+	"Tora": {"tr": "Kaplan"},
+	"U": {"tr": "Tavşan"},
+	"Tatsu": {"tr": "Ejderha"},
+	"Mi": {"tr": "Yılan"},
+	"Uma": {"tr": "At"},
+	"Hitsuji": {"tr": "Koç"},
+	"Saru": {"tr": "Maymun"},
+	"Tori": {"tr": "Kuş"},
+	"Inu": {"tr": "Köpek"},
+	"I": {"tr": "Domuz"},
+	"Bunshin": {"tr": "Klon"},
+	"Tairitsu": {"tr": "Yüzleşme", "one": true},
 }
 
 # ------------------------------------------------------------------ atma stilleri
@@ -35,6 +32,7 @@ const SEALS := {
 const FIST := [1.45, 1.45, 1.45, 1.45, 0.9]
 const OPEN := [0.0, 0.0, 0.0, 0.0, 0.0]
 const CLAW := [0.6, 0.6, 0.6, 0.6, 0.4]
+const KV2 := preload("res://scripts/combat/fx/katon_v2/kayit.gd")
 const STYLES := {
 	# ağızdan alev/su/rüzgar: el halkası ağızda, geriye eğil -> öne üfle
 	"breath": {"pre": 0.32, "post": 0.45, "wclip": "idle", "clip": "idle",
@@ -43,7 +41,7 @@ const STYLES := {
 		"rel": {"R": [Vector3(-0.25, -0.5, 0.82), Vector3(0.7, 0.62, 0.35), Vector3(0.4, 0.75, 0.5)], "fR": [0.9, 1.4, 1.4, 1.4, 0.9],
 			"L": [Vector3(0.3, -0.9, -0.2), Vector3(0.1, -0.9, -0.3), Vector3(0.0, -1.0, -0.1)], "fL": FIST, "spine": 18.0, "neck": 8.0}},
 	# tek avuç ileri (Fūton patlaması, kemik mermisi, su tabancası)
-	"palm": {"pre": 0.2, "post": 0.35, "wclip": "idle", "clip": "a/Spell_Simple_Shoot",
+	"palm": {"pre": 0.2, "post": 0.35, "wclip": "idle", "clip": "idle",
 		"wind": {"R": [Vector3(-0.45, -0.6, -0.65), Vector3(-0.1, 0.4, 0.9), Vector3(0.0, 0.9, 0.4)], "fR": OPEN,
 			"L": [Vector3(0.3, -0.55, 0.75), Vector3(-0.2, 0.1, 0.97), Vector3(-0.1, 0.9, 0.4)], "fL": OPEN, "spine": -6.0},
 		"rel": {"R": [Vector3(-0.08, 0.05, 1.0), Vector3(0.0, 0.05, 1.0), Vector3(0.0, 0.9, 0.45)], "fR": OPEN,
@@ -214,21 +212,38 @@ static func play(fighter: Node3D, id: String, fit := -1.0) -> CastAnim:
 	a.j = Data.jutsu.get(id, {})
 	a.style = style_for(id, a.j)
 	a.st = STYLES.get(a.style, STYLES["palm"])
+	LazyFx.g("KuchiFX").warm(id, fighter)
+	load("res://scripts/combat/fx/katon_alev.gd").hazirla(id, true)   # Blender Katon modelleri el mühürleri sürerken yüklenir
 	if LazyFx.g("PathJutsu").PANIM.has(id):   # jutsuya özel koreografi: temel stilin üstüne kendi hazırlık/salınım pozu ve zamanlaması
 		var cust: Dictionary = LazyFx.g("PathJutsu").PANIM[id]
+		if cust.has("bl"):
+			load("res://scripts/combat/fx/katon_alev.gd").agiz_bagla(fighter)   # alev gerçek ağızdan çıksın: kafa kemiği atıştan önce izlenir
 		var st2: Dictionary = a.st.duplicate(true)
 		for k in cust:
 			if k != "base":
 				st2[k] = cust[k]
 		a.st = st2
+	# Katon v2 (katon_v2/<id>.gd PANIM): tekniğin kendi atış hareketi ve zamanlaması
+	var v2p: Dictionary = KV2.panim(id)
+	if not v2p.is_empty():
+		if v2p.has("base") and STYLES.has(v2p["base"]):
+			a.style = String(v2p["base"])
+			a.st = STYLES[a.style]
+		if v2p.has("bl"):
+			load("res://scripts/combat/fx/katon_alev.gd").agiz_bagla(fighter)
+		var st4: Dictionary = a.st.duplicate(true)
+		for k in v2p:
+			if k != "base" and k != "kendi":
+				st4[k] = v2p[k]
+		a.st = st4
 	# ağızdan ateş: hepsi Gōkakyū'nün Storm 4 hareketi (yana dön + el halka ağızda → geriye kavis → öne üfle);
 	# tekniğin kendi ritmi (dönme, akış süresi) korunur (kullanıcı 2026-11-24: "ateşlerin hepsini buna göre")
-	if a.style == "breath" and String(a.j.get("element", "")) in ["katon", "enton", "yoton", "futton"] and id != "katon_goukakyuu" and LazyFx.g("PathJutsu").PANIM.has("katon_goukakyuu"):
+	if a.style == "breath" and String(a.j.get("element", "")) in ["katon", "enton", "yoton", "futton"] and id != "katon_goukakyuu" and not KV2.panim(id).get("kendi", false) and LazyFx.g("PathJutsu").PANIM.has("katon_goukakyuu"):   # Katon v2: kendi 60 kare/sn klibi
 		var gk: Dictionary = LazyFx.g("PathJutsu").PANIM["katon_goukakyuu"]
 		var st3: Dictionary = a.st.duplicate(true)
 		for k in ["wind0", "wind", "rel"]:
 			st3[k] = gk[k]
-		st3["pre"] = maxf(float(st3.get("pre", 0.3)), 0.7)
+		st3["pre"] = maxf(float(st3.get("pre", 0.3)), 0.36)
 		a.st = st3
 	a.seals = (a.j.get("seals", []) as Array).duplicate()
 	a.is_player = fighter is Player
@@ -245,14 +260,19 @@ func fighter_skill() -> float:
 
 func _plan(fit: float) -> void:
 	# mühür hızı: Hızlı Mühür (nin3) yetisi + seviye ile hızlanır
-	per = 0.2   # okunur mühür süresi (acemi ~0.27 sn/mühür, usta ~0.09)
+	per = 0.18   # okunur mühür süresi (acemi ~0.24 sn/mühür, usta ~0.08)
 	if is_player:
 		per /= 1.0 + LazyFx.g("Stats").skill(Game.profile, "seal_speed")  # Hızlı Mühür, Tek El Mühürü
-		per *= LazyFx.g("Mastery").seal_speed(Game.profile)   # acemi yavaş ve okunur mühür yapar, usta hızlanır
+		per *= LazyFx.g("Mastery").seal_speed(Game.profile, LazyFx.g("Mastery").branch_of(j))   # acemi yavaş ve okunur mühür yapar, usta hızlanır
 	elif fighter_skill() >= 0.0:
 		per *= lerpf(1.15, 0.5, fighter_skill())   # düşman da aynı: acemi yavaş, usta hızlı mühür dizer
-	var pre: float = st.get("pre", 0.2)
+	# hazırlık pozu kısa tutulur: beden tuşa hemen cevap verir (2026-12-25 "jutsu geç çıkıyor")
+	var pre: float = minf(float(st.get("pre", 0.2)), 0.5 if int(j.get("tier", 2)) >= 5 else 0.36)
 	var post: float = st.get("post", 0.35)
+	if LazyFx.g("Mastery").branch_of(j) == "taijutsu":   # taijutsu ustası tekniğe de daha çabuk girer ve çıkar (düz vuruşla aynı eğri; NPC aynı)
+		var th: float = 1.0 + LazyFx.g("Stats").vurus_hizi(LazyFx.g("Modes").kapi_tai(f))
+		pre /= th
+		post /= th
 	if fit > 0.0:
 		# düşman: verilen süreye sığdır
 		var need = seals.size() * per + pre
@@ -275,7 +295,9 @@ func _begin() -> void:
 	model.overlay.set_pose("seal", 0.0)
 	model.overlay.set_pose("cast", 1.0)
 	# jutsuya özel hazırlık görseli (ör. Rasenshuriken başın üstünde oluşur)
-	if Jutsu.has_method("form_" + jid):
+	if KV2.form(jid, f, release_t):
+		pass   # Katon v2: tekniğin kendi hazırlığı
+	elif Jutsu.has_method("form_" + jid):
 		Jutsu.call("form_" + jid, f, release_t)
 	elif LazyFx.g("PathJutsu").get_pinst() and LazyFx.g("PathJutsu").get_pinst().has_method("form_" + jid):
 		LazyFx.g("PathJutsu").get_pinst().call("form_" + jid, f, release_t)   # Efsane Yolu hazırlığı (ör. parşömen ele gelir)
@@ -291,11 +313,14 @@ func _begin() -> void:
 		f.cam_cast_ms = Time.get_ticks_msec() + int(release_t * 1000.0) + 250
 
 
+var tut := false   # yapan chakra yoğuruyor (tuş basılı): koreografi salınımın hemen önünde bekler
 func _process(dt: float) -> void:
 	if model == null or not is_instance_valid(f):
 		queue_free()
 		return
 	t += dt
+	if tut and t > release_t - 0.03:
+		t = release_t - 0.03
 	# kesintiye uğradıysa (darbe, sersemleme) koreografiyi bırak
 	if t < release_t and _track:
 		var interrupted = false
@@ -311,7 +336,11 @@ func _process(dt: float) -> void:
 				finish()
 				return
 	var pose: Dictionary
-	if t < seal_end and seals.size() > 0:
+	if st.has("bl") and t >= seal_end:
+		if not _bl_pose(dt):
+			return
+		pose = _blp
+	elif t < seal_end and seals.size() > 0:
 		var idx = clampi(int(t / per), 0, seals.size() - 1)
 		if idx != _last_seal:
 			_last_seal = idx
@@ -346,6 +375,11 @@ func _process(dt: float) -> void:
 			return
 		var k = clampf((t - release_t) / 0.08, 0.0, 1.0)
 		pose = _blend(_style_pose("wind"), _style_pose("rel"), k)
+		# salınım pozu donup sonunda birden düşmesin (kullanıcı 2026-12-22: "her jutsu sonunda kollarını kaldırıyor"):
+		# kısa vurgudan sonra kalan sürede yavaşça bırakılır (ağırlık hedefi azalır, ani 0,1 sn düşüş yok)
+		var birak: float = release_t + minf(0.15, (total_t - release_t) * 0.4)
+		if t > birak and not _channeling():
+			model.overlay.set_pose("cast", 1.0 - clampf((t - birak) / maxf(0.05, total_t - birak), 0.0, 1.0))
 		if t >= total_t:
 			if _channeling():
 				t = total_t   # iyileştirme kanalı sürüyor (tuş basılı): eller hastaya / yaraya dönük kalır (Shōsen tek basım gibi görünüyordu)
@@ -353,6 +387,34 @@ func _process(dt: float) -> void:
 				finish()
 				return
 	model.overlay.cast_pose = pose
+
+
+## Blender klibi: vuruş karesi salınım anına denk gelir; sonrası kendi hızında. Çağıran yürümeye başlarsa poz bırakılır.
+var _blp := {}
+var _bacak := 1.0   # 1: bacaklar klipte, 0: kişi yürüyor (bacaklar yürüyüşte, klip yalnız üst bedende)
+func _bl_pose(dt: float) -> bool:
+	var ad := String(st["bl"])
+	var inf: Dictionary = preload("res://scripts/combat/bl_clip.gd").info(ad)
+	var hit := float(inf["hit"])
+	var kare: float
+	if t < release_t:
+		kare = clampf((t - seal_end) / maxf(0.01, release_t - seal_end), 0.0, 1.0) * hit
+	else:
+		if not released:
+			released = true
+			_on_release()
+		kare = hit + (t - release_t) * float(inf["fps"])
+		var v = f.get("velocity")
+		if kare >= float(inf["n"]) or (t > release_t + 0.05 and ((is_player and f.combat != null and f.combat.action not in ["", "cast"]) or (not is_player and "state" in f and f.state in ["hitstun", "knockdown", "attack", "dodge", "guard"]))) or (t > release_t + 0.45 and v is Vector3 and Vector2(v.x, v.z).length() > 1.2):
+			finish()
+			return false
+	var hv = f.get("velocity")
+	var yuruyor: bool = hv is Vector3 and Vector2(hv.x, hv.z).length() > 0.6
+	_bacak = move_toward(_bacak, 0.0 if yuruyor else 1.0, dt * 8.0)
+	_blp = {"bl": ad if _bacak >= 1.0 else "%s|%.3f" % [ad, _bacak], "f": kare, "k": clampf((t - seal_end) / 0.1, 0.0, 1.0)}
+	if seals.size() > 0:
+		_blp["once"] = _seal_pose(seals[-1])
+	return true
 
 
 func _channeling() -> bool:
@@ -372,29 +434,14 @@ func finish() -> void:
 
 
 # ------------------------------------------------------------------ pozlar
-static func _arms_from(seal: Dictionary) -> Dictionary:
-	var lift: float = seal.get("lift", 0.0)
-	var p = {"fL": seal.get("fL", []), "fR": seal.get("fR", [])}
-	var arms = []
-	if seal.get("L") != null:
-		arms.append(["LeftUpperArm", SEAL_ARMS_L[0] + Vector3(0, lift, 0)])
-		arms.append(["LeftLowerArm", SEAL_ARMS_L[1] + Vector3(0, lift, 0)])
-		arms.append(["LeftHand", seal["L"]])
-	if seal.get("R") != null:
-		if seal.get("one", false):
-			# tek el yüz hizasında
-			arms.append(["RightUpperArm", Vector3(-0.3, -0.45, 0.85)])
-			arms.append(["RightLowerArm", Vector3(0.55, 0.75, 0.35)])
-		else:
-			arms.append(["RightUpperArm", SEAL_ARMS_R[0] + Vector3(0, lift, 0)])
-			arms.append(["RightLowerArm", SEAL_ARMS_R[1] + Vector3(0, lift, 0)])
-		arms.append(["RightHand", seal["R"]])
-	p["arms"] = arms
-	return p
+static func muhur_poz(ad: String) -> Dictionary:
+	if not SEALS.has(ad):
+		ad = "Tora"
+	return {"muhur": [ad, ad, 1.0]}
 
 
-func _seal_pose(name: String) -> Dictionary:
-	return _arms_from(SEALS.get(name, SEALS["Tora"]))
+func _seal_pose(ad: String) -> Dictionary:
+	return muhur_poz(ad)
 
 
 func _style_pose(which: String) -> Dictionary:
@@ -419,8 +466,18 @@ func _style_pose(which: String) -> Dictionary:
 	return p
 
 
-## İki pozu karıştırır (aynı kemikler yön olarak, parmaklar doğrusal)
+## İki pozu karıştırır (aynı kemikler yön olarak, parmaklar doğrusal); mühürden çıkışta iki poz iskelette karışır ("once")
 func _blend(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
+	if a.has("muhur") and b.has("muhur"):
+		var o2 := b.duplicate()
+		o2["muhur"] = [a["muhur"][1], b["muhur"][1], k]
+		return o2
+	if a.has("muhur") or b.has("muhur"):
+		var o3 := b.duplicate()
+		if k < 1.0:
+			o3["once"] = a
+			o3["k"] = smoothstep(0.0, 1.0, k)
+		return o3
 	var out = {}
 	var amap = {}
 	for e in a.get("arms", []):
@@ -481,6 +538,10 @@ func _charge_fx(dt: float) -> void:
 
 func _on_release() -> void:
 	var clip: String = st.get("clip", "idle")
+	# Blender klibi olan jutsuda temel stilin eski hazır klibi (el uzatma / itme) altta oynamaz: klip bitip solunca
+	# kollar havaya uzanıyordu (2026-12-21 kullanıcı: "Blender animasyonundan sonra ellerini uzatıyor")
+	if st.has("bl"):
+		clip = "idle"
 	if clip != "idle":
 		model.play(clip, 0.06, 1.4, true)
 	# KURAL (2026-11-16): salınımda ORTAK görsel yok (eskiden tarza göre aynı yer halkası / duman / hız çizgisi her jutsuda);

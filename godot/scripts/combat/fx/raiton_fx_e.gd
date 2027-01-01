@@ -123,7 +123,7 @@ static func _shader(key: String, mode: String, body: String) -> Shader:
 	if _sh.has(key):
 		return _sh[key]
 	var s = Shader.new()
-	s.code = "shader_type spatial;\n" + mode + "\n" + L.SH_NOISE + "\n" + body
+	s.code = Game.sh("shader_type spatial;\n" + mode + "\n" + L.SH_NOISE + "\n" + body)
 	_sh[key] = s
 	return s
 
@@ -687,36 +687,40 @@ static func girochin_doroppu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var md = c.get("model")
 	pj.anim(c, "jump", 1.6)
 	var dur_up = 0.5
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var rise = func(_i, k):
-		if not is_instance_valid(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not is_instance_valid(c_can):
 			return
-		c.velocity = Vector3.ZERO
+		c_can.velocity = Vector3.ZERO
 		var u = clampf(k, 0.0, 1.0)
 		var flat = start.lerp(apex, u)
 		flat.y = lerpf(start.y, apex.y, sin(u * PI * 0.5))
-		c.global_position = flat
+		c_can.global_position = flat
 		if md and md.get("overlay"):
 			md.overlay.tuck = sin(u * PI)   # havada takla: dizler göğse
-		if c is Player:
-			var dd = at - c.global_position
+		if c_can is Player:
+			var dd = at - c_can.global_position
 			dd.y = 0
 			if dd.length() > 0.1:
-				c.facing = atan2(-dd.x, -dd.z)
+				c_can.facing = atan2(-dd.x, -dd.z)
+	var c_kutu2 := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var drop = func():
-		if not is_instance_valid(c):
+		var c_can: Node3D = VFX.canli(c_kutu2)
+		if not is_instance_valid(c_can):
 			return
 		if md and md.get("overlay"):
 			md.overlay.tuck = 0.0
-		pj.anim(c, "slash_c", 2.2)
-		var hd = at - c.global_position
+		pj.anim(c_can, "slash_c", 2.2)
+		var hd = at - c_can.global_position
 		hd.y = 0.0
-		hd = hd.normalized() if hd.length() > 0.05 else c.face_dir()
-		_guillotine_arc(c.global_position + Vector3.UP * 1.6 - hd * 0.3, at + Vector3.UP * 0.1, hd)
-		var tw = c.create_tween()
-		tw.tween_property(c, "global_position", at + Vector3.UP * 0.05, 0.14).set_ease(Tween.EASE_IN)
+		hd = hd.normalized() if hd.length() > 0.05 else c_can.face_dir()
+		_guillotine_arc(c_can.global_position + Vector3.UP * 1.6 - hd * 0.3, at + Vector3.UP * 0.1, hd)
+		var tw = c_can.create_tween()
+		tw.tween_property(c_can, "global_position", at + Vector3.UP * 0.05, 0.14).set_ease(Tween.EASE_IN)
 		tw.tween_callback(func():
 			_heel_impact(at)
-			for h in pj.hit(c, at + Vector3.UP, 3.4, pj.inf(c, "girochin_doroppu", 2.0, {"knock": 12.0, "launch": 6.0, "kind": "heavy", "element": "raiton", "hitstop": 0.12})):
+			for h in pj.hit(c_can, at + Vector3.UP, 3.4, pj.inf(c_can, "girochin_doroppu", 2.0, {"knock": 12.0, "launch": 6.0, "kind": "heavy", "element": "raiton", "hitstop": 0.12})):
 				pj.st(h, "stun", 1.2)
 			pj.shake(1.0)
 			Sfx.play("thunder", at, 1.0))

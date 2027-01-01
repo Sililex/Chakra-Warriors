@@ -12,12 +12,17 @@ shader_type spatial;
 render_mode unshaded, cull_back, depth_draw_never, blend_mix;
 instance uniform float fade = 1.0;
 instance uniform float hot = 1.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float f = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
 	vec3 core = vec3(1.0, 1.0, 0.94);
 	vec3 rim = vec3(0.62, 0.64, 0.7);
 	vec3 col = mix(rim, core, smoothstep(0.08, 0.35, f));
-	col = mix(col, vec3(0.15, 0.15, 0.18), step(f, 0.06));
+	col = mix(col, vec3(0.15, 0.15, 0.18), ke_ad(f, 0.06));
 	ALBEDO = col;
 	float a = mix(0.25, 1.0, smoothstep(0.0, 0.5, f)) * hot;
 	float nearf = smoothstep(1.5, 6.0, -VERTEX.z);
@@ -32,14 +37,19 @@ render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 instance uniform float prog = 0.2;
 instance uniform float fade = 1.0;
 instance uniform float seed = 0.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	float r = length(q);
 	float a = atan(q.y, q.x);
 	float edge = prog * (0.92 + 0.08 * sin(a * 13.0 + seed * 5.0) + 0.04 * sin(a * 31.0 + seed));
 	float band = smoothstep(edge - 0.16, edge - 0.04, r) * (1.0 - smoothstep(edge - 0.02, edge, r));
-	float inner = (1.0 - smoothstep(edge - 0.35, edge - 0.15, r)) * 0.35 * step(r, edge);
-	vec3 col = mix(vec3(0.72, 0.73, 0.76), vec3(0.05, 0.05, 0.06), step(0.5, band));
+	float inner = (1.0 - smoothstep(edge - 0.35, edge - 0.15, r)) * 0.35 * ke_ad(r, edge);
+	vec3 col = mix(vec3(0.72, 0.73, 0.76), vec3(0.05, 0.05, 0.06), ke_ad(0.5, band));
 	ALBEDO = col;
 	ALPHA = clamp(max(band, inner) * fade, 0.0, 1.0);
 }
@@ -50,7 +60,7 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 	if _cache.has(key):
 		return _cache[key]
 	var sh = Shader.new()
-	sh.code = code
+	sh.code = Game.sh(code)
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_cache[key] = m
@@ -196,9 +206,13 @@ static func gudo_jiu_hikari(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				KatonLib.put(host, back, p)
 				var tw2 = back.create_tween()
 				tw2.tween_interval(0.25)
+				var c_k := [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+				var back_kutu := [back]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 				tw2.tween_method(func(u: float):
-					if is_instance_valid(back) and pj.live(c):
-						back.global_position = p.lerp(c.global_position + Vector3.UP * 1.8, u) + Vector3.UP * sin(u * PI) * 1.5, 0.0, 1.0, 0.5)
+					var back_can = VFX.canli(back_kutu)
+					var c_g: Node3D = VFX.canli(c_k)
+					if is_instance_valid(back_can) and pj.live(c_g):
+						back_can.global_position = p.lerp(c_g.global_position + Vector3.UP * 1.8, u) + Vector3.UP * sin(u * PI) * 1.5, 0.0, 1.0, 0.5)
 				tw2.tween_callback(back.queue_free))))
 
 

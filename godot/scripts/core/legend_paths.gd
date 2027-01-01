@@ -83,19 +83,20 @@ var drill := {}   # aktif antrenman: {pid, jid, type, n, c, t, time, center, ang
 
 const PATHS := {
 	"yilan": {
-		"name": "Yılan Yolu", "icon": "seal", "color": Color(0.7, 0.5, 0.9),
+		"name": "Yılan Yolu", "icon": "seal", "color": Color(0.66, 0.52, 0.88),
 		"style": "Yılan elleri, Kusanagi, lanetli mühür ve yasak diriltme sanatları",
-		"site": {"country": "sound", "off": Vector2(-1900, 1300), "kind": "snake", "clear": 52.0, "place": "Ryūchi İni (Ses Ülkesi dağları)"},
-		"mentor": {"name": "Yamikage Jaen", "title": "Yılan Ustası",
-			"look": {"gender": "m", "skin": Color(0.94, 0.91, 0.9), "hair": Color(0.07, 0.07, 0.1), "hair_style": "uzun", "eye": Color(0.9, 0.78, 0.15),
-				"top": Color(0.88, 0.85, 0.78), "top2": Color(0.6, 0.5, 0.75), "pants": Color(0.28, 0.2, 0.38), "band": null, "vest": null, "age": "adult"}},
+		"site": {"country": "sound", "off": Vector2(-1900, 1300), "kind": "snake", "clear": 52.0, "place": "Nukegara no Ana (Ses Ülkesi dağları)"},
+		"mentor": {"name": "Kuchinawa Sesshin", "title": "Deri Dikicisi",
+			"look": {"gender": "m", "skin": Color(0.70, 0.62, 0.62), "hair": Color(0.5, 0.5, 0.48), "hair_style": "kel", "eye": Color(0.70, 0.28, 0.90),
+				"top": Color(0.13, 0.11, 0.16), "top2": Color(0.78, 0.76, 0.73), "pants": Color(0.13, 0.14, 0.15), "outer_style": "haori_uzun", "outer": Color(0.22, 0.14, 0.32), "outer_accent": Color(0.80, 0.78, 0.75),
+				"band": null, "vest": null, "age": "adult", "old": 1.0, "mus": 0.7, "beard": true, "face_mark": "kırışık", "whole": true}},
 		"rumor_level": 52, "join_level": 60,
-		"rumor": "Gezginler, Ses Ülkesi'nin sisli dağlarında yılanların bekçilik ettiği bir mağaradan söz ediyor. İçeride ölümsüzlüğü arayan solgun bir usta yaşarmış...",
-		"intro": "Solgun usta sarı gözlerini sana dikiyor: \"Merak... ne güzel bir koku. Yılanlar yalnızca bedelini ödemeye hazır olanlara sırlarını açar. Sınavımı geçersen sana deri değiştirmeyi öğretirim.\"",
+		"rumor": "Ses Ülkesi'nin sisli dağlarında kurumuş bir kuyudan söz ediliyor: dibine inenler, tavandan sarkan dev deriler arasında iğnesini hiç bırakmayan yaşlı bir dikici görmüş...",
+		"intro": "Yaşlı dikici iğnesini derinin kıyısına saplayıp başını kaldırıyor: \"Kuyuyu bulduysan alevi okumayı biliyorsun. Yılan her yıl eski kendini soyup bırakır; insan bunu bir kez bile göze alamaz. Sınavımdan geç, sana soyunmayı öğreteyim.\"",
 		"passive": {"poison_resist": 0.3, "speed": 0.04},
 		"passive_desc": "Zehir direnci +%30, hız +%4",
 		"order": ["sen_ei_jashu", "jagei_jubaku", "hebi_bunshin_no_jutsu", "sen_ei_tajashu", "kuchiyose_rashomon", "kusanagi_kuchi", "gogyo_fuin",
-			"sen_ei_ranjashu", "ten_no_juin", "mandara_no_jin", "orochimaru_ryu_no_kawarimi_no_jutsu", "hakuja_sennin_modo", "juin_ni_no_dankai",
+			"sen_ei_ranjashu", "ten_no_juin", "orochimaru_no_juinjutsu", "mandara_no_jin", "orochimaru_ryu_no_kawarimi_no_jutsu", "hakuja_sennin_modo", "juin_ni_no_dankai",
 			"kuchiyose_sanju_rashomon", "yamata_no_jutsu", "kuchiyose_edo_tensei", "sojasosai_no_jutsu", "ribashiburu", "sennyu_no_jutsu", "satsui_no_shisen", "hebi_nyoro", "chakura_kyuin_jutsu", "jaguchi_shibari", "shikokujaijin", "hebi_saisetsugo", "hakuja_shintai", "soma_no_ko"],
 		"quest": {"kusanagi_kuchi": "sword", "ten_no_juin": "curse"},
 		"dark": {"ten_no_juin": 15, "juin_ni_no_dankai": 20, "kuchiyose_edo_tensei": 40, "sojasosai_no_jutsu": 30},
@@ -130,8 +131,8 @@ const PATHS := {
 		"intro": "Şifacı ellerini yeşil chakrayla ısıtıyor: \"Yıkmak kolay, onarmak zor. Chakra kontrolün yeterince ince mi? Önce yaralılara yetiş, sonra konuşuruz.\"",
 		"passive": {"heal_power": 0.3, "chakra_regen": 0.15},
 		"passive_desc": "İyileştirme gücü +%30, chakra yenilenmesi +%15",
-		"order": ["shousen", "senpuku", "shikon_no_jutsu", "saikan_chushutsu_no_jutsu", "dokugiri", "ranshinsho", "chakura_no_mesu", "in_yu_shometsu", "sozo_saisei"],
-		"quest": {"sozo_saisei": "seal"},
+		"order": ["shousen", "senpuku", "shikon_no_jutsu", "saikan_chushutsu_no_jutsu", "dokugiri", "ranshinsho", "chakura_no_mesu", "in_yu_shometsu", "sozo_saisei", "byakugo_no_in"],
+		"quest": {"sozo_saisei": "seal", "byakugo_no_in": "store"},
 		"dark": {},
 	},
 	"kapi": {
@@ -326,7 +327,7 @@ const EXTRA_JUTSU := {
 	"katon_gamayu_endan": {"name": "Katon: Gamayu Kaen (Kurbağa Yağı Alev Bombası)", "cost": 50, "cd": 16, "element": "katon", "level": 26, "rank": 3, "tier": 4, "shape": "breath", "learn": "path:gama", "category": "ninjutsu",
 		"seals": ["Mi", "Hitsuji", "Tora"], "desc": "Bir kurbağa yağ fışkırtır, sen ateşi üflersin: yağla büyüyen dev alev seli, yerde yanan yağ gölü bırakır."},
 	"shi_tsu_hiko": {"name": "Shī Tsū Doragon: Hikō (C2 Ejderhası Uçuşu)", "cost": 60, "cd": 45, "element": "", "level": 24, "rank": 3, "tier": 4, "shape": "transform", "learn": "path:kil", "category": "ninjutsu",
-		"seals": ["Tora", "Tatsu"], "desc": "Dev C2 kil ejderhası yoğrulur, başının ardına binersin: 25 sn uçarsın; ejderha ağzından hedefe güdümlü kil kuşlar, altına gözlü kil mayınlar bırakır."},
+		"seals": ["Tora", "Tatsu"], "desc": "Dev kil ejder yoğrulur, başının tepesine binersin: 25 sn uçarsın; ejder ağzından güdümlü küçük ejderler tükürür, yüksekten geçerken kil mayınları kusar."},
 	"kil_ucan_kus": {"name": "Kibaku Nendo: Tori (Kil Kuşu Uçuşu)", "cost": 40, "cd": 30, "element": "", "level": 16, "rank": 2, "tier": 3, "shape": "transform", "learn": "path:kil", "category": "ninjutsu",
 		"seals": ["Tora"], "desc": "Dev kil kuş yoğrulur, sırtına binersin: 20 sn uçarsın, uçarken altına küçük kil bombalar düşer."},
 	"jiongu_ito_kirbac": {"name": "Jiongu: Ito Muchi (Kara İplik Kırbacı)", "cost": 26, "cd": 8, "element": "", "level": 14, "rank": 2, "tier": 3, "shape": "melee", "learn": "path:kakuzu", "category": "kinjutsu",
@@ -344,10 +345,10 @@ const EXTRA_JUTSU := {
 	"kakuzu_kalp_calma": {"name": "Jiongu: Shinzō Ubai (Kalp Çalma)", "cost": 50, "cd": 40, "element": "", "level": 15, "rank": 2, "tier": 5, "shape": "melee", "learn": "path:kakuzu", "category": "kinjutsu",
 		"seals": [], "desc": "İplikli el göğse dalar ve kalbi söker: güçlü hedefin kalbi (canı %30 altına inen ya da ölen) senin olur. En fazla 4 çalınmış kalp: her biri sahibinin doğasının maskeli tekniğini açar ve seni bir kez ölümden döndürür."},
 	"hiraishin_kunai": {"name": "Hiraishin Kunai (Uçan Yıldırım Kunaisi)", "cost": 20, "cd": 6, "element": "", "level": 16, "rank": 2, "tier": 3, "shape": "projectile", "learn": "path:hiraishin", "category": "ninjutsu",
-		"seals": [], "desc": "Mühürlü üç kollu kunai fırlatılır: vurduğu hedefi işaretler, ıskalarsa saplandığı yerde 2 dakika işaret olarak kalır (en çok 5). Hiraishin no Jutsu hedef yokken en yakın kunaine ışınlar."},
-	"hiraishin_ranbu": { "dmg_k": 2.0,"name": "Hiraishin Ranbu (Uçan Yıldırım Dansı)", "cost": 40, "cd": 14, "element": "", "level": 20, "rank": 3, "tier": 4, "shape": "melee", "learn": "path:hiraishin", "category": "ninjutsu",
+		"seals": [], "desc": "Mühürlü üç kollu kunai nişangâhın gösterdiği yere uçar: vurduğu hedefi işaretler, yere ya da duvara saplanırsa işaret olarak kalır (en çok 5; altıncısı en eskisini siler). Hiraishin no Jutsu baktığın kunaiye ne kadar uzakta olursa olsun ışınlar."},
+	"hiraishin_ranbu": { "dmg_k": 1.3,"name": "Hiraishin Ranbu (Uçan Yıldırım Dansı)", "cost": 40, "cd": 14, "element": "", "level": 20, "rank": 3, "tier": 4, "shape": "melee", "learn": "path:hiraishin", "category": "ninjutsu",
 		"seals": [], "desc": "Çevredeki düşmanlar arasında sarı şimşek gibi zıplayıp her birini art arda kesersin."},
-	"hiraishin_rasengan": {"name": "Hiraishin Rasengan (Uçan Yıldırım Rasengan)", "cost": 50, "cd": 16, "element": "", "level": 26, "rank": 4, "tier": 5, "shape": "melee", "learn": "path:hiraishin", "category": "ninjutsu",
+	"hiraishin_rasengan": {"dmg_k": 0.55, "name": "Hiraishin Rasengan (Uçan Yıldırım Rasengan)", "cost": 50, "cd": 16, "element": "", "level": 26, "rank": 4, "tier": 5, "shape": "melee", "learn": "path:hiraishin", "category": "ninjutsu",
 		"seals": [], "desc": "Elinde Rasengan yoğrulur, hedefin arkasına ışınlanıp çarparsın."},
 	"chidori_ranbu": {"name": "Chidori Ranbu (Chidori Kılıç Dansı)", "cost": 35, "cd": 12, "element": "raiton", "level": 20, "rank": 3, "tier": 4, "shape": "melee", "learn": "path:chidori", "category": "ninjutsu",
 		"seals": [], "desc": "Kılıca akan Chidori ile beş hızlı kesik; her kesik şimşek yarığı bırakır."},
@@ -410,7 +411,7 @@ static func set_state(pid: String, s: int) -> void:
 
 ## ------------------------------------------------------------------ ipucu (söylenti sistemi yok)
 ## Her yolun yalnız kısa bir ipucu var (ülke + yerin alameti). İn ancak keşfedilerek (45 m yakına gelince) bulunur.
-const SIGNS := {"snake": "kayalara dökülmüş dev yılan derileri ve ıslak bir mağara ağzı", "forge": "geceleri tepeden yükselen kıvılcımlar ve örs sesleri",
+const SIGNS := {"snake": "kayalara dökülmüş dev yılan derileri ve dibi görünmeyen kurumuş bir kuyu", "forge": "geceleri tepeden yükselen kıvılcımlar ve örs sesleri",
 	"clinic": "buharı ilaç kokan sıcak bir pınar ve basamaklı bir tapınak", "dojo": "şafakta yankılanan sayma sesleri ve kırık ağaç kütükleri",
 	"paper": "rüzgârda uçuşan kâğıt yapraklar ve yağmurda kurumayan bir kule", "toad": "yosun tutmuş kurbağa heykelleri ve sürekli damlayan bir kaya",
 	"clay": "kanyon duvarlarında patlama izleri ve yerde kurumuş kil parçaları", "thread": "kazılmış mezarlar ve dallara takılmış kara iplikler",
@@ -482,10 +483,12 @@ static func next_step(pid: String) -> String:
 			return LazyFx.g("Lang").t("Ustanın sınavını tamamla.")
 	for jid in P["order"]:
 		if not jid in pr().get("learned", []):
-			var lv = int(Data.jutsu.get(jid, {}).get("level", 1))
+			var js: Dictionary = Data.jutsu.get(jid, {})
 			var nm = String(Data.jutsu.get(jid, {}).get("name", jid)).split(" (")[0]
-			if int(pr().get("level", 1)) < lv:
-				return LazyFx.g("Lang").t("Sıradaki teknik: %s (Güç %d).") % [nm, lv]
+			if not Mastery.sart_var(pr(), js):
+				return LazyFx.g("Lang").t("Sıradaki teknik: %s (%s).") % [nm, Mastery.sart_yazi(js)]
+			if pid in GUVENLI and guven(pid) < guven_gerek(pid, jid):
+				return LazyFx.g("Lang").t("Sıradaki teknik: %s. Ustanın işlerini yap (güven %d / %d).") % [nm, guven(pid), guven_gerek(pid, jid)]
 			return LazyFx.g("Lang").t("Ustana dön: %s öğrenmeye hazırsın.") % nm
 	return LazyFx.g("Lang").t("Bu yolun bütün tekniklerini öğrendin. Usta artık seninle gurur duyuyor.")
 
@@ -506,16 +509,22 @@ static func node() -> LegendPaths:
 
 func _process(dt: float) -> void:
 	_drill_tick(dt)
+	_usta_tick()
 	_t -= dt
 	if _t > 0.0 or Game.profile.is_empty() or Game.player == null or Game.paused:
 		return
 	_t = 2.0
+	LazyFx.g("IniLab").tara()
+	LazyFx.g("KokLab").tik()
 	var lv = int(pr().get("level", 1))
 	var told := false
 	for pid in PATHS:
 		var P: Dictionary = PATHS[pid]
 		var s = state(pid)
 		# güç yetince söylenti (v0.243'te yanlışlıkla silinmişti); aynı anda birden çok açılırsa 2 sn arayla tek tek duyurulur
+		if pid == "yilan" and s == UNKNOWN:   # söylenti değil: köyde yakın çatıdan izleyen biri getirir haberi
+			_gozcu_tick(lv)
+			continue
 		if s == UNKNOWN and not told and lv >= lv_need(pid, "rumor_level") and not Missions.quiet():
 			set_state(pid, RUMOR)
 			s = RUMOR
@@ -539,9 +548,23 @@ func quest_done(m: Dictionary, ok: bool) -> void:
 		return
 	var d = st_of(pid)
 	d["q"] = ""
+	if bool(d.get("son", false)):
+		d["son"] = false
+		if not ok:
+			_son_ms = Time.get_ticks_msec()
+			Hud.msg(LazyFx.g("Lang").t("Sesshin iğnesini sildi: \"Derin bekleyebilir. Ben sabırlıyım.\""), Color(0.9, 0.7, 0.6), 5.0)
+			return
+		d["sahip"] = true
+		d["guven"] = 100
+		Hud.banner(LazyFx.g("Lang").t("İĞNE ARTIK SENDE"), LazyFx.g("Lang").t("Nukegara no Ana'nın yeni sahibi sensin"), PATHS[pid]["color"])
+		Sfx.play("levelup", null, 0.8)
+		Game.save_soon()
+		return
 	if not ok:
 		if int(d.get("s", 0)) == TRIAL:
 			d["s"] = FOUND
+		if m.has("guven"):
+			guven_ekle(pid, -3)
 		Hud.msg("Usta başarısızlığını sessizce izledi. Hazır olunca yeniden dene.", Color(0.9, 0.7, 0.6))
 		return
 	var P: Dictionary = PATHS[pid]
@@ -554,10 +577,21 @@ func quest_done(m: Dictionary, ok: bool) -> void:
 			Progress.learn(first)
 		if Game.player:
 			Game.player.apply_profile_stats()
+	if m.has("guven"):
+		d["is_n"] = int(d.get("is_n", 0)) + 1
+		guven_ekle(pid, int(m["guven"]))
 	var jid: String = m.get("teach", "")
 	if jid != "":
 		_teach(pid, jid, true)
-	Game.save_game()
+	Game.save_soon()
+
+
+## Bu ustanın sınavı gerçekten elde mi (süren ya da araya giren iş yüzünden bekleyen görev)
+static func _sinav_elde(pid: String) -> bool:
+	for m in [Missions.active()] + (Game.profile.get("bekleyen_gorev", []) as Array):
+		if String((m as Dictionary).get("path", "")) == pid:
+			return true
+	return false
 
 
 # ------------------------------------------------------------------ usta diyaloğu
@@ -565,12 +599,24 @@ static func interact(it: Dictionary) -> void:
 	var pid: String = it.get("path", "")
 	if not PATHS.has(pid):
 		return
+	if it.get("gozcu", false):
+		node().gozcu_konus()
+		return
+	if it.get("lab", false):
+		LazyFx.g("IniLab").ac()
+		return
 	var P: Dictionary = PATHS[pid]
 	var M: Dictionary = P["mentor"]
 	set_state(pid, FOUND)
 	var title = "%s — %s" % [M["name"], M["title"]]
+	if pid == "yilan" and sahip():
+		title = LazyFx.g("Lang").t("Dikicinin Notları")
 	var lv = int(pr().get("level", 1))
 	var s = state(pid)
+	if s < JOINED and (s == TRIAL or String(st_of(pid).get("q", "")) != "") and not _sinav_elde(pid):
+		st_of(pid)["s"] = FOUND   # sınav görevi bırakılmış / silinmiş: usta yeniden verir (eski kayıtlar da buradan kurtulur)
+		st_of(pid)["q"] = ""
+		s = FOUND
 	if s < JOINED:
 		if s == TRIAL or String(st_of(pid).get("q", "")) != "":
 			Hud.dialog(title, "\"Sınavın bitmedi. Sözünü tut.\"", [])
@@ -582,7 +628,7 @@ static func interact(it: Dictionary) -> void:
 			Hud.dialog(title, P["intro"] + "\n\nUsta bir an duraksıyor: \"Bu saçlar, bu hız... Sen Namikaze kanındansın. Sınava gerek yok; kanın seni zaten buraya getirdi.\"", [{"label": "Yola katıl", "cb": func():
 				st_of(pid)["s"] = JOINED
 				Hud.banner("YOLA KATILDIN: " + P["name"].to_upper(), "Kan yatkınlığı: yarı fiyat, pasif ×1.5", P["color"])
-				Game.save_game()}])
+				Game.save_soon()}])
 			return
 		var opts = []
 		if Missions.active().is_empty():
@@ -596,27 +642,46 @@ static func interact(it: Dictionary) -> void:
 	var opts = []
 	var learned: Array = pr().get("learned", [])
 	var shown = 0
+	var gv: bool = pid in GUVENLI
+	if gv and guven(pid) < 100:
+		opts.append({"label": LazyFx.g("Lang").t("Ustanın işini üstlen (güven %d / 100)") % guven(pid), "cb": func():
+			if not Missions.active().is_empty():
+				Hud.msg("Önce elindeki görevi bitir.", Color(1, 0.7, 0.4))
+				return
+			_is_ver(pid)})
+	if pid == "yilan" and guven(pid) >= 100 and not sahip():
+		opts.append({"label": LazyFx.g("Lang").t("Son dikişe otur"), "cb": func():
+			if not Missions.active().is_empty():
+				Hud.msg("Önce elindeki görevi bitir.", Color(1, 0.7, 0.4))
+				return
+			Hud.dialog(title, LazyFx.g("Lang").t("\"Arkamdaki deriye bak. Yıllardır dikiyorum, bir parçası hep eksikti. Seni o yüzden bu kadar özenle yetiştirdim. Yukarı çık; son dikişi açık havada atarım.\""), [
+				{"label": LazyFx.g("Lang").t("Derimi alamazsın (ölümüne dövüş)"), "cb": func(): _son_dikis()}])})
 	for jid in P["order"]:
 		if jid in learned:
 			continue
 		var j: Dictionary = Data.jutsu.get(jid, {})
-		var need = int(j.get("level", 1))
+		var need: String = Mastery.sart_yazi(j)
 		var nm = String(j.get("name", jid)).split(" (")[0]
 		var dark = int(P["dark"].get(jid, 0))
 		var qk = String(P["quest"].get(jid, ""))
-		var pc = price(jid)
+		var pc = 0 if gv else price(jid)
+		var ucret = "" if gv else " (%d Ryō)" % pc
 		var tag = ("  ⚠ karanlık: köy itibarı -%d" % dark) if dark > 0 else ""
 		var creq = canon_req(jid)
 		if creq != "":   # kanon şartı (ör. yalnız Sekiz Kuyruk jinchūrikisi): usta öğretmez
 			var cr = creq
 			opts.append({"label": "%s — %s" % [nm, cr], "tip": j.get("desc", ""), "cb": func():
 				Hud.msg("\"Bu teknik canavarın chakrasıyla yapılır — %s.\"" % cr, Color(1, 0.7, 0.5))})
-		elif lv < need:
-			opts.append({"label": "%s — Güç %d gerekli" % [nm, need], "tip": j.get("desc", ""), "cb": func():
-				Hud.msg("Bu teknik için Güç %d olmalısın." % need, Color(1, 0.7, 0.4))})
+		elif not Mastery.sart_var(pr(), j):
+			opts.append({"label": LazyFx.g("Lang").t("%s — %s gerekli") % [nm, need], "tip": j.get("desc", ""), "cb": func():
+				Hud.msg(LazyFx.g("Lang").t("Bu teknik için %s gerekli.") % need, Color(1, 0.7, 0.4))})
+		elif gv and guven(pid) < guven_gerek(pid, jid):
+			var gg = guven_gerek(pid, jid)
+			opts.append({"label": LazyFx.g("Lang").t("%s — güven %d gerekli") % [nm, gg], "tip": j.get("desc", ""), "cb": func():
+				Hud.msg(LazyFx.g("Lang").t("Usta bunu göstermek için sana daha çok güvenmeli (%d / %d).") % [guven(pid), gg], Color(1, 0.7, 0.4))})
 		elif qk != "":
 			var k = jid
-			opts.append({"label": "%s — özel sınav (%d Ryō)%s" % [nm, pc, tag], "tip": j.get("desc", ""), "cb": func():
+			opts.append({"label": "%s — özel sınav%s%s" % [nm, ucret, tag], "tip": j.get("desc", ""), "cb": func():
 				if not Missions.active().is_empty():
 					Hud.msg("Önce elindeki görevi bitir.", Color(1, 0.7, 0.4))
 					return
@@ -628,7 +693,7 @@ static func interact(it: Dictionary) -> void:
 				Missions.accept(_quest(pid, qk, k))})
 		elif DRILLS.has(jid) and drill_spots.has(pid):
 			var k3 = jid
-			opts.append({"label": "Antrenman: %s (%d Ryō)%s" % [nm, pc, tag], "tip": j.get("desc", ""), "cb": func():
+			opts.append({"label": "Antrenman: %s%s%s" % [nm, ucret, tag], "tip": j.get("desc", ""), "cb": func():
 				if int(pr()["ryo"]) < pc:
 					Hud.msg("Yeterli Ryō yok.", Color(1, 0.5, 0.4))
 					return
@@ -636,7 +701,7 @@ static func interact(it: Dictionary) -> void:
 				node().start_drill(pid, k3)})
 		else:
 			var k2 = jid
-			opts.append({"label": "Öğren: %s (%d Ryō)%s" % [nm, pc, tag], "tip": j.get("desc", ""), "cb": func():
+			opts.append({"label": "Öğren: %s%s%s" % [nm, ucret, tag], "tip": j.get("desc", ""), "cb": func():
 				if int(pr()["ryo"]) < pc:
 					Hud.msg("Yeterli Ryō yok.", Color(1, 0.5, 0.4))
 					return
@@ -646,8 +711,12 @@ static func interact(it: Dictionary) -> void:
 		if shown >= 4:
 			break
 	var txt = "\"%s\"\n\n%s" % [["Bugün ne öğrenmeye geldin?", "Pratik yapmadan yeni teknik yok... ama sen çalışkansın.", "Göster bakalım ne kadar ilerledin."][lv % 3], next_step(pid)]
-	if opts.is_empty():
+	if pid == "yilan" and sahip():
+		txt = LazyFx.g("Lang").t("Sesshin'in kalıpları ve notları masanın üstünde duruyor. Kalan teknikleri buradan çalışabilirsin.") + "\n\n" + next_step(pid)
+	elif opts.is_empty():
 		txt = "\"Sana öğretebileceğim her şeyi öğrendin. Artık kendi yolunu çiz.\""
+	if pid == "yilan" and sahip():
+		opts.append({"label": LazyFx.g("Lang").t("İni döşe"), "cb": func(): LazyFx.g("EvEsya").ac()})
 	Hud.dialog(title, txt, opts)
 
 
@@ -735,10 +804,10 @@ func start_drill(pid: String, jid: String) -> void:
 			var ph = randf() * TAU
 			var rr = randf_range(1.5, 3.0)
 			var mt = Game.safe_loops(bf.create_tween())
-			mt.tween_method(func(v: float):
+			mt.tween_method(Combat.if_alive([bf], func(v: float):
 				if is_instance_valid(bf):
 					bf.global_position = q + Vector3(cos(v + ph) * rr, sin(v * 2.0) * 0.4, sin(v + ph) * rr)
-					bf.rotation.y = -(v + ph), 0.0, TAU, randf_range(5.0, 8.0))
+					bf.rotation.y = -(v + ph)), 0.0, TAU, randf_range(5.0, 8.0))
 			drill["dummies"].append(bf)
 	elif D["type"] == "collect":
 		# in çevresine dağılmış zehir keseleri (mor parlayan küçük keseler): yaklaşınca toplanır
@@ -1106,6 +1175,14 @@ func end_drill(ok: bool) -> void:
 
 
 ## Kanon şartı: "jin:<bijū>" — yalnız o kuyruklu canavarın jinchūrikisi öğrenir/kullanır. "" = şart yok ya da karşılanıyor
+## Tekniği özel sınavla öğreten yolun adı ("" = yok): jutsu ekranı nereye gidileceğini söylesin
+static func quest_path_name(jid: String) -> String:
+	for pid in PATHS:
+		if jid in PATHS[pid]["order"]:
+			return String(PATHS[pid]["name"])
+	return ""
+
+
 static func canon_req(jid: String) -> String:
 	var need = String(Data.jutsu.get(jid, {}).get("need", ""))
 	var jin = TailedBeasts.player_jinchuriki()
@@ -1141,7 +1218,185 @@ static func _teach(pid: String, jid: String, from_quest: bool) -> void:
 		FX.aura(Game.player, P["color"], 1.4)
 	Sfx.play("levelup", null, 1.2, 0.6)
 	if not from_quest:
-		Game.save_game()
+		Game.save_soon()
+
+
+# ------------------------------------------------------------------ güven (Yılan Yolu): teknikler parayla değil ustanın işleriyle açılır
+const GUVENLI := ["yilan"]
+const GUVEN_IS := {"is_malzeme": 6, "is_parsomen": 8, "is_yakala": 10}
+
+
+static func guven_gerek(pid: String, jid: String) -> int:
+	var o: Array = PATHS[pid]["order"]
+	return int(round(maxf(0.0, float(o.find(jid))) * 100.0 / maxf(1.0, o.size() - 1.0)))
+
+
+## Eski kayıt: öğrenilmiş en ileri tekniğin istediği güvenle başlar (kazanılmış yol geri alınmaz)
+static func guven(pid: String) -> int:
+	var d = st_of(pid)
+	if not d.has("guven"):
+		var g := 0
+		for jid in PATHS[pid]["order"]:
+			if jid in pr().get("learned", []):
+				g = maxi(g, guven_gerek(pid, jid))
+		d["guven"] = g
+	return int(d["guven"])
+
+
+static func guven_ekle(pid: String, n: int) -> void:
+	var g := clampi(guven(pid) + n, 0, 100)
+	st_of(pid)["guven"] = g
+	Hud.msg(LazyFx.g("Lang").t("Ustanın güveni: %d / 100") % g, PATHS[pid]["color"].lightened(0.3) if n > 0 else Color(1, 0.6, 0.5), 4.0)
+
+
+## Keşif: Güç yetince köydeki yakın bir çatıda kuyunun gözcüsü belirir; konuşulursa arama bölgesi haritaya işlenir.
+## Oyuncu 90 m uzaklaşırsa gider, köyde yeniden belirir (kayda yalnız konuşma geçer).
+var _gozcu: Node3D = null
+var _gozcu_it := {}
+var _gozcu_ara := 0.0      # bundan önce yeni gözcü belirmez
+var _gozcu_yazi := 0       # bu oturumda kaç kez haber verildi
+
+
+func _gozcu_sil() -> void:
+	if is_instance_valid(_gozcu):
+		_gozcu.queue_free()
+	_gozcu = null
+	Interact.items.erase(_gozcu_it)
+	_gozcu_it = {}
+
+
+func _gozcu_tick(lv: int) -> void:
+	var pp: Vector3 = Game.player.global_position
+	if is_instance_valid(_gozcu):
+		if pp.distance_to(_gozcu.global_position) > 90.0 or Missions.quiet():
+			_gozcu_sil()
+		return
+	if Game.now() < _gozcu_ara:
+		return
+	if lv < lv_need("yilan", "rumor_level") or Missions.quiet() or (Interiors.inst and Interiors.inst.inside != "") or String(LazyFx.g("VillageFall").vid_at(pp, 1.0)) == "":
+		return
+	var at := cati_bul(pp)
+	if at == Vector3.INF:
+		return
+	var lk: Dictionary = CharacterModel.default_look()
+	lk.merge({"gender": "f", "skin": Color(0.5, 0.36, 0.27), "hair": Color(0.2, 0.33, 0.3), "hair_style": "kisa", "eye": Color(0.95, 0.62, 0.15), "top": Color(0.24, 0.27, 0.26),
+		"top2": Color(0.74, 0.69, 0.56), "pants": Color(0.15, 0.16, 0.17), "band": null, "vest": null, "age": "adult"}, true)
+	var m := CharacterModel.new()
+	get_tree().current_scene.add_child(m)
+	m.setup(lk)
+	m.global_position = at
+	m.rotation.y = atan2(-(pp.x - at.x), -(pp.z - at.z))
+	m.play("idle", 0.0)
+	_gozcu = m
+	_gozcu_it = {"pos": at, "radius": 3.0, "kind": "path_mentor", "label": "[F] Seni izleyenle konuş", "path": "yilan", "gozcu": true}
+	Interact.items.append(_gozcu_it)
+	_gozcu_ara = Game.now() + 900.0   # köyde dolaşırken her 90 m'de silinip yeniden doğuyor, yazı üst üste çıkıyordu
+	if _gozcu_yazi < 2:
+		_gozcu_yazi += 1
+		Hud.msg(LazyFx.g("Lang").t("Yakın bir çatıdan bir çift kehribar göz seni izliyor..."), Color(0.95, 0.75, 0.4), 7.0)
+
+
+## Oyuncunun 14-45 m çevresinde, zeminden 3.5-16 m yüksekte, üstü açık ve düze yakın çatı noktası
+func cati_bul(pp: Vector3) -> Vector3:
+	var sp := Game.player.get_world_3d().direct_space_state
+	for k in 48:
+		var a := randf() * TAU
+		var r := randf_range(14.0, 45.0)
+		var q := pp + Vector3(cos(a) * r, 0, sin(a) * r)
+		var g: float = Game.terrain_height(q.x, q.z)
+		var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(q.x, g + 40.0, q.z), Vector3(q.x, g + 2.0, q.z), 1))
+		if not h.is_empty() and h["normal"].y > 0.8 and h["position"].y - g > 3.5 and h["position"].y - g < 16.0:
+			return h["position"]
+	return Vector3.INF
+
+
+func gozcu_konus() -> void:
+	Hud.dialog(LazyFx.g("Lang").t("Kuyunun Gözcüsü"), LazyFx.g("Lang").t("\"Fark ettin demek. Çoğu etmez. Ustam eski derisi dar gelenleri arar. Ses Ülkesi'nin dağlarında kurumuş bir kuyu var; orada bir sınav seni bekliyor. Bulabilirsen.\""), [
+		{"label": LazyFx.g("Lang").t("Kuyuyu haritama işaretle"), "cb": func():
+			set_state("yilan", RUMOR)
+			if lairs.has("yilan"):   # Yollar sekmesindeki arama bölgesiyle aynı hesap
+				var hh := absi(hash("yilan"))
+				var ang := float(hh % 360) * PI / 180.0
+				var dist := 50.0 + float((hh / 360) % 40)
+				var wp = Game.from_map(Vector2(float(lairs["yilan"][0]) + cos(ang) * dist, float(lairs["yilan"][1]) + sin(ang) * dist))
+				Game.profile["waypoint"] = [wp.x, wp.y, wp.z, "Arama bölgesi (%s)" % PATHS["yilan"]["name"]]
+				Game.profile["track"] = "waypoint"
+			_gozcu_sil()
+			Game.save_soon()}])
+
+
+## Son dikiş: güven dolunca usta dev derinin eksik parçası olarak oyuncuyu ister -> ölümüne dövüş; kazanan inin sahibi
+static func sahip() -> bool:
+	return bool(st_of("yilan").get("sahip", false))
+
+
+## Şu anki usta: Ironman'de kaybeden karakterin yüzünü Sesshin taşır
+static func usta() -> Dictionary:
+	var M: Dictionary = (PATHS["yilan"]["mentor"] as Dictionary).duplicate(true)
+	var y = st_of("yilan").get("yuz")
+	if y is Dictionary and not (y as Dictionary).is_empty():
+		M["look"] = (y as Dictionary).duplicate(true)
+		M["look"]["whole"] = true
+	return M
+
+
+static func son_dikiste() -> bool:
+	var d = st_of("yilan")
+	return bool(d.get("son", false)) or Time.get_ticks_msec() - int(_son_ms) < 60000
+
+
+static var _son_ms := -100000
+
+
+static func yuzunu_al(lk: Dictionary, ad: String) -> void:
+	var d = st_of("yilan")
+	d["yuz"] = lk
+	d["yuz_ad"] = ad
+	d["son"] = false
+	_son_ms = -100000
+
+
+static func _son_dikis() -> void:
+	var d = st_of("yilan")
+	var q := _quest("yilan", "son", "")
+	var js := []
+	for jid in PATHS["yilan"]["order"]:
+		if Data.jutsu.has(jid) and int(Data.jutsu[jid].get("level", 1)) <= 110 and canon_req(jid) == "" and float(Data.jutsu[jid].get("dmg_k", 0.0)) > 0.0:
+			js.append(jid)
+	var b: Dictionary = q["steps"][0]["boss"]
+	var lk: Dictionary = CharacterModel.default_look()
+	lk.merge(usta()["look"], true)
+	lk.erase("whole")
+	b["look"] = lk
+	b["jutsu"] = js.slice(-5)
+	d["son"] = true
+	d["q"] = "son"
+	Missions.accept(q)
+	if Interiors.inst and Interiors.inst.inside == "snake_lab":
+		Interiors.inst.exit()
+
+
+func _usta_tick() -> void:
+	if not bool(st_of("yilan").get("son", false)) or not is_inside_tree():
+		return
+	for e in Missions.step_nodes:
+		if is_instance_valid(e) and e is Enemy and e.has_meta("soyun") and e.model and not st_of("yilan").has("yuz"):
+			LazyFx.g("YilanIni").sakal_tak(e.model)
+		if is_instance_valid(e) and e is Enemy and not e.dead and int(e.get_meta("soyun", 0)) > 0 and e.hp < e.max_hp * 0.35:
+			e.set_meta("soyun", int(e.get_meta("soyun")) - 1)
+			e.hp = minf(e.max_hp, e.hp + e.max_hp * 0.3)
+			LazyFx.g("YilanIni").soyun(e)
+			Hud.msg(LazyFx.g("Lang").t("Sesshin derisini soyup altından yenilenmiş çıktı!"), Color(0.9, 0.75, 0.5), 3.0)
+
+
+## Ustanın sıradaki işi: üç tür dönüşümlü (kayıtta sayılır)
+static func _is_ver(pid: String) -> void:
+	var d = st_of(pid)
+	var k: String = GUVEN_IS.keys()[int(d.get("is_n", 0)) % GUVEN_IS.size()]
+	var q := _quest(pid, k, "")
+	q["guven"] = GUVEN_IS[k]
+	d["q"] = k
+	Missions.accept(q)
 
 
 # ------------------------------------------------------------------ görevler (Missions adım türleri)
@@ -1303,6 +1558,13 @@ static func _quest(pid: String, kind: String, teach: String) -> Dictionary:
 				"steps": [
 					{"kind": "points", "at": _near(at, 40.0), "n": 5, "spread": 16, "label": "[F] Şifa taşına chakra ver", "fx": "seal", "text": "Beş şifa taşını uyandır (5)."},
 					{"kind": "defend", "at": at, "enemy": "rogue", "waves": [3, 4], "text": "Mührü korurken saldıranları püskürt."}]}
+		"tip:store":
+			q = {"title": "Alnındaki Mühür", "rank": "S",
+				"brief": "Byakugō mührü, chakrayı tek bir noktada kusursuz kontrolle biriktirmeyi ister. Altı şifa taşında chakranı topla, mühür kapanana dek kendini koru, sonra ustaya dön.",
+				"steps": [
+					{"kind": "points", "at": _near(at, 45.0), "n": 6, "spread": 18, "label": "[F] Chakranı alnında topla", "fx": "seal", "text": "Altı şifa taşında chakranı topla (6)."},
+					{"kind": "defend", "at": at, "enemy": "rogue", "waves": [3, 4, 4], "text": "Mühür kapanana dek saldıranları püskürt."},
+					{"kind": "goto", "at": at, "r": 9.0, "name": "Yuge Şifa Tapınağı", "text": "Ustaya dön."}]}
 		"kapi:trial":
 			q = {"title": "Gençliğin Sınavı", "rank": "C",
 				"brief": "Usta, dağın tepesine kadar koşmanı ve oradaki haydut çetesini yalnızca yumruklarınla dağıtmanı istiyor. Sonra geri koş!",
@@ -1326,7 +1588,30 @@ static func _quest(pid: String, kind: String, teach: String) -> Dictionary:
 					{"kind": "track", "from": at, "to": den, "text": "Kabuk değiştiren dev yılanın izini sür."},
 					{"kind": "kill", "at": den, "enemy": "oto", "n": 4, "camp": true, "boss": {"name": "Zehirli Diş Kōja", "hp": 900.0, "level": 14, "power": 1.8}, "text": "Ses ninjalarının inini dağıt."},
 					{"kind": "collect", "at": _near(at, 160.0), "item": "yılan pulu", "n": 5, "spread": 24, "text": "Dökülmüş yılan pullarını topla (5)."},
-					{"kind": "goto", "at": at, "r": 9.0, "name": "Ryūchi İni", "text": "Pullarla ustaya dön."}]}
+					{"kind": "goto", "at": at, "r": 9.0, "name": "Nukegara no Ana", "text": "Pullarla ustaya dön."}]}
+		"yilan:son":
+			q = {"title": "Son Dikiş", "rank": "S",
+				"brief": "Dev derinin son parçası sensin. Sesshin iğnesiyle kuyunun başında bekliyor; buradan yalnız biriniz kendi derisiyle ayrılacak.",
+				"steps": [
+					{"kind": "kill", "at": at, "enemy": "rogue", "n": 1, "boss": {"name": "Kuchinawa Sesshin", "hp": 7000.0, "level": 115, "power": 3.2, "soyun": 2}, "text": "Kuchinawa Sesshin'i yen."}]}
+		"yilan:is_malzeme":
+			q = {"title": "Dikicinin Malzemesi", "rank": "C",
+				"brief": "Sesshin yeni bir deri dikiyor. İpliği sertleştirmek için dağ yamacında yetişen acı reçineyi istiyor.",
+				"steps": [
+					{"kind": "collect", "at": _near(at, 260.0), "item": "acı reçine", "n": 6, "spread": 30, "text": "Yamaçtan acı reçine topla (6)."},
+					{"kind": "goto", "at": at, "r": 9.0, "name": "Nukegara no Ana", "text": "Reçineyi dikiciye götür."}]}
+		"yilan:is_parsomen":
+			q = {"title": "Kayıp Dikiş Kalıbı", "rank": "B",
+				"brief": "Sesshin'in eski kalıp parşömenleri kaçakların eline geçmiş. İkisini de geri istiyor.",
+				"steps": [
+					{"kind": "collect", "at": _near(at, 520.0), "item": "kalıp parşömeni", "n": 2, "spread": 36, "guard": {"enemy": "rogue", "n": 4}, "text": "Kalıp parşömenlerini geri al (2)."},
+					{"kind": "goto", "at": at, "r": 9.0, "name": "Nukegara no Ana", "text": "Parşömenleri dikiciye götür."}]}
+		"yilan:is_yakala":
+			q = {"title": "Kuyunun Sırrı", "rank": "B",
+				"brief": "Bir kaçak, kuyunun yerini satmak için alıcı arıyor. Sesshin onun susturulmasını istiyor; nedenini söylemiyor.",
+				"steps": [
+					{"kind": "kill", "at": _near(at, 600.0), "enemy": "rogue", "n": 3, "camp": true, "boss": {"name": "Çenesi Düşük Tobei", "hp": 1500.0, "level": 20, "power": 2.0}, "text": "Tobei ve adamlarını yen."},
+					{"kind": "goto", "at": at, "r": 9.0, "name": "Nukegara no Ana", "text": "Dikiciye dön."}]}
 		"yilan:sword":
 			var shrine = _near(at, 650.0)
 			q = {"title": "Kılıcın Yuvası", "rank": "A",
@@ -1334,7 +1619,7 @@ static func _quest(pid: String, kind: String, teach: String) -> Dictionary:
 				"steps": [
 					{"kind": "goto", "at": shrine, "r": 14.0, "name": "Terk Edilmiş Tapınak", "text": "Terk edilmiş tapınağa git."},
 					{"kind": "kill", "at": shrine, "enemy": "rogue", "n": 3, "camp": true, "boss": {"name": "Kılıç Yutan Muhafız", "hp": 1600.0, "level": 22, "power": 2.2}, "text": "Kılıç yutan muhafızı yen."},
-					{"kind": "goto", "at": at, "r": 9.0, "name": "Ryūchi İni", "text": "Kılıçla ustaya dön."}]}
+					{"kind": "goto", "at": at, "r": 9.0, "name": "Nukegara no Ana", "text": "Kılıçla ustaya dön."}]}
 		"yilan:curse":
 			q = {"title": "Lanetin Bedeli", "rank": "A",
 				"brief": "Lanetli mühür, bedeni yanmayan beş mühür taşına bağlanmadan uyanmaz. Taşları uyandır ve mührün çektiği kaçak ninjalara karşı ayakta kal.",
@@ -1377,7 +1662,7 @@ static func build_all(parent: Node3D) -> void:
 				c = cc
 		if c.is_empty():
 			continue
-		var p = Vector2(float(c["x"]), float(c["y"])) + s["off"]
+		var p = Game.saha_yeri(Vector2(float(c["x"]), float(c["y"])) + s["off"])
 		# kara olmalı: denizdeyse ülke merkezine doğru kaydır
 		for k in 6:
 			if Game.terrain_height(p.x, -p.y) > 2.0:

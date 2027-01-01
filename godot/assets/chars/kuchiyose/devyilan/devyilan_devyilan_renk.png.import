@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://hnlxetnqgqrb"
-path="res://.godot/imported/devyilan_devyilan_renk.png-3671387b457adba54c4d89d94ca664d6.ctex"
+path.bptc="res://.godot/imported/devyilan_devyilan_renk.png-3671387b457adba54c4d89d94ca664d6.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a326515d86e90c69c5d15786057aa888"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/devyilan/devyilan_devyilan_renk.png"
-dest_files=["res://.godot/imported/devyilan_devyilan_renk.png-3671387b457adba54c4d89d94ca664d6.ctex"]
+dest_files=["res://.godot/imported/devyilan_devyilan_renk.png-3671387b457adba54c4d89d94ca664d6.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

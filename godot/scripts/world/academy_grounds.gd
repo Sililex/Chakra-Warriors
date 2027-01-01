@@ -6,6 +6,7 @@ extends RefCounted
 ## Hepsi prosedürel (hazır ağaç modeli yok); her şey zemine oturur ve çarpışır.
 
 const VL = preload("res://scripts/world/village_life.gd")
+const KAYIT = preload("res://scripts/world/builder_kayit.gd")
 const WOOD := Color(0.45, 0.31, 0.19)
 const WOOD_D := Color(0.3, 0.2, 0.13)
 const STONE := Color(0.63, 0.6, 0.55)
@@ -239,7 +240,9 @@ static func dress(b: Builder, cx: float, front_n: float, half_w: float, depth: f
 	var pw = 14.0 * s; var pd = 9.0 * s
 	var pgy = g.call(px, pn)
 	var water_y = pgy + 0.12
-	_oval_water(b, Vector3(px, water_y, pn), pw, pd)
+	var kayit: bool = b is KAYIT   # yalnız kayıt: su, bayrak ve fener dizisi de kurulmaz
+	if not kayit:
+		_oval_water(b, Vector3(px, water_y, pn), pw, pd)
 	var nb = int((pw + pd) * 1.1)
 	for k in nb:  # kenar taşları (yassı, gri tonlu)
 		var a = TAU * (k + rng.randf() * 0.4) / nb
@@ -355,7 +358,8 @@ static func dress(b: Builder, cx: float, front_n: float, half_w: float, depth: f
 	for sd in [-1.0, 1.0]:
 		b.kanji(Vector3(fpx + 1.7, fpy + 11.2, fpn - sd * 0.05), opts.get("flag_kanji", "忍"), 1.4, Color(0.98, 0.96, 0.9), 0.0 if sd > 0 else 180.0)
 	for sx in [-1.0, 1.0]:
-		CityDecor.banner(decor, b.w(Vector3(cx + sx * 5.0 * s, 0, n1 - 3.0)), 0.0, flag, Color(0.98, 0.95, 0.9))
+		if not kayit:
+			CityDecor.banner(decor, b.w(Vector3(cx + sx * 5.0 * s, 0, n1 - 3.0)), 0.0, flag, Color(0.98, 0.95, 0.9))
 	var bx2 = cx - 15.0 * s; var bn2 = n1 - 8.0 * s
 	var by2 = g.call(bx2, bn2)
 	b.box(Vector3(bx2, by2 + 0.15, bn2), Vector3(3.6, 0.3, 2.4), STONE_D)
@@ -381,7 +385,8 @@ static func dress(b: Builder, cx: float, front_n: float, half_w: float, depth: f
 		b.box(Vector3(x, cy + 0.15, cn - 2.0), Vector3(0.5, 0.3, 0.5), STONE_D, 0, false)
 	b.box(Vector3(cx, cy + 3.75, cn - 0.2), Vector3(cw + 1.0, 0.18, 5.4), roof_c.darkened(0.15), 0, false, Vector3(-9, 0, 0))
 	b.box(Vector3(cx, cy + 3.55, cn - 2.0), Vector3(cw, 0.22, 0.3), WOOD_D, 0, false)
-	CityDecor.lantern_string(decor, b.w(Vector3(cx - cw * 0.5, cy + 3.3, cn - 2.1)), b.w(Vector3(cx + cw * 0.5, cy + 3.3, cn - 2.1)), maxi(4, int(cw / 5.0)), [Color(1.0, 0.92, 0.7), Color(0.98, 0.98, 0.95)])
+	if not kayit:
+		CityDecor.lantern_string(decor, b.w(Vector3(cx - cw * 0.5, cy + 3.3, cn - 2.1)), b.w(Vector3(cx + cw * 0.5, cy + 3.3, cn - 2.1)), maxi(4, int(cw / 5.0)), [Color(1.0, 0.92, 0.7), Color(0.98, 0.98, 0.95)])
 
 	# ---- çim öbekleri, yosunlu taşlar: boş düz alan kalmasın
 	for k in int(depth * W / 140.0):

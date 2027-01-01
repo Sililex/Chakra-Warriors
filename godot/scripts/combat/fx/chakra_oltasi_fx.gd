@@ -25,14 +25,21 @@ render_mode unshaded, cull_disabled, depth_draw_never, blend_add, shadows_disabl
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	vec2 p = UV * 2.0 - 1.0;
 	float a = atan(p.y, p.x);
 	float e = 0.68 + 0.14 * sin(a * 5.0 + TIME * 8.0) + 0.08 * sin(a * 11.0 - TIME * 6.0);
 	float r = length(p);
-	if (r > e) discard;
+	ke_k *= ke_ad(r, e); if (ke_k <= 0.004) { discard; }
 	ALBEDO = mix(vec3(1.0, 0.86, 0.6), vec3(1.0, 0.32, 0.14), r / e) * 1.7;
 	ALPHA = 0.9;
+	ALPHA *= ke_k;
 }
 """
 
@@ -119,9 +126,13 @@ static func _cast(who: Node3D, i: int, tg: Node3D) -> void:
 static func _orb(who: Node3D, from: Vector3) -> void:
 	var q = Kit.quad(Kit.scene(), 0.8, Kit.shader_mat("olta_top", ORB_SH))
 	q.global_position = from
+	var q_kutu := [q]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var who_kutu := [who]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var step = func(v: float) -> void:
-		if is_instance_valid(q) and is_instance_valid(who):
-			q.global_position = from.lerp(U.bone_pos(who, "LeftHand"), v * v)
+		var q_can = VFX.canli(q_kutu)
+		var who_can: Node3D = VFX.canli(who_kutu)
+		if is_instance_valid(q_can) and is_instance_valid(who_can):
+			q_can.global_position = from.lerp(U.bone_pos(who_can, "LeftHand"), v * v)
 	var tw = q.create_tween()
 	tw.tween_method(step, 0.0, 1.0, 0.5)
 	tw.tween_callback(q.queue_free)

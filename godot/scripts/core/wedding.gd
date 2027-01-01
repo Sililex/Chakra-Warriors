@@ -111,6 +111,15 @@ static func tick(_dt: float) -> void:
 			return
 	if p == Vector3.INF or p.distance_to(Game.player.global_position) > 130.0:
 		return
+	if not bool(pr()["wedding"].get("seen", false)):
+		# yer uzaktan seçilmişti (binalar yüklü değildi): yaklaşınca bir kez daha denetlenir
+		pr()["wedding"]["seen"] = true
+		if not is_flat(p):
+			var q2 = flat_site(p)
+			var mp2 = Game.to_map(q2)
+			pr()["wedding"]["pos"] = [mp2.x, mp2.y]
+			mark()
+			return
 	var w = Wedding.new()
 	w.sid = String(pr()["wedding"]["id"])
 	w.vid = Progress.home()
@@ -190,6 +199,11 @@ func _build_site() -> void:
 	_lane = [Vector2(la.x, la.z), Vector2(lb.x, lb.z), 6.5, false]
 	RM.lanes.append(_lane)
 	RM.lanes_dirty = true
+	# haritanın kendi bitkileri (uzun ot, çalı) sahnenin tahtasından ve yolun içinden çıkıyordu: sahne + yol + konuk sıraları boşaltılır
+	var PR = load("res://scripts/world/parsel.gd")
+	for z in [-6.0, 1.5, 9.0]:
+		var bp: Vector3 = P(0, z)
+		PR.bosalt(bp.x, bp.z, 8.5)
 	# kırmızı yol
 	var red = Color(0.75, 0.1, 0.12)
 	for i in 16:
@@ -371,6 +385,11 @@ func _spawn_people() -> void:
 		el["top_style"] = "kimono"
 		el["hair"] = Color(0.82, 0.82, 0.84)
 		officiant = _person("%s Klan Büyüğü" % ClanWorld.person_name(clan, false).split(" ")[0], el, P(0, -6.6), P(0, 0))
+	elif LazyFx.g("ClanPolitics").player_kage_of(vid):   # köyün Kage'si evlenen oyuncu: nikâhı köyün yaşlı danışmanı kıyar
+		var dl = ClanWorld.clan_look("", "jonin", vid, false, "adult")
+		dl["top_style"] = "kimono"
+		dl["hair"] = Color(0.82, 0.82, 0.84)
+		officiant = _person(LazyFx.g("Lang").t("Köy Danışmanı"), dl, P(0, -6.6), P(0, 0))
 	else:
 		var kl = LazyFx.g("KageAttire").look(vid)
 		kl["village"] = vid
@@ -398,7 +417,7 @@ func _spawn_people() -> void:
 	lk["age"] = "adult"
 	bride = _person(String(f["name"]), lk, P(0, 15.0), P(0, 0))
 	bride.set_physics_process(false)
-	bride.model.play("idle", 0.0)
+	_oyna(bride, "idle", 0.0)
 	# konuklar: eşinin ailesi (ön sıra), dostların, köy ninjaları
 	var list: Array = []
 	for m in f.get("family", []):
@@ -448,7 +467,7 @@ func _spawn_people() -> void:
 	drummer = _person("Davulcu", hl2.duplicate(), P(-3.6, -3.3), P(-3.6, -4.2))
 	for n in [miko, holder, drummer]:
 		n.set_physics_process(false)
-		n.model.play("idle", 0.0)
+		_oyna(n, "idle", 0.0)
 	_pose(holder, "wagasa", {"anim": "idle"})
 	# rakip klan: itirazcı arka sırada bekler
 	var mine = String(pr().get("clan", ""))
@@ -487,7 +506,7 @@ func _tick_extras(dt: float) -> void:
 	if escort and is_instance_valid(bride):
 		var bf = _fd(bride)
 		for pr2 in [[holder, -bf * 0.75 + bf.cross(Vector3.UP) * 0.45], [miko, bf * 2.2]]:
-			var n: Node3D = pr2[0]
+			var n: Node3D = pr2[0] if is_instance_valid(pr2[0]) else null
 			if not is_instance_valid(n):
 				continue
 			var tg: Vector3 = bride.global_position + pr2[1]
@@ -500,11 +519,11 @@ func _tick_extras(dt: float) -> void:
 				if st.has(n):
 					st[n]["anim"] = "walk"
 				elif n.model.current != "walk":
-					n.model.play("walk", 0.2, 0.85)
+					_oyna(n, "walk", 0.2, 0.85)
 			elif st.has(n):
 				st[n]["anim"] = "idle"
 			elif n.model.current != "idle":
-				n.model.play("idle", 0.25)
+				_oyna(n, "idle", 0.25)
 	# davul
 	if drum_on and is_instance_valid(drummer):
 		_beat -= dt
@@ -711,7 +730,7 @@ func _side(n: Node3D, to: Vector3) -> void:
 		if st.has(n):
 			st[n]["anim"] = "idle"
 		else:
-			n.model.play("idle", 0.25)
+			_oyna(n, "idle", 0.25)
 
 
 ## Tören kıyafeti: sen de damatlık / gelinlik giyersin; tören bitince kendi kıyafetine dönersin
@@ -770,9 +789,9 @@ func _embrace(pl: Node3D, o: Node3D) -> void:
 		var dt = get_process_delta_time()
 		t0 += dt
 		o.global_position += to.normalized() * minf(1.2 * dt, to.length() - 0.32)
-		o.model.play("walk", 0.2, 0.8)
+		_oyna(o, "walk", 0.2, 0.8)
 		await get_tree().process_frame
-	o.model.play("idle", 0.2)
+	_oyna(o, "idle", 0.2)
 	_pose(o, "hug", {"with": pl, "anim": "idle", "hi": 0.14})
 	_pose(pl, "hug", {"with": o, "anim": "idle", "hi": -0.16})
 	await _wait(1.2)

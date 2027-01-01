@@ -55,34 +55,42 @@ static func _aim_dir(who: Node3D, from: Vector3, dir: Vector3, target: Node3D) -
 ## Projectile.tool çağırır; mermi üretmez (dönüşü kullanan yer yok)
 static func launch(who: Node3D, _start: Vector3, dir: Vector3, target: Node3D) -> Projectile:
 	var kn = MeshInstance3D.new()
+	var kn_w = Combat.weak(kn)
 	kn.mesh = CharacterModel.weapon_mesh("kunai")
 	var s = {"t": 0.0, "hit": false}
 	var T = OUT_T + HOLD_T + BACK_T
 	var spring = MeshInstance3D.new()
+	var spring_w = Combat.weak(spring)
 	spring.mesh = _spring_mesh()
 	spring.material_override = Kit.shader_mat("sode_spring", SPRING_SH)
 	spring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var target_w = weakref(target)   # yakalanan düğüm silinince motor her karede uyarı basıyordu
+	var who_w = weakref(who)
 	var fn = func(dt: float) -> bool:
-		if not is_instance_valid(who) or who.is_dead():
+		var spring_ = spring_w.get_ref()
+		var kn_ = kn_w.get_ref()
+		var target_ = target_w.get_ref()
+		var who_ = who_w.get_ref()
+		if not is_instance_valid(who_) or who_.is_dead():
 			return true
 		s["t"] += dt
 		var t: float = s["t"]
 		if t >= T:
 			return true
-		var h = _hand(who)
-		var d = _aim_dir(who, h, dir, target)
+		var h = _hand(who_)
+		var d = _aim_dir(who_, h, dir, target_)
 		var u = clampf(t / OUT_T, 0.0, 1.0) if t < OUT_T + HOLD_T else 1.0 - pow(clampf((t - OUT_T - HOLD_T) / BACK_T, 0.0, 1.0), 2.0)
 		var tip = h + d * REACH * u
-		kn.global_transform = Transform3D(_basis(d), tip - d * 0.28)
+		kn_.global_transform = Transform3D(_basis(d), tip - d * 0.28)
 		var base = tip - d * 0.3
 		var seg = base - h
 		var L = maxf(seg.length(), 0.02)
 		var y = seg / L if seg.length() > 0.01 else d
 		var x = y.cross(Vector3.UP if absf(y.y) < 0.9 else Vector3.RIGHT).normalized()
-		spring.global_transform = Transform3D(Basis(x, y * L, x.cross(y)), h + seg * 0.5)
+		spring_.global_transform = Transform3D(Basis(x, y * L, x.cross(y)), h + seg * 0.5)
 		if t >= OUT_T and not bool(s["hit"]):
 			s["hit"] = true
-			_strike(who, tip, d)
+			_strike(who_, tip, d)
 		return false
 	var root = Kit.ticker(who.global_position, fn)
 	root.add_child(kn)

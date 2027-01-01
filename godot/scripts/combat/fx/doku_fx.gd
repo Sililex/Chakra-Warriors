@@ -27,12 +27,19 @@ void vertex() {
 	lp = VERTEX;
 	VERTEX += NORMAL * 0.0028;
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	float run = 0.5 + 0.5 * sin(lp.z * 34.0 + TIME * 1.6 + sin(lp.y * 90.0) * 1.5);
 	float m = smoothstep(z0, z0 + 0.05, lp.z) * smoothstep(0.22, 0.55, run);
-	if (m < 0.04) discard;
+	ke_k *= ke_ad(0.04, m); if (ke_k <= 0.004) { discard; }
 	ALBEDO = mix(vec3(0.3, 0.13, 0.34), vec3(0.56, 0.32, 0.6), run);
 	ALPHA = m * 0.9;
+	ALPHA *= ke_k;
 }
 """
 
@@ -112,9 +119,11 @@ static func _drop(p: Vector3) -> void:
 	Kit.scene().add_child(mi)
 	mi.global_position = p
 	var tw = mi.create_tween()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(v: float):
-		if is_instance_valid(mi):
-			mi.global_position = p + Vector3.DOWN * 4.2 * v * v, 0.0, 0.46, 0.46)
+		var mi_can = VFX.canli(mi_kutu)
+		if is_instance_valid(mi_can):
+			mi_can.global_position = p + Vector3.DOWN * 4.2 * v * v, 0.0, 0.46, 0.46)
 	tw.tween_callback(mi.queue_free)
 
 
@@ -246,7 +255,7 @@ static func player_use(p: Node3D) -> void:
 		return
 	var nm = str(Data.items.get("doku", {"name": "Doku"})["name"])
 	if not c.tool_owned("doku"):
-		Hud.msg("%s sende yok — pazardan bir kez al, sonra sınırsız." % nm, Color(1, 0.6, 0.5))
+		Hud.msg("%s kalmadı: silahçıdan al ya da attıklarını topla." % nm, Color(1, 0.6, 0.5))
 		return
 	if float(c.tool_cd.get("doku", 0.0)) > 0.0:
 		Hud.msg("%s hazır değil: %d sn" % [nm, ceili(float(c.tool_cd["doku"]))], Color(1, 0.75, 0.5))
@@ -257,5 +266,6 @@ static func player_use(p: Node3D) -> void:
 		return
 	c.tool_cd["doku"] = PlayerCombat.TOOL_CD / (1.0 + LazyFx.g("Mastery").get_v(Game.profile, "shurikenjutsu") / 50.0)
 	c.action = "throw"
+	LazyFx.g("Stats").harca("doku")
 	c.t = -0.2   # "throw" eylemi 0.35'te biter: sürme pozu 0.55 sn sürer
 	coat(p)

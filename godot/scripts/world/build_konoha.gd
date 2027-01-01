@@ -447,7 +447,7 @@ static func _academy_back(b: Builder, ax: float, an: float, mcx: float, mcn: flo
 	b.box(Vector3(shx - 1.9, g + 1.7, shn - 2.4), Vector3(1.1, 0.65, 0.06), glass, 0.0, false)
 	for k in 4:   # kulübe duvarında dikey tahta derzleri
 		b.box(Vector3(shx + 3.52, g + 1.4, shn - 1.7 + k * 1.15), Vector3(0.06, 2.8, 0.08), wood, 0.0, false)
-	FacadeKit.props(b, shx, shn + 2.3, 0.0, 7.0, g, "home", Builder.seeded(6101), [])
+	FacadeKit.props(b, shx, shn + 2.3, 0.0, 7.0, g, "home", RandomNumberGenerator.new(), [])
 	# okul bostanı: alçak çitle çevrili toprak, sebze sıraları, köşede kova
 	var gx = ax + 34.0; var gn = an + 29.0
 	var gg = FacadeKit.ground(b, gx, gn)
@@ -553,8 +553,8 @@ static func _hyuga_back(b: Builder, yx: float, yn: float, wall: Color, wood: Col
 	FacadeKit.dress(b, yx, yn + 22.0, 0.0, 40.0, 12.8, 3.0, {"floors": 1, "kind": "lattice", "win": Vector2(2.4, 1.2), "win_y": 14.3,
 		"pitch": 4.0, "frame": wood, "glass": Color(0.86, 0.84, 0.76), "sill": false, "seed": 96})
 	# arka bahçe eşyası (engawanın ötesinde)
-	FacadeKit.props(b, yx - 20.0, yn + 36.0, 0.0, 30.0, 0.0, "home", Builder.seeded(6102), [])
-	FacadeKit.props(b, yx + 30.0, yn + 36.0, 0.0, 16.0, 0.0, "shrine", Builder.seeded(6103), [])
+	FacadeKit.props(b, yx - 20.0, yn + 36.0, 0.0, 30.0, 0.0, "home", RandomNumberGenerator.new(), [])
+	FacadeKit.props(b, yx + 30.0, yn + 36.0, 0.0, 16.0, 0.0, "shrine", RandomNumberGenerator.new(), [])
 	# yan ev: arka (kuzey) + iki yan yüz
 	FacadeKit.timber(b, yx + 48.0, yn - 12.0, 0.0, 28.0, 0.5, 7.0, 5.6, [0.5, 4.1, 6.8], wood)
 	FacadeKit.dress(b, yx + 48.0, yn - 12.0, 0.0, 28.0, 0.5, 7.0, {"floors": 1, "kind": "shoji", "win": Vector2(2.8, 2.0), "win_y": 4.2,

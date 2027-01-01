@@ -21,18 +21,17 @@ func _ready() -> void:
 	cs.shape = sh
 	cs.position.y = 0.25
 	add_child(cs)
-	# detaylı model (TownAnimals): kedi tekir / calico / smokin / siyah..., köpek shiba / akita / kurt köpeği; bacaklar ve kuyruk salınır
 	var rng = RandomNumberGenerator.new()
 	rng.seed = get_instance_id() * 7919 + Time.get_ticks_usec()   # her hayvan farklı tüy rengi
-	var d: Dictionary = TownAnimals.dog(rng) if is_dog else TownAnimals.cat(rng, not ambient)
-	vis = d["root"]
+	hay = TownAnimals.dog(rng) if is_dog else TownAnimals.cat(rng, not ambient)
+	vis = hay["root"]
+	vis.set_meta("hay", hay)
 	add_child(vis)
-	legs = d["legs"]
-	tail = d["tail"]
 
 
-var legs: Array = []
-var tail: Node3D = null
+var hay := {}         # TownAnimals: model + hareketler
+var dur := ""         # dururken ne yapıyor: otur / yala / uyu / idle
+var gez_t := 0.0
 var catch_label = "Yakala!"
 var pet := 0          # 0 yok, 1 oyuncu yaklaşıyor (durup bekler), 2 seviliyor, 3 sevildi (köpek peşinden gelir / kedi sürtünür)
 var pet_t := 0.0
@@ -62,43 +61,59 @@ func pet_end(who: Node3D) -> void:
 	vis.position.y = 0.0
 
 
+var _far_n := 0
+var _far_acc := 0.0
+
+
+## uzak hayvan (60 m+, sevilmiyor): hareketi durur, yürüyüş fiziği 4 karede bir (birikmiş süreyle)
+func _is_far() -> bool:
+	return pet == 0 and Game.player != null and global_position.distance_squared_to(Game.player.global_position) > 3600.0
+
+
 func _process(_dt: float) -> void:
-	# yürüyüş: çapraz bacak salınımı hızla orantılı, kuyruk sallanır
+	var uzak := _is_far()
+	if is_instance_valid(hay.get("anim")) and hay["anim"].active == uzak:
+		hay["anim"].active = not uzak
+	if uzak:
+		return
 	var spd = Vector2(velocity.x, velocity.z).length()
-	var ph = t * (6.0 + spd * 1.6)
-	for i in legs.size():
-		var lg: Node3D = legs[i]
-		lg.rotation.x = sin(ph + (PI if i in [1, 2] else 0.0)) * clampf(spd * 0.12, 0.0, 0.55)
-	if tail:
-		tail.rotation.z = sin(t * (3.0 if not is_dog else 9.0)) * (0.25 if not is_dog else 0.35)
+	if spd > 0.1:
+		LazyFx.g("GroundMarks").yol(self, global_position, 0.17 if spd < 1.2 else 0.42, 0.05, 0.27 if is_dog else 0.17, 4)   # pati izi
 	if pet == 2:
 		pet_t += _dt
-		var k = smoothstep(0.0, 0.5, pet_t)
-		if is_dog:
-			# oturur (arka alçalır), kuyruk çılgınca sallanır, sevinçten ön ayakları kalkıp iner, soluk soluğa
-			vis.rotation.x = 0.3 * k + maxf(0.0, sin(pet_t * 5.0)) * 0.12 * k
-			vis.position.y = absf(sin(pet_t * 5.0)) * 0.04 * k
-			if tail:
-				tail.rotation.z = sin(pet_t * 22.0) * 0.7
-			for i in legs.size():
-				(legs[i] as Node3D).rotation.x = (-0.3 * k) if i >= 2 else (sin(pet_t * 5.0) * 0.25 * k)
-		else:
-			# oturur, sırtını ele doğru kabartır, kuyruk dik ve ucu ağır ağır kıvrılır, başını ele sürter
-			vis.rotation.x = 0.22 * k
-			vis.position.y = (0.035 + sin(pet_t * 4.2) * 0.02) * k
-			vis.rotation.z = sin(pet_t * 2.1) * 0.08 * k
-			if tail:
-				tail.rotation.z = sin(pet_t * 2.4) * 0.3
-				tail.rotation.x = -0.5 * k
-			for i in legs.size():
-				(legs[i] as Node3D).rotation.x = (-0.25 * k) if i >= 2 else 0.0
-	elif pet == 3 and tail:
-		tail.rotation.x = 0.0
-		if is_dog:
-			tail.rotation.z = sin(t * 18.0) * 0.55
+		TownAnimals.cal(hay, "sev")   # kedi sırtını kabartır, başını ele sürter; köpek sevinçten zıplar, kuyruğu çılgınca sallanır
+	elif spd < 0.08 and dur != "":
+		TownAnimals.cal(hay, dur)
+	else:
+		TownAnimals.yuru(hay, spd)
+
+
+## Köydeki hayvanın günü: dolaşır, oturur, yalanır, kıvrılıp uyur, sonra yoluna gider
+func _gez() -> void:
+	var gece: float = Game.world.get_time_of_day() if Game.world else 0.5
+	var karanlik := gece < 0.22 or gece > 0.8
+	if randf() < (0.62 if is_dog or karanlik else 0.42):
+		var a := randf() * TAU
+		var hiz := randf_range(1.0, 1.9) if is_dog else randf_range(0.45, 0.8)
+		if randf() < 0.12:
+			hiz *= 3.0   # birden bir şeyin peşine takılır
+		flee = Vector3(sin(a), 0, cos(a)) * hiz
+		dur = ""
+		gez_t = randf_range(2.5, 7.0)
+	else:
+		flee = Vector3.ZERO
+		dur = String((["otur", "kokla", "kokla", "uyu", "idle"] if is_dog else ["otur", "otur", "yala", "uyu", "idle"]).pick_random())
+		gez_t = randf_range(20.0, 45.0) if dur == "uyu" else randf_range(5.0, 14.0)
 
 
 func _physics_process(dt: float) -> void:
+	if _is_far():
+		_far_acc += dt
+		_far_n += 1
+		if _far_n % 4 != 0:
+			return
+		dt = _far_acc
+	_far_acc = 0.0
 	t += dt
 	velocity.y -= 30.0 * dt
 	var pl = Game.player
@@ -140,12 +155,19 @@ func _physics_process(dt: float) -> void:
 		flee = (global_position - pl.global_position)
 		flee.y = 0
 		flee = flee.normalized() * 9.0
+	elif ambient:
+		gez_t -= dt
+		if gez_t <= 0.0:
+			_gez()
 	elif fmod(t, 3.0) < dt:
 		flee = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 2.0
 	velocity.x = flee.x; velocity.z = flee.z
 	move_and_slide()
 	if is_on_wall():
-		velocity.y = 6.0
+		if ambient:
+			gez_t = 0.0   # duvara geldi: başka yöne
+		else:
+			velocity.y = 6.0
 	var g = Game.ground_height(global_position.x, global_position.z)
 	if global_position.y < g:
 		global_position.y = g; velocity.y = 0

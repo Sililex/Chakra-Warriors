@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b3iofdy4177u8"
-path="res://.godot/imported/fx_dagil_fx_kg_dagil.png-417a822832ebf74772dbfddf4c25289c.ctex"
+path.bptc="res://.godot/imported/fx_dagil_fx_kg_dagil.png-417a822832ebf74772dbfddf4c25289c.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "108308999e78efa5dd853098ae53977b"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/karga/fx_dagil_fx_kg_dagil.png"
-dest_files=["res://.godot/imported/fx_dagil_fx_kg_dagil.png-417a822832ebf74772dbfddf4c25289c.ctex"]
+dest_files=["res://.godot/imported/fx_dagil_fx_kg_dagil.png-417a822832ebf74772dbfddf4c25289c.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

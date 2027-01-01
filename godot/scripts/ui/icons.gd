@@ -10,7 +10,7 @@ const KINDS := ["bag", "armor", "scroll", "star", "map", "mission", "book", "gea
 	"sandal", "pants", "shirt", "vest", "cloak", "glove", "back", "mask", "hair", "coin",
 	"heart", "lock", "check", "plus", "play", "save", "exit", "home", "person", "skull",
 	"potion", "pill", "bomb", "seal", "leaf", "target", "tree", "susanoo", "staff", "fan",
-	"hand", "arrow", "info", "hourglass", "village", "chest", "settings", "controls", "sound", "monitor"]
+	"hand", "arrow", "info", "hourglass", "village", "chest", "settings", "controls", "sound", "monitor", "claw", "veil"]
 
 static var _vp: SubViewport
 static var _cache := {}
@@ -141,6 +141,15 @@ static func _draw_kind(c: Control, k: String, r: Rect2) -> void:
 			poly.call([[0.82, 0.08], [0.9, 0.16], [0.36, 0.7], [0.3, 0.64]])
 			line.call(0.2, 0.56, 0.44, 0.8, 0.07)
 			line.call(0.3, 0.7, 0.12, 0.88, 0.09)
+		"claw":   # üç pençe izi
+			for k3 in 3:
+				var kx := 0.16 + k3 * 0.25
+				poly.call([[kx + 0.16, 0.08 + absf(k3 - 1.0) * 0.08], [kx + 0.18, 0.42], [kx + 0.02, 0.92 - absf(k3 - 1.0) * 0.1], [kx + 0.05, 0.46]])
+		"veil":   # yanılsama: iç içe kayan üç dalga
+			for k4 in 3:
+				var vy := 0.26 + k4 * 0.24
+				arc.call(0.3, vy, 0.2, PI, TAU, 0.075)
+				arc.call(0.7, vy, 0.2, 0.0, PI, 0.075)
 		"eye":
 			poly.call([[0.04, 0.5], [0.25, 0.28], [0.5, 0.22], [0.75, 0.28], [0.96, 0.5], [0.75, 0.72], [0.5, 0.78], [0.25, 0.72]])
 			c.draw_circle(P.call(0.5, 0.5), 0.17 * r.size.x, Color(0, 0, 0, 1), true, -1.0, true)

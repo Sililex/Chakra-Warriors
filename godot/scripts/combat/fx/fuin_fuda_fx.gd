@@ -18,16 +18,27 @@ const SCRIPT_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 instance uniform float prog = 0.0;
 instance uniform float fade_k = 1.0;
-float h(float x) { return fract(sin(x * 91.7) * 43758.5); }
+float h(float x) { uint krm_h = floatBitsToUint(x) * 1597334677u; krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
-	if (UV.x > prog) discard;
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	float ke_k = 1.0;
+	ke_k *= ke_ad(UV.x, prog); if (ke_k <= 0.004) { discard; }
 	float c = floor(UV.x * 46.0);
 	float fx = fract(UV.x * 46.0);
 	float y = UV.y;
-	float a = step(abs(y - (0.25 + 0.5 * h(c))), 0.13) + step(abs(fx - h(c + 3.0)), 0.16) * step(0.15, y) * step(y, 0.85);
-	if (a < 0.5 || fx > 0.84) discard;
+	float a = hd_ken((0.13) - (abs(y - (0.25 + 0.5 * h(c))))) + hd_ken((0.16) - (abs(fx - h(c + 3.0)))) * ke_ad(0.15, y) * ke_ad(y, 0.85);
+	{ hd_k *= (hd_ken((a) - (0.5))); hd_k *= (hd_ken((0.84) - (fx))); }
 	ALBEDO = vec3(0.04, 0.03, 0.04);
 	ALPHA = fade_k;
+	ALPHA *= ke_k;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 

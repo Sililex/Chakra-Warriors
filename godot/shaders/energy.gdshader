@@ -10,7 +10,7 @@ uniform float noise_scale = 4.0;
 uniform float alpha = 1.0;
 uniform float flow = 0.0;  // >0: akış yönünde kayan gürültü (ateş, su)
 
-float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float hash(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec3 p) {
 	vec3 i = floor(p), f = fract(p);
 	vec3 u = f * f * (3.0 - 2.0 * f);

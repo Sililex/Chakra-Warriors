@@ -62,6 +62,14 @@ def tail_score(mp3):
     return float(after.max() / (env[ip] + 1e-9))
 
 
+def ezik(mp3):
+    """Tepesi düzleşmiş (kaynağında kırpılmış) örnek sayısı: 20'den çoksa cızırtılı duyulur."""
+    x, sr = sf.read(mp3, dtype="float32", always_2d=True)
+    a = np.abs(x)
+    k = a > 0.985 * float(a.max() or 1.0)
+    return int((k[1:-1] & k[:-2] & k[2:]).sum())
+
+
 def process(mp3, out, loop=False, fadein=0.0):
     x, sr = sf.read(mp3, dtype="float32", always_2d=True)
     m = x.mean(axis=1)
@@ -75,15 +83,18 @@ def process(mp3, out, loop=False, fadein=0.0):
     rms = float(np.sqrt((m ** 2).mean())) or 1e-6
     m = m * (10 ** (-18 / 20) / rms)
     pk = float(np.abs(m).max())
-    if pk > 0.97:
-        m = m * (0.97 / pk)
+    if pk > 0.84:   # -1.5 dB pay: OGG sıkıştırması tepeyi yükseltir, 0.97 tavanı aşıp cızırdıyordu
+        m = m * (0.84 / pk)
+    if not loop and fadein <= 0.0:   # kesik başlangıç "tık" yapmasın (3 ms, vuruşu yumuşatmaz)
+        fi = min(len(m), int(0.003 * sr))
+        m[:fi] *= np.linspace(0, 1, fi, dtype="float32")
     if fadein > 0.0:
         fi = min(len(m), int(fadein * sr))
         m[:fi] *= np.linspace(0, 1, fi, dtype="float32") ** 1.5
     if not loop:
         f = min(len(m), int(0.03 * sr))
         m[-f:] *= np.linspace(1, 0, f, dtype="float32")
-    sf.write(out, m, sr, format="OGG", subtype="VORBIS")
+    sf.write(out, m, sr, format="OGG", subtype="VORBIS", compression_level=0.2)   # yüksek nitelik: mp3 üstüne ikinci kayıp duyulmasın
     return len(m) / sr
 
 
@@ -105,6 +116,10 @@ def main():
         except Exception as e:
             print("HATA", name, e)
             continue
+        temiz = [q for q in made if ezik(q) <= 20]   # kaynağında ezilmiş (cızırtılı) adayları at
+        if len(temiz) < len(made):
+            print("   ezik aday atıldı:", len(made) - len(temiz))
+        made = temiz or sorted(made, key=ezik)[:1]
         if s.get("keep") and not s.get("soft"):   # kısa vuruşlar: çıtırtılı / uzun kuyruklu adayları at (en kısa ve en "tek darbe" olanlar kalır)
             made.sort(key=tail_score)
             print("   kuyruk puanı:", " ".join("%.2f" % tail_score(q) for q in made))

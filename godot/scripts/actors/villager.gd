@@ -59,6 +59,7 @@ var lines_override: Array = []
 var look_extra := {}         # rol görünümünün üstüne yazılır (Kage cüppesi, ANBU maskesi...)
 var eat_mode := false
 var floor_sit := false
+var minder := 0.0   # altındaki yer minderinin kalınlığı (bağdaşta kalça bu kadar yukarıda)
 var wander_r := 0.0
 var stay := false             # yerinden hiç ayrılmaz (balkondaki izleyiciler: dolaşınca korkuluktan arenaya düşüyorlardı)
 var stand_face := 0.0        # sabit rollerin baktığı yön (radyan)
@@ -252,6 +253,9 @@ func _lines() -> Array:
 
 
 func talk() -> void:
+	if has_meta("captive"):   # bağlı rehinen: yolda bırakılabilir
+		LazyFx.g("Kidnap").yolda(self)
+		return
 	# 2026-12-09 kullanıcı: "kaçakken jinchūriki'lere saldıramıyorsun, F'ye basınca kaçıyorlar". Köyün jinchūriki'si ninjadır:
 	# kaçaktan kaçmaz, seni tanıyıp karşına dikilir; saldırı seçeneği açık (köy NPC'si gibi sohbet etmez)
 	if has_meta("jinchuriki_of") and Orgs.is_rogue() and not interior:
@@ -307,10 +311,10 @@ func talk() -> void:
 		if String(rg.get("k", "")) in ["nefret", "minnet", "kage"]:
 			line = String(rg["line"])   # aranızda yaşanan, sıradan sözün önüne geçer
 	var extra = []
-	if role == "vendor" and MissionWork.SNACKS.has(stall_kind):
+	if role == "vendor" and LazyFx.g("MissionWork").SNACKS.has(stall_kind):
 		# tezgâhında ne varsa onu satar: al, tezgâhın önünde ye (para tezgâha, ürün elden, lokma lokma)
-		var sn: Array = MissionWork.SNACKS[stall_kind]
-		extra.append({"label": LazyFx.g("Lang").t("%s al (%d Ryō)") % [String(sn[0]), int(sn[1])], "tip": "Tezgâhın önünde yersin: can ve chakra biraz dolar.", "cb": func(): MissionWork.I().buy_snack(self, stall_kind)})
+		var sn: Array = LazyFx.g("MissionWork").SNACKS[stall_kind]
+		extra.append({"label": LazyFx.g("Lang").t("%s al (%d Ryō)") % [String(sn[0]), int(sn[1])], "tip": "Tezgâhın önünde yersin: can ve chakra biraz dolar.", "cb": func(): LazyFx.g("MissionWork").I().buy_snack(self, stall_kind)})
 	if has_meta("orphan_kid"):   # yuva bahçesindeki yetim: oyna, dango ısmarla, bağ yeterse evlat edin
 		extra += LazyFx.g("Adoption").opts(self)
 	if has_meta("jinchuriki_of"):   # köyün jinchūriki'si: saldırılabilir; yenilince canavar bedeninden fışkırır (mühürle / salıver)
@@ -671,6 +675,8 @@ func _hold_face(dt: float) -> void:
 
 func _cycle(dt: float, anims: Array, period := 3.5) -> void:
 	anim_t -= dt
+	if String(model.current) == "":   # daha hiç duruş almamış: ilk bekleme (0-3 sn) dolana kadar kolları iki yana açık dikiliyordu
+		model.play(anims[0], 0.0)
 	if anim_t <= 0.0:
 		anim_t = randf_range(period * 0.6, period * 1.4)
 		model.play(anims.pick_random(), 0.3, 1.0, true)
@@ -697,6 +703,8 @@ func _hips_w() -> Vector3:
 var _seat_off := Vector3.ZERO   # oturak ortasına kalça kaydırması (model yerel)
 var _seat_wait := 0
 var _seat_prev := Vector3.ZERO
+var _seat_hp := Vector3.INF   # oturak ölçüldüğü andaki kalça yeri (kaydırma hariç)
+var _seat_yine := 0
 func _seat_fix() -> void:
 	if floor_sit or model == null or model.skel == null:
 		return
@@ -706,6 +714,16 @@ func _seat_fix() -> void:
 		model.overlay.foot_ik = false   # oturan kişide ayak-zemin uydurması yok (koltuktan yere uzanıp kalçayı yukarıda bırakıyordu)
 	var a: float = model.age_scale
 	var hp := _hips_w()
+	if not is_nan(_seat_y) and _seat_yine < 3 and _stool == null:
+		# oturma pozu ölçümden sonra yerleştiyse kalça ~0,4 m geriye kayar, kişi taburenin arkasında oturur (yakiniku 2026-12-29): yeniden ölç
+		var ham := hp - global_basis * _seat_off
+		if Vector2(ham.x - _seat_hp.x, ham.z - _seat_hp.z).length() > 0.12:
+			_seat_yine += 1
+			_seat_y = NAN
+			_seat_wait = 0
+			_seat_off = Vector3.ZERO
+			model.position = Vector3.ZERO
+			return
 	if is_nan(_seat_y) and _seat_wait < 45:
 		# oturma pozu yerleşene (kalça durana) kadar bekle: eskiden pozdan önce bakılıyordu, poz yerleşince kalça ~0,3-0,4 m
 		# kayıp oturaktan çıkıyordu (2026-12-06 kro.png: bankın arkasında oturan yaşlı)
@@ -715,6 +733,7 @@ func _seat_fix() -> void:
 		if _seat_wait < 4 or moved > 0.008:
 			return
 	if is_nan(_seat_y):
+		_seat_hp = hp
 		# kalçanın altında oturak var mı (zeminden 25 cm yukarıda bir çarpışma yüzeyi)
 		var q := PhysicsRayQueryParameters3D.create(Vector3(hp.x, global_position.y + 1.0 * a, hp.z), Vector3(hp.x, global_position.y - 0.2, hp.z))
 		q.exclude = [get_rid()]
@@ -728,15 +747,20 @@ func _seat_fix() -> void:
 		if hit.is_empty() or float(hit["position"].y) <= gy + 0.25 or float(hit["position"].y) >= global_position.y + 0.8 * a:
 			var best_d := 9.0
 			for rr in [0.35, 0.6, 0.85]:
+				var top_o := Vector3.ZERO
+				var top_n := 0
 				for k in 8:
 					var o: Vector3 = Vector3(cos(TAU * k / 8.0), 0.0, sin(TAU * k / 8.0)) * float(rr)
 					var q2 := PhysicsRayQueryParameters3D.create(Vector3(hp.x, global_position.y + 0.75 * a, hp.z) + o, Vector3(hp.x, global_position.y - 0.2, hp.z) + o)
 					q2.exclude = [get_rid()]
 					var h2 := get_world_3d().direct_space_state.intersect_ray(q2)
-					if not h2.is_empty() and not (h2.get("collider") is CharacterBody3D) and float(h2["position"].y) > gy + 0.25 and float(h2["position"].y) < global_position.y + 0.7 * a and float(rr) < best_d:
+					if not h2.is_empty() and not (h2.get("collider") is CharacterBody3D) and float(h2["position"].y) > gy + 0.25 and float(h2["position"].y) < global_position.y + 0.7 * a:
 						best_d = float(rr)
 						hit = h2
-						near_off = o
+						top_o += o
+						top_n += 1
+				if top_n > 0:
+					near_off = top_o / top_n   # oturağa düşen yönlerin ortası: kişi oturağın köşesine değil ortasına kayar
 				if best_d < 9.0:
 					break   # bastığı zemin: binanın üst katında arazi değil kat döşemesi (döşemeyi oturak sanıp bacakları alt kat tavanından sarkıtıyordu)
 		if OS.has_environment("SEATDBG"): print("SEATRAY %s hit=%s y=%s gy=%.2f py=%.2f" % [display, str(hit.get("collider")), str(hit.get("position")), gy, global_position.y])  # HPROF
@@ -792,6 +816,7 @@ func _unseat() -> void:
 		_stool.visible = false
 	_seat_y = NAN
 	_seat_wait = 0
+	_seat_yine = 0
 	if _stool:
 		_stool.queue_free()
 		_stool = null
@@ -802,6 +827,8 @@ func _physics_process(dt: float) -> void:
 		return
 	var pl = Game.player
 	var dist = global_position.distance_to(pl.global_position)
+	if dist < 30.0:
+		LazyFx.g("GroundMarks").yol(self, global_position, 0.64)   # karda / kumda izi kalır
 	if dist > (100.0 if role == "team" else 65.0):
 		# uzaktakiler: animasyon ve hareket durur (performans)
 		if model.anim.is_playing():
@@ -813,21 +840,27 @@ func _physics_process(dt: float) -> void:
 		model.anim.play()
 	# kan alarmı: köyde kan döküldü — siviller (çocuklar dahil) senden kaçar, selam / sohbet yok; ninjalar zaten saldırır
 	# kaçaksan da öyle: seni gören sivil selam vermez, kaçar
-	var blood = Orgs.blood_on()
+	if has_meta("kriz_yerde"):   # öfke krizindeki jinchūriki yere serdi: yatar, kalkar
+		if Game.now() < float(get_meta("kriz_yerde")):
+			step_move(Vector3.ZERO, dt, false)
+			return
+		remove_meta("kriz_yerde")
+	var kriz: bool = Combat.krizde(pl)
+	var blood = Orgs.blood_on() or kriz
 	# kaçak (kan dökülmemiş): sivil yalnız yanına gelince tedirgin geri çekilir (yürür); eskiden 22 m'den koşarak kaçıyordu, kaçak hiç
 	# vuramıyordu (2026-11-29). Kan alarmında panik: 48 m'den koşar.
-	if blood and not interior and _feud_fight(dt, dist, pl):
+	if blood and not kriz and not interior and _feud_fight(dt, dist, pl):
 		return   # kan davası: Kage'sini öldürdüğün köyün sağlıklı yetişkinleri kaçmaz, saldırır
 	var feared: bool = not blood and not Orgs.is_rogue() and dist < 10.0 and LazyFx.g("Renown").feared_by(self)   # kötü şöhret / savaştaki köyün ünlü ninjası
 	if (blood or Orgs.is_rogue() or feared) and dist < (48.0 if blood else (10.0 if feared else 6.0)) and not has_meta("struck") and not interior and not has_meta("captive"):   # bağlı rehine kaçamaz, peşinde yürür
 		if _civ < 0:
 			_civ = 0 if LazyFx.g("Friends").is_ninja(self) or has_meta("jinchuriki_of") else 1   # jinchūriki ninjadır: kaçmaz
-		if _civ == 1 and not Orgs._spared(self):
+		if _civ == 1 and (kriz or not Orgs._spared(self)):
 			if _seat_on:
 				_unseat()
 			if _scream_t <= 0.0:
 				_scream_t = randf_range(4.0, 8.0)
-				Combat.popup_text(global_position + Vector3.UP * 2.2, (["Kaçın!", "Yardım edin!", "Katil!", "Muhafızlar!"] if blood else (["O... o burada! Kaçın!", "Adını duydum... yaklaşma!", "Çocukları içeri alın!"] if feared else ["Kaçak ninja! Kaçın!", "Alın bandı çizik... uzak durun!", "Muhafızlar! Bir nukenin!"])).pick_random(), Color(1, 0.8, 0.6))
+				Combat.popup_text(global_position + Vector3.UP * 2.2, (["Canavar uyandı! Kaçın!", "Kendinde değil! Uzak durun!", "Yardım edin!"] if kriz else ["Kaçın!", "Yardım edin!", "Katil!", "Muhafızlar!"] if blood else (["O... o burada! Kaçın!", "Adını duydum... yaklaşma!", "Çocukları içeri alın!"] if feared else ["Kaçak ninja! Kaçın!", "Alın bandı çizik... uzak durun!", "Muhafızlar! Bir nukenin!"])).pick_random(), Color(1, 0.8, 0.6))
 			_scream_t -= dt
 			var away: Vector3 = global_position - pl.global_position
 			away.y = 0.0
@@ -837,6 +870,12 @@ func _physics_process(dt: float) -> void:
 			step_move(LazyFx.g("NpcNav").steer(self, away.normalized(), dt) * flee_v + _sep() * 1.8, dt)
 			model.play("run" if blood else "walk", 0.15)
 			return
+	if not _seat_on and not floor_sit and not has_meta("bedside") and role not in ["sitter", "customer", "student", "patient", "roof"] and Hud.talking_to(self):
+		step_move(Vector3.ZERO, dt, false)
+		_face(pl.global_position - global_position, dt)
+		if model.current != "talk" or model.anim_progress() > 0.98:
+			model.play("idle", 0.3)
+		return
 	_social(dt, dist)
 	if approach != null:
 		# tanışmaya geliyor (Friends tanışma olayı): elindeki işi bırakır, oyuncunun yanına yürür, varınca bekler
@@ -882,7 +921,7 @@ func _physics_process(dt: float) -> void:
 				# 2026-12-08: çömelme yerine bağdaş (ScenePoser "agura" bacakları + "rest" eller dizde)
 				if _agura == null:
 					_agura = ScenePoser.new()
-					_agura.st[self] = {"k": "rest", "t": 0.0, "sit": "agura", "anim": "idle", "lift": 0.0}
+					_agura.st[self] = {"k": "rest", "t": 0.0, "sit": "agura", "anim": "idle", "lift": minder}
 				_agura._apply_poses(dt)
 			elif role == "customer" and not eat_mode:
 				_cycle(dt, ["idle", "interact", "talk", "yes", "no", "fold"])
@@ -1111,18 +1150,30 @@ func react(rg: Dictionary) -> void:
 				wait = maxf(wait, 1.8)
 
 
+## Oyuncunun kendi insanı mı: örgüt üyesi, sığınağında yaşayan ya da 30+ bağlı dostu
+func _kendi_adami() -> bool:
+	if has_meta("site_key") or has_meta("porg_guard") or Orgs._spared(self):
+		return true
+	var wp: Dictionary = WorldPeople.get_p(String(get_meta("world_person", "")))
+	if not wp.is_empty() and wp.get("porg", false):
+		return true
+	return interior and Interiors.inst != null and LazyFx.g("PlayerOrg").exists() and String(Interiors.inst.inside) in ["rogue_hideout", "org_base"]
+
+
 func _greeting() -> String:
 	var rank = int(Game.profile.get("rank", 0))
 	var t = Game.world.env.time_of_day if Game.world else 0.5
 	var hello = Lang.t("Günaydın" if t < 0.42 else ("İyi akşamlar" if t > 0.72 else "Merhaba"))
 	if Orgs.blood_on():
 		return ["Kaçın!", "O... az önce birini öldürdü!", "Yardım edin!"][randi() % 3]
+	if Orgs.is_rogue() and _kendi_adami():   # sığınağındaki / örgütündeki insanlar senden korkmaz
+		return [Lang.t("Döndün demek. Ateş hâlâ yanıyor."), Lang.t("Bir emrin varsa söyle."), Lang.t("Dışarıda her şey sakin."), Lang.t("Yeni bir iş mi var?")][randi() % 4]
 	if Orgs.is_rogue():   # kaçak: köy rütbesiyle selam yok — Bingo Kitabı sınıfına göre tedirginlik/korku
 		var rr = Orgs.rogue_rank()
 		if role in ["kid", "ball"]:
 			return ["Anne! Alın bandı çizik bir ninja!", "O... kaçak ninja mı?", "Babam senden uzak durmamı söyledi!"][randi() % 3]
 		if rr >= 3:
-			return ["B-Bingo Kitabı'ndaki S-rank kaçak... (geri çekilir)", "Kimse bakmasın ona... S-rank bir katil...", "Lütfen... burada kimse sana dokunmadı."][randi() % 3]
+			return ["B-Bingo Kitabı'ndaki S-rank kaçak... (geri çekilir)", "Kimse bakmasın ona... S-rank bir katil...", "Lütfen... burada kimse sana dokunmadı.", "Yüzünü ilanlarda gördüm... ben bir şey görmedim, tamam mı?", "Çocukları içeri alın. Hemen.", "Ne istersen al, yeter ki git."][randi() % 6]
 		if rr == 2:
 			return ["Aranan bir kaçak... başına büyük ödül konmuş.", "Muhafızları mı çağırsam... (fısıltı)"][randi() % 2]
 		return ["Çizik alın bandı... kaçak bir ninja.", "Sorun çıkarma da git, kaçak.", "Hm. Bir nukenin."][randi() % 3]
@@ -1388,7 +1439,7 @@ func _new_goal() -> void:
 			var pq = LazyFx.g("NpcNav").pick_clear(self, cands)
 			if pq != null:
 				goal = pq
-			elif not cands.is_empty():
+			elif not cands.is_empty() and LazyFx.g("NpcNav").kuru(global_position, cands[0]):
 				goal = cands[0]
 			else:
 				# yakında sokak noktası yok: hedef "ev" oluyordu, zaten evinde durduğu için sonsuza dek yerinde kalıyordu
@@ -1415,7 +1466,11 @@ func _street_route() -> Array:
 	var m := Vector2(global_position.x, -global_position.z)
 	var best = null
 	var bd := 35.0
-	for e in Game.road_segments_near(m, 35.0):
+	var yakin := {}
+	for ek in [Vector2.ZERO, Vector2(35, 0), Vector2(-35, 0), Vector2(0, 35), Vector2(0, -35), Vector2(25, 25), Vector2(-25, 25), Vector2(25, -25), Vector2(-25, -25)]:
+		for e0 in Game._yol_yakin(m + ek):   # ince dizin: köyün bütün sokaklarını değil bu 35 m'yi gezer
+			yakin[Vector2i(e0[0], e0[1])] = true
+	for e in yakin:
 		var rl: Dictionary = Game.roads[e.x]
 		var pts: PackedVector2Array = rl["pts"]
 		var q: Vector2 = Geometry2D.get_closest_point_to_segment(m, pts[e.y], pts[e.y + 1])
@@ -1427,7 +1482,9 @@ func _street_route() -> Array:
 		return []
 	var rl2: Dictionary = Game.roads[best[0].x]
 	var pts2: PackedVector2Array = rl2["pts"]
-	var half: float = float({"road": 8.0, "street": 9.0, "path": 2.6}.get(String(rl2["kind"]), 6.0)) * 0.9
+	var half: float = float({"road": 8.0, "street": 9.0, "path": 2.6, "lane": 4.6}.get(String(rl2["kind"]), 6.0)) * 0.9
+	if rl2.has("hw"):
+		half = maxf(1.5, float(rl2["hw"]) - 0.6)
 	var dirn := 1 if randf() < 0.5 else -1
 	var i: int = best[0].y + 1 if dirn > 0 else best[0].y
 	var prev: Vector2 = best[1]

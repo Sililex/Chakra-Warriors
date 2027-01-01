@@ -1,0 +1,178 @@
+{
+ "leaf_broad": {
+  "glb": "_tmp/assets/glb/atm_leaf_broad.glb",
+  "tris": 48,
+  "size_m": [
+   0.0875,
+   0.13,
+   0.0172
+  ],
+  "desc": "Konoha geniş yaprağı (yeşil / sonbahar)",
+  "uv2": null
+ },
+ "leaf_momiji": {
+  "glb": "_tmp/assets/glb/atm_leaf_momiji.glb",
+  "tris": 48,
+  "size_m": [
+   0.0975,
+   0.0829,
+   0.0152
+  ],
+  "desc": "momiji 5 loblu yaprak",
+  "uv2": null
+ },
+ "leaf_ginkgo": {
+  "glb": "_tmp/assets/glb/atm_leaf_ginkgo.glb",
+  "tris": 56,
+  "size_m": [
+   0.088,
+   0.083,
+   0.0173
+  ],
+  "desc": "ginkgo yelpaze yaprak",
+  "uv2": null
+ },
+ "petal_sakura": {
+  "glb": "_tmp/assets/glb/atm_petal_sakura.glb",
+  "tris": 48,
+  "size_m": [
+   0.024,
+   0.029,
+   0.0041
+  ],
+  "desc": "sakura taç yaprağı",
+  "uv2": null
+ },
+ "sand_ribbon": {
+  "glb": "_tmp/assets/glb/atm_sand_ribbon.glb",
+  "tris": 48,
+  "size_m": [
+   1.6,
+   0.1894,
+   0.012
+  ],
+  "desc": "yerde akan kum şeridi",
+  "uv2": null
+ },
+ "sand_grain": {
+  "glb": "_tmp/assets/glb/atm_sand_grain.glb",
+  "tris": 20,
+  "size_m": [
+   0.0123,
+   0.0102,
+   0.0089
+  ],
+  "desc": "sıçrayan kum tanesi",
+  "uv2": null
+ },
+ "drip": {
+  "glb": "_tmp/assets/glb/atm_drip.glb",
+  "tris": 36,
+  "size_m": [
+   0.01,
+   0.0087,
+   0.023
+  ],
+  "desc": "su damlası",
+  "uv2": null
+ },
+ "rain_streak": {
+  "glb": "_tmp/assets/glb/atm_rain_streak.glb",
+  "tris": 16,
+  "size_m": [
+   0.012,
+   0.012,
+   0.35
+  ],
+  "desc": "yağmur çizgisi",
+  "uv2": null
+ },
+ "rain_ring": {
+  "glb": "_tmp/assets/glb/atm_rain_ring.glb",
+  "tris": 48,
+  "size_m": [
+   0.13,
+   0.13,
+   0.01
+  ],
+  "desc": "sıçrama halkası",
+  "uv2": null
+ },
+ "snow_clump": {
+  "glb": "_tmp/assets/glb/atm_snow_clump.glb",
+  "tris": 20,
+  "size_m": [
+   0.0242,
+   0.0281,
+   0.0172
+  ],
+  "desc": "kar tanesi (yumak)",
+  "uv2": null
+ },
+ "snow_plate": {
+  "glb": "_tmp/assets/glb/atm_snow_plate.glb",
+  "tris": 48,
+  "size_m": [
+   0.04,
+   0.0346,
+   0.004
+  ],
+  "desc": "kar yıldızı",
+  "uv2": null
+ },
+ "firefly": {
+  "glb": "_tmp/assets/glb/atm_firefly.glb",
+  "tris": 36,
+  "size_m": [
+   0.0058,
+   0.0152,
+   0.005
+  ],
+  "desc": "ateş böceği",
+  "uv2": null
+ },
+ "dust_mote": {
+  "glb": "_tmp/assets/glb/atm_dust_mote.glb",
+  "tris": 8,
+  "size_m": [
+   0.0062,
+   0.007,
+   0.0055
+  ],
+  "desc": "toz zerresi",
+  "uv2": null
+ },
+ "bird": {
+  "glb": "_tmp/assets/glb/atm_bird.glb",
+  "tris": 34,
+  "size_m": [
+   0.5,
+   0.365,
+   0.0792
+  ],
+  "desc": "kuş",
+  "uv2": "kanat ağırlığı (x) + taraf (y)"
+ },
+ "butterfly": {
+  "glb": "_tmp/assets/glb/atm_butterfly.glb",
+  "tris": 28,
+  "size_m": [
+   0.074,
+   0.055,
+   0.0098
+  ],
+  "desc": "kelebek",
+  "uv2": "kanat ağırlığı (x) + taraf (y)"
+ },
+ "iwa_chip": {
+  "glb": "_tmp/assets/glb/atm_iwa_chip.glb",
+  "tris": 10,
+  "size_m": [
+   0.0173,
+   0.0216,
+   0.01
+  ],
+  "desc": "kaya tozu kırığı",
+  "uv2": null
+ }
+}

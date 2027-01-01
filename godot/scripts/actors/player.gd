@@ -16,7 +16,13 @@ const ChakuraYoroiFX = preload("res://scripts/combat/fx/chakura_yoroi_fx.gd")
 const HirakiTateFX = preload("res://scripts/combat/fx/hiraki_tate_fx.gd")
 const NunoFX = preload("res://scripts/combat/fx/nuno_maki_fx.gd")
 const KusariFundoFX = preload("res://scripts/combat/fx/kusari_fundo_fx.gd")
+const Agirlik := preload("res://scripts/actors/agirlik.gd")
 var walking := false
+var don_t := 0.0          # koşarken ters yöne dönüş: ayağını basıp çöktüğü süre
+var _don_yon := Vector3.ZERO
+var hamle_t := 0.0        # tek seferlik hareket klibi (fren, kaçış, takla, iniş) sürerken koşu / bekleyiş onu kesmez
+var _bak_w := [0.0]
+var _kos_sp := 0.0        # yön tuşu bırakılmadan önceki koşu hızı (fren için)
 const DASH := 17.0   # anime: ninja koşusu hızlı ama araç hızında değil
 const GRAV := 36.0
 const JUMP := 16.0   # ~3.6 m: tek sıçrayışta çatı/dal
@@ -44,7 +50,8 @@ var sprint_t = 0.0
 var was_turbo = false
 var last_air_vy = 0.0
 var cam_lift = 0.0   # dev dönüşümlerde kamera hedefini yükselt (kuyruklu canavar, Susanoo)
-var cam_range := Vector2(2.2, 14.0)   # fare tekeri yakınlaştırma sınırı (dev dönüşümde büyür)
+const CAM_RANGE := Vector2(0.38, 14.0)   # normal beden: tekerlekle yüze kadar yaklaşılır (2026-12-26)
+var cam_range := CAM_RANGE   # fare tekeri yakınlaştırma sınırı (dev dönüşümde büyür)
 var model_lift := 0.0   # model görsel olarak bu kadar yukarıda (Susanoo içinde süzülme)
 var model_seat_off := Vector3.ZERO   # uçan Susanoo öne eğilince oturağın kayması (Discord 2026-12-14: beden Susanoo'nun dışında kalıyordu)
 ## Binişte kamera: uzakken hedef far_lift kadar yukarıda (bütün dev görünür), tekerlekle yakınlaştıkça near_lift'e iner —
@@ -69,6 +76,12 @@ var evade_n := 0
 var evade_inv := 0.0       # kaçışın darbeyi boşa çıkaran penceresi (sn; art arda kaçışta ve chakrasızken kısalır)
 var evade_chain := 0       # art arda kaçış sayısı (1.6 sn içinde): her biri bir öncekinden kısa
 var evade_last := -9.0
+var _dov := false      # dövüşte mi (yarım saniyede bir: chakra dolumu, CLAUDE.md 26)
+var _dov_t := 0.0
+var _jin_dol := 1.0   # canavarın chakrası kontrolü bozar: güven tam olana dek dolum yavaş
+var _jin_son := []
+var _sakin := 0.0   # dövüşten çıkalı kaç sn (chakra dolumu buna göre hızlanır)
+var yakin_until := 0.0     # yakın dövüş duruşu bu ana dek (jutsuya başlayınca kapanır)
 var fight_until := 0.0     # darbe alınca savaş hâli bu ana dek sürer (Ctrl kapalı)
 var _no_leap_msg := 0.0
 var evade_face := false    # kaçış atlayışından yere inene dek yüz dönmez
@@ -79,7 +92,9 @@ var flip_t = -1.0          # havada takla zamanlayıcısı
 var leap_ui: Control
 var leap_bar: ProgressBar
 var leap_arc: MeshInstance3D
-const LEAP_CHARGE_TIME := 0.75
+const LEAP_CHARGE_TIME := 0.55
+const LEAP_KISA := 0.30   # bundan az güç = kısa basış (~0,17 sn)
+var _leap_sur := false    # konarken Ctrl hâlâ basılı: yeniden güç toplanır
 const JUMP_HOLD := 0.25       # s: Space held longer than this on the ground = super jump charge, shorter = normal jump
 const JUMP_MIN_CHARGE := 0.15 # let go right after the charge began: still a normal jump (no accidental 40 m leap)
 var _jump_hold := -1.0         # ground press of Space still undecided (tap or hold)
@@ -190,13 +205,15 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Game.mouse_cap:
 		var s = 0.18 * float(Game.settings["sens"])
 		yaw -= e.relative.x * s
+		if absf(e.relative.x) + absf(e.relative.y) > 0.5:
+			_cam_mouse_ms = Time.get_ticks_msec()
 		pitch -= e.relative.y * s * (-1.0 if Game.settings["invert_y"] else 1.0)
 		pitch = clampf(pitch, -70, 60)
 	elif e is InputEventMouseButton and e.pressed:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
-			cam_dist = maxf(cam_range.x, cam_dist - cam_range.y * 0.04)
+			cam_dist = maxf(cam_range.x, cam_dist - minf(cam_range.y * 0.04, cam_dist * 0.14))   # yakında adım küçülür
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			cam_dist = minf(cam_range.y, cam_dist + cam_range.y * 0.04)
+			cam_dist = minf(cam_range.y, cam_dist + minf(cam_range.y * 0.04, cam_dist * 0.16))
 	# Kai: genjutsu/sersemletmeyi chakrayla boz
 	if e.is_action_pressed("substitute") and (has_status("stun") or has_status("fear") or has_status("kokuangyo")) and LazyFx.g("Stats").has_unlock(Game.profile, "kai") and chakra >= 12.0:
 		chakra -= 12.0
@@ -241,14 +258,22 @@ func _unhandled_input(e: InputEvent) -> void:
 				_fly_ctrl_ms = now_ms
 		return
 	if e.is_action_pressed("jump") and not grounded and wall_n == Vector3.ZERO and has_meta("juin_wings_end") and Game.now() < float(get_meta("juin_wings_end")) and Buffs.has("juin2"):
-		start_flight("juin", {"drain": 0.0, "speed": 18.0, "dur": float(get_meta("juin_wings_end")) - Game.now(), "name": "Lanetli Mühür kanatları"})   # indikten sonra kanatla yeniden havalan
+		start_flight("juin", {"drain": 0.0, "speed": 18.0, "dur": float(get_meta("juin_wings_end")) - Game.now(), "name": "Lanetli Mühür kanatları", "land_stop": true})   # indikten sonra kanatla yeniden havalan
 		return
 	if e.is_action_pressed("jump") and not grounded and wall_n == Vector3.ZERO and has_meta("wing_flight"):
 		start_flight("susanoo", get_meta("wing_flight"))
 		return
 	# Altı Yol gücü (kanon: Naruto, Sasuke, Obito, Madara modda süzülür): havada Space → uçuş; bedel modun kendisi, chakra yemez
 	if e.is_action_pressed("jump") and not grounded and wall_n == Vector3.ZERO and (Buffs.has("rikudo_sennin") or Buffs.has("rikudo_senjutsu")):
-		start_flight("rikudo", {"drain": 0.0, "speed": 22.0, "lift": 9.0, "name": "Altı Yol uçuşu"})
+		start_flight("rikudo", {"drain": 0.0, "speed": 22.0, "lift": 9.0, "name": "Altı Yol uçuşu", "land_stop": true})
+		return
+	if dal != null and dal.ucus:   # daldan dala uçuyor: Ctrl sıradaki dalı sıraya alır, başka hareket yok
+		if e.is_action_pressed("leap") and not e.is_echo():
+			dal.bas()
+		elif e.is_action_pressed("dash") and not e.is_echo():   # Shift: atlayışı keser, hava atılmasına geçer
+			dal.iptal()
+			if air_dash_ok and input_locked <= 0.0:
+				_air_dash()
 		return
 	if (e.is_action_pressed("leap") or (e.is_action_released("leap") and leap_charge >= 0.0)) and in_fight():
 		# savaşta süper zıplama / duvar atılımı yok (kaçmak çok kolaydı): kaçış = çift Space + yön
@@ -258,25 +283,46 @@ func _unhandled_input(e: InputEvent) -> void:
 			_no_leap_msg = Game.now() + 2.0
 			Combat.popup_text(global_position + Vector3.UP * 2.2, "Savaşta süper zıplama yok", Color(0.85, 0.85, 0.9))
 		return
-	if e.is_action_pressed("leap") and wall_n != Vector3.ZERO:
+	if e.is_action_pressed("leap") and not e.is_echo() and dal != null and not (grounded or swimming) and dal.bas():
+		pass   # dalda / havada: tek basış, işaretli dala
+	elif e.is_action_pressed("leap") and wall_n != Vector3.ZERO:
 		_wall_boost()
-	elif e.is_action_pressed("leap"):
+	elif e.is_action_pressed("leap") and not e.is_echo():
+		# 2026-12-31 kullanıcı: "ilk versiyondaki (hotfix) ctrl gibi akıcı olsun, insanlar çok sevmiş": yerde basılı tut = güç topla,
+		# bırak = gerçek yerçekimiyle süper zıplama; havada basış = bir sıçrayış daha. Kısa basış işaretli dala / çatıya atlar
 		if input_locked > 0.0:
 			return
-		# 2026-11-28 akşam: kullanıcı "Ctrl'yi tamamen eski haline getir" — basılı tutup şarj etme geri geldi
+		if not _uzun_acik():   # uzun atlama Hız 80'de açılır (2026-12-31 kullanıcı); işaretli dala / çatıya dokunuş herkeste
+			if not ((grounded or limb_on) and dal != null and not dal.hedef.is_empty() and dal._hemen()) and Game.settings.get("super_zipla", true) and not Game.profile.get("flags", {}).get("uzun_atlama_soylendi", false):
+				Game.profile.get_or_add("flags", {})["uzun_atlama_soylendi"] = true   # karakter başına bir kez (oyuncu: "sürekli çıkıyor")
+				Hud.msg(LazyFx.g("Lang").t("Uzun atlama Hız ustalığı 80'de açılır (şu an %d).") % int(Mastery.get_v(Game.profile, "hiz")), Color(1.0, 0.85, 0.5), 3.5)
+			return
 		if (grounded or swimming) and wall_n == Vector3.ZERO:
 			_leap_key = "leap"
-			leap_charge = 0.0   # basarken ses yok: ses bırakınca (sıçrayışta) çıkar
+			leap_charge = 0.0
 		else:
 			_leap(0.55)
 	elif e.is_action_released("leap") and leap_charge >= 0.0:
-		var p = leap_charge
+		var guc: float = leap_charge
 		leap_charge = -1.0
-		_leap(p)
+		if guc < LEAP_KISA and dal != null and not swimming and not dal.hedef.is_empty() and dal._hemen():
+			_leap_posed = false
+			_show_leap_ui(false)
+			model.overlay.set_pose("charge", 0.0)
+		else:
+			_leap(guc)
 	elif e.is_action_pressed("jump"):
-		# held Space = super jump. In a fight (no super jump there), on walls and in the air Space acts at once, as before
-		if (grounded or swimming) and wall_n == Vector3.ZERO and input_locked <= 0.0 and leap_charge < 0.0 and not in_fight():
-			_jump_hold = 0.0
+		if combat != null and combat.air_attack and combat._dalis_in >= 0.0:
+			pass   # havadan daldı, yerde toparlanıyor: hemen yeniden zıplanmaz (zıpla-vur tekrarı)
+		elif combat != null and combat.action == "attack" and grounded and combat.style_id != "" and combat.branch == "":
+			combat._zipla_ms = Time.get_ticks_msec()   # kombo içinde: havaya kaldırma dalı (PlayerCombat._branch_next)
+		elif dal != null and dal.ucus:
+			# Ctrl sıçrayışının ortasında çift zıplama (oyuncu isteği: dal atlamayla birlikte yaşasın)
+			dal.iptal()
+			jumps = 1
+			_jump()
+		elif (grounded or swimming) and wall_n == Vector3.ZERO and not limb_on and input_locked <= 0.0 and leap_charge < 0.0 and not in_fight() and _uzun_acik():
+			_jump_hold = 0.0   # FORK: held Space = super jump (same unlock and setting as Ctrl); tap = normal jump
 		else:
 			_jump()
 	elif e.is_action_pressed("dash"):
@@ -327,7 +373,7 @@ var forced_wish := Vector3.ZERO   # öfke krizi: canavar bedeni yönetir (BeastC
 func wish_dir() -> Vector3:
 	if input_locked > 0.0:
 		return forced_wish
-	var v = Input.get_vector("left", "right", "back", "forward")
+	var v = Keys.move_vector()
 	if v.length() < 0.1:
 		return Vector3.ZERO
 	var b = Basis(Vector3.UP, deg_to_rad(yaw))
@@ -411,7 +457,7 @@ func _jump() -> void:
 		# ses yok: duman bulutu (FX.smoke_puff) kendi "poof" sesini çalıyordu = ikinci zıplamadaki "küt" (kullanıcı 2 kez söyledi)
 		# havada ikinci zıplama: tüm vücut top gibi toplanıp öne takla atar (eskiden yer yuvarlanması oynuyordu: süzülme pozu
 		# bacakları tuttuğu için yalnız üst gövde dönüyordu)
-		model.play("air", 0.05)
+		model.play("air", 0.05)   # hotfix ikinci zıplama (kullanıcı 2026-12-23): takla kodla döner
 		model.overlay.set_pose("leap", 0.0)
 		flip_kind = ""
 		flip_t = 0.001
@@ -442,12 +488,19 @@ func _fstance_tick(dt: float) -> void:
 	model.fstyle = k.substr(6) if k.begins_with("style_") else "temel"
 	if model.fstyle == "jin_kurama" and ((cl != null and bool(cl.get_meta("link", false))) or Buffs.has("kyubi_chakura") or Buffs.has("barion") or LazyFx.g("BijuModes").tier > 0):
 		model.fstyle = "jin_link"   # kontrollü Kurama modu: dik duruş (tilki çömelişi yalnız kontrolsüz pelerinde)
-	# Sürüm 2 canavar duruşu (dört ayak) YALNIZ kontrolü kaybedilmiş canavar pelerininde (2026-12-08 kullanıcı: "kontrolü kaybeden,
-	# canavarımsı modlar sürünecek sadece; Kurama Bağ Modu sürünmemeli"): Bağ Modu (aynı seviye + link) ve canavarını evcilleştirmiş
-	# (zihin dünyasında chakrasını almış, sızıntı yok) jinchūriki'nin pelerini dik duruşta kalır
-	if clv == 5 and cl.beast_id() != "shukaku" and not bool(cl.get_meta("link", false)) and (cl.leak_lvl > 0 or not TailedBeasts.bound(cl.beast_id())):
-		model.fstyle = "jin_v2"   # Sürüm 2: dört ayağa yakın canavar duruşu
-	model.fight_on = (in_fight() or (clv >= 1 and clv <= 5)) and not is_dead()
+	if combat != null and combat.action == "cast":
+		yakin_until = 0.0
+	elif combat != null and combat.action == "attack":
+		yakin_until = Game.now() + 5.0
+	model.fight_on = Game.now() < yakin_until and not is_dead()
+	# açık mod, dövüş yok: modun sakin bekleyişi (2026-12-31 kullanıcı: "hep kavga animasyonuna giriyor"); dövüş başlayınca hazır duruş
+	if not model.fight_on and mk != "" and not is_dead() and not is_flying() and not (clv >= 1 and in_fight()):
+		var sk0: String = LazyFx.g("Pelerin").sakin(mk)
+		if sk0 != "":
+			model.fstyle = sk0
+			model.fight_on = true
+	elif clv >= 1 and clv <= 5 and not is_dead():
+		model.fight_on = true
 
 
 func in_fight() -> bool:
@@ -462,7 +515,7 @@ func in_fight() -> bool:
 func _try_evade() -> bool:
 	if Time.get_ticks_msec() - jump_ms > 340 or cam_giant or fly_src != "":
 		return false
-	var v = Input.get_vector("left", "right", "back", "forward")
+	var v = Keys.move_vector()
 	if not ((v.y < -0.4) or (absf(v.x) > 0.4 and v.y < 0.5)):
 		return _ninja_dash()
 	var d = wish_dir()
@@ -484,6 +537,8 @@ func _try_evade() -> bool:
 		evade_inv = 0.0
 	jumps = 2
 	evade_face = true
+	# tam yana basış: takla değil, ağırlıklı yan sıçrayış (dizden itilip yana uçar, inişte diz kırılır). Geri / çapraz geri: takla
+	var yan_s: bool = absf(v.x) > 0.4 and v.y > -0.4
 	velocity = d * EVADE_SPEED * maxf(k, 0.35) + Vector3.UP * 3.0   # alçak ve seri: yükselmez, yana / geriye kayar
 	dash_t = 0.3
 	evade_t = 0.46
@@ -493,11 +548,21 @@ func _try_evade() -> bool:
 	flip_axis = Vector3.UP.cross(d).normalized()
 	var fwd = Basis(Vector3.UP, facing) * Vector3.FORWARD
 	flip_sgn = 1.0 if fwd.cross(d).y < 0.0 else -1.0
-	flip_kind = ["tuck", "lay", "twist"][evade_n % 3]
-	evade_n += 1
-	flip_t = 0.001
-	model.play("air", 0.05)
-	model.overlay.set_pose("leap", 0.0 if flip_kind == "tuck" else 1.0)
+	if yan_s:
+		flip_kind = ""
+		flip_t = -1.0
+		model.play("dodge_r" if v.x > 0.0 else "dodge_l", 0.05, 1.2, true)
+		hamle_t = 0.48
+		model.overlay.set_pose("leap", 0.0)
+	else:
+		# geriye: sırayla geri sıçrayış, sıkı takla, gergin takla, burgu. İtiş, dönüş ve ayağa iniş klibin kendisinde
+		flip_kind = ""
+		flip_t = -1.0
+		var gk: Array = [["dodge_b", 1.25, 0.48], ["flip_b", 1.25, 0.52], ["flip_lay", 1.3, 0.54], ["flip_twist", 1.3, 0.55]][evade_n % 4]
+		evade_n += 1
+		model.play(gk[0], 0.05, gk[1], true)
+		hamle_t = gk[2]
+		model.overlay.set_pose("leap", 0.0)
 	FX.dust(global_position, 0.5)
 	FX.speed_lines(global_position + Vector3.UP, d)
 	Sfx.play("whoosh", global_position, 1.45, 0.6)
@@ -527,12 +592,18 @@ func _ninja_dash() -> bool:
 	facing = atan2(-d.x, -d.z)
 	flip_kind = ""
 	flip_t = -1.0
-	model.play("run", 0.04, 1.7)
-	model.overlay.set_pose("leap", 1.0)
+	model.play("ndash", 0.05, 1.0, true)   # kendi Blender klibi: öne yatık uçuş duruşu (plan/blender/anim/loco.py Dash)
+	model.overlay.set_pose("leap", 0.0)
+	model.overlay.set_pose("ninja_run", 0.0)
 	FX.dust(global_position, 0.7)
-	FX.speed_lines(global_position + Vector3.UP, d)
-	Sfx.play("whoosh", global_position, 1.25, 0.8)
+	Sfx.play("whoosh", global_position, 1.25, 0.8)   # iz çizgisi yok (2026-12-21: çift Space + W "iz çıkıyor")
 	return true
+
+
+func _uzun_acik() -> bool:
+	if not Game.settings.get("super_zipla", true):   # Ayarlar > Genel
+		return false
+	return LazyFx.g("Stats").has_unlock(Game.profile, "uzun_atlama")
 
 
 ## Ctrl: ileri doğru uzun, yüksek ninja sıçrayışı (yerde ya da havada bir kez; duvarda duvardan sek)
@@ -565,6 +636,7 @@ func _leap(power := 1.0) -> void:
 	swimming = false
 	leaping = true
 	jumps = 2 if air else 1
+	hamle_t = 0.0
 	FX.dust(global_position, 0.9)
 	FX.speed_lines(global_position + Vector3.UP, d)
 	Sfx.play("leap", null, 1.0, 1.1)   # bırakınca (sıçrayışın kendisi), basılıyken değil; oyuncuya tam ses (2D)
@@ -582,6 +654,7 @@ func _leap(power := 1.0) -> void:
 func _show_leap_ui(on: bool) -> void:
 	if leap_ui == null:
 		var cl = CanvasLayer.new()
+		cl.set_meta("oyun_ui", true)
 		add_child(cl)
 		leap_ui = Control.new()
 		leap_ui.set_anchors_preset(Control.PRESET_CENTER)
@@ -639,6 +712,11 @@ func _jump_hold_tick(dt: float) -> void:
 
 
 func _update_leap_charge(dt: float) -> void:
+	if _leap_sur and (grounded or swimming) and input_locked <= 0.0:
+		_leap_sur = false
+		if leap_charge < 0.0 and (grounded or swimming) and Input.is_action_pressed("leap") and not Game.ui_open and not in_fight() and _uzun_acik():
+			leap_charge = 0.0
+			_leap_key = "leap"
 	if leap_charge < 0.0:
 		# 2026-12-10 kullanıcı: "Ctrl ile tam atlayacakken skill / vuruş yersen karakter domalmış kalıyor" — darbe yiyince dövüşe
 		# girilir, Ctrl bırakılınca şarj siliniyor ama çömelme pozu açık kalıyordu. Şarj hangi yoldan biterse bitsin poz kapanır.
@@ -658,21 +736,26 @@ func _update_leap_charge(dt: float) -> void:
 	leap_charge = minf(1.0, leap_charge + dt / LEAP_CHARGE_TIME)
 	_show_leap_ui(true)
 	leap_bar.value = leap_charge
-	# çömel, yönü kameraya çevir
-	velocity.x *= 0.8; velocity.z *= 0.8
+	# duran çömelip yönünü kameraya çevirir; koşan koşusunu kesmez, güç koşarken dolar (kullanıcı 2026-12-31: "biraz daha fluid")
+	var kosan: bool = wish_dir().length() > 0.2
+	if not kosan:
+		velocity.x *= 0.8; velocity.z *= 0.8
 	var d = wish_dir()
 	if d.length() < 0.1:
 		d = cam_forward()
 	d = d.normalized()
 	facing = lerp_angle(facing, atan2(-d.x, -d.z), minf(1.0, dt * 12.0))
 	# Striker çıkışı: derin çömelme, şarj doldukça daha alçak ve gergin
-	model.play("idle", 0.12)
-	model.overlay.charge_k = maxf(leap_charge, 1.0 if has_meta("kneel") else 0.0)   # Mushimayu vb. diz çökme
-	model.overlay.set_pose("charge", 1.0)
-	model.overlay.snap("ninja_run", 0.0)
+	if kosan:
+		model.overlay.set_pose("charge", 0.0)
+	else:
+		model.play("idle", 0.12)
+		model.overlay.charge_k = maxf(leap_charge, 1.0 if has_meta("kneel") else 0.0)   # Mushimayu vb. diz çökme
+		model.overlay.set_pose("charge", 1.0)
+		model.overlay.snap("ninja_run", 0.0)
 	# iniş yayı: balistik yörünge araziye çarpana kadar
 	var lmul = 1.0 + LazyFx.g("Stats").skill(Game.profile, "leap")
-	var v = d * lerpf(24.0, 56.0, leap_charge) * lmul + Vector3.UP * lerpf(14.0, 27.0, leap_charge) * sqrt(lmul)
+	var v = d * lerpf(24.0, 56.0, leap_charge) * 1.414 * lmul + Vector3.UP * lerpf(12.0, 22.5, leap_charge) * 1.414 * sqrt(lmul)   # _leap ile aynı hız: yay gerçekten inilecek yeri gösterir
 	var p = global_position + Vector3.UP * 0.3
 	var im: ImmediateMesh = leap_arc.mesh
 	im.clear_surfaces()
@@ -718,8 +801,9 @@ func _air_dash() -> void:
 		d = cam_forward()
 	velocity = d * AIR_DASH + Vector3.UP * 1.5
 	facing = atan2(-d.x, -d.z)
-	FX.speed_lines(global_position + Vector3.UP, d)
-	Sfx.play("whoosh", global_position, 1.3)
+	Sfx.play("whoosh", global_position, 1.3)   # iz çizgisi yok (2026-12-21: çift W atılışında "iz çıkıyor")
+	model.play("ndash", 0.05, 1.0, true)
+	model.overlay.set_pose("leap", 0.0)
 
 
 # ------------------------------------------------------------------ fizik
@@ -730,9 +814,23 @@ func _notification(what: int) -> void:
 		sprint_t = 0.0
 
 
+## Son geçerli konum: hız / konum geçersiz sayıya dönerse (kamera ve çizim de bozulup oyun çöküyordu) oyuncu buraya döner
+var son_saglam := Vector3.INF
+func _konum_denet() -> void:
+	if Game.yer_saglam(global_position) and velocity.is_finite():
+		son_saglam = global_position
+		return
+	print("KONUM bozuldu: yer %s hız %s son %s eylem %s uçuş '%s'" % [global_position, velocity, son_saglam, combat.get("action") if combat != null else "", fly_src])
+	velocity = Vector3.ZERO
+	global_position = son_saglam if son_saglam.is_finite() else Progress.home_spawn()
+	if not global_basis.is_finite():
+		global_basis = Basis.IDENTITY
+
+
 func _physics_process(dt: float) -> void:
 	if Game.paused:
 		return
+	_konum_denet()
 	dt *= Combat.player_comp()   # Sharingan algısı: dünya yavaş, oyuncu normal hızda
 	Cheats.tick(self)   # Ayarlar > Hileler (ölümsüzlük, sınırsız chakra, beklemesiz...)
 	# depar sayacı her hareket kipinde sıfırlanır (duvar/ip/tutunmada Shift bırakılınca kalıyordu -> kısa basışta tam hız);
@@ -759,17 +857,27 @@ func _physics_process(dt: float) -> void:
 					break
 	_tick_status(dt)
 	land_t -= dt
-	var regen = 1.5 * (1.0 + LazyFx.g("Stats").skill(Game.profile, "regen_chakra")) * (1.0 + LazyFx.g("Mastery").get_v(Game.profile, "chakra") * 0.02)
 	# 2026-12-14 Discord (lore): Uzumaki = can canavarı (yaşam gücü, yaralar kapanır), Senju = chakra canavarı (dev havuz, chakra
-	# kontrolü = yenilenme). Chakra yenilenmesi Senju 2x (nakil Senju hücresi de: göz nakli bedelini karşılar), Uzumaki 1.5x
+	# kontrolü = yenilenme). Klan havuz / dolum sayıları data/clans.json'da
 	var clan = String(Game.profile.get("clan", ""))
-	regen *= LazyFx.g("Stats").clan_chakra_regen(clan, Eyes.has_senju_dna(Game.profile))
+	_dov_t -= dt
+	if _dov_t <= 0.0:
+		_dov_t = 0.5
+		_dov = in_fight()
+		var jin: Array = LazyFx.g("Stats").jin_of(Game.profile)
+		if jin != _jin_son:   # mühürlendi / söküldü / güven değişti: havuz ve dolum yeniden
+			_jin_son = jin
+			_jin_dol = LazyFx.g("Stats").jin_dolum(jin[0], jin[1])
+			apply_profile_stats()
+	_sakin = 0.0 if _dov else _sakin + dt
+	var regen: float = LazyFx.g("Stats").chakra_dolum(LazyFx.g("Mastery").get_v(Game.profile, "chakra"), clan, Eyes.has_senju_dna(Game.profile), _sakin) * _jin_dol
+	regen *= LazyFx.g("MealInvite").topar   # aç / uykusuz (hayatta kalma ayarı açıksa)
 	chakra = minf(max_chakra, chakra + regen * dt)
 	# stamina: nefeslenince dolar; harcadıktan 1.5 sn sonra hızlanır, dayanıklılık ustalığı hızlandırır
 	_stam_rest += dt
 	var sreg = (3.0 if _stam_rest < 2.0 else 7.0) * (1.0 + LazyFx.g("Mastery").get_v(Game.profile, "dayaniklilik") * 0.015)   # dolum 6/16 idi: taijutsu bedava kalıyordu (ölçüldü)
 	if not (combat and combat.get("action") == "guard" and model and model.overlay and String(model.overlay.guard_kind) != ""):   # silahla blok tutarken nefes dolmaz
-		stamina = minf(max_stamina, stamina + sreg * dt)
+		stamina = minf(max_stamina, stamina + sreg * LazyFx.g("MealInvite").topar * dt)
 	if hp > 0.0 and not Buffs.has("rinne_bedel"):   # Rinne Tensei bedeli: iyileşme yok
 		var hreg = 0.5 * (1.0 + LazyFx.g("Stats").skill(Game.profile, "regen_hp"))
 		hreg *= LazyFx.g("Stats").clan_hp_regen(clan, Eyes.has_senju_dna(Game.profile))   # Uzumaki 3x yaşam gücü, Senju hücresi 2x (Saisei Nōryoku)
@@ -791,8 +899,14 @@ func _physics_process(dt: float) -> void:
 	_update_leap_charge(dt)
 	if combat and combat.has_method("tick_shared"):
 		combat.tick_shared(dt)   # bekleme / dokunulmazlık / son darbe sayaçları her hareket kipinde (tırmanış, tutunma, uçuş) adım başına bir kez
+	if dal == null:
+		dal = load("res://scripts/actors/branch_leap.gd").new()
+		add_child(dal)
 	if fly_src != "":
 		_fly_move(dt)
+	elif dal.ucus:
+		dal.ilerle(dt)
+		return
 	elif mantle_t >= 0.0:
 		_mantle_move(dt)
 	elif wall_n != Vector3.ZERO:
@@ -807,6 +921,8 @@ func _process(dt: float) -> void:
 		return
 	_fstance_tick(dt)
 	_update_camera(dt)
+	# yaprak gölgelendiricisi kamerayla oyuncu arasındaki yaprakları açar (dalda koşarken çalı / taç ekranı kapatıyordu)
+	RenderingServer.global_shader_parameter_set("g_odak", Vector4(global_position.x, global_position.y + 1.0, global_position.z, 1.0))
 
 
 func _ground_air_move(dt: float) -> void:
@@ -835,7 +951,7 @@ func _ground_air_move(dt: float) -> void:
 		var spd_mul = Buffs.mod("speed") * (1.0 + LazyFx.g("Stats").skill(Game.profile, "speed") + LazyFx.g("Mastery").get_v(Game.profile, "hiz") * 0.003) * (1.0 + LazyFx.g("Gear").stat(Game.profile, "speed") + LazyFx.g("Stats").clan_bonus(Game.profile, "speed")) * status_speed()
 		if sprint and wish.length() > 0.1:
 			LazyFx.g("Mastery").gain(Game.profile, "hiz", dt * (0.11 if turbo else 0.075))   # koştukça hız (2026-12-14 kullanıcı "hız çok yavaş artıyor": 0.025'te başta 1 puan ~4.3 dk koşuydu -> ~1.4 dk; tam hız koşu daha hızlı)
-		spd_mul *= Cheats.speed_mul()
+		spd_mul *= Cheats.speed_mul() * LazyFx.g("MealInvite").hiz
 		var target = wish * ((DASH * 1.35 if turbo else DASH) if sprint else (WALK if walking else RUN)) * spd_mul   # tam hız (5 sn Shift) 2x; Caps Lock: yürüyüş
 		if walking and not sprint:
 			target = wish * WALK * minf(1.0, status_speed())
@@ -847,11 +963,11 @@ func _ground_air_move(dt: float) -> void:
 			target *= LazyFx.g("Limbs").speed_mul(self)   # kopan / kırık bacak: topallar (NPC ile aynı)
 		var hv = Vector3(velocity.x, 0, velocity.z)
 		# ağırlık hissi: kalkışta yavaş ivmelen, durunca çabuk ama kaymalı dur
-		var accel = (6.5 if target.length() > hv.length() else 9.0) if grounded else 2.8
 		if not grounded and wish.length() < 0.1:
 			target = hv
 		elif leaping and not grounded:
 			target = wish.normalized() * maxf(hv.length(), RUN)  # sıçrayışta yön verilir, hız korunur
+		var accel = (6.5 if target.length() > hv.length() else 9.0) if grounded else (4.5 if leaping else 2.8)   # hotfix hareketi (kullanıcı 2026-12-23); süper zıplamada yön daha çabuk döner
 		hv = hv.lerp(target, minf(1.0, accel * dt))
 		velocity.x = hv.x; velocity.z = hv.z
 		if not swimming:
@@ -860,7 +976,14 @@ func _ground_air_move(dt: float) -> void:
 	if not grounded:
 		last_air_vy = velocity.y
 	var pre_pos = global_position
+	var _bas_v := Vector3(velocity.x, 0, velocity.z)   # çarpma hızı kesmeden önceki yürüyüş
+	if not velocity.is_finite():   # geçersiz hız fiziği kilitliyordu
+		_konum_denet()
 	move_and_slide()
+	if cam_giant and wish.length() > 0.1 and combat != null and combat.modes != null and combat.modes.cloak != null and combat.modes.cloak.level == 6:
+		combat.modes.cloak.ez(pre_pos, _bas_v, dt)
+	if was_grounded and is_on_wall() and wish.length() > 0.1 and not swimming and not cam_giant:
+		_bas_y += Fighter.basamak_cik(self, _bas_v, dt)
 	# bir dövüşçünün (düşman/klon/çağrı) kapsülünün üstüne basıp havada asılı kalmasın: kenara kayıp düş
 	for i in get_slide_collision_count():
 		var col = get_slide_collision(i)
@@ -881,7 +1004,8 @@ func _ground_air_move(dt: float) -> void:
 			if lcol.get_normal().y < 0.55 and _limb_try(lcol.get_collider(), lcol.get_collider_shape_index(), lcol.get_position()):
 				return
 	# dik arazi (uçurum) = duvar: üstüne ışınlanma yok; içine doğru koşuyorsan duvar koşusuna geç
-	var steep_n = _steep_block(pre_pos)
+	# dev canavar: köyün sekisi / teras kenarı onu durdurmaz (her karede geri atıyordu); gerçek uçurumu cloak.ez kendi boyuna göre keser
+	var steep_n = _steep_block(pre_pos) if not has_meta("noclip") and not (cam_giant and combat.modes.cloak.gecer(pre_pos, _bas_v)) else Vector3.ZERO
 	if steep_n != Vector3.ZERO and wall_cd <= 0.0 and not swimming and not cam_giant and wish.dot(-steep_n) > 0.35:
 		_enter_wall(steep_n, true)
 		return
@@ -923,12 +1047,17 @@ func _ground_air_move(dt: float) -> void:
 	if grounded:
 		if not was_grounded and land_t < -0.3 and Time.get_ticks_msec() - ride_stand_ms > 250:   # binekteyken iniş çömelmesi yok
 			# yüksekten düşüşte ağır iniş: kısa toparlanma, hız kesilir
-			var hard = last_air_vy < -20.0
-			land_t = 0.38 if hard else 0.22
+			var akar: bool = leaping and last_air_vy > -40.0 and (wish.length() > 0.1 or Input.is_action_pressed("leap"))   # süper zıplamadan koşuya / yeni sıçrayışa akarak konar
+			var hard = last_air_vy < -20.0 and not akar
+			if akar:
+				var hk := Vector3(velocity.x, 0, velocity.z).limit_length(DASH * 1.35)
+				velocity.x = hk.x; velocity.z = hk.z
+			land_t = 0.38 if hard else (0.09 if akar else 0.22)
 			if hard:
 				velocity.x *= 0.35; velocity.z *= 0.35
 				input_locked = maxf(input_locked, 0.18)
-				FX.impact(global_position, Color(0.8, 0.75, 0.6), 0.7)
+				if Time.get_ticks_msec() > int(get_meta("inis_sade", 0)):   # teknik kendi çarpmasını çiziyorsa ortak iniş halkası çıkmaz
+					FX.impact(global_position, Color(0.8, 0.75, 0.6), 0.7)
 			model.play("land", 0.05, 1.3 if hard else 1.6, true)
 			FX.dust(global_position, 0.5)
 			Sfx.play("land", global_position)
@@ -938,6 +1067,7 @@ func _ground_air_move(dt: float) -> void:
 		if leaping:
 			model.overlay.set_pose("leap", 0.0)
 			flip_t = -1.0
+			_leap_sur = Input.is_action_pressed("leap")
 		leaping = false
 	# duvar koşusuna geç
 	if is_on_wall() and wall_cd <= 0.0 and not swimming and not cam_giant and evade_t <= 0.0 and ndash_t <= 0.0:   # dev canavar ağaca/eve duvar koşusu yapmaz (gövde havada asılı kalıyordu)
@@ -958,25 +1088,27 @@ func _ground_air_move(dt: float) -> void:
 	if grounded and evade_t <= 0.0:
 		evade_face = false
 	if ndash_t > 0.0:
-		# ninja atılışı: yer çekimi neredeyse yok (dümdüz gider), arkada silik görüntüler
+		# ninja atılışı: yer çekimi neredeyse yok (alçak, dümdüz gider). Silik görüntü yok (2026-12-21: "zamanda kayıyor gibi")
 		ndash_t -= dt
 		velocity.y = maxf(velocity.y, -1.0)
-		ndash_ghost -= dt
-		if ndash_ghost <= 0.0:
-			ndash_ghost = 0.09
-			FX.afterimage(self, 0.45, 0.22, 0.5)
 		if ndash_t <= 0.0:
 			velocity.x *= 0.45
 			velocity.z *= 0.45
 	if sp > 0.5 and (combat == null or not combat.busy()) and evade_t <= 0.0 and not evade_face:
-		facing = lerp_angle(facing, atan2(-hv.x, -hv.z), minf(1.0, dt * (8.0 if grounded else 4.0)))
+		var bak_h := atan2(-_don_yon.x, -_don_yon.z) if don_t > 0.0 else atan2(-hv.x, -hv.z)
+		facing = Agirlik.bak(facing, bak_h, _bak_w, dt, 15.0 if grounded else 6.0)
+	else:
+		_bak_w[0] = 0.0
+		# kamera tarzı "Arkadan kilitli": dururken hedefe döner
+		var ckt := cam_kilit_hedef() if (combat == null or not combat.busy()) and evade_t <= 0.0 else null
+		if ckt:
+			var cd: Vector3 = ckt.global_position - global_position
+			if Vector2(cd.x, cd.z).length() > 0.5:
+				facing = lerp_angle(facing, atan2(-cd.x, -cd.z), minf(1.0, dt * 10.0))
 	model.rotation = Vector3(0, facing, 0)
-	# eğimde aşağıdaki ayak yere değsin: modeli eğime göre biraz alçalt
-	var drop = 0.0
-	if grounded:
-		var tn = Game.terrain_normal(global_position.x, global_position.z)
-		drop = clampf(0.16 * tan(acos(clampf(tn.y, 0.5, 1.0))), 0.0, 0.28)
-	model.position = Vector3(0, model_lift - drop, 0)
+	# (eğimde modeli alçaltma kaldırıldı 2026-12-24: ayakları yere gömüyordu; kalça payını ayak yerleştirme veriyor)
+	_bas_y = lerpf(_bas_y, 0.0, minf(1.0, dt * 14.0))   # basamağa çıkış gözde yumuşak: gövde birkaç karede yükselir
+	model.position = Vector3(0, model_lift - _bas_y, 0)
 	if combat == null or not combat.busy():
 		_animate(sp, sprint)
 	elif combat.action != "chakra_dash":
@@ -988,7 +1120,7 @@ func _ground_air_move(dt: float) -> void:
 
 
 # ------------------------------------------------------------------ uçuş kipi
-## Herhangi bir kaynak uçuş başlatabilir: cfg = {speed, lift, drain (chakra/sn), vis (Node3D), name, land_stop, dur}
+## Herhangi bir kaynak uçuş başlatabilir: cfg = {speed, lift, drain (chakra/sn), vis (Node3D), name, land_stop, dur, stand, min_h (yerden en az yükseklik)}
 ## Space yükselir, Ctrl alçalır, Shift hızlanır; chakra biterse ya da süre dolarsa iner.
 func start_flight(src: String, cfg := {}) -> void:
 	if fly_src != "":
@@ -1065,16 +1197,22 @@ func _fly_move(dt: float) -> void:
 	velocity = velocity.lerp(target, k)
 	if combat and combat.has_method("move_override") and combat.move_override(dt):
 		pass
+	if not velocity.is_finite():   # geçersiz hız fiziği kilitliyordu
+		_konum_denet()
 	move_and_slide()
 	var g = Game.ground_height(global_position.x, global_position.z)
 	if fly_cfg.get("hug", false):   # kar kayağı: zemine yapışır
 		global_position.y = g + 0.25
-	if global_position.y < g + 0.25:
-		global_position.y = g + 0.25
+	var taban = float(fly_cfg.get("min_h", 0.25))   # binekli uçuş (C2 ejderi): binek gövdesi yere girmesin
+	if global_position.y < g + taban:
+		global_position.y = lerpf(global_position.y, g + taban, minf(1.0, dt * 6.0)) if taban > 0.3 else g + taban
 		velocity.y = maxf(velocity.y, 0.0)
 		if fly_cfg.get("land_stop", false) and vy < 0.0:
 			stop_flight()
 			return
+	elif fly_cfg.get("land_stop", false) and vy < 0.0 and is_on_floor():   # çatı, kaya, köprü üstüne de iner
+		stop_flight()
+		return
 	grounded = false
 	jumps = 1
 	var hv = Vector3(velocity.x, 0, velocity.z)
@@ -1122,6 +1260,8 @@ func _apply_flip(dt: float) -> void:
 	model.scale = Vector3.ONE * model.age_scale
 	# takla boyunca top gibi toplan (bacaklar süzülme pozunda donuk kalmasın)
 	model.overlay.tuck = clampf(sin(PI * k) * 1.6, 0.0, 1.0) if flip_t > 0.0 else 0.0
+	if model.current == "jump2":
+		model.overlay.tuck = 0.0   # çift zıplama klibi kendi toplanışını taşır
 	if flip_kind in ["lay", "twist"]:
 		model.overlay.tuck = clampf(sin(PI * k) * 0.35, 0.0, 1.0)   # gergin: hafifçe toplanır
 	if flip_t > 0.0 and flip_kind in ["", "tuck"]:
@@ -1301,6 +1441,8 @@ func _wall_move(dt: float) -> void:
 		up_amt = 0.0
 	velocity = move - n * 3.0  # duvara bastır
 	var pre = global_position
+	if not velocity.is_finite():   # geçersiz hız fiziği kilitliyordu
+		_konum_denet()
 	move_and_slide()
 	# saçak/balkon/korkuluk altında yukarı ilerleyemiyorsan: üstüne tırman (ya da duvardan bırak, sonsuza dek yapışma)
 	if up_amt > 0.2 and global_position.y - pre.y < spd * up_amt * dt * 0.3:
@@ -1407,6 +1549,8 @@ func _wall_move(dt: float) -> void:
 ## Kanon ağaç yürüyüşü: chakrayı ayak tabanında toplayıp dalın her yanında, altında ters asılı bile koşulur. Dal = ağacın
 ## kendi dal kapsülü (Vegetation, "limb" metası): ileri/geri dal boyunca, sağ/sol dalın çevresinde. Gövde ucunda gövdede
 ## duvar koşusuna, dal ucunda ileri sıçrayışa geçer; zıplayınca yüzeyden fırlar; chakra biterse düşer.
+var _leap_ms := 0
+var dal: Node = null   # daldan dala atlama (branch_leap.gd)
 var limb_on := false
 var limb_a := Vector3.ZERO      # gövde tarafı uç (dünya)
 var limb_u := Vector3.UP        # dal ekseni (gövdeden uca)
@@ -1515,7 +1659,8 @@ func _limb_move(dt: float) -> void:
 	var right: Vector3 = fwd.cross(nrm).normalized()
 	model.global_transform = Transform3D(Basis(right, nrm, -fwd).scaled(Vector3.ONE * model.age_scale), feet)
 	var moving: bool = wish.length() > 0.2
-	model.play("run" if moving else "idle", 0.12, clampf(spd / 10.0, 0.6, 1.5) if moving else 1.0)
+	if dal == null or dal.inis_t <= 0.0:
+		model.play("run" if moving else "idle", 0.12, clampf(spd / 10.0, 0.6, 1.5) if moving else 1.0)
 	model.overlay.set_pose("ninja_run", 1.0 if moving else 0.0)
 
 
@@ -1530,6 +1675,9 @@ func _wall_boost() -> void:
 	wall_boost_t = 0.6
 	FX.ring(global_position + Vector3.UP * 0.9, Color(0.5, 0.85, 1.0), 2.2, 0.3, false, wall_n)
 	Sfx.play("whoosh", global_position, 1.2)
+
+
+var _bas_y := 0.0   # basamağa çıkışta gövdenin henüz yükselmediği pay (Fighter.basamak_cik)
 
 
 ## Duvara yapış: süzülme/takla pozları hemen bırakılır, yoksa bacaklar süzülme pozunda donuk kalıyordu
@@ -1651,7 +1799,7 @@ func _animate(sp: float, sprint: bool) -> void:
 		ov.lay_still = false
 		ov.foot_ik = true
 	if ov != null:
-		ov.set_pose("lay_low", 1.0 if lay_low and grounded and not swimming and not (combat != null and combat.busy()) else 0.0)   # sinme duruşu: baş kalkık, kunai hazır
+		ov.set_pose("lay_low", 0.0)   # sinme duruşu: baş kalkık, kunai hazır
 	if scene_hold and input_locked > 0.0:
 		return
 	if model.current == "sit" and input_locked > 0.0:
@@ -1669,19 +1817,23 @@ func _animate(sp: float, sprint: bool) -> void:
 		model.play("swim" if sp > 0.5 else "swim_idle", 0.2)
 		ov.set_pose("ninja_run", 0.0)
 		return
-	if not grounded:
+	if not grounded and leaping and ndash_t <= 0.0 and hamle_t <= 0.0:
 		if model.current not in ["jump", "roll"] or model.anim_progress() > 0.95:
 			model.play("air", 0.25)
+		ov.set_pose("ninja_run", 0.0)
+		# süzülme; yere yaklaşırken bacaklar inişe hazırlanır
+		var yuk: float = global_position.y - Game.terrain_height(global_position.x, global_position.z)
+		var iste: float = clampf(1.0 - (yuk - 1.5) / 6.0, 0.0, 1.0) if velocity.y < 0.0 else 0.0
+		ov.glide_land = move_toward(ov.glide_land, iste, get_physics_process_delta_time() * 4.0)
+		return
+	if not grounded:
+		if ndash_t <= 0.0 and (model.current not in ["jump", "jump2", "dodge_l", "dodge_r", "dodge_b", "flip_b", "flip_lay", "flip_twist", "roll", "ndash"] or model.anim_progress() > 0.95):
+			model.play("fall" if velocity.y < -7.0 else "air", 0.25)   # atılış süresince kendi klibi kalır
 		ov.set_pose("ninja_run", 0.0)
 		# süper zıplama dışındaki düşüşlerde kollar açık süzülme pozu kalmasın (duvar/ip/vuruş/uçuş sonrası takılıyordu)
 		if not leaping and flip_t < 0.0:
 			ov.set_pose("leap", 0.0)
 			ov.glide_land = move_toward(ov.glide_land, 0.0, get_physics_process_delta_time() * 4.0)
-		if leaping:
-			# süzülme; yere yaklaşırken inişe hazırlan (dizler öne)
-			var h = global_position.y - Game.terrain_height(global_position.x, global_position.z)
-			var want = clampf(1.0 - (h - 1.5) / 6.0, 0.0, 1.0) if velocity.y < 0.0 else 0.0
-			ov.glide_land = move_toward(ov.glide_land, want, get_physics_process_delta_time() * 4.0)
 		return
 	# yerdeyken süzülme/takla pozları her durumda bırakılır
 	if not leaping:
@@ -1691,20 +1843,28 @@ func _animate(sp: float, sprint: bool) -> void:
 			ov.tuck = 0.0
 	if land_t > 0.0:
 		return
+	if hamle_t > 0.0:   # tek seferlik klip bitene dek (yürümek istenirse son üçte birinde koşuya karışır)
+		hamle_t -= get_physics_process_delta_time()
+		if not (don_t <= 0.0 and wish_dir().length() > 0.1 and model.anim_progress() > 0.66):
+			return
+		hamle_t = 0.0
 	if lay_low and grounded and not swimming:
-		ov.lay_still = sp <= 0.6   # durunca ninja çömelmesi (dizler açık, kollar dizde)
-		ov.foot_ik = sp > 0.6
+		ov.lay_still = false
+		ov.foot_ik = true
 		if sp > 0.6:
-			model.play("sneak", 0.2, clampf(sp / 2.6, 0.75, 1.5))
+			model.play("sneak", 0.2, clampf(sp / 1.6, 0.7, 1.8))
 		else:
-			model.play("idle", 0.2)
+			model.play("crouch", 0.22)
 		ov.set_pose("ninja_run", 0.0)
 		return
 	if sp > 0.6:
-		var run_anim = "run" if sp > 8.0 else ("walk" if sp < 3.5 else "jog")
+		# klip hızları (Blender kaydı, m/sn): yavaş yürüyüş 0.56, yürüyüş 1.81, tempolu koşu 3.44, koşu / ninja koşusu 3.52.
+		# Oyun ninja hızında koşar (11 / 17 m/sn): adım temposu artar ama insan kaydının ağırlığı kalır
+		var run_anim = "run" if sp > 8.0 else ("walk" if sp < 3.5 else "jog")   # hotfix yürüme / koşu (kullanıcı 2026-12-23)
 		model.play(run_anim, 0.15, clampf(sp / 2.4, 0.7, 1.3) if run_anim == "walk" else clampf(sp / (16.0 if sprint else 10.0), 0.7, 1.6))
 		# dört ayak canavar duruşunda Shift = dörtnala (dik ninja koşusu değil)
-		ov.set_pose("ninja_run", 1.0 if sprint and model.fstyle != "jin_v2" else 0.0)
+		model.yer_hiz = sp
+		ov.set_pose("ninja_run", 1.0 if sprint and not (model.fight_on and (model.fstyle.contains("o1") or model.fstyle.contains("o2")) and not model.drawn) else 0.0)
 		model.set_meta("quad_sprint", sprint)
 	else:
 		model.play("idle", 0.2)
@@ -1714,10 +1874,60 @@ func _animate(sp: float, sprint: bool) -> void:
 var _cam_sq: PhysicsShapeQueryParameters3D = null
 
 
+var _cam_mouse_ms := 0
+
+
+## Ayar "Kamera tarzı" = Arkadan kilitli (kullanıcı 2026-12-22, Sparking Zero gibi): kamera hep karakterin arkasında.
+## Hedef varsa (kilit, ya da dövüşteyken en yakın düşman) kamera karakterin omzunun üstünden hedefe bakar ve karakter
+## dururken hedefe döner; hedef yoksa koşarken kamera karakterin arkasına kendiliğinden döner (fareyle bakınca bir süre bekler).
+func cam_kilit_hedef() -> Node3D:
+	if int(Game.settings.get("cam_style", 0)) != 1 or cam_giant:
+		return null
+	if combat and is_instance_valid(combat.lock_target) and not combat.lock_target.is_dead() and combat.lock_target.global_position.distance_to(global_position) < 80.0:
+		return combat.lock_target   # uzaktaki (ev içine girince 1500 m aşağıda kalan) kilit kamerayı çekmez
+	if Game.now() < fight_until:
+		return Combat.nearest_enemy(self, 30.0, Vector3.ZERO, -1.0, false)
+	return null
+
+
+func _cam_arkadan(dt: float) -> void:
+	if int(Game.settings.get("cam_style", 0)) != 1 or cam_giant:
+		return
+	var tg := cam_kilit_hedef()
+	if tg:
+		var d: Vector3 = tg.global_position - global_position
+		var hz := Vector2(d.x, d.z).length()
+		if hz > 0.5:
+			yaw = rad_to_deg(lerp_angle(deg_to_rad(yaw), atan2(-d.x, -d.z), minf(1.0, dt * 7.0)))
+			var want_p := clampf(rad_to_deg(atan2(d.y - 0.6, hz)) - 8.0, -30.0, 15.0)   # baş hizasından rakibin göğsüne; düz yerde ≈ -12 (varsayılan bakış)
+			pitch = lerpf(pitch, want_p, minf(1.0, dt * 4.0))
+		return
+	var hv := Vector2(velocity.x, velocity.z)
+	if hv.length() > 2.0 and Time.get_ticks_msec() - _cam_mouse_ms > 900:
+		yaw = rad_to_deg(lerp_angle(deg_to_rad(yaw), facing, minf(1.0, dt * 2.5)))
+
+
+## Yüzün ortası (kafa kemiğinden; çömelince, oturunca, çocukken de doğru)
+func _yuz_yeri(yedek: Vector3) -> Vector3:
+	var sk = model.get("skel")
+	if not sk is Skeleton3D:
+		return yedek
+	var bi: int = (sk as Skeleton3D).find_bone("Head")
+	if bi < 0:
+		return yedek
+	return (sk as Skeleton3D).global_transform * (sk as Skeleton3D).get_bone_global_pose(bi).origin + Vector3.UP * 0.06 * model.age_scale
+
+
 func _update_camera(dt: float) -> void:
+	_cam_arkadan(dt)
 	if cam_shift != Vector3.ZERO and Time.get_ticks_msec() - ride_stand_ms > 250:
 		cam_shift = Vector3.ZERO
 	var target = get_global_transform_interpolated().origin + Vector3.UP * (1.6 * (model.age_scale if model else 1.0) + cam_lift) + cam_shift
+	if model and cam_lift == 0.0 and cam_range.x < 1.0:   # yaklaştıkça hedef boyundan gerçek yüze kayar
+		var yk := 1.0 - smoothstep(0.7, 2.2, cam_dist)
+		if yk > 0.0:
+			target = target.lerp(_yuz_yeri(target), yk)
+	cam.near = 0.05 if cam_cur_dist < 1.2 else 0.1
 	cam_pivot.global_position = cam_pivot.global_position.lerp(target, minf(1.0, dt * 16.0))
 	# dev formda kamera yukarıdan bakar (kuyruklar/gövde ekranı kapatmasın)
 	cam_pivot.rotation = Vector3(deg_to_rad(pitch - (2.0 if cam_giant else 0.0)), deg_to_rad(yaw), 0)
@@ -1725,12 +1935,13 @@ func _update_camera(dt: float) -> void:
 	var back = cam_pivot.global_transform.basis.z
 	_cam_cast_k = lerpf(_cam_cast_k, 0.82 if Time.get_ticks_msec() < cam_cast_ms else 1.0, minf(1.0, dt * 5.0))
 	var want = cam_dist * _cam_cast_k
+	var tb := minf(0.8, cam_dist)   # en yakın: engel kamerayı bundan içeri itmez
 	var space = get_world_3d().direct_space_state
 	var q = PhysicsRayQueryParameters3D.create(cam_pivot.global_position, cam_pivot.global_position + back * cam_dist, 1)
 	q.exclude = _cam_giant_rids()
 	var hit = {} if cam_giant else space.intersect_ray(q)
 	if not hit.is_empty():
-		want = minf(want, maxf(0.8, cam_pivot.global_position.distance_to(hit["position"]) - 0.3))
+		want = minf(want, maxf(tb, cam_pivot.global_position.distance_to(hit["position"]) - 0.3))
 	# kamera genişliğinde küre süpürmesi (2026-11-25, kullanıcı: "kamera binaların içine girebiliyor"): ince ışın direğin / duvar
 	# kenarının yanından geçince kameranın yakın düzlemi duvarın içinde kalıyordu. Başlangıçta zaten değiyorsa (alçak saçak) yok sayılır.
 	if not cam_giant:
@@ -1745,20 +1956,27 @@ func _update_camera(dt: float) -> void:
 		_cam_sq.exclude = [get_rid()] + _cam_giant_rids()
 		var cm = space.cast_motion(_cam_sq)
 		if cm.size() == 2 and cm[0] > 0.0 and cm[0] < 1.0:
-			want = minf(want, maxf(0.8, cam_dist * cm[0]))
+			want = minf(want, maxf(tb, cam_dist * cm[0]))
 	for i in 8:
 		var t = want * (i + 1) / 8.0
 		var cp = cam_pivot.global_position + back * t
 		if cp.y < Game.terrain_height(cp.x, cp.z) + 0.4:
-			want = maxf(0.8, t - want / 8.0)
+			want = maxf(tb, t - want / 8.0)
 			break
+	# suyun üstündeyken yukarı bakınca kamera su yüzeyinin altına dalıyordu (2026-12-31 Tanigakure): yüzeyin üstünde kalır
+	var pv := cam_pivot.global_position
+	if not cam_giant and back.y < -0.01:
+		var uc: Vector3 = pv + back * want
+		var wy: float = maxf(Game.water_level(pv.x, pv.z), Game.water_level(uc.x, uc.z))
+		if wy > -1e6 and pv.y > wy + 0.3 and uc.y < wy + 0.25:
+			want = maxf(tb, (pv.y - wy - 0.25) / -back.y)
 	# gizleyici kutusunun içine düşme: Godot içinde kalınan gizleyicinin arkasını tümden gizler ("binaya yaklaşınca etraf
 	# yok oluyor"). Ev gizleyicisi saçaklı ev kaydından kurulduğu için duvardan taşabiliyor: kamera kutunun dışına çekilir
 	var occ_hit := false
-	while want > 0.8 and OccGuard.inside(cam_pivot.global_position + back * want):
+	while want > tb and OccGuard.inside(cam_pivot.global_position + back * want):
 		want -= 0.3
 		occ_hit = true
-	want = maxf(want, 0.8)
+	want = maxf(want, tb)
 	cam_cur_dist = lerpf(cam_cur_dist, want, minf(1.0, dt * (20.0 if want < cam_cur_dist else 6.0)))
 	if occ_hit:
 		cam_cur_dist = minf(cam_cur_dist, want)   # içeri doğru beklemeden: bir kare bile kutuda kalırsa ekran boşalıyor
@@ -1775,6 +1993,19 @@ func is_dead() -> bool:
 	return hp <= 0.0
 
 
+## Bu darbe dostça dövüşün mü (öldüremez): rakip, onun çağrısı / klonu; dövüş sürerken sahibi yazılmamış ya da rakibi sahneden
+## çekilmiş teknik de (2026-12-26 oyuncu: dostça düelloyu kaybedince Ironman karakteri öldü). Araya giren gerçek düşman öldürür.
+func dostca(info: Dictionary) -> bool:
+	var a = info.get("attacker")
+	if a != null and is_instance_valid(a):
+		var o = a.get("owner_f")
+		if o != null and is_instance_valid(o):
+			a = o
+		if a != self:
+			return Combat.friendly_bout(a)
+	return Game.now() - float(get_meta("bout_t", -99.0)) < 15.0
+
+
 const GAARA = preload("res://scripts/combat/style_gaara.gd")
 
 
@@ -1787,6 +2018,8 @@ func take_hit(info: Dictionary) -> void:
 	var atk0 = info.get("attacker")
 	if atk0 != null and is_instance_valid(atk0) and atk0 != self:
 		fight_until = Game.now() + 5.0
+		if info.get("melee", false):
+			yakin_until = Game.now() + 5.0   # yakın dövüşte darbe yiyince de duruş açılır (düşmanla aynı)
 	if evade_t > 0.46 - evade_inv and not info.get("sure", false):   # kaçış atlayışının ilk anı: darbe boşa gider
 		# geniş alan tekniği (Gōryūka gibi) tam kaçılamaz: sıyırır (az hasar, sersemletmez)
 		if not info.get("melee", false) and float(info.get("_r", 0.0)) >= 3.0:
@@ -1800,13 +2033,15 @@ func take_hit(info: Dictionary) -> void:
 			chakra = minf(max_chakra, chakra + EVADE_COST)   # tam zamanında kaçış: chakrası geri gelir
 			return
 	# hazır Kawarimi (jutsu yuvası): darbeyi kütük alır, rakibin arkasında belirirsin (Q'daki sistemin kendisi; düşmanla aynı)
-	if Game.now() < float(get_meta("kawa_armed_until", 0.0)) and atk0 is Node3D and is_instance_valid(atk0) and atk0 != self and not info.get("sure", false) and combat:
+	if Game.now() < float(get_meta("kawa_armed_until", 0.0)) and is_instance_valid(atk0) and atk0 is Node3D and atk0 != self and not info.get("sure", false) and combat:
 		remove_meta("kawa_armed_until")
 		var at = global_position
 		combat.sub_bars += 1.0          # jutsu bedeli zaten ödendi: hak ve chakra yemesin
 		chakra += Combat.KAWARIMI_COST
 		combat.substitute()
 		LazyFx.g("PathJutsu").kawa_trap(self, at)
+		return
+	if has_meta("sangoko") and LazyFx.g("Sangoko").tut(self, info):   # üç kuyruklu mod: sarılı kabuk darbeyi tutar (oyuncu + düşman)
 		return
 	if Combat.shirahadori_catch(self, info):   # çıplak avuçla bıçak yakalama (Shinken Shirahadori)
 		return
@@ -1843,10 +2078,7 @@ func take_hit(info: Dictionary) -> void:
 	info["dmg"] = Combat.absorb(self, info.get("dmg", 5.0) * armor)   # kanon savunma = kalkan (Susanoo, zırh, kubbe...)
 	# dostça dövüş (dostla idman, sokak / klan "Dostça düello", düello rakibi): tek vuruş öldürmez, %25 kuralı bitirir.
 	# 2026-12-12 oyuncu: "friendly duelde karakter ölüyor": kural yalnız iki eski türü tanıyordu; artık tüm dostça türler + rakibin çağrısı / klonu
-	var src0 = atk0
-	if src0 != null and is_instance_valid(src0) and src0.get("owner_f") != null and is_instance_valid(src0.get("owner_f")):
-		src0 = src0.get("owner_f")
-	if src0 != null and is_instance_valid(src0) and Combat.friendly_bout(src0):
+	if dostca(info):
 		set_meta("bout_t", Game.now())
 		info["dmg"] = minf(float(info["dmg"]), maxf(hp - 1.0, 0.0))   # dostça dövüşte tek vuruş öldürmez: %25 kuralı bitirir
 	if float(info["dmg"]) <= 0.0:
@@ -1972,6 +2204,61 @@ func respawn(pos: Vector3) -> void:
 	cam_pivot.global_position = global_position + Vector3.UP * 1.6
 
 
+## Koltuğa / sandalyeye oturuş (köylülerin oturuşuyla aynı kural): ayak-zemin uydurması kapanır (oturak katı olduğu için ayakları
+## oturağın üstüne çekip dizleri göğse kaldırıyordu, 2026-12-25 oyuncu bildirimi), poz yerleşince kalça oturağın üstüne gelir.
+## at: oturağın altındaki zemin noktası; oturak yüksekliği ışınla bulunur
+func seat_on(at: Vector3) -> void:
+	if model.overlay:
+		model.overlay.foot_ik = false
+	model.play("sit", 0.0)
+	await get_tree().create_timer(0.45).timeout
+	if not is_instance_valid(self) or model == null or model.skel == null:
+		return
+	var a: float = model.age_scale
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 1.0, at + Vector3.UP * 0.15)
+	q.exclude = [get_rid()]
+	q.collision_mask = 0xFFFFFFFF
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var ust: float = float(hit["position"].y) if not hit.is_empty() and not hit.get("collider") is CharacterBody3D else at.y + 0.54
+	var hp: Vector3 = (model.skel.global_transform * model.skel.get_bone_global_pose(model.skel.find_bone("Hips"))).origin
+	model.position += global_basis.inverse() * (Vector3(at.x, ust + 0.07 * a, at.z) - hp)
+
+
+## Toplantı masasındaki yerine oturt (klan konseyi, Kage zirvesi): oturak noktasına geç, masaya dön, fizik dursun; kalkış: seat_up
+var seated_at := Vector3.INF
+func seat_at(at: Vector3, yon: float) -> void:
+	seated_at = at
+	set_physics_process(false)
+	velocity = Vector3.ZERO
+	if Interiors.inst != null and Interiors.inst.inside != "":
+		Interiors.inst._teleport(at, rad_to_deg(yon))   # odanın ışınlaması: duvardan geçme koruması geri çekmesin
+	else:
+		global_position = at
+		reset_physics_interpolation()
+	facing = yon
+	model.transform = Transform3D(Basis(Vector3.UP, facing).scaled(Vector3.ONE * model.age_scale), Vector3.ZERO)
+	await seat_on(at)
+
+
+func seat_up() -> void:
+	if seated_at == Vector3.INF:
+		return
+	var geri: Vector3 = seated_at + Vector3(sin(facing), 0.05, cos(facing)) * Vector3(0.95, 1.0, 0.95)   # koltuğun arkası (ileri = -sin, -cos)
+	seated_at = Vector3.INF
+	seat_off()
+	if Interiors.inst != null and Interiors.inst.inside != "":
+		Interiors.inst._teleport(geri, rad_to_deg(facing))
+	set_physics_process(true)
+	model.play("idle", 0.25)
+
+
+func seat_off() -> void:
+	if model:
+		model.position = Vector3.ZERO
+		if model.overlay:
+			model.overlay.foot_ik = true
+
+
 func sit(at: Vector3) -> void:
 	global_position = at
 	reset_physics_interpolation()
@@ -1987,10 +2274,18 @@ static func age_for_rank(rank: int) -> String:
 
 
 func _look_with_age() -> Dictionary:
+	return profil_gorunusu()
+
+
+## Game.profile'daki karakterin görünüşü (kayıt listesi de buradan çizer)
+static func profil_gorunusu() -> Dictionary:
 	var look: Dictionary = (Game.profile.get("look", {}) if not Game.profile.is_empty() else {}).duplicate()
 	look["age"] = age_for_rank(int(Game.profile.get("rank", 0)))
 	if not Game.profile.is_empty():
 		Aging.dress_player(look)
+	if preload("res://scripts/combat/omori.gd").takili(Game.profile):   # bacak ağırlığı her kıyafetin üstüne
+		look["omori"] = true
+		look["omori_off"] = bool(Game.profile.get("omori_off", false))
 	look["own_hair"] = true   # oyuncunun seçtiği saç (NPC saç eşlemesi uygulanmaz)
 	var kh = Game.profile.get("kakuzu_hearts", [])
 	if kh is Array and not kh.is_empty():

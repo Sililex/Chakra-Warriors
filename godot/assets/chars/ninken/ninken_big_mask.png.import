@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://vt8geot8h6et"
-path="res://.godot/imported/ninken_big_mask.png-8eafd66b78afb22628af9eab2b99f935.ctex"
+path.bptc="res://.godot/imported/ninken_big_mask.png-8eafd66b78afb22628af9eab2b99f935.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/chars/ninken/ninken_big_mask.png"
-dest_files=["res://.godot/imported/ninken_big_mask.png-8eafd66b78afb22628af9eab2b99f935.ctex"]
+dest_files=["res://.godot/imported/ninken_big_mask.png-8eafd66b78afb22628af9eab2b99f935.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

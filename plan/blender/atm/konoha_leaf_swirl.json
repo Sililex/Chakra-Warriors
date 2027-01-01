@@ -1,0 +1,90 @@
+{
+ "effect": "konoha_leaf_swirl",
+ "desc": "Ortam rüzgârı girdabı (anime klasiği): sokak köşesinde yerdeki yaprakları kaldırıp huni biçiminde döndürür, 4-6 sn sonra söner, yapraklar sarkaçla geri düşer.",
+ "meshes": [
+  {
+   "glb": "_tmp/assets/glb/atm_leaf_broad.glb",
+   "tris": 48,
+   "size_m": [
+    0.0875,
+    0.13,
+    0.0172
+   ],
+   "desc": "Konoha geniş yaprağı (yeşil / sonbahar)",
+   "uv2": null,
+   "name": "leaf_broad"
+  },
+  {
+   "glb": "_tmp/assets/glb/atm_leaf_momiji.glb",
+   "tris": 48,
+   "size_m": [
+    0.0975,
+    0.0829,
+    0.0152
+   ],
+   "desc": "momiji 5 loblu yaprak",
+   "uv2": null,
+   "name": "leaf_momiji"
+  }
+ ],
+ "particles": {
+  "per_swirl": [
+   35,
+   60
+  ],
+  "total_cap": 120,
+  "max_active_swirls": 2,
+  "vortex": {
+   "tangential_ms": 3.5,
+   "lift_ms": 1.5,
+   "funnel_radius_m": "0.35 + 0.3 * yükseklik",
+   "max_height_m": [
+    1.5,
+    2.8
+   ],
+   "drift_ms": 0.8,
+   "envelope_s": {
+    "ramp": 1.0,
+    "hold": 2.6,
+    "decay": 1.0
+   }
+  },
+  "capture_radius_m": "1.2 + 1.5 * güç",
+  "tumble_dps": [
+   200,
+   420
+  ],
+  "after_release": "leaf_fall sarkaç hareketi",
+  "colors": "yerdeki yaprakların rengi (çevredeki ağaçlardan)"
+ },
+ "where_when": {
+  "villages": [
+   "konoha",
+   "kusa",
+   "tani"
+  ],
+  "spot": "sokak kavşakları / köşeleri (Game.road_at kind=street kesişimi) + yakınında yaprak döken ağaç (Builder.leaf_spots 25 m)",
+  "time": "gündüz",
+  "weather": "açık / bulutlu; rüzgâr (Dangle.wind) > 0.6 m/sn",
+  "frequency": "60 m çevrede en çok 1, 40-90 sn'de bir"
+ },
+ "lod": {
+  "full_m": 35,
+  "cull_m": 50
+ },
+ "fps_budget": {
+  "typical_on_screen": 50,
+  "max": 120
+ },
+ "logic": "Girdap yerde YATAN yaprakları kaldırır: ağaçsız sokakta (yaprak yoksa) doğmaz; görev sırasında da (Missions.quiet) doğmaz.",
+ "godot": {
+  "file": "godot/scripts/world/ambience.gd",
+  "node": "yeni: _swirl havuzu (2 GPUParticles3D, ORBIT_VELOCITY + radial)",
+  "replaces": "ParticleProcessMaterial: orbit_velocity 0.5-0.9, radial_velocity -0.3 (içe çekiş), initial_velocity Y 1.5, emission ring r 1.5"
+ },
+ "preview": {
+  "video": "Ekran görüntüleri/2026-12-14/assets/atm_konoha_leaf_swirl.mp4",
+  "sheet": "Ekran görüntüleri/2026-12-14/assets/atm_konoha_leaf_swirl.png",
+  "builder": "plan/blender/atm_effects.py"
+ }
+}

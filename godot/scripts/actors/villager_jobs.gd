@@ -11,7 +11,7 @@ const NEAR := 55.0
 
 ## iş -> kişi türü (görünüş, ad, sözler)
 const KIND := {"hoe": "farmer", "harvest": "farmer", "water": "farmer", "plant": "farmer", "basket": "farmer",
-	"heal": "medic", "supply": "medic", "stretcher": "medic", "chart": "medic",
+	"heal": "medic", "supply": "medic", "stretcher": "medic", "chart": "medic", "rounds": "medic",
 	"anbu_guard": "anbu", "anbu_patrol": "anbu", "anbu_strike": "anbu", "anbu_throw": "anbu",
 	"police_guard": "police", "police_patrol": "police", "messenger": "messenger",
 	"drill_throw": "student", "drill_strike": "student", "drill_teacher": "teacher",
@@ -131,6 +131,8 @@ static func tick(v, dt: float, dist: float) -> void:
 			v._cycle(dt, ["cast", "cast", "interact", "talk"], 3.0)
 		"chart":
 			_chart(v, dt, near)
+		"rounds":
+			_rounds(v, dt)
 		"stretcher":
 			_stretcher(v, dt, near)
 		"anbu_guard", "police_guard":
@@ -196,7 +198,7 @@ static func _walk_to(v, q: Vector3, dt: float, spd: float, anim := "walk", aspd 
 static func _row_pt(jd: Dictionary) -> Vector3:
 	var c: Vector3 = jd["c"]
 	var p = c + (jd["u"] as Vector3) * float(jd["row"]) + (jd["v"] as Vector3) * float(jd["s"])
-	p.y = Game.ground_height(p.x, p.z)
+	p.y = Game.ayak_yeri(p)
 	return p
 
 
@@ -329,7 +331,7 @@ static func _chart(v, dt: float, near: bool) -> void:
 	_stand(v, dt)
 	v.model.play("idle", 0.3)
 	if near:
-		var mw = MissionWork.I()
+		var mw = LazyFx.g("MissionWork").I()
 		var fd = mw._fd(v)
 		var right = fd.cross(Vector3.UP).normalized()
 		var sc: float = v.model.age_scale
@@ -346,6 +348,21 @@ static func _chart(v, dt: float, near: bool) -> void:
 	if float(jd["t"]) <= 0.0:
 		var home: Vector3 = v.home
 		jd["to"] = home + Vector3(randf_range(-3.5, 3.5), 0, randf_range(-2.0, 2.0))
+
+
+## Boştaki tıbbi ninja: hastanenin önünde noktadan noktaya gezer, arada durup çevresine bakar (tanışılıp takıma alınabilir)
+static func _rounds(v, dt: float) -> void:
+	var jd: Dictionary = v.jd
+	var pts: Array = jd.get("pts", [])
+	if float(jd.get("t", 0.0)) > 0.0 or pts.is_empty():
+		jd["t"] = float(jd.get("t", 0.0)) - dt
+		_stand(v, dt)
+		v._cycle(dt, ["idle", "idle", "talk"], 4.0)
+		return
+	var i := int(jd.get("i", 0)) % pts.size()
+	if _walk_to(v, pts[i], dt, 1.5):
+		jd["i"] = i + 1
+		jd["t"] = randf_range(5.0, 14.0)
 
 
 ## Sedye: önde ve arkada iki tıbbi ninja; giderken boş (katlı battaniye), dönerken üstünde örtülü yaralı.
@@ -393,7 +410,7 @@ static func _stretcher(v, dt: float, near: bool) -> void:
 		if is_instance_valid(mate) and mate.job == "stretcher":
 			var sp = _prop(v, "stretcher_load" if jd.get("loaded", false) else "stretcher")
 			_prop(v, "stretcher" if jd.get("loaded", false) else "stretcher_load").visible = false
-			var mw = MissionWork.I()
+			var mw = LazyFx.g("MissionWork").I()
 			var a = (mw._hand(v, "Left") + mw._hand(v, "Right")) * 0.5
 			var b = (mw._hand(mate, "Left") + mw._hand(mate, "Right")) * 0.5
 			var mid = (a + b) * 0.5
@@ -408,7 +425,7 @@ static func _stretcher(v, dt: float, near: bool) -> void:
 
 
 static func _stretch_arms(v, front: bool) -> void:
-	var mw = MissionWork.I()
+	var mw = LazyFx.g("MissionWork").I()
 	var fd = mw._fd(v)
 	var right = fd.cross(Vector3.UP).normalized()
 	var sc: float = v.model.age_scale
@@ -498,7 +515,7 @@ static func _throw(v, dt: float, near: bool) -> void:
 	if jd.has("fly"):
 		var f: Dictionary = jd["fly"]
 		f["t"] = float(f["t"]) + dt
-		var m: Node3D = f["m"]
+		var m: Node3D = f["m"] if is_instance_valid(f["m"]) else null
 		if is_instance_valid(m):
 			if float(f["t"]) < 0.0:
 				m.visible = false
@@ -529,7 +546,7 @@ static func _throw(v, dt: float, near: bool) -> void:
 	if near and not jd.has("fly"):
 		var tg: Vector3 = jd["target"]
 		var m2 = _prop(v, "kunai")
-		var h = MissionWork.I()._hand(v, "Right") if v.model.skel else v.global_position + Vector3.UP * 1.4
+		var h = LazyFx.g("MissionWork").I()._hand(v, "Right") if v.model.skel else v.global_position + Vector3.UP * 1.4
 		jd["fly"] = {"m": m2, "t": -0.32, "a": h + Vector3.UP * 0.25, "b": tg + Vector3(randf_range(-0.35, 0.35), randf_range(-0.3, 0.3), 0.0)}
 
 
@@ -586,7 +603,7 @@ static func _fish(v, dt: float, near: bool) -> void:
 			jd["t"] = randf_range(18.0, 40.0)
 			if randf() < 0.4 and v.global_position.distance_to(Game.player.global_position) < 20.0:
 				v.say(String(CALLS["fisher"].pick_random()), 2.0, false)
-	var mw = MissionWork.I()
+	var mw = LazyFx.g("MissionWork").I()
 	var fd = mw._fd(v)
 	var right = fd.cross(Vector3.UP).normalized()
 	var sc: float = v.model.age_scale
@@ -616,13 +633,13 @@ static func _busy(v, kind: String) -> void:
 	if String(v.jd.get("busy", "")) == kind:
 		return
 	_unpose(v)
-	MissionWork.I().busy(v, kind)
+	LazyFx.g("MissionWork").I().busy(v, kind)
 	v.jd["busy"] = kind
 
 
 static func _cast(v, cp: Dictionary) -> void:
 	if String(v.jd.get("busy", "")) != "":
-		MissionWork.I().stop_busy(v)
+		LazyFx.g("MissionWork").I().stop_busy(v)
 		v.jd["busy"] = ""
 	v.model.overlay.cast_pose = cp
 	v.model.overlay.set_pose("cast", 1.0)
@@ -631,8 +648,8 @@ static func _cast(v, cp: Dictionary) -> void:
 
 static func _unpose(v) -> void:
 	if String(v.jd.get("busy", "")) != "":
-		if is_instance_valid(MissionWork.inst):
-			MissionWork.inst.stop_busy(v)
+		if is_instance_valid(LazyFx.g("MissionWork").inst):
+			LazyFx.g("MissionWork").inst.stop_busy(v)
 		v.jd["busy"] = ""
 	if v.jd.get("cp", false):
 		v.jd["cp"] = false
@@ -692,7 +709,7 @@ static func _hand_prop(v, name: String, bone: String) -> void:
 static func _two_hand_prop(v, name: String) -> void:
 	_hide_props(v, name)
 	var m = _prop(v, name)
-	var mw = MissionWork.I()
+	var mw = LazyFx.g("MissionWork").I()
 	var mid = (mw._hand(v, "Left") + mw._hand(v, "Right")) * 0.5
 	var sc: float = v.model.age_scale
 	m.visible = true

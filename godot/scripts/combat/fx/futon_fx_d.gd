@@ -95,14 +95,18 @@ FNOISE
 
 BILL_VERTEX
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float ang = atan(p.y, p.x);
 	float edge = 0.78 + 0.1 * sin(ang * 2.0 + TIME * 9.0 + seed) + 0.06 * sin(ang * 3.0 - TIME * 7.0 + seed * 2.0);
-	if (r > edge) {
-		discard;
-	}
+	ke_k *= ke_ad(r, edge); if (ke_k <= 0.004) { discard; }
 	float k = r / edge;
 	vec2 off = p * (1.0 - k) * 0.09;
 	vec3 bg = textureLod(scr, SCREEN_UV + off, 0.0).rgb;
@@ -124,6 +128,7 @@ void fragment() {
 	}
 	ALBEDO = col;
 	ALPHA = a * fade * smoothstep(near * 0.35, near, length(VERTEX));
+	ALPHA *= ke_k;
 }
 """
 
@@ -141,17 +146,23 @@ FNOISE
 
 BILL_VERTEX
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float ke_k = 1.0;
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
-	if (r > 1.0) {
-		discard;
-	}
+	ke_k *= ke_ad(r, 1.0); if (ke_k <= 0.004) { discard; }
 	float ang = atan(p.y, p.x);
 	float twist = ang * 0.5 + r * 3.0 - TIME * 4.0;
 	float ring = r * 18.0 + (wn(vec2(ang * 2.0 + seed, r * 3.0)) - 0.5) * 2.0;
 	float f = fract(ring);
-	float stroke = 1.0 - smoothstep(0.0, 0.1, abs(f - 0.5));
+	float stroke = 1.0 - hd_sm(0.0, 0.1, abs(f - 0.5));
 	float gate = step(0.5, wn(vec2(floor(ring) * 1.7 + seed, twist * 2.0)));
 	float rim = smoothstep(1.0, 0.82, r);
 	vec2 off = vec2(-p.y, p.x) * (1.0 - r) * 0.06 + p * (1.0 - r) * 0.03;
@@ -167,6 +178,7 @@ void fragment() {
 	}
 	ALBEDO = col;
 	ALPHA = a * fade * smoothstep(near * 0.35, near, length(VERTEX));
+	ALPHA *= ke_k;
 }
 """
 
@@ -178,12 +190,12 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 instance uniform float fade = 1.0;
 instance uniform float near = 1.2;
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
-	if (r > 1.0 || r < 0.16) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((1.0) - (r))); hd_k *= (hd_ken((r) - (0.16))); }
 	float ang = atan(p.y, p.x);
 	float s = fract((ang + r * 1.6) / 6.2831853 * 4.0);
 	float w = 0.34 * (1.0 - r) + 0.04;
@@ -212,6 +224,8 @@ void fragment() {
 	}
 	ALBEDO = col;
 	ALPHA = a * fade * smoothstep(near * 0.35, near, length(VERTEX));
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -220,7 +234,7 @@ static func _smat(key: String, code: String) -> ShaderMaterial:
 	if _cache.has(key):
 		return _cache[key]
 	var sh = Shader.new()
-	sh.code = code.replace("FNOISE", FutonLib.FNOISE).replace("BILL_VERTEX", BILL_VERTEX)
+	sh.code = Game.sh(code.replace("FNOISE", FutonLib.FNOISE).replace("BILL_VERTEX", BILL_VERTEX))
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_cache[key] = m
@@ -456,7 +470,9 @@ static func futon_kiryu_ranbu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	for k in 3:
 		var pos = {"p": pj.gp(c.global_position + Vector3(cos(k * TAU / 3.0), 0, sin(k * TAU / 3.0)) * 3.0)}
 		var tw_node = _kiryu_twister(pj, pos["p"], k)
+		var tw_node_kutu := [tw_node]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(4.0, 1.0 / 15.0, func(i, _kk):
+			var tw_node_can = VFX.canli(tw_node_kutu)
 			var target = null
 			var best = 20.0
 			for e in pj.enemies_near(c, pos["p"], 20.0):
@@ -467,8 +483,8 @@ static func futon_kiryu_ranbu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				var v = target.global_position - pos["p"]
 				v.y = 0
 				pos["p"] = pj.gp(pos["p"] + v.normalized() * minf(v.length(), 0.6))
-			if is_instance_valid(tw_node):
-				tw_node.create_tween().tween_property(tw_node, "global_position", pos["p"], 1.0 / 15.0)
+			if is_instance_valid(tw_node_can):
+				tw_node_can.create_tween().tween_property(tw_node_can, "global_position", pos["p"], 1.0 / 15.0)
 			if i % 6 == k * 2:
 				_kiryu_gust(pj, pos["p"], i % 12 == 0)
 			if i % 5 == 0:
@@ -806,17 +822,19 @@ static func uchihagaeshi(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	Sfx.play("wind", c.global_position, 0.7)
 	_gaeshi_raise(pj, center.call(), d)
 	var reflected = [0]
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(dur, 1.0 / 30.0, func(i, _k):
-		if not is_instance_valid(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not is_instance_valid(c_can):
 			return
 		var cp: Vector3 = center.call()
-		var fd: Vector3 = c.face_dir() if c.has_method("face_dir") else d
+		var fd: Vector3 = c_can.face_dir() if c_can.has_method("face_dir") else d
 		if i % 8 == 0:
 			_gaeshi_face(pj, cp, fd)
 		for n in pj.get_tree().current_scene.get_children():
-			if n is Projectile and not n.dead and n.shooter != c and Combat.hostile(c, n.shooter) and n.global_position.distance_to(cp) < 3.2:
+			if n is Projectile and not n.dead and n.shooter != c_can and Combat.hostile(c_can, n.shooter) and n.global_position.distance_to(cp) < 3.2:
 				var back = n.shooter
-				n.shooter = c
+				n.shooter = c_can
 				n.hit_list.clear()
 				n.vel = -n.vel * 1.3
 				if is_instance_valid(back):
@@ -829,8 +847,8 @@ static func uchihagaeshi(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				Dangle.gust(cp + rd * 3.0, rd * 28.0, 3.6, 0.7)   # yoldaki saç/kumaş savrulur (eski hamlenin oyun etkisi)
 				pj.shake(0.15)
 				Sfx.play("guard", cp, 0.8)
-		for e in pj.enemies_near(c, cp, 2.2):
-			pj.hit(c, e.global_position + Vector3.UP, 0.8, pj.inf(c, "uchihagaeshi", 0.3, {"knock": 14.0, "launch": 3.0, "kind": "heavy"}))
+		for e in pj.enemies_near(c_can, cp, 2.2):
+			pj.hit(c_can, e.global_position + Vector3.UP, 0.8, pj.inf(c_can, "uchihagaeshi", 0.3, {"knock": 14.0, "launch": 3.0, "kind": "heavy"}))
 	, func():
 		# kapanış: yelpaze savrulur — önde rüzgâr dalgası, emilen saldırı sayısıyla güçlenir
 		if not is_instance_valid(c):
@@ -1318,25 +1336,29 @@ static func _hitoe_wave(pj: PathJutsu, core: Node3D, from: Vector3, dd: Vector3,
 ## savrulan toz, ara ara kum / ot savruntusu.
 static func fuma_kaze_guruma(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	_guruma_ring(pj, c)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(3.0, 0.3, func(_i, _k):
-		if pj.live(c):
-			_guruma_sand(pj, pj.gp(c.global_position) + Vector3.UP * 0.3, 7.0), Callable())
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if pj.live(c_can):
+			_guruma_sand(pj, pj.gp(c_can.global_position) + Vector3.UP * 0.3, 7.0), Callable())
 	var sh = _fuma_body(2.2)
 	pj.get_tree().current_scene.add_child(sh)
 	sh.global_position = c.global_position + Vector3(8.0, 1.4, 0.0)   # ilk karedeki yörünge noktası (iz dünya merkezinden başlamasın)
 	_guruma_wrap(pj, sh)
 	var hit_t = {}
+	var c_kutu2 := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(3.0, 1.0 / 30.0, func(i, _k):
-		if not is_instance_valid(c):
+		var c_can: Node3D = VFX.canli(c_kutu2)
+		if not is_instance_valid(c_can):
 			return
 		var a = i * 0.16
-		sh.global_position = c.global_position + Vector3(cos(a) * 8.0, 1.4, sin(a) * 8.0)
+		sh.global_position = c_can.global_position + Vector3(cos(a) * 8.0, 1.4, sin(a) * 8.0)
 		sh.rotation.y += 0.7
-		for e in pj.enemies_near(c, sh.global_position, 2.2):
+		for e in pj.enemies_near(c_can, sh.global_position, 2.2):
 			var key = e.get_instance_id()
 			if Time.get_ticks_msec() - int(hit_t.get(key, 0)) > 600:
 				hit_t[key] = Time.get_ticks_msec()
-				pj.hit(c, e.global_position + Vector3.UP, 1.0, pj.inf(c, "fuma_kaze_guruma", 0.6, {"knock": 9.0, "kind": "heavy", "element": "fuuton"}))
+				pj.hit(c_can, e.global_position + Vector3.UP, 1.0, pj.inf(c_can, "fuma_kaze_guruma", 0.6, {"knock": 9.0, "kind": "heavy", "element": "fuuton"}))
 		if i % 4 == 0:
 			_guruma_dust(pj, pj.gp(sh.global_position)), func():
 		sh.queue_free())

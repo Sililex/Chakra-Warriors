@@ -19,7 +19,7 @@ static func rainy() -> bool:
 	return w.contains("yağmur") or w.contains("fırtına") or w.contains("sağanak")
 
 
-static func hira_mark_ok(c: Node3D) -> bool:
+static func hira_mark_ok(c: Node3D, r := 60.0) -> bool:   # r: saplı kunainin uzaklığı (düz ışınlanma çok uzağa gider)
 	if c == null or not is_instance_valid(c):
 		return false
 	var my = c.get_instance_id()
@@ -27,8 +27,8 @@ static func hira_mark_ok(c: Node3D) -> bool:
 		if f != c and is_instance_valid(f) and not f.is_dead() and f.has_meta("hiraishin_by") and int(f.get_meta("hiraishin_by")) == my \
 				and f.has_method("has_status") and f.has_status("marked") and f.global_position.distance_to(c.global_position) < 60.0:
 			return true
-	for m in c.get_meta("hira_marks", []):
-		if m is Dictionary and Game.now() < float(m["until"]) and (m["pos"] as Vector3).distance_to(c.global_position) < 60.0:
+	for m in PathJutsu.hira_isaretler(c):
+		if (m["pos"] as Vector3).distance_to(c.global_position) < r:
 			return true
 	return false
 
@@ -93,7 +93,7 @@ static func block(c: Node3D, jid: String) -> String:
 		return "Yaşam gücün yetmiyor — bu tenketsuları açarsan ölürsün."
 	if jid == "rensha" and not weapon_ids(c).any(func(w): return Gear.base_id(String(w)) == "tsurukame"):
 		return "Elinde Tsurukame yok — iğneler kabuğun ağızlarından çıkar."
-	if jid in HIRA_TP and not hira_mark_ok(c):
+	if jid in HIRA_TP and not hira_mark_ok(c, PathJutsu.HIRA_R if jid == "hiraishin_no_jutsu" and c is Player else 60.0):
 		return "Işınlanacak işaret yok — önce Hiraishin kunaisi at ya da hedefe vurup işaretle."
 	if jid == "chibitama_rasengan":
 		var p7_msg: String = load("res://scripts/combat/fx/jutsu_p7_fx.gd").block(c, jid)
@@ -109,6 +109,11 @@ static func block(c: Node3D, jid: String) -> String:
 		var p1_msg = load("res://scripts/combat/fx/jutsu_p1_fx.gd").gate(c, jid)
 		if p1_msg != "":
 			return p1_msg
+	if c != null and is_instance_valid(c) and String(Data.jutsu.get(jid, {}).get("element", "")) == "doton":   # kanon (CLAUDE.md 26): Doton yerden çıkar
+		var gp: Vector3 = c.global_position
+		var wl: float = Game.water_level(gp.x, gp.z)
+		if wl > Game.terrain_height(gp.x, gp.z) + 0.6 and gp.y > wl - 0.5:
+			return "Suyun üstündesin — Doton için altında toprak olmalı."
 	if jid in STORM and not storm_ok(c):
 		return "Gökte fırtına bulutu yok — önce Katon ile göğü ısıt ya da fırtınayı bekle."
 	return ""

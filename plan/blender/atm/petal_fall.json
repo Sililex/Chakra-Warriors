@@ -1,0 +1,103 @@
+{
+ "effect": "petal_fall",
+ "desc": "Sakura taç yaprakları: yapraktan hafif, kendi ekseninde hızlı takla (otorotasyon) atarak sarmal süzülür, rüzgârda uzağa taşınır, yerde pembe halı.",
+ "meshes": [
+  {
+   "glb": "_tmp/assets/glb/atm_petal_sakura.glb",
+   "tris": 48,
+   "size_m": [
+    0.024,
+    0.029,
+    0.0041
+   ],
+   "desc": "sakura taç yaprağı",
+   "uv2": null,
+   "name": "petal_sakura"
+  }
+ ],
+ "particles": {
+  "emitter": "yalnız sakura ağaçlarının tacı (Props tür 1)",
+  "rate_per_tree_per_s": [
+   4,
+   8
+  ],
+  "per_tree_cap": 120,
+  "total_cap": 600,
+  "lifetime_s": [
+   8.0,
+   20.0
+  ],
+  "fall_speed_ms": [
+   0.45,
+   0.65
+  ],
+  "swing": {
+   "amp_m": [
+    0.08,
+    0.16
+   ],
+   "freq_hz": [
+    0.9,
+    1.4
+   ],
+   "bank_deg": 25
+  },
+  "tumble_dps": [
+   350,
+   650
+  ],
+  "spin_dps": [
+   60,
+   160
+  ],
+  "wind_ms": [
+   0.9,
+   0.25
+  ],
+  "ground_rest_s": [
+   8.0,
+   14.0
+  ],
+  "scale": [
+   1.6,
+   2.2
+  ],
+  "scale_note": "gerçek taç yaprağı 1.5-2 cm; anime okunurluğu için 4.5-6.5 cm",
+  "colors": [
+   "#f280a8",
+   "#f79ebf",
+   "#e67399"
+  ]
+ },
+ "where_when": {
+  "villages": [
+   "konoha",
+   "yu",
+   "training_ground sakura"
+  ],
+  "trees": "Props tür 1 (sakura) - zaten pembe leaf_spots",
+  "time": "gündüz + gece (fenerli sokakta güzel), yağmurda kapalı",
+  "season": "mevsim sistemi yok: sakura hep hafif döker (oran 0.4); ilkbahar eklenirse 1.0"
+ },
+ "lod": {
+  "full_m": 30,
+  "half_m": 45,
+  "cull_m": 60
+ },
+ "fps_budget": {
+  "typical_on_screen": 300,
+  "max": 600,
+  "tris_per": 48
+ },
+ "logic": "Taç yaprağı yalnız sakura ağacının altında ve rüzgâr altında; başka ağaçta pembe yaprak yok.",
+ "godot": {
+  "file": "godot/scripts/world/ambience.gd",
+  "node": "fall_pool içinde ağaç türü 1 ise atm_petal_sakura mesh + P_PETAL sayıları",
+  "replaces": "tex_leaf kartı"
+ },
+ "preview": {
+  "video": "Ekran görüntüleri/2026-12-14/assets/atm_petal_fall.mp4",
+  "sheet": "Ekran görüntüleri/2026-12-14/assets/atm_petal_fall.png",
+  "builder": "plan/blender/atm_effects.py"
+ }
+}

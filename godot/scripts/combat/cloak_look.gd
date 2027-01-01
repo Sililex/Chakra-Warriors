@@ -49,11 +49,16 @@ static func _mat(sh: String, sty: int, col: Color, dk: Color, dark: float) -> Sh
 static func apply(m: CharacterModel, st: Dictionary, bid: String, lvl: int, gold := false) -> Dictionary:
 	if m == null or not is_instance_valid(m) or m.skel == null:
 		return st
-	var key := "%s/%d/%s" % [bid, lvl, gold]
+	var key := "%s/%d/%s/%d" % [bid, lvl, gold, m.get_instance_id()]   # görünüş değişince beden yeniden kurulur: eski beden henüz silinmeden "giyili" sanılıyordu (2026-12-25)
 	if String(st.get("key", "")) == key and _alive(st):
 		return st
+	var onc: Array = st.get("pel", [])   # bir önceki hâl: yalnız yeni gelen kuyruk / kemik açılır
 	clear(st)
 	st["key"] = key
+	if not gold and lvl <= 5 and LazyFx.g("Pelerin").var_mi(bid):   # iki hâl, on canavar: Blender parçaları
+		st["nodes"] = []
+		LazyFx.g("Pelerin").kur(m, st, bid, lvl, onc)
+		return st
 	var d: Array = DEF.get(bid, DEF["kurama"])
 	# KANON (anime ref'leri _tmp/ref/cloak/refsheet.jpg, 2026-12-07): bütün jinchūriki örtüleri AYNI kızıl-turuncu kaynayan chakra;
 	# Sürüm 2'de hepsi kara-kızıl gövde + kızıl kenar + beyaz göz ve dişli ağız. Canavarı ayıran renk değil BİÇİM: kuyruk sayısı / biçimi,
@@ -72,6 +77,12 @@ static func apply(m: CharacterModel, st: Dictionary, bid: String, lvl: int, gold
 	if gold and bid == "kurama":
 		_strip_outfit(m, st)   # Bağ Modu: giysi chakra bedenine döner
 		_link_body(m, nodes)
+		var X = LazyFx.g("NinjutsuFXC")
+		var alt := ShaderMaterial.new()   # saç: Chakra Modu'ndaki altın örtünün aynısı
+		alt.shader = X._sh("kcm_hair", (X.KCM_SH % X.NOISE).replace("cull_back", "cull_disabled"))
+		for k in [["reveal", 3.0], ["amount", 1.0], ["marks_on", 0.0], ["head_cut", 0.0], ["solid", 1.0], ["grow", 0.0], ["gold", Color(1.0, 0.82, 0.25)]]:
+			alt.set_shader_parameter(k[0], k[1])
+		_tint_hair(m, st, alt)
 		_particles(m, nodes, 9, col, false)
 		return st
 	# gövde örtüsü (Shukaku hariç: o kum zırhla yarım dönüşüm)
@@ -97,13 +108,16 @@ static func apply(m: CharacterModel, st: Dictionary, bid: String, lvl: int, gold
 		# baş + saç: kafayı saran chakra başlığı (kulaklar / boynuzlar bunun üstünden çıkar)
 		var hm := SphereMesh.new()
 		var skull_v2 := v2 and not gold and bid == "kurama"   # kafatası başın önünü kaplar: küre yalnız arka kafayı / saçı örter
-		# saç örtünün altında kalır (animede pelerinli jinchūriki'nin saçı görünmez): saçı gizle, başlık kafaya yapışık küçük kalsın
-		if not gold:
-			_hide_hair(m, st)
-		hm.radius = 0.145
-		hm.height = 0.31
-		var hc0: Vector3 = m._head_center()
-		_on(m, nodes, "Head", hm, Transform3D(Basis().scaled(Vector3(1.0, 1.0, 1.12)), hc0 + Vector3(0, 0.0, -0.03 if skull_v2 else 0.02)), sm)
+		# 2026-12-25 kullanıcı: "b ile dönüşümlerde saç gidiyor, kel kafa": saç yerinde kalır, canavarın chakrası saçı da sarar
+		# (ileri modlardaki gibi). Kafa küresi yalnız saçsız başta ve Kurama Sürüm 2'nin kafatasının arkasında.
+		var hmat: ShaderMaterial = sm.duplicate()
+		hmat.set_shader_parameter("grow", 0.006)
+		_tint_hair(m, st, hmat)
+		if skull_v2 or (st["tint"] as Array).is_empty():
+			hm.radius = 0.145
+			hm.height = 0.31
+			var hc0: Vector3 = m._head_center()
+			_on(m, nodes, "Head", hm, Transform3D(Basis().scaled(Vector3(1.0, 1.0, 1.12)), hc0 + Vector3(0, 0.0, -0.03 if skull_v2 else 0.02)), sm)
 		st["mat"] = sm
 	var pm := _mat(SH_PART, sty, col, dk, dark)
 	st["pmat"] = pm
@@ -139,7 +153,7 @@ static func apply(m: CharacterModel, st: Dictionary, bid: String, lvl: int, gold
 static func apply_mode(m: CharacterModel, st: Dictionary, bid: String, tier: int) -> Dictionary:
 	if m == null or not is_instance_valid(m) or m.skel == null:
 		return st
-	var key := "mode/%s/%d" % [bid, tier]
+	var key := "mode/%s/%d/%d" % [bid, tier, m.get_instance_id()]
 	if String(st.get("key", "")) == key and _alive(st):
 		return st
 	clear(st)
@@ -152,9 +166,24 @@ static func apply_mode(m: CharacterModel, st: Dictionary, bid: String, tier: int
 	var dk: Color = col.darkened(0.55)
 	var nodes: Array = []
 	st["nodes"] = nodes
+	if bid == "shukaku" and tier <= 2:   # tek kuyruk: kendi özgün görünüşü ve kuyruk vuruşu (Suna-Garasu)
+		LazyFx.g("SunaGarasu").kur(m, st, tier)
+		return st
+	if bid == "matatabi" and tier <= 2:   # iki kuyruk: Sōen (çift alev)
+		LazyFx.g("Soen").kur2(m, st, tier)
+		return st
+	if bid == "isobu" and tier <= 2:   # üç kuyruk: Sangokō (mercan kabuk)
+		LazyFx.g("Sangoko").kur3(m, st, tier)
+		return st
+	if tier == 3 and LazyFx.g("KuyrukMod").BARY.has(bid):   # Baryon: canavarın kendi enerjisinden pelerin (1-10)
+		LazyFx.g("KuyrukMod").kurm(m, st, tier, bid)
+		return st
+	if tier <= 2 and LazyFx.g("KuyrukMod").SINIF.has(bid):   # 4-10 kuyruk: her birinin kendi özgün görünüşü ve vuruşu
+		LazyFx.g("KuyrukMod").kurm(m, st, tier, bid)
+		return st
 	var tails := BeastCloak.beast_tails(bid)
 	if tier <= 2:   # Baryon: kanonda giysi kalır (alev bedeni üstünde); Chakra / Bağ: giysi chakra bedenine döner
-		_strip_outfit(m, st)
+		_strip_outfit(m, st, true)
 	if tier <= 2:
 		var sm := _mat(SH_SHROUD, sty, col.lightened(0.15) if tier == 1 else col, dk, 0.0)
 		sm.set_shader_parameter("grow", 0.008 if tier == 1 else 0.014)
@@ -518,7 +547,9 @@ static func avatar_mat(bid: String, h: float) -> ShaderMaterial:
 ## Mod süresince giysi çıkar (2026-12-08 Discord + kullanıcı "kesinlikle lazım, hepsine"): giysi / zırh / sırt eşyası gizlenir,
 ## beden + yüz + saç + silah kalır; mod örtüsü (chakra bedeni, Bağ ceketi, Altı Yol cübbesi) bedenin kendisine oturur. clear() geri açar.
 const KEEP_PARTS := ["Body", "Face", "Hair", "Eye", "Brow", "Teeth", "Tongue", "Lash", "Mouth", "Iris", "Head"]
-static func _strip_outfit(m: CharacterModel, st: Dictionary) -> void:
+## giysi_kalsin: bedene giyili (derili) giysi yerinde kalır, örtü onu da kaplar -> chakradan giysi (2026-12-25: beden çıplak heykel gibiydi);
+## yalnız takılı parçalar (çanta, sırt eşyası, zırh plakası) gizlenir.
+static func _strip_outfit(m: CharacterModel, st: Dictionary, giysi_kalsin := false) -> void:
 	var hid: Array = st.get("hid", [])
 	var keep_n: Array = [m.get("face_mi")]
 	for w in m.get("weapons") if m.get("weapons") is Array else []:
@@ -541,7 +572,7 @@ static func _strip_outfit(m: CharacterModel, st: Dictionary) -> void:
 				keep = true
 				break
 			n = n.get_parent()
-		if keep:
+		if keep or (giysi_kalsin and mi.skin != null and mi.get_parent() == m.skel):
 			continue
 		mi.visible = false
 		hid.append(mi)
@@ -584,10 +615,10 @@ static var _skip: ShaderMaterial
 static func _skip_mat() -> ShaderMaterial:
 	if _skip == null:
 		var sh := Shader.new()
-		sh.code = "shader_type spatial;
+		sh.code = Game.sh("shader_type spatial;
 render_mode unshaded;
 void fragment() { discard; }
-"
+")
 		_skip = ShaderMaterial.new()
 		_skip.shader = sh
 	return _skip
@@ -742,15 +773,8 @@ static func _rest_mesh(src: Mesh) -> Mesh:
 	for si in src.get_surface_count():
 		var arr: Array = src.surface_get_arrays(si)
 		var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		var cu := PackedFloat32Array()
-		cu.resize(vv.size() * 4)
-		for i in vv.size():
-			cu[i * 4] = vv[i].x
-			cu[i * 4 + 1] = vv[i].y
-			cu[i * 4 + 2] = vv[i].z
-			cu[i * 4 + 3] = 1.0
-		arr[Mesh.ARRAY_CUSTOM0] = cu
-		var fl: int = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		arr[Mesh.ARRAY_CUSTOM0] = vv.to_byte_array().to_float32_array()   # tek seferde: köşe köşe kopyalama ilk açılışta takılıyordu
+		var fl: int = Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 		if arr[Mesh.ARRAY_BONES] != null and (arr[Mesh.ARRAY_BONES] as PackedInt32Array).size() == vv.size() * 8:
 			fl |= Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
 		am.add_surface_from_arrays(src.surface_get_primitive_type(si), arr, [], {}, fl)
@@ -763,19 +787,6 @@ static func _alive(st: Dictionary) -> bool:
 		if not is_instance_valid(n):
 			return false
 	return not (st.get("nodes", []) as Array).is_empty()
-
-
-static func _hide_hair(m: CharacterModel, st: Dictionary) -> void:
-	var hid: Array = st.get("hid", [])
-	var stack: Array = [m]
-	while not stack.is_empty():
-		var n: Node = stack.pop_back()
-		for ch in n.get_children():
-			stack.append(ch)
-		if n is MeshInstance3D and n.visible and ((n as MeshInstance3D).material_override in m.hair_mats or String(n.name).to_lower().contains("hair")):
-			n.visible = false
-			hid.append(n)
-	st["hid"] = hid
 
 
 ## Kısmi dönüşüm (Bubun Bijūka): kemiğe iliştirilmiş canavar parçaları (baş, kulak / boynuz, kuyruklar, kanatlar, kum kolu, kabuk)
@@ -794,7 +805,16 @@ static func partial(st: Dictionary, dur: float) -> void:
 
 
 ## Saçı silmeden rengini değiştir (üst katman malzemesi); clear geri alır
+static var _hair_sh := {}
 static func _tint_hair(m: CharacterModel, st: Dictionary, mat: Material) -> void:
+	var hsm := mat as ShaderMaterial
+	if hsm != null and hsm.shader != null and hsm.shader.resource_path != "" and hsm.shader.code.contains("cull_back"):
+		var yol: String = hsm.shader.resource_path
+		if not _hair_sh.has(yol):   # saç telleri ince kart: iç yüzleri de chakra (yoksa koyu çizik kalır)
+			var iki := Shader.new()
+			iki.code = Game.sh(hsm.shader.code.replace("cull_back", "cull_disabled"))
+			_hair_sh[yol] = iki
+		hsm.shader = _hair_sh[yol]
 	var tl: Array = st.get("tint", [])
 	var stack: Array = [m]
 	while not stack.is_empty():
@@ -808,12 +828,16 @@ static func _tint_hair(m: CharacterModel, st: Dictionary, mat: Material) -> void
 
 
 static func clear(st: Dictionary) -> void:
+	st.erase("pel")
 	for h in st.get("tint", []):
 		if is_instance_valid(h):
 			(h as MeshInstance3D).material_overlay = null
 	st["tint"] = []
 	for n in st.get("nodes", []):
 		if is_instance_valid(n):
+			if n.has_meta("tek"):
+				n.queue_free()
+				continue
 			var pa = n.get_parent()
 			# kemiğe iliştirilen parçalar BoneAttachment3D > holder > mesh: eki komple sil
 			if pa != null and pa.get_parent() is BoneAttachment3D:

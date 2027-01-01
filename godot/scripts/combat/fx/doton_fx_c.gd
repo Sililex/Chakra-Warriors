@@ -502,14 +502,18 @@ static func doryudan(js, c: Node3D, t: Node3D) -> void:
 	Sfx.play("earth", base)
 	var top = base + Vector3.UP * 4.2 + fd * 1.2
 	var tw = head.create_tween()
+	var t_k := [t]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 	tw.tween_method(func(k: float):
+		var t_g: Node3D = VFX.canli(t_k)
 		var p = (base - Vector3.UP * 3.0).lerp(top, k) + fd.cross(Vector3.UP) * sin(k * PI) * 0.8
 		head.global_position = p
-		var aim = (t.global_position if t and is_instance_valid(t) else c.global_position + fd * 15.0) - p
+		var aim = (t_g.global_position if t_g and is_instance_valid(t_g) else (c.global_position if is_instance_valid(c) else base) + fd * 15.0) - p
 		if aim.length() > 0.1:
 			head.look_at(p + aim, Vector3.UP), 0.0, 1.0, 0.7).set_ease(Tween.EASE_OUT)
 	for i in 5:
 		tw.tween_callback(func():
+			if not is_instance_valid(c):   # atan silindi: tükürme durur, baş yine yere çekilir
+				return
 			var aimp = (t.global_position + Vector3.UP if t and is_instance_valid(t) else c.global_position + fd * 18.0)
 			var dd = (aimp - head.global_position).normalized()
 			_spit(js, c, head, jaw, dd, mud))
@@ -630,10 +634,12 @@ static func koka_jutsu(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		var fw = weakref(fl)
 		var tw = fl.create_tween()
 		tw.tween_interval(i * 0.03)
+		var tgt_kutu := [tgt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(u: float) -> void:
+			var tgt_can = VFX.canli(tgt_kutu)
 			var x = fw.get_ref()
 			if x != null and is_instance_valid(x):
-				x.global_position = p0.lerp(tgt, u) + Vector3.UP * sin(u * PI) * 0.6, 0.0, 1.0, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				x.global_position = p0.lerp(tgt_can, u) + Vector3.UP * sin(u * PI) * 0.6, 0.0, 1.0, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_callback(fl.queue_free)
 	DL.dust_ring(pj, g, 0.6, 2.2, 4, 1.3, 1.0, pl["dust"])
 	# oynanış (klan işleyicisinden birebir)
@@ -1291,10 +1297,12 @@ static func iwa_no_yoroi(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		var pw = weakref(pb)
 		var tw = pb.create_tween()
 		tw.tween_interval(i * 0.025)
+		var tgt_kutu := [tgt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(u: float) -> void:
+			var tgt_can = VFX.canli(tgt_kutu)
 			var x = pw.get_ref()
 			if x != null and is_instance_valid(x):
-				x.global_position = p0.lerp(tgt, u) + Vector3.UP * sin(u * PI) * 0.5, 0.0, 1.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				x.global_position = p0.lerp(tgt_can, u) + Vector3.UP * sin(u * PI) * 0.5, 0.0, 1.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_callback(pb.queue_free)
 	DL.crack(pj, g, 1.5, 2.8, 0.2)
 	DL.grit(pj, g + Vector3.UP * 0.1, 16, pl["body"], {"spread": 60.0, "vmin": 1.0, "vmax": 3.0, "r": 0.9, "life": 0.7, "size": 0.05})

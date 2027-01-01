@@ -4,6 +4,8 @@
 ## (tools/howto_export.py Trello panosundan okur). Türkçesi yoksa İngilizcesi.
 extends RefCounted
 
+# keşfedilmeden açılmayan kartlar (oyuncu: "sırlar ilk dakikada söylenmesin, kendi hikâyemde bulayım"): değer = gereken göz bilgisi
+const GIZLI := {"Eternal Mangekyō": 2, "Rinnegan": 2, "Every eye in detail (how to get each one)": 2}
 const COL_W := 300.0
 const BOARD_BG := Color(0.0, 0.31, 0.47)        # Trello mavi pano
 const LIST_BG := Color(0.92, 0.93, 0.95)
@@ -26,11 +28,27 @@ static func _load() -> Array:
 	var lg := _lang()
 	if _board.has(lg):
 		return _board[lg]
-	var path := "res://data/howto/board_%s.json" % lg
-	if not FileAccess.file_exists(path):
-		path = "res://data/howto/board_en.json"
-	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
-	_board[lg] = d if d is Array else []
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/howto/board_en.json"))
+	var out: Array = d if d is Array else []
+	for l in out:
+		for c in l["cards"]:
+			c["k"] = String(c["t"])   # dil değişse de kartın kimliği
+			if lg == "en":
+				c["t"] = Lang.paket(String(c["t"]))   # oyuncu çevirisi varsa
+				c["d"] = Lang.paket(String(c["d"]))
+		if lg == "en":
+			l["list"] = Lang.paket(String(l["list"]))
+	if lg == "tr" and FileAccess.file_exists("res://data/howto/board_tr.json"):   # Türkçesi yazılmış kart Türkçe, kalanı İngilizce
+		var cv = JSON.parse_string(FileAccess.get_file_as_string("res://data/howto/board_tr.json"))
+		if cv is Dictionary:
+			for l in out:
+				l["list"] = String((cv["l"] as Dictionary).get(String(l["list"]), l["list"]))
+				for c in l["cards"]:
+					var q = (cv["c"] as Dictionary).get(String(c["t"]))
+					if q is Array:
+						c["t"] = String(q[0])
+						c["d"] = String(q[1])
+	_board[lg] = out
 	return _board[lg]
 
 
@@ -153,6 +171,9 @@ static func _pan_input(e: InputEvent) -> bool:
 
 
 static func _card(c: Dictionary, list_name: String, body: Control) -> Control:
+	var k := String(c.get("k", ""))
+	if GIZLI.has(k) and load("res://scripts/core/uchiha_life.gd").tablet_tier(Game.profile) < int(GIZLI[k]):
+		c = {"t": LazyFx.g("Lang").t("Henüz keşfetmedin"), "d": LazyFx.g("Lang").t("Bu kartın anlattığı şeyi karakterin henüz bilmiyor. Oyunda kendin keşfedince açılır.")}
 	var p := PanelContainer.new()
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

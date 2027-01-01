@@ -27,14 +27,17 @@ void vertex() {
 	VERTEX = v.xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float a = atan(p.y, p.x);
 	float e = 0.8 + 0.12 * sin(a * 7.0 + sd * 30.0) - prog * prog * 0.75;
 	float r = length(p);
-	if (r > e || -VERTEX.z < 0.4) discard;
+	{ hd_k *= (hd_ken((e) - (r))); hd_k *= (hd_ken((-VERTEX.z) - (0.4))); }
 	float h = 1.1 - prog * 1.5 + (1.0 - r) * 0.4;
-	ALBEDO = h > 0.85 ? vec3(0.92, 0.98, 1.0) : (h > 0.45 ? vec3(0.42, 0.72, 1.0) : (h > 0.1 ? vec3(0.13, 0.3, 0.86) : vec3(0.1, 0.11, 0.2)));
+	ALBEDO = mix(mix(mix(vec3(0.1, 0.11, 0.2), vec3(0.13, 0.3, 0.86), hd_ken((h) - (0.1))), vec3(0.42, 0.72, 1.0), hd_ken((h) - (0.45))), vec3(0.92, 0.98, 1.0), hd_ken((h) - (0.85)));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -98,7 +101,7 @@ static func _spread(who: Node3D, at: Vector3, mult: float) -> void:
 	if _wet_here(g) or _raining():
 		explode(who, g, mult)
 		return
-	var s = {"t": 0.0, "scan": 0.0}
+	var s = {"t": 0.0, "scan": 0.0, "who": weakref(who)}   # atan silinebilir: zayıf bağ
 	var fn = func(dt: float) -> bool:
 		s["t"] += dt
 		s["scan"] = float(s["scan"]) - dt
@@ -119,7 +122,7 @@ static func _spread(who: Node3D, at: Vector3, mult: float) -> void:
 					go = true
 					break
 		if go:
-			explode(who, g, mult)
+			explode((s["who"] as WeakRef).get_ref(), g, mult)
 			return true
 		return false
 	var root = Kit.ticker(g, fn)

@@ -19,26 +19,32 @@ const TEAR_T := 1.2
 const RING_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 instance uniform float fade_k = 1.0;
-float h(float x) { return fract(sin(x * 57.3) * 24634.6); }
+float h(float x) { uint krm_h = floatBitsToUint(x) * 1597334677u; krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float c = floor(UV.x * 150.0);
 	float fx = fract(UV.x * 150.0);
-	float a = step(abs(UV.y - (0.3 + 0.4 * h(c))), 0.16) + step(abs(fx - h(c + 5.0)), 0.18);
-	if (a < 0.5 || fx > 0.82) discard;
+	float a = hd_ken((0.16) - (abs(UV.y - (0.3 + 0.4 * h(c))))) + hd_ken((0.18) - (abs(fx - h(c + 5.0))));
+	{ hd_k *= (hd_ken((a) - (0.5))); hd_k *= (hd_ken((0.82) - (fx))); }
 	ALBEDO = vec3(0.07, 0.07, 0.09);
 	ALPHA = fade_k * 0.9;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
 const RIPPLE_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_add;
 instance uniform float prog = 0.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float a = atan(p.y, p.x);
-	float gap = step(0.25, fract(a * 2.2 + prog));
-	float m = (1.0 - smoothstep(0.0, 0.05, abs(r - prog * 0.9))) * gap * (1.0 - prog);
+	float gap = hd_ken((fract(a * 2.2 + prog)) - (0.25));
+	float m = (1.0 - hd_sm(0.0, 0.05, abs(r - prog * 0.9))) * gap * (1.0 - prog);
 	ALBEDO = vec3(0.72, 0.82, 0.9);
 	ALPHA = m;
 	if (ALPHA < 0.01) discard;

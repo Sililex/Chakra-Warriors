@@ -76,7 +76,6 @@ static func build(parent: Node3D, v: Dictionary) -> void:
 	# --- ekonomik kuşak + tersane + su antrenman göleti
 	await _economy(b, v, BuildSites._rng(33))
 	LazyFx.g("GambleHouse").place_auto(b, 60.0)   # kumarhane: evlerden önce (evler boş arsa ararken onu görür)
-	_shops(b, v)   # dükkânlar + oyuncu evi: köy elle yeniden kurulunca düşmüştü (2026-12-29); evlerden önce
 	# --- evler (bölgeli yerleşim)
 	await _houses(b, v, BuildSites._rng(34))
 	KH.zone_hint = ""
@@ -152,106 +151,6 @@ static func _face(b, x: float, n: float) -> float:
 	if absf(x) < 40.0 and n < -88.0:
 		return 90.0 if x < 0.0 else -90.0
 	return rad_to_deg(atan2(-x, -n))
-
-
-# ------------------------------------------------------------------ dükkânlar + oyuncu evi
-## Dükkânlar çarşı meydanı ile tören caddesinin çevresinde, ev merkez kümenin batısında; hedefe en yakın boş arsa aranır
-const SHOP_AT := [[118.0, -120.0], [118.0, -185.0], [-34.0, -130.0], [-34.0, -190.0], [60.0, -226.0], [-34.0, -260.0]]
-const HOME_AT := [-190.0, -60.0]
-
-
-## Hedefin çevresinde halka halka: yola, ayrılmış alana, göle, yapı alanına değmeyen, önü sokağa bakan ilk arsa.
-## [x, n, bakış°] ya da boş
-static func _lot(b, sites: Array, tx: float, tn: float) -> Array:
-	for ring in 24:
-		for k in maxi(1, ring * 6):
-			var a := TAU * k / maxf(1.0, ring * 6.0)
-			var x := tx + sin(a) * ring * 7.0
-			var n := tn + cos(a) * ring * 7.0
-			if _reserved(x, n, 8.0) or HB.in_lake(x, n, 14.0) or BuildSites._on_road(b, x, n, 9.0):
-				continue
-			var bad := false
-			for sc in sites:
-				if Vector2(x - float(sc[0]), n - float(sc[1])).length() < float(sc[2]) + 10.0:
-					bad = true
-					break
-			if bad or b.steep_at(x, n, 8.0, 2.0):
-				continue
-			var face := _face(b, x, n)
-			# Builder.house'un kendi denetimi: burada elenmezse bina hiç kurulmuyor
-			if b.footprint_on_road(x, n, 13.0, 13.6, face + 180.0) or b.house_overlaps(x, n, 6.8, 7.1, face + 180.0):
-				continue
-			var fd := Vector2(sin(deg_to_rad(face)), cos(deg_to_rad(face)))
-			var wq: Vector3 = b.w(Vector3(x, 0, n))
-			var wd: Vector3 = b.w(Vector3(x + fd.x * 11.0, 0, n + fd.y * 11.0))
-			if b.area_free(Vector2(wq.x, wq.z), 8.5) and b.area_free(Vector2(wd.x, wd.z), 3.0):
-				return [x, n, face]
-	return []
-
-
-## Arsaya verilen türde bina kurar; kapı önü noktasını döndürür: {q, fd, yaw, door, g} ya da boş
-static func _door_house(b, sites: Array, at: Array, ti: int, gap: float, rng: RandomNumberGenerator) -> Dictionary:
-	var lot := _lot(b, sites, float(at[0]), float(at[1]))
-	if lot.is_empty():
-		return {}
-	var fd := Vector2(sin(deg_to_rad(float(lot[2]))), cos(deg_to_rad(float(lot[2]))))
-	var yaw := float(lot[2]) + 180.0
-	KH.force_ti = ti
-	b.house(float(lot[0]), float(lot[1]), 13.0, 13.6, 2, yaw, "kiri", rng)
-	KH.force_ti = -1
-	if not b.house_ok:
-		return {}
-	var q: Vector2 = b.placed_xn
-	var door := q + fd * (float(b.last_house["d"]) * 0.5 + gap)
-	var g: float = b._ground_off(door.x, door.y, 1.0).y
-	# kapı önü boş kalsın: sonradan gelen evler burayı dolu sayar (çarpışmasız kayıt)
-	var fr: Vector3 = b.w(Vector3(door.x + fd.x * 3.0, 0, door.y + fd.y * 3.0))
-	b.add_solid(fr, 3.0, 3.0, 0.0)
-	return {"q": q, "fd": fd, "yaw": yaw, "door": door, "g": g, "base": b._ground_off(q.x, q.y, 8.0).y}
-
-
-static func _shops(b, v: Dictionary) -> void:
-	b.set_meta("shops", true)
-	var sites: Array = BuildSites._site_clear(v)
-	var rng := BuildSites._rng(36)
-	var made := 0
-	for i in BuildSites.SHOPS.size():
-		var sh: Array = BuildSites.SHOPS[i]
-		var h := _door_house(b, sites, SHOP_AT[i], 18, 1.2, rng)   # dükkân kulesi
-		if h.is_empty():
-			push_warning("kiri: dukkan kurulamadi " + String(sh[0]))
-			continue
-		made += 1
-		var q: Vector2 = h["q"]
-		var fd: Vector2 = h["fd"]
-		var yaw := float(h["yaw"])
-		var base := float(h["base"])
-		var side := Vector2(fd.y, -fd.x)
-		var col: Color = sh[2]
-		for k in 4:   # dükkân renginde noren
-			var o := q + fd * 5.98 + side * (-1.65 + k * 1.1)
-			b.box(Vector3(o.x, base + 2.4, o.y), Vector3(1.0, 1.1, 0.04), col, yaw, false)
-		var s := q + fd * 6.1
-		b.box(Vector3(s.x, base + 3.78, s.y), Vector3(2.8, 0.72, 0.14), Color(0.94, 0.92, 0.86), yaw, false)
-		var kp := q + fd * 6.2
-		b.kanji(Vector3(kp.x, base + 3.78, kp.y), String(sh[4]), 0.56, Color(0.12, 0.1, 0.1), yaw)
-		var d: Vector2 = h["door"]
-		var at := Vector3(d.x, float(h["g"]), d.y)
-		b.interact(at, 3.0, "enter", String(sh[1]), {"room": sh[0], "alias": sh[3], "vid": v["id"], "out": b.w(at)})
-	stats["shops"] = made
-	var hrng := RandomNumberGenerator.new()
-	hrng.seed = hash(String(v["id"]) + "_ev")
-	var e := _door_house(b, sites, HOME_AT, 19, 1.0, hrng)   # yeşil davul: çatısı bahçeli alçak ev
-	if e.is_empty():
-		push_warning("kiri: oyuncu evi kurulamadi")
-		return
-	var hq: Vector2 = e["q"]
-	var hp: Vector2 = hq + (e["fd"] as Vector2) * 7.4
-	b.box(Vector3(hp.x, float(e["base"]) + 2.7, hp.y), Vector3(1.6, 0.5, 0.1), Color(0.9, 0.85, 0.7), float(e["yaw"]), false)   # isim levhası
-	var hd: Vector2 = e["door"]
-	var hat := Vector3(hd.x, float(e["g"]), hd.y)
-	b.interact(hat, 2.6, "enter", "[F] Evine gir (uyu, kaydet)", {"room": "home_player", "home_of": v["id"], "vid": v["id"], "out": b.w(hat)})
-	stats["home"] = [int(hd.x), int(hd.y)]
 
 
 static func _houses(b, v: Dictionary, rng: RandomNumberGenerator) -> void:

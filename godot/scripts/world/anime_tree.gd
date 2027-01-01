@@ -286,9 +286,7 @@ func branches_to(from: Vector3, tips: Array, k: int, r0: float) -> void:
 	if far:
 		return
 	var picks = tips.duplicate()
-	var pr := RandomNumberGenerator.new()
-	pr.seed = hash("dal sırası|%d|%d" % [vseed, tips.size()])
-	Builder.mix(picks, pr)
+	picks.shuffle()
 	# her dal ayrı: gövdeden farklı yükseklikte çıkar, kalınlığı ve dirsek yeri değişir, yay çizerek kıvrılır, bazıları
 	# yandaki öbeğe ince bir çatal verir (eskiden hepsi aynı noktadan çıkan aynı boy düz çubuklardı)
 	var br := RandomNumberGenerator.new()

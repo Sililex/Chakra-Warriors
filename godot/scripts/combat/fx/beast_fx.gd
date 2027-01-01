@@ -29,7 +29,7 @@ static func _add(n: Node3D, pos: Vector3) -> bool:
 static func _shader(key: String, code: String) -> Shader:
 	if not _cache.has(key):
 		var sh := Shader.new()
-		sh.code = code
+		sh.code = Game.sh(code)
 		_cache[key] = sh
 	return _cache[key]
 
@@ -79,7 +79,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
 uniform vec4 col : source_color = vec4(1.0, 0.4, 0.1, 1.0);
 varying float seed;
-float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float h(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float n2(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void vertex() {
@@ -89,18 +89,27 @@ void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(rgt * sc.x, 0.0), vec4(vec3(0.0, 1.0, 0.0) * sc.y, 0.0), vec4(fw * sc.z, 0.0), MODEL_MATRIX[3]);
 	seed = fract(MODEL_MATRIX[3].x * 0.37 + MODEL_MATRIX[3].z * 0.71);
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y);
 	float t = TIME * 3.0 + seed * 20.0;
 	float sway = (n2(vec2(p.y * 2.5 - t, seed * 9.0)) - 0.5) * 0.9 * p.y * p.y;
 	float w = 0.9 * sqrt(clamp(p.y * 5.0, 0.0, 1.0)) * pow(1.0 - p.y, 0.75) * (0.75 + 0.5 * n2(vec2(p.y * 5.0 - t * 1.3, seed * 5.0)));
 	float shape = 1.0 - abs(p.x - sway) / max(w, 0.001);
-	if (shape < 0.0 || p.y > 0.98) discard;
+	{ hd_k *= (hd_ken((shape) - (0.0))); hd_k *= (hd_ken((0.98) - (p.y))); }
 	vec3 c = col.rgb * 0.6;
-	c = mix(c, col.rgb, step(0.35, shape));
-	c = mix(c, mix(col.rgb, vec3(1.0), 0.7), step(0.7, shape) * step(p.y, 0.6));
+	c = mix(c, col.rgb, ke_ad(0.35, shape));
+	c = mix(c, mix(col.rgb, vec3(1.0), 0.7), ke_ad(0.7, shape) * ke_ad(p.y, 0.6));
 	ALBEDO = c;
 	ALPHA = 0.95;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -110,16 +119,18 @@ shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
 uniform float t = 0.0;
 uniform vec4 col : source_color = vec4(1.0, 0.4, 0.1, 1.0);
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float a = atan(p.y, p.x) / 6.28318 + 0.5;
 	float head = t * 1.15;
 	float behind = fract(head - a);
-	float ring = smoothstep(0.55, 0.72, r) * (1.0 - smoothstep(0.88, 1.0, r));
+	float ring = smoothstep(0.55, 0.72, r) * (1.0 - hd_sm(0.88, 1.0, r));
 	float streak = 0.65 + 0.35 * sin(r * 40.0 + behind * 30.0);
 	float fade = 1.0 - smoothstep(0.75, 1.0, t);
-	ALBEDO = mix(col.rgb, vec3(1.0), (1.0 - smoothstep(0.0, 0.06, behind)) * 0.7) * streak;
+	ALBEDO = mix(col.rgb, vec3(1.0), (1.0 - hd_sm(0.0, 0.06, behind)) * 0.7) * streak;
 	ALPHA = clamp(ring * (1.0 - smoothstep(0.0, 0.45, behind)) * fade * 1.2, 0.0, 1.0);
 }
 """
@@ -133,11 +144,13 @@ void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0, 0, 0), vec4(0, length(MODEL_MATRIX[1].xyz), 0, 0), vec4(0, 0, length(MODEL_MATRIX[2].xyz), 0), vec4(0, 0, 0, 1));
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
-	float star = max(1.0 - smoothstep(0.0, 0.06, abs(p.x)) , 1.0 - smoothstep(0.0, 0.06, abs(p.y))) * (1.0 - r);
-	float ring = 1.0 - smoothstep(0.0, 0.05, abs(r - mix(0.3, 0.9, t)));
+	float star = max(1.0 - hd_sm(0.0, 0.06, abs(p.x)) , 1.0 - hd_sm(0.0, 0.06, abs(p.y))) * (1.0 - r);
+	float ring = 1.0 - hd_sm(0.0, 0.05, abs(r - mix(0.3, 0.9, t)));
 	float ctr = 1.0 - smoothstep(0.0, 0.25, r);
 	ALBEDO = mix(vec3(1.0, 0.75, 0.25), vec3(1.0, 1.0, 0.9), ctr);
 	ALPHA = clamp((star * 1.5 + ring * 0.8 + ctr) * (1.0 - t), 0.0, 1.0);
@@ -169,6 +182,8 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 uniform float t = 0.0;
 uniform float seed = 0.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
@@ -180,7 +195,7 @@ void fragment() {
 	float d = abs(sin(a - ca - 0.08 * sin(r * 13.0 + off * 5.0))) * r;
 	float line = (1.0 - smoothstep(0.015, 0.06 * (1.2 - r), d)) * (1.0 - smoothstep(mix(0.6, 1.0, off) * 0.85, mix(0.6, 1.0, off), r));
 	ALBEDO = vec3(0.12, 0.08, 0.05);
-	ALPHA = max(line, (1.0 - smoothstep(0.1, 0.22, r)) * 0.8) * (1.0 - smoothstep(0.7, 1.0, t));
+	ALPHA = max(line, (1.0 - hd_sm(0.1, 0.22, r)) * 0.8) * (1.0 - smoothstep(0.7, 1.0, t));
 }
 """
 
@@ -204,7 +219,7 @@ const _LAVA := """
 shader_type spatial;
 render_mode cull_back;
 uniform float cool = 0.0;
-float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float h(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float n3(vec3 p) {
 	vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
@@ -251,6 +266,8 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 uniform float t = 0.0;
 uniform float seed = 0.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
@@ -259,7 +276,7 @@ void fragment() {
 	float edge = (0.7 + 0.12 * sin(a * 6.0 + seed) + 0.1 * sin(a * 15.0 + seed * 2.0)) * grow;
 	float pool = 1.0 - smoothstep(edge - 0.02, edge, r);
 	vec2 c = vec2(cos(seed + floor(a * 2.0) * 1.3), sin(seed + floor(a * 2.0) * 1.3)) * 0.85 * grow;
-	float spl = 1.0 - smoothstep(0.05, 0.08, length(p - c));
+	float spl = 1.0 - hd_sm(0.05, 0.08, length(p - c));
 	ALBEDO = vec3(0.03, 0.02, 0.05);
 	ALPHA = max(pool, spl) * 0.95 * (1.0 - smoothstep(0.85, 1.0, t));
 }
@@ -715,20 +732,26 @@ static func cloak_pulse(pos: Vector3, col: Color, size: float) -> void:
 
 
 ## Açılış patlamasının dünyaya etkisi (oyuncu ve NPC ortak): yapılar hasar alır / ağaçlar eğilir, düşmanlar savrulur, kamera sarsılır
-static func mode_erupt_hit(owner: Node3D, R: float, col: Color) -> void:
+## yikar=false: chakrasına hâkim jinchūriki'nin modu (Kurama chakra modu, Bağ, Baryon) açılırken bina yıkmaz, yalnız sarsar
+static func mode_erupt_hit(owner: Node3D, R: float, col: Color, yikar := true, pel := "") -> void:
 	if owner == null or not is_instance_valid(owner):
 		return
 	var at: Vector3 = owner.global_position
 	if col.a < 0.05:   # tabloda "chakra rengi" (alfa 0): Kurama turuncusu
 		col = Color(1.0, 0.5, 0.15)
-	LazyFx.g("ModeEruptFX").burst(owner, R, col, R >= 12.0)   # görüntü kendi dosyasında, kaynaktan (Dört Kuyruk açılışı)
+	if pel != "" and LazyFx.g("Pelerin").var_mi(pel):   # pelerinin iki hâli: canavarın kendi chakra patlaması
+		LazyFx.g("Pelerin").patla(owner, pel, R, R >= 12.0)
+	else:
+		LazyFx.g("ModeEruptFX").burst(owner, R, col, R >= 12.0)   # görüntü kendi dosyasında, kaynaktan (Dört Kuyruk açılışı)
 	# yapılar: 1-3 kuyruk sarsar (kiremit / toz), 4. kuyruktan itibaren yanındaki binaları çökertir (WorldDamage._hit_houses güç >= 46)
-	if R >= 12.0:
+	if not yikar:
+		WorldDamage.impact(at, minf(R, 8.0), {"dmg": 14.0, "kind": "light", "element": "fuuton"})
+	elif R >= 12.0:
 		WorldDamage.impact(at, R, {"dmg": R * 8.0, "kind": "heavy", "element": "fuuton"})
 	else:
 		WorldDamage.impact(at, R, {"dmg": R * 2.0, "kind": "light", "element": "fuuton"})
 	if R >= 6.0:
-		Combat.hit_sphere(owner, at + Vector3.UP, R * 0.8, {"dmg": R * 1.2, "knock": 8.0 + R * 1.2, "launch": 3.0 + R * 0.25, "kind": "heavy", "no_combo": true})
+		Combat.hit_sphere(owner, at + Vector3.UP, R * 0.8, {"dmg": R * 1.2, "knock": 8.0 + R * 1.2, "launch": 3.0 + R * 0.25, "kind": "heavy", "no_combo": true, "yikmaz": not yikar})
 	if Game.world and Game.player and Game.player.global_position.distance_to(at) < R * 6.0:
 		Game.world.env.add_shake(clampf(0.25 + R * 0.045, 0.25, 1.6))
 		if R >= 12.0:

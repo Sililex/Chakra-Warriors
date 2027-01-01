@@ -1080,7 +1080,7 @@ static func _parks(c: Ctx, rad: float) -> void:
 			if c.open(x, n, 13.0, 15.0):
 				cands.append(Vector2(x, n))
 		gx += step
-	Builder.mix(cands, c.rng)
+	cands.shuffle()
 	var parks: Array = []
 	var max_parks = clampi(int(rad / 25.0), 3, 60)
 	for p in cands:

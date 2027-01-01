@@ -70,25 +70,31 @@ static func _dart_mesh() -> Mesh:
 static func _laser(who: Node3D, dur: float) -> void:
 	var s = {"t": 0.0}
 	var beam = MeshInstance3D.new()
+	var beam_w = Combat.weak(beam)
 	beam.mesh = Kit.cached_mesh("igne_beam", Callable(_build_beam))
 	beam.material_override = Kit.shader_mat("igne_laser", LASER_SH)
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beam.extra_cull_margin = 200.0
 	var tg = U.target_of(who)
+	var tg_w = Combat.weak(tg)
+	var who_w = weakref(who)   # yakalanan düğüm silinince motor her karede uyarı basıyordu
 	var fn = func(dt: float) -> bool:
+		var tg_ = tg_w.get_ref()
+		var beam_ = beam_w.get_ref()
+		var who_ = who_w.get_ref()
 		s["t"] += dt
-		if float(s["t"]) >= dur or not is_instance_valid(who) or who.is_dead():
+		if float(s["t"]) >= dur or not is_instance_valid(who_) or who_.is_dead():
 			return true
-		var n = U.weapon_node(who, ID)
+		var n = U.weapon_node(who_, ID)
 		if n == null:
 			return true
 		var a: Vector3 = n.to_global(LASER)
-		var b: Vector3 = U.aim_at(who, tg if U.alive(tg) else null)
+		var b: Vector3 = U.aim_at(who_, tg_ if U.alive(tg_) else null)
 		var d = b - a
 		var L = maxf(d.length(), 0.05)
 		var y = d / L
 		var x = y.cross(Vector3.UP if absf(y.y) < 0.9 else Vector3.RIGHT).normalized()
-		beam.global_transform = Transform3D(Basis(x, y * L, x.cross(y)), (a + b) * 0.5)
+		beam_.global_transform = Transform3D(Basis(x, y * L, x.cross(y)), (a + b) * 0.5)
 		return false
 	Kit.ticker(who.global_position, fn).add_child(beam)
 	beam.global_transform = Transform3D(Basis.from_scale(Vector3.ZERO), who.global_position)

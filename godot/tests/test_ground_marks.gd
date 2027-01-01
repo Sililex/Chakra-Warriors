@@ -20,7 +20,7 @@ func _ready() -> void:
 	await _w(2.5)
 	Input.action_release("forward")
 	await _w(0.3)
-	print("MARK prints=%d" % GroundMarks._prints.size())
+	print("MARK prints=%d" % GroundMarks._sira)
 	pl.yaw = 180.0
 	pl.pitch = -35.0
 	pl.cam_dist = 5.0

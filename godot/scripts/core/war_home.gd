@@ -14,7 +14,7 @@ const PROTEST_AT := 45.0
 const MIGRATE_AT := 70.0
 const VOTE_AT := 65.0
 const ORPHAN_COST := 150     # yetim başına günlük bakım (Ryō, Kage hazinesi)
-const VOTE_GAP := 450.0      # iki güven oyu arası (Aging saati: 1 yıl)
+const VOTE_GAP := Aging.YEAR   # iki güven oyu arası
 const PROTEST_GAP := 300.0
 
 
@@ -76,7 +76,7 @@ static func on_war_dead(p: Dictionary, v: String) -> void:
 	_add(v, W_DEAD)
 	var c := String(p.get("clan", ""))
 	if c != "" and c in CP().clans_of(v):
-		CP().change(v, c, -5)
+		CP().change(v, c, -5, L().t("%s savaşta düştü") % String(p["name"]))
 		if CP().player_kage_of(v):
 			Kage.add_log(L().t("%s klanı savaşta %s'yi kaybetti; Kage'ye kırgın.") % [CP().cn(c), String(p["name"])])
 	var WK = LazyFx.g("WorldKin")
@@ -204,7 +204,7 @@ static func _peace(v: String, k: String) -> void:
 	WorldRelations._end_war(k, L().t("%s Kage'si konseyin baskısıyla barış istedi.") % WorldPeople.vname(v), v)
 	_add(v, -20.0)
 	for c in CP().clans_of(v):
-		CP().change(v, c, 3)
+		CP().change(v, c, 3, L().t("Savaş bitti"))
 	Kage.add_log(L().t("Konseyin baskısıyla barış istendi; halk rahatladı ama köy savaşı kaybetmiş sayıldı."))
 
 

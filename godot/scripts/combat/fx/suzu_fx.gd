@@ -17,10 +17,12 @@ const LIFE := 2.2
 const LINE_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 instance uniform float fade = 1.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float e = 1.0 - abs(UV.y * 2.0 - 1.0);
 	ALBEDO = vec3(0.86, 0.87, 0.8);
-	ALPHA = smoothstep(0.0, 0.6, e) * smoothstep(0.0, 0.12, UV.x) * (1.0 - smoothstep(0.88, 1.0, UV.x)) * fade * 0.85;
+	ALPHA = smoothstep(0.0, 0.6, e) * hd_sm(0.0, 0.12, UV.x) * (1.0 - hd_sm(0.88, 1.0, UV.x)) * fade * 0.85;
 }
 """
 

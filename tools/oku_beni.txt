@@ -6,7 +6,7 @@ Start ChakraWarriorsLauncher.exe: it checks for updates, downloads them automati
 (If Windows shows "unknown publisher": "More info" > "Run anyway".)
 The game starts in English; you can switch to Turkish in Settings > Language.
 UPDATE: the launcher does it for you (or put the new ChakraWarriors.exe over the old one). Saves are kept in a separate folder
-(%APPDATA%\Godot\app_userdata\Shinobi Yolu) and are not deleted.
+(%APPDATA%\Godot\app_userdata\ChakraWarriors) and are not deleted.
 If the window does not fit your screen: Settings > Display (fullscreen / window size).
 
 KEYS
@@ -15,7 +15,7 @@ Space / Ctrl   jump / long leap
 Shift          dash
 Left / Right   attack / block
 1-6            jutsu slots
-G              hand-seal mode
+G              summon / dismiss your contract animal
 Q              kawarimi (substitution)
 C              charge chakra
 R / T          throw / switch tool
@@ -36,7 +36,7 @@ ChakraWarriorsLauncher.exe'yi aç: güncellemeleri denetler, kendisi indirip kur
 (Windows "bilinmeyen yayıncı" uyarısı verirse: "Ek bilgi" > "Yine de çalıştır".)
 Oyun İngilizce açılır; Ayarlar > Dil'den Türkçeye geçebilirsin.
 GÜNCELLEME: launcher kendisi yapar (ya da yeni ChakraWarriors.exe'yi eskisinin üstüne koy). Kayıtların bilgisayarında ayrı bir
-klasörde durur (%APPDATA%\Godot\app_userdata\Shinobi Yolu), silinmez; kaldığın yerden devam edersin.
+klasörde durur (%APPDATA%\Godot\app_userdata\ChakraWarriors), silinmez; kaldığın yerden devam edersin.
 Ekran sığmıyorsa: Ayarlar > Ekran (tam ekran / pencere boyutları).
 
 TUŞLAR
@@ -45,7 +45,7 @@ Space / Ctrl   zıpla / uzun sıçrayış
 Shift          atılma
 Sol / Sağ tık  saldırı / blok
 1-6            jutsu yuvaları
-G              mühür modu
+G              sözleşme hayvanını çağır / gönder
 Q              kawarimi (yer değiştirme)
 C              chakra doldur
 R / T          fırlat / alet değiştir

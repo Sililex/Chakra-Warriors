@@ -346,6 +346,8 @@ static func cast(c: Node3D, id: String, t: Node3D) -> void:
 	var shape: String = d.get("shape", "projectile")
 	var v = variant(d)
 	match shape:
+		"model":   # oyuncunun kendi efekt modeli
+			LazyFx.g("Modlar").at(c, d, t)
 		"projectile":
 			_projectile(c, d, t, v)
 		"beam":
@@ -648,18 +650,22 @@ static func _water_wave(c: Node3D, d: Dictionary, start: Vector3, dir: Vector3, 
 	var st0 = {"i": 0}
 	var tw = mi.create_tween()
 	tw.tween_property(mi, "scale", Vector3.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var c_k := [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.parallel().tween_method(func(k: float):
+		var mi_can = VFX.canli(mi_kutu)
+		var c_g: Node3D = VFX.canli(c_k)
 		st0["i"] += 1
 		var p = start + dir * k * dist
-		if is_instance_valid(mi):
-			mi.global_position = p
+		if is_instance_valid(mi_can):
+			mi_can.global_position = p
 		if st0["i"] % 3 == 0:
 			var side = dir.cross(Vector3.UP).normalized()
 			WaterArt.spray(p + side * randf_range(-w * 0.45, w * 0.45) + Vector3.UP * h * 1.1 - dir * 0.5, 0.9, (dir + Vector3.UP * 0.6).normalized(), 30.0)
 		if st0["i"] % 6 == 0:
 			WaterArt.ripple(Game.jutsu_floor_at(p) - dir * 1.0, w * 0.35)
-		if is_instance_valid(c):
-			hit.append_array(Combat.hit_sphere(c, p + Vector3.UP, w * 0.5, inf, hit)), 0.0, 1.0, 1.0)
+		if is_instance_valid(c_g):
+			hit.append_array(Combat.hit_sphere(c_g, p + Vector3.UP, w * 0.5, inf, hit)), 0.0, 1.0, 1.0)
 	tw.tween_property(mi, "scale", Vector3(1.1, 0.05, 1.1), 0.3)
 	tw.tween_callback(mi.queue_free)
 
@@ -1103,7 +1109,7 @@ static func _genjutsu(c: Node3D, d: Dictionary, t: Node3D) -> void:
 	if targets.is_empty():
 		return
 	Sfx.play("genjutsu", c.global_position)
-	var gm = (1.0 + Stats.skill(Game.profile, "gen_power")) if c is Player else 1.0
+	var gm = (1.0 + Stats.skill(Game.profile, "gen_power")) if c is Player else (1.0 + Stats.npc_avg_mastery(float(c.get("level")) if c.get("level") != null else 1.0) * 0.004)
 	for tg in targets:
 		if Game.now() < float(tg.get_meta("togarashi_until", 0.0)):
 			continue

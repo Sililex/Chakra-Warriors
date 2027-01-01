@@ -83,6 +83,11 @@ func stadium_pos(vid := "") -> Vector3:
 	if vid == "":
 		vid = host
 	if vid == "konoha":
+		if Game.konoha_bl != null:   # yeni köy: arena modelinin saha ortası (başvuru noktasından eski köyün ölçüsüyle sayılınca 25 m kayıyor, rakip duvarda doğuyordu)
+			var kb = Game.konoha_bl
+			var q := Vector3(kb.O.x + kb.ARENA_SAHA.x, 0.0, kb.O.z + kb.ARENA_SAHA.y)
+			q.y = Game.ground_height(q.x, q.z)
+			return q
 		for it in Interact.items:
 			if it.get("kind", "") == "chunin_exam":
 				return it["pos"] + Vector3(0, 0, -84)
@@ -138,6 +143,7 @@ func _register() -> void:
 		Game.profile["active_mission"] = {"exam": "chunin", "title": "Chūnin Sınavı", "desc": "Ev sahibi köye (%s) git; sınav salonu stadyumun yanında." % Game.village(host).get("name", host), "type": "story", "rank": "C", "count": 1, "progress": 0}
 		Hud.objective_changed()
 		Hud.banner("CHŪNİN SINAVI", "Ev sahibi: %s — yola çık!" % Game.village(host).get("name", host), Color(1, 0.75, 0.3))
+		_kayit()
 		return
 	_written()
 
@@ -172,6 +178,7 @@ func _written_done(r: Dictionary) -> void:
 		Hud.dialog("Baş Gözetmen", "Çekilmeyi seçtin. Bu da bir karardır... ama bir chūnin, takımı için bilinmezliğe adım atabilmeli. Bir sonraki dönem tekrar dene.", [])
 		return
 	st["w_ok"] = true
+	_kayit()
 	_forest_gate()
 
 
@@ -181,9 +188,44 @@ func _forest_gate() -> void:
 
 
 # ------------------------------------------------------------------ 2. aşama: Ölüm Ormanı
+var _forest_wait := false   # köy yüklenirken kapı penceresi yeniden açılmasın / ikinci kez başlamasın
+
+## Sınav kulesinin kapısı (2026-12-23: Konoha'nın yeni kulesi 40 m yarıçaplı; şart merkeze 34 m yaklaşmaktı, kapıda [F] de yoktu:
+## kuleye hiç girilemiyordu). Konoha'nınki doğuda 3 m'lik merdivenin başında, diğerlerininki güneyde.
+func _kapi_yon() -> Vector3:
+	if host == "konoha" and Game.konoha_bl != null:
+		return Vector3(47.5, 3.0, 0)
+	return Vector3(0, 0, 24.6 if LazyFx.g("BuildVillageStory").exam_alan(host).is_empty() else 15.5)
+
+
+func tower_door() -> Vector3:
+	var q: Vector3 = st["tower"] + _kapi_yon()
+	q.y = Game.terrain_height(q.x, q.z) + _kapi_yon().y
+	return q
+
+
+## [F] Merkez Kule noktası (köy uzakta kurulmamış olabilir: sınav kendi kapısını kendisi koyar)
+func _kapi_noktasi() -> void:
+	var k := tower_door()
+	if not Interact.items.any(func(it): return String(it.get("kind", "")) == "fod_tower" and Vector2(it["pos"].x - k.x, it["pos"].z - k.z).length() < 8.0):
+		Interact.add({"pos": k, "radius": 8.0, "kind": "fod_tower", "label": "[F] Merkez Kule"})
+
+
 func _forest() -> void:
-	stage = 2
+	if _forest_wait:
+		return
 	var c = forest_center()
+	# Başlangıç, takım ve kamplar köy KURULDUKTAN sonra yerleşir: yüklenmeden seçilen yer "boş" sanılıyor, Iwa'nın kaya dağı
+	# sonra oyuncunun üstüne kuruluyordu (içeriden çizilmeyen kaya = her yanda görünmez duvar, Discord 2026-12-31)
+	var main = get_tree().current_scene
+	if main != null and main.has_method("wait_villages"):
+		var s0: int = stage
+		_forest_wait = true
+		var go: bool = await main.wait_villages(Game.to_map(c))
+		_forest_wait = false
+		if not go or stage != s0:
+			return
+	stage = 2
 	var have = ["heaven", "earth"].pick_random()
 	st["need"] = "earth" if have == "heaven" else "heaven"
 	st["field"] = _build_field()
@@ -198,6 +240,9 @@ func _forest() -> void:
 	var fr = _forest_r()
 	var start_a = randf() * TAU
 	var start = c + Vector3(cos(start_a), 0, sin(start_a)) * fr * 0.85
+	var alan: Dictionary = LazyFx.g("BuildVillageStory").exam_alan(host)   # elle bölge: kapıdan girilir, kamplar gerçek yerlerinde
+	if not alan.is_empty():
+		start = Vector3(float(alan["giris"][0]), 0, float(alan["giris"][1]))
 	start = Missions.open_ground(start, 30.0)
 	start.y = Game.ground_height(start.x, start.z)
 	Game.player.respawn(start + Vector3.UP * 0.5)
@@ -206,11 +251,18 @@ func _forest() -> void:
 	rivals.clear()
 	# rakip takımların kampları ormana dağılır; oyuncu yaklaşınca doğarlar (uzakta arazi çarpışması yokken düşüp kayboluyorlardı)
 	st["camps"] = []
+	var yerler: Array = (alan.get("kamp", []) as Array).duplicate()
+	yerler.shuffle()
 	for t in 4:
 		var ang = start_a + PI * 0.5 + TAU * t / 4.0 + randf_range(-0.3, 0.3)
 		var tc = c + Vector3(cos(ang), 0, sin(ang)) * fr * randf_range(0.35, 0.7)
-		st["camps"].append({"pos": [tc.x, tc.y, tc.z], "carrier": t < 3, "i": t, "spawned": false})
-	_mark(c, "%s — Kule" % area_name())
+		if t < yerler.size():
+			tc = Vector3(float(yerler[t][0]), c.y, float(yerler[t][1]))
+		else:
+			tc = Missions.open_ground(tc, 60.0)   # kamp kaya dağının içine düşerse parşömene ulaşılamıyordu
+		st["camps"].append({"pos": [tc.x, tc.y, tc.z], "carrier": true, "i": t, "spawned": false})
+	_kapi_noktasi()
+	_mark(tower_door(), "%s — Kule" % area_name())
 	Game.profile["active_mission"] = {"exam": "chunin", "title": area_name(), "desc": "%s Parşömeni'ni rakip takımlardan al (✉) ve 5 gün içinde kuleye ulaş." % ("Yer" if st["need"] == "earth" else "Gök"), "type": "story", "rank": "C", "count": 1, "progress": 0}
 	Hud.objective_changed()
 	Hud.banner(area_name().to_upper(), "Gün 1 / 5 — elinde %s Parşömeni var" % ("Gök" if have == "heaven" else "Yer"), Color(0.5, 0.85, 0.4))
@@ -531,11 +583,14 @@ func _rival_enemy(r: Dictionary, scale: float, i := 0) -> Enemy:
 	var e = Enemy.new()
 	var a = Enemy.archetype("genin_rival", i)
 	var lv = int(r.get("lv", randi_range(13, 22)))   # sınav rakipleri genin/chūnin adayı gücünde (adayın kalıcı seviyesi)
+	if stage == 2:
+		lv = mini(lv, 24)   # yıllardır genin kalmış gerçek adaylar (Güç 34-38) üç kişi birden takımı saniyeler içinde siliyordu; ormanda kimse bütün gücünü göstermez, tek tek düelloda gösterir
 	a["name"] = r["name"]
 	a["respawn"] = false
 	a["level"] = lv
 	a["hp"] = (180.0 + lv * 18.0) * float(r["hp"]) * scale
-	a["power"] = float(r["power"]) * (0.8 + scale * 0.2)
+	# 2026-12-30 oyuncu: "ikinci aşamada takımım 10 saniyede siliniyor": üçe üç karşılaşan aday takımları genin vuruşuyla vurur (eleme ve final aynı)
+	a["power"] = float(r["power"]) * (0.8 + scale * 0.2) * (0.7 if stage == 2 else 1.0)
 	a["sub"] = float(r["sub"])
 	a["element"] = r["el"]
 	# imza jutsuları + seviyesine göre ek element jutsuları (eskiden tüm sınavda 3-4 jutsu atılıyordu)
@@ -615,6 +670,7 @@ func _spawn_camps() -> void:
 		if Vector2(tc.x - pp.x, tc.z - pp.z).length() > 140.0:
 			continue
 		cp["spawned"] = true
+		tc = Missions.open_ground(tc, 60.0)   # köy kamp seçildikten sonra kurulduysa yer artık kayanın içinde olabilir
 		for i in 3:
 			var e = _rival_enemy(_field()[int(cp["i"])][i], 0.75, i)
 			if cp["carrier"] and i == 0:
@@ -622,13 +678,63 @@ func _spawn_camps() -> void:
 				e.display_name += " ✉"
 				if e.nameplate:
 					e.nameplate.text = e.display_name
-			_place(e, Missions.open_ground(tc + Vector3(randf_range(-8, 8), 0, randf_range(-8, 8)), 12.0))
+			_place(e, _ayni_kat(tc, Game.terrain_height(tc.x, tc.z), 1.0, 9.0))
 			rivals.append(e)
+
+
+## p çevresinde, y0 ile aynı katta (sütun tepesi / düzlük) açık bir nokta. Köprüdeysen en yakın sütunun tepesi
+## (2026-12-30 oyuncu: "ninjalar platformların dibinde çıkıyor": yer arazi yüksekliğinden alınıyordu, sütunun yanına düşen aday 80 m aşağıda doğuyordu)
+func _ayni_kat(p: Vector3, y0: float, r0: float, r1: float) -> Vector3:
+	var yedek := Vector3.INF
+	for k in 90:
+		var a := randf() * TAU
+		var r := randf_range(r0, r1) if k < 30 else randf_range(r0, r1 + (k - 30) * 1.2)
+		var q := p + Vector3(cos(a) * r, 0, sin(a) * r)
+		var h := Game.terrain_height(q.x, q.z)
+		if absf(h - y0) > 5.0:
+			continue
+		var kenar := false
+		for d in [Vector2(2.5, 0), Vector2(-2.5, 0), Vector2(0, 2.5), Vector2(0, -2.5)]:
+			if absf(Game.terrain_height(q.x + d.x, q.z + d.y) - h) > 2.5:
+				kenar = true
+				break
+		if kenar:
+			continue
+		q.y = h
+		if yedek == Vector3.INF:
+			yedek = q
+		var o: Vector3 = Missions.open_ground(q, 3.0)
+		if absf(Game.terrain_height(o.x, o.z) - y0) <= 5.0:
+			return o
+	return yedek if yedek != Vector3.INF else Missions.open_ground(p, 12.0)
+
+
+## Eksik parşömeni taşıyan sağ bir rakip ya da henüz karşılaşılmamış kamp var mı
+func _tasiyan_var() -> bool:
+	for cp in st.get("camps", []):
+		if not cp["spawned"] and cp["carrier"]:
+			return true
+	return rivals.any(func(r): return is_instance_valid(r) and not r.dead and String(r.get_meta("carries", "")) == String(st["need"]))
+
+
+## Uçurumdan düşen aday dövüş bitince kendi sütununa geri tırmanır (dipte unutulup parşömeniyle ulaşılmaz kalıyordu)
+var _tirman_t := 0.0
+func _tirman(dt: float) -> void:
+	_tirman_t -= dt
+	if _tirman_t > 0.0:
+		return
+	_tirman_t = 4.0
+	for r in rivals:
+		if is_instance_valid(r) and not r.dead and r.target == null and r.global_position.y < r.home.y - 10.0 \
+				and r.global_position.distance_to(Game.player.global_position) > 25.0:
+			r.global_position = r.home + Vector3.UP * 0.3
+			r.velocity = Vector3.ZERO
 
 
 func _forest_tick(dt: float) -> void:
 	Exams.follow_player(team)
 	_spawn_camps()
+	_tirman(dt)
 	st["forest_t"] = float(st["forest_t"]) - dt
 	var day = 6 - int(ceil(float(st["forest_t"]) / DAY_LEN))
 	day = clampi(day, 1, 5)
@@ -642,11 +748,11 @@ func _forest_tick(dt: float) -> void:
 			if i == 0:
 				# kanon: her takım bir parşömen taşır (yarısı Gök, yarısı Yer) — pusucular parşömensizdi, kesen eli boş kalıyordu
 				var need = String(st["need"])
-				e.set_meta("carries", need if (randf() < 0.75 or day >= 3) else ("earth" if need == "heaven" else "heaven"))
+				e.set_meta("carries", need if (randf() < 0.75 or day >= 3 or not _tasiyan_var()) else ("earth" if need == "heaven" else "heaven"))
 				e.display_name += " ✉"
 			if e.nameplate:
 				e.nameplate.text = e.display_name
-			_place(e, pp + Vector3(randf_range(-25, 25), 0, randf_range(-25, 25)))
+			_place(e, _ayni_kat(pp, pp.y, 14.0, 30.0))   # pusucu suya / uçuruma / platformun dibine doğmasın
 			rivals.append(e)
 	var have_both = int(p()["inventory"].get("scroll_heaven", 0)) > 0 and int(p()["inventory"].get("scroll_earth", 0)) > 0
 	if not have_both:
@@ -664,9 +770,9 @@ func _forest_tick(dt: float) -> void:
 		Hud.objective_progress("Gün %d/5  •  ⏰ %d sn  •  Gerekli: %s ✉" % [day, int(st["forest_t"]), "Yer" if st["need"] == "earth" else "Gök"])
 	else:
 		Hud.objective_progress("Gün %d/5  •  Kuleye ulaş!" % day)
-		# yatay mesafe: Konoha'nın Ölüm Ormanı kulesi 40 m yarıçaplı; merkezine 30 m yaklaşmak imkânsızdı
-		var tw: Vector3 = st["tower"]
-		if Vector2(Game.player.global_position.x - tw.x, Game.player.global_position.z - tw.z).length() < 34.0 or st.get("at_tower", false):
+		_kapi_noktasi()
+		var tw := tower_door()   # kapıda [F]; eşiğe basınca kendiliğinden
+		if Vector2(Game.player.global_position.x - tw.x, Game.player.global_position.z - tw.z).length() < 2.5 or st.get("at_tower", false):
 			st["forest_days"] = float(st["forest_t"]) / DAY_LEN
 			var alive = 0
 			for m in team:
@@ -682,7 +788,7 @@ func _forest_tick(dt: float) -> void:
 ## Kule salonundan çıkış noktası: kulenin önünde, kaya / ağaç / duvar içinde olmayan açık zemin
 ## (oyuncu 2026-12-12: "Chūnin sınavı çıkışı kayanın içinde" — sabit 40 m güney bazı köylerde kayaya denk geliyordu)
 func _tower_out() -> Vector3:
-	var q: Vector3 = Missions.open_ground(st["tower"] + Vector3(0, 0, 46), 24.0)
+	var q: Vector3 = Missions.open_ground(tower_door() + (_kapi_yon() * Vector3(1, 0, 1)).normalized() * 16.0, 24.0)
 	return q + Vector3(0, 0.3, 0)
 
 
@@ -715,7 +821,8 @@ func _prelims() -> void:
 	pool.shuffle()
 	st["opponents"] = [pool[0], pool[1]]
 	st["finalists"] = [pool[2], pool[3], pool[4]]
-	st["prelim_i"] = 0
+	st["prelim_i"] = int(st.get("prelim_i", 0))   # yarıda kalan sınav: kazanılan ön eleme maçı yeniden oynanmaz
+	_kayit()
 	# kanon: ön elemeler kulenin içindeki salonda (dev el mührü heykeli, balkonlardan izleyen adaylar)
 	var arena = st["tower"] + Vector3(0, 0, 60)
 	if Interiors.inst:
@@ -805,6 +912,7 @@ func _next_prelim() -> void:
 # ------------------------------------------------------------------ 4. aşama: final turnuvası
 func _to_finals() -> void:
 	stage = 4
+	_kayit()
 	if Interiors.inst and Interiors.inst.inside == "chunin_hall":
 		await Interiors.inst.exit()
 	var sp = stadium_pos()
@@ -824,7 +932,7 @@ func _finals() -> void:
 		Exams.make_arena(sp, 34.0, true)
 	Exams.spawn_audience(sp, 34.0, 40, host == "konoha" or LazyFx.g("BuildVillageStory").STYLE.has(host))
 	var fin: Array = st["finalists"]
-	st["final_i"] = 0
+	st["final_i"] = int(st.get("final_i", 0))
 	LazyFx.g("ExamUI").bracket("Chūnin Final Turnuvası — %s" % Game.village(host).get("name", host),
 		[[p()["name"], fin[0]["name"], ""], [team_name(0) if team_name(0) != "" else "Finalist", fin[1]["name"], ""], ["Yarı final", fin[2]["name"], ""]],
 		"Jüri: Kage'ler ve daimyōlar. Kazanmak terfiyi garanti etmez; kaybetmek de engellemez. Taktik, liderlik ve kararlılık değerlendirilir.", _next_final)
@@ -858,7 +966,7 @@ func _duel_tick() -> void:
 	var pl = Game.player
 	if e == null:
 		return
-	if not is_instance_valid(e) or e.is_dead():
+	if Combat.out(e):
 		if is_instance_valid(e) and e.has_meta("exam_wid"):
 			WorldDay.exam_beaten(String(e.get_meta("exam_wid")))
 		st["duel"] = null
@@ -866,6 +974,7 @@ func _duel_tick() -> void:
 		if stage == 3:
 			st["prelim_wins"] = int(st["prelim_wins"]) + 1
 			st["prelim_i"] = int(st["prelim_i"]) + 1
+			_kayit()
 			Hud.banner("KAZANDIN", "Gözetmen: Kazanan %s!" % p()["name"], LazyFx.g("UI").GOOD)
 			get_tree().create_timer(2.5).timeout.connect(_next_prelim)
 		else:
@@ -888,6 +997,7 @@ func _duel_tick() -> void:
 
 func _after_final_match() -> void:
 	st["final_i"] = int(st["final_i"]) + 1
+	_kayit()
 	# finalde istila (Naruto hikâyesindeki Ses istilası) kaldırıldı: oyuncu kendi hikâyesini yaşar
 	if false and int(st["final_i"]) == 1 and not st.get("invasion_done", false) and (int(_flags().get("chunin_attempts", 1)) <= 1 or randf() < 0.35):
 		st["invasion_done"] = true
@@ -904,6 +1014,7 @@ func _invasion_over(won: bool) -> void:
 
 func _judge() -> void:
 	stage = 0
+	p().erase("exam_save")
 	_field_after()
 	Exams._clear_nodes()
 	Hud.boss_bar(null)
@@ -974,6 +1085,7 @@ func _reset(field_after: bool) -> void:
 	Hud.boss_bar(null)
 	if not field_after:
 		return   # görev zaten sınav değil (başka kayıt / başka görev): onun envanterine, görevine, okuna dokunma
+	p().erase("exam_save")
 	p()["inventory"].erase("scroll_heaven")
 	p()["inventory"].erase("scroll_earth")
 	Missions.has_marker = false
@@ -987,6 +1099,58 @@ func on_technique(id: String) -> void:
 			st["kawarimi"] = int(st["kawarimi"]) + 1
 		else:
 			st["jutsu"][id] = true
+
+
+## Ön eleme / final maçında yere serilen aday ölmez, gözetmen maçı durdurur. Tek büyük vuruş canı sıfırlayınca "maçı durdur" sınırına hiç
+## uğranmıyordu: oyuncu ölüyor, sınavın tamamından eleniyordu (2026-12-24 "kimse chūnin olamıyor"); finalde kaybeden de jüriye kalır.
+func player_down() -> bool:
+	if not stage in [3, 5] or not _duel_live() or Game.player == null:
+		return false
+	Game.player.hp = 1.0
+	Game.player.combat.invuln = 3.0
+	return true   # _duel_tick maçı bitirir
+
+
+## Sınavın geldiği yer kayda yazılır: oyun kapanır ya da çökerse sınav kaldığı aşamadan sürer (2026-12-24; eskiden aday elenmiş sayılıyordu)
+const _SAY := ["written", "forest_days", "prelim_wins", "final_wins", "kawarimi", "hp_lost", "mates_alive", "prelim_i", "final_i"]
+func _kayit() -> void:
+	var k := {"stage": 4 if stage == 5 else stage, "host": host, "w_ok": bool(st.get("w_ok", false)), "jutsu": (st.get("jutsu", {}) as Dictionary).keys()}
+	for a in _SAY:
+		if st.has(a):
+			k[a] = st[a]
+	p()["exam_save"] = k
+	Game.save_game_async()
+
+
+func _surdur() -> void:
+	var k: Dictionary = p().get("exam_save", {})
+	if k.is_empty() or stage != 0:
+		return
+	host = String(k.get("host", "konoha"))
+	st = {"written": 0, "forest_days": 0.0, "prelim_wins": 0, "final_wins": 0, "jutsu": {}, "kawarimi": 0, "hp_lost": 0.0, "invasion": false, "mates_alive": 2, "w_ok": bool(k.get("w_ok", false))}
+	for a in _SAY:
+		if k.has(a):
+			st[a] = k[a]
+	for j in k.get("jutsu", []):
+		st["jutsu"][String(j)] = true
+	st["tower"] = forest_center()
+	match int(k.get("stage", 0)):
+		1, 2:
+			_forest()
+		3:
+			st["field"] = _build_field()
+			_prelims()
+		4:
+			st["field"] = _build_field()
+			var pool: Array = []
+			for i in range(4, 7):
+				pool.append_array(_field()[i])
+			pool.shuffle()
+			st["finalists"] = [pool[2], pool[3], pool[4]]
+			_to_finals()
+		9:
+			stage = 9
+			_mark(stadium_pos(), "Chūnin Sınavı — %s" % Game.village(host).get("name", host))
 
 
 ## Sınav aşaması kayda yazılmaz (rakipler/takım sahnede yaşar): oyun yeniden yüklenince stage 0 olur ama görev
@@ -1005,6 +1169,19 @@ func _stale_check(dt: float) -> void:
 	for a in AREA.values():
 		titles.append(a[0])
 	if String(am.get("exam", "")) != "chunin" and not String(am.get("title", "")) in titles:
+		return
+	if p().has("exam_save"):   # kaldığı yerden: pencere kapatılırsa birkaç saniye sonra yeniden sorulur
+		if Hud.dialog_open() or Game.ui_open or Game.player == null or Game.player.hp <= 0.0 or (Interiors.inst and Interiors.inst.busy):
+			return
+		_stale_t = 6.0
+		if int(p()["exam_save"].get("stage", 0)) == 9:
+			_surdur()
+			return
+		Hud.dialog("Sınav Gözetmeni", "Chūnin Sınavı kaldığın yerden sürüyor. Hazır mısın?", [
+			{"label": "Devam et", "cb": _surdur},
+			{"label": "Sınavdan çekil", "cb": func():
+				_reset(true)
+				LazyFx.g("Journal").add("Chūnin Sınavı yarıda kaldı.", "exam")}])
 		return
 	var inv: Dictionary = p()["inventory"]
 	inv.erase("scroll_heaven")
@@ -1032,7 +1209,7 @@ func _process(dt: float) -> void:
 		1:
 			# yazılı aşamanın penceresi ESC / "sonra" ile kapatılınca sınav boşta kalıyordu (oyuncu 2026-12-12: "stadyuma git diyor,
 			# hiçbir şey olmuyor"): ekranda pencere yokken birkaç saniye sonra kaldığı yerden yeniden açılır
-			if Hud.dialog_open() or Game.ui_open:
+			if Hud.dialog_open() or Game.ui_open or _forest_wait:
 				_idle1 = 0.0
 			else:
 				_idle1 += dt
@@ -1051,5 +1228,5 @@ func _process(dt: float) -> void:
 			_duel_tick()
 			_exam_idle_tick(dt)
 		4:
-			if Game.player.global_position.distance_to(stadium_pos()) < 90.0:
+			if Game.player.global_position.distance_to(stadium_pos()) < (36.0 if host == "konoha" and Game.konoha_bl != null else 90.0):   # Konoha: sahaya girince (dışarıdan başlıyordu)
 				_finals()

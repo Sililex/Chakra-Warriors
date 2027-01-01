@@ -58,10 +58,10 @@ const NAMES := {"ev_yemegi": "Ev Yemeği", "dinlenmis": "Dinlenmiş", "inochi_ka
 	"kakogan": "Dev Yumruk", "koka": "Sertleşme", "eyes": "Dōjutsu", "susanoo": "Susanoo", "nakil": "Göz Nakli (iyileşme)", "raiton_armor": "Yıldırım Zırhı", "mode_tired": "Mod bitkinliği", "raiton_chakura_modo": "Raiton Chakra Modu",
 	"henge": "Henge", "baika": "Genişleme", "bone_armor": "Kemik Zırhı", "suika": "Su Beden (Suika)", "kirigakure": "Sis Gizlenmesi", "entenka": "Ateş Kalkanı",
 	"kusanagi": "Kusanagi", "juin1": "Lanetli Mühür I", "juin2": "Lanetli Mühür II", "hakuja": "Ak Yılan Sennin Modu", "yamata": "Sekiz Başlı Yılan",
-	"gates": "Sekiz Kapı", "sage": "Sennin Modu", "susanoo_shield": "Susanoo Kalkanı", "uzmanlik": "Uzmanlık", "pill": "Asker Hapı", "shrine": "Tapınak Lütfu",
+	"gates": "Sekiz Kapı", "sage": "Sennin Modu", "susanoo_shield": "Susanoo Kalkanı", "dinc": "Dinç", "uzmanlik": "Uzmanlık", "pill": "Asker Hapı", "shrine": "Tapınak Lütfu",
 	"bbq": "Yakiniku Gücü", "kabutowari": "Zırh Kırıldı", "tapinak": "Tapınak Lütfu", "asker_hapi": "Asker Hapı"}
 const DESCS := {"henge": "Düşmanlar seni fark etmez", "kirigakure": "Görünmezsin", "susanoo_shield": "Neredeyse tüm hasar engellenir"}
-const LABELS := {"melee": "Yakın dövüş", "jutsu": "Jutsu hasarı", "speed": "Hız", "reach": "Menzil", "armor": "Alınan hasar", "katon": "Katon", "suiton": "Suiton", "fuuton": "Fūton", "raiton": "Raiton", "doton": "Doton"}
+const LABELS := {"melee": "Yakın dövüş", "vurus": "Vuruş hızı", "jutsu": "Jutsu hasarı", "speed": "Hız", "reach": "Menzil", "armor": "Alınan hasar", "katon": "Katon", "suiton": "Suiton", "fuuton": "Fūton", "raiton": "Raiton", "doton": "Doton"}
 
 
 ## "Yakın dövüş +30%, Hız +15%" — mods sözlüğünden; "_desc" ek açıklama
@@ -112,13 +112,17 @@ func _process(dt: float) -> void:
 	if Game.paused:
 		return
 	for k in active.keys():
+		if not active.has(k):   # bu turda başka bir bitiş sildi
+			continue
 		active[k]["t"] -= dt
 		if active[k]["t"] <= 0.0:
+			var end_cb = active[k]["mods"].get("_on_end")   # end_henge kaydı kendisi siler: önce oku
 			if k == "henge" and Game.player:
-				Jutsu.end_henge(Game.player)
+				Jutsu.end_henge(Game.player)   # kendi kaydını da siler
+				if not active.has(k):
+					continue
 			# "_on_end": buff süresi doğal bittiğinde bedel (Akimichi kırmızı hapı). Duraklatmada işlemez; reset() / remove()
 			# (kayıt değişimi, soy devri, ölüm) bedeli çağırmadan siler: eski bedel yeni bedene düşmez
-			var end_cb = active[k]["mods"].get("_on_end")
 			active.erase(k)
 			if end_cb is Callable and (end_cb as Callable).is_valid():
 				(end_cb as Callable).call()

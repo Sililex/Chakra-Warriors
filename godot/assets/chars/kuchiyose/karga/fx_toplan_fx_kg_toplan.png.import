@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0mpqwlwp5o4p"
-path="res://.godot/imported/fx_toplan_fx_kg_toplan.png-ccd5837d1ba0f8110267a4f3104dc7fa.ctex"
+path.bptc="res://.godot/imported/fx_toplan_fx_kg_toplan.png-ccd5837d1ba0f8110267a4f3104dc7fa.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "108308999e78efa5dd853098ae53977b"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/karga/fx_toplan_fx_kg_toplan.png"
-dest_files=["res://.godot/imported/fx_toplan_fx_kg_toplan.png-ccd5837d1ba0f8110267a4f3104dc7fa.ctex"]
+dest_files=["res://.godot/imported/fx_toplan_fx_kg_toplan.png-ccd5837d1ba0f8110267a4f3104dc7fa.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

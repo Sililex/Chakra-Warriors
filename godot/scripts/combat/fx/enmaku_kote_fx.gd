@@ -31,17 +31,20 @@ void vertex() {
 	VERTEX = v.xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float a = atan(p.y, p.x);
 	float e = 0.8 + 0.1 * sin(a * 4.0 + sd * 30.0) + 0.05 * sin(a * 9.0 - sd * 20.0) - erode * (0.5 + 0.6 * abs(sin(p.x * 5.0 + sd * 9.0) * sin(p.y * 6.0)));
-	if (r > e || -VERTEX.z < 0.6) discard;
+	{ hd_k *= (hd_ken((e) - (r))); hd_k *= (hd_ken((-VERTEX.z) - (0.6))); }
 	float d = dot(vec3(p, sqrt(max(0.0, 1.0 - r * r))), normalize(vec3(0.3, 0.8, 0.4)));
 	vec3 lit = mix(vec3(0.33, 0.33, 0.37), vec3(0.3, 0.36, 0.22), toxic);
 	vec3 mid = mix(vec3(0.2, 0.2, 0.25), vec3(0.2, 0.25, 0.15), toxic);
 	vec3 low = mix(vec3(0.11, 0.11, 0.15), vec3(0.11, 0.14, 0.09), toxic);
-	ALBEDO = d > 0.45 ? lit : (d > 0.05 ? mid : low);
+	ALBEDO = mix(mix(low, mid, hd_ken((d) - (0.05))), lit, hd_ken((d) - (0.45)));
+	if (hd_k < 0.5) { discard; }
 }
 """
 

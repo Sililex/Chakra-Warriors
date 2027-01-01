@@ -10,6 +10,7 @@ extends RefCounted
 ## Görsel bu dosyada sıfırdan (kendi gölgelendiricileri): alev çiçeği, yayılan çapraz bantlar, içten yanma. Ortak efekt yok.
 ## AI eşitliği: aynı işlev oyuncu ve NPC için (Tenrō-shū bunu kaçaklara vurur; oyuncu öğrenirse NPC'ye de aynısı).
 
+const K7 = preload("res://scripts/combat/fx/katon_g7.gd")   # görünen her şey: Blender modelleri
 const REACH := 7.0       # avuç ulaşımı (öncesinde kısa atılma)
 const DUR := 22.0        # damga süresi
 const RADIUS := 38.0     # kullanıcıdan bu kadar uzaklaşan yanar
@@ -24,7 +25,7 @@ const FLOWER := """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 instance uniform float i_t = 0.0;
-float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float h(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
@@ -59,15 +60,19 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 instance uniform float i_grow = 0.0;
 instance uniform float i_glow = 0.0;
 uniform vec3 band_col = vec3(0.26, 0.05, 0.11);
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	// UV.y: bandın boyu (0 orta -> 1 uç); merkezden dışa yayılır
 	float d = abs(UV.y - 0.5) * 2.0;
-	if (d > i_grow) discard;
-	float stripe = step(0.5, fract(UV.y * 22.0));
-	float edge = smoothstep(0.0, 0.12, UV.x) * smoothstep(1.0, 0.88, UV.x);
+	{ hd_k *= (hd_ken((i_grow) - (d))); }
+	float stripe = hd_ken((fract(UV.y * 22.0)) - (0.5));
+	float edge = hd_sm(0.0, 0.12, UV.x) * hd_sm(1.0, 0.88, UV.x);
 	vec3 c = mix(band_col, vec3(0.52, 0.36, 0.5), stripe * edge * 0.75);   // ref 2: koyu şarap zemin, soluk mor yazı çizgileri
 	c = mix(c, vec3(1.0, 0.45, 0.1), i_glow * (0.5 + 0.5 * stripe));
 	ALBEDO = c;
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -77,13 +82,15 @@ shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 instance uniform float i_t = 0.0;
 instance uniform float i_seed = 0.0;
-float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float h(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float n(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 p = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y);
 	float t = TIME * 2.2 + i_seed;
@@ -92,7 +99,7 @@ void fragment() {
 	float width = (1.0 - p.y) * 0.75 + 0.05;
 	float body = smoothstep(width, width * 0.4, abs(x));
 	float holes = smoothstep(0.25, 0.6, n(vec2(x * 4.0, p.y * 5.0 - t * 1.5)));
-	float a = body * mix(1.0, holes, p.y) * smoothstep(0.0, 0.1, p.y + 0.05);
+	float a = body * mix(1.0, holes, p.y) * hd_sm(0.0, 0.1, p.y + 0.05);
 	vec3 col = mix(vec3(1.0, 0.85, 0.5), vec3(0.95, 0.25, 0.05), p.y);
 	float life = smoothstep(0.0, 0.15, i_t) * (1.0 - smoothstep(0.6, 1.0, i_t));
 	ALBEDO = col;
@@ -106,7 +113,7 @@ static func _mats() -> void:
 		return
 	for pair in [[FLOWER, "_flower_mat"], [BAND_SH, "_band_mat"], [BURST_SH, "_burst_mat"]]:
 		var sh := Shader.new()
-		sh.code = pair[0]
+		sh.code = Game.sh(pair[0])
 		var m := ShaderMaterial.new()
 		m.shader = sh
 		if pair[1] == "_flower_mat":
@@ -177,10 +184,7 @@ static func katon_tenro(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		# temas: avuç göğse, Katon alev çiçeği (onaylı Katon dili: ışık topu + dışa açılan kısa topaklar)
 		var host: Node = c.get_tree().current_scene
 		var cp: Vector3 = chest + (c.global_position - tt.global_position).normalized() * 0.35
-		KatonLib.flash_ball(host, cp, 0.5, KatonLib.PAL_FIRE)
-		for k in 6:
-			var dv := Vector3(randf_range(-1, 1), randf_range(-0.3, 1.0), randf_range(-1, 1)).normalized()
-			KatonLib.fire_puff(host, cp, 0.12, 0.35, 0.4, dv * 2.5 + Vector3.UP * 1.2, KatonLib.PAL_FIRE, 1.2, 0.6)
+		K7.tenro_temas(host, cp, (tt.global_position - c.global_position).normalized())
 		Sfx.play("fire", chest, 1.2, 0.7)
 		pj.shake(0.25)
 		var m: float = Jutsu._mult(c) * Jutsu._elem_bonus(c, "katon")
@@ -201,51 +205,48 @@ static func brand(pj: PathJutsu, c: Node3D, tt: Node3D) -> void:
 		holder = Node3D.new()
 		tt.add_child(holder)
 		holder.position = Vector3.UP * 1.25
-	var bands: Array = []
 	var sc: float = float(tt.get_meta("fit_body", 1.0)) if tt.has_meta("fit_body") else 1.0
-	for s in [-1.0, 1.0]:   # sağ omuz -> sol kalça, sol omuz -> sağ kalça; gövde önünde ve arkasında
-		for face in [1.0, -1.0]:
-			var q := _quad(Vector2(0.13, 0.78) * sc, _band_mat)
-			holder.add_child(q)
-			q.position = Vector3(0, -0.06, 0.17 * face) * sc
-			q.rotation_degrees = Vector3(0, 0 if face > 0 else 180, 32.0 * s)
-			q.set_instance_shader_parameter("i_grow", 0.0)
-			bands.append(q)
+	var bant: Node3D = K7.tenro_bant(holder, sc)
 	var rec := {"node": holder, "by": c, "t": dur, "sage": sage}
 	tt.set_meta("tenro", rec)
 	if tt is Player:
 		Hud.banner(LazyFx.g("Lang").t("TENRŌ"), LazyFx.g("Lang").t("Göğsüne damga vuruldu: chakran mühürlü. Kullanıcıdan uzaklaşırsan içeriden yanarsın!"), Color(0.95, 0.4, 0.25))
 	var tk := [0.0]
 	var stop := [false]
+	var S := {"tt": weakref(tt), "c": weakref(c), "bant": weakref(bant), "holder": weakref(holder)}   # gecikmeli adımlar silinen düğümü doğrudan yakalamasın
 	var end_brand := func():
 		stop[0] = true
-		if is_instance_valid(holder):
-			holder.queue_free()
-		if is_instance_valid(tt) and (tt.get_meta("tenro") if tt.has_meta("tenro") else null) == rec:
-			tt.remove_meta("tenro")
+		var h = S["holder"].get_ref()
+		if is_instance_valid(h):
+			h.queue_free()
+		var t0 = S["tt"].get_ref()
+		if is_instance_valid(t0) and (t0.get_meta("tenro") if t0.has_meta("tenro") else null) == rec:
+			t0.remove_meta("tenro")
 	pj.every(dur, 0.1, func(_i, _k):
 		if stop[0]:
 			return
 		tk[0] += 0.1
-		if not pj.live(tt) or (tt.get_meta("tenro") if tt.has_meta("tenro") else null) != rec:
+		var t1 = S["tt"].get_ref()
+		if not pj.live(t1) or (t1.get_meta("tenro") if t1.has_meta("tenro") else null) != rec:
 			end_brand.call()
 			return
-		for q in bands:
-			if is_instance_valid(q):
-				q.set_instance_shader_parameter("i_grow", clampf(tk[0] / 0.7, 0.0, 1.0))
+		var bn = S["bant"].get_ref()
+		if is_instance_valid(bn):
+			K7.tenro_yay(bn, clampf(tk[0] / 0.7, 0.0, 1.0))
 		# mühür: chakra yoğrulamaz (taijutsu serbest) + yavaş emme
-		tt.apply_status("sealed", 0.3)
-		var mc: float = float(tt.get("max_chakra")) if tt.get("max_chakra") != null else 0.0
+		t1.apply_status("sealed", 0.3)
+		var mc: float = float(t1.get("max_chakra")) if t1.get("max_chakra") != null else 0.0
 		if mc > 0.0:
-			tt.chakra = maxf(0.0, float(tt.chakra) - mc * DRAIN * 0.1)
-		# kullanıcı düştüyse damga söner (kanon: başkası çözebilir; burada sahibi olmadan formül dağılır)
-		if not pj.live(c):
+			t1.chakra = maxf(0.0, float(t1.chakra) - mc * DRAIN * 0.1)
+		# kullanıcı düştüyse damga söner
+		var c1 = S["c"].get_ref()
+		if not pj.live(c1):
 			end_brand.call()
 			return
-		var far: bool = c.global_position.distance_to(tt.global_position) > RADIUS
+		var far: bool = c1.global_position.distance_to(t1.global_position) > RADIUS
 		if far and not sage:
 			stop[0] = true
-			ignite(pj, c, tt), func():
+			ignite(pj, c1, t1), func():
 			if not stop[0]:
 				end_brand.call())
 
@@ -256,20 +257,7 @@ static func ignite(pj: PathJutsu, c: Node3D, tt: Node3D) -> void:
 	if not pj.live(tt):
 		return
 	var rec = (tt.get_meta("tenro") if tt.has_meta("tenro") else null)
-	if rec is Dictionary and is_instance_valid(rec.get("node")):
-		for q in (rec["node"] as Node).get_children():
-			if q is MeshInstance3D:
-				q.set_instance_shader_parameter("i_glow", 1.0)
-	# içten yanma (Katon dili): bedenin her yanından yükselen alev dilleri + kopan topaklar + Storm patlaması
-	var host: Node = tt.get_tree().current_scene
-	var at: Vector3 = KatonLib.floor_at(tt.global_position)
-	KatonLib.scorch(host, at, 1.6, 3.0)
-	for k in 8:
-		var a := TAU * k / 8.0
-		KatonLib.tongue(host, KatonLib.floor_at(at + Vector3(cos(a), 0, sin(a)) * 0.6), randf_range(2.0, 2.8), 0.6, 1.4, Vector3.UP, Vector3.ZERO, KatonLib.PAL_FIRE, 3, 1.25)
-	for k in 8:
-		KatonLib.fire_puff(host, tt.global_position + Vector3(randf_range(-0.4, 0.4), randf_range(0.3, 1.8), randf_range(-0.4, 0.4)), 0.15, 0.45, 0.6, Vector3.UP * 3.0, KatonLib.PAL_FIRE, 1.2, 0.6)
-	KatonLib.fire_burst(host, tt.global_position + Vector3.UP * 1.0, 0.4, 1.5, 0.7, 8, KatonLib.PAL_FIRE)
+	K7.tenro_yan(pj, tt, rec.get("node") if rec is Dictionary else null)
 	Sfx.play("fire", tt.global_position, 0.7, 1.0)
 	var mx: float = float(tt.get("max_hp")) if tt.get("max_hp") != null else 300.0
 	var info: Dictionary = pj.inf(c, "katon_tenro", 1.0, {"attacker": c, "burn": 9.0})   # 6 -> 9 sn (2026-12-01 oyuncu: damgayı vurmak riskli, ödül daha büyük olsun)
@@ -286,7 +274,7 @@ static func ignite(pj: PathJutsu, c: Node3D, tt: Node3D) -> void:
 	if is_instance_valid(tt):
 		tt.remove_meta("tenro")
 	if rec is Dictionary and is_instance_valid(rec.get("node")):
-		var hn: Node = rec["node"]
+		var hn: Node = rec["node"] if is_instance_valid(rec["node"]) else null
 		c.get_tree().create_timer(0.8).timeout.connect(func():
 			if is_instance_valid(hn):
 				hn.queue_free())

@@ -1,0 +1,122 @@
+{
+ "kalca": {
+  "eklem_godot": [
+   0,
+   1.45,
+   0
+  ],
+  "ebeveyn": null
+ },
+ "govde": {
+  "eklem_godot": [
+   0,
+   1.75,
+   -0.05
+  ],
+  "ebeveyn": "kalca"
+ },
+ "bas": {
+  "eklem_godot": [
+   0,
+   3.35,
+   0.45
+  ],
+  "ebeveyn": "govde"
+ },
+ "omuz_R": {
+  "eklem_godot": [
+   1.12,
+   3.05,
+   -0.0
+  ],
+  "ebeveyn": "govde"
+ },
+ "omuz_L": {
+  "eklem_godot": [
+   -1.12,
+   3.05,
+   -0.0
+  ],
+  "ebeveyn": "govde"
+ },
+ "onkol_R": {
+  "eklem_godot": [
+   1.42,
+   2.0,
+   0.15
+  ],
+  "ebeveyn": "omuz_R"
+ },
+ "onkol_L": {
+  "eklem_godot": [
+   -1.42,
+   2.0,
+   0.15
+  ],
+  "ebeveyn": "omuz_L"
+ },
+ "yumruk_R": {
+  "eklem_godot": [
+   1.48,
+   1.0,
+   0.45
+  ],
+  "ebeveyn": "onkol_R"
+ },
+ "yumruk_L": {
+  "eklem_godot": [
+   -1.48,
+   1.0,
+   0.45
+  ],
+  "ebeveyn": "onkol_L"
+ },
+ "uyluk_R": {
+  "eklem_godot": [
+   0.55,
+   1.35,
+   -0.05
+  ],
+  "ebeveyn": "kalca"
+ },
+ "uyluk_L": {
+  "eklem_godot": [
+   -0.55,
+   1.35,
+   -0.05
+  ],
+  "ebeveyn": "kalca"
+ },
+ "baldir_R": {
+  "eklem_godot": [
+   0.62,
+   0.75,
+   0.05
+  ],
+  "ebeveyn": "uyluk_R"
+ },
+ "baldir_L": {
+  "eklem_godot": [
+   -0.62,
+   0.75,
+   0.05
+  ],
+  "ebeveyn": "uyluk_L"
+ },
+ "ayak_R": {
+  "eklem_godot": [
+   0.66,
+   0.2,
+   -0.0
+  ],
+  "ebeveyn": "baldir_R"
+ },
+ "ayak_L": {
+  "eklem_godot": [
+   -0.66,
+   0.2,
+   -0.0
+  ],
+  "ebeveyn": "baldir_L"
+ }
+}

@@ -371,8 +371,8 @@ static func yoton_yokai_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	_goo_fan(pj, c, mouth, dir, 14.0)
 	var end = mouth + dir * 14.0
 	pj.after(0.55, func():
-		L.goo_pool(pj, end, 2.4, 5.0)
-		L.goo_pool(pj, mouth + dir * 8.0, 1.4, 4.0)
+		L.lava_pool(pj, end, 2.4, 5.0)
+		L.lava_pool(pj, mouth + dir * 8.0, 1.4, 4.0)
 		_impact_marks(pj, pj.gp(end) + Vector3.UP * 0.5, 1.4))
 	Combat.hit_zone(c, c.global_position, d, 14.0, 18.0, 3.0, pj.inf(c, "yoton_yokai_no_jutsu", 1.6, {"knock": 8.0, "kind": "heavy", "element": "yoton", "burn": 4.0}))
 	Sfx.play("fire", c.global_position, 0.5)
@@ -380,41 +380,45 @@ static func yoton_yokai_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 
 ## Ağızda kabaran bej çamur kesesi + dudaktan düşen ağır damlalar
 static func _goo_gather(pj: PathJutsu, at: Vector3) -> void:
-	var b = L.paste_blob(0.05, L.K_GOO, 0.3, {"bub": 0.6, "near": Vector2(0.3, 0.9)})
+	var b = L.lava_blob(0.05, 1.05, 0.24, 0.3, {"bub": 0.6, "near": Vector2(0.3, 0.9)})
 	L.put(pj, b, at)
 	var tw = b.create_tween()
 	tw.tween_property(b, "scale", Vector3.ONE * 0.22, 0.18).set_ease(Tween.EASE_OUT)
 	tw.tween_method(L.pf(b, "fade"), 1.0, 0.0, 0.15)
 	tw.tween_callback(b.queue_free)
-	L.paste_drops(pj, at, 3, 1.0, L.K_GOO, Vector3.DOWN, 0.5, 0.05, 1.0)
+	L.lava_drops(pj, at, 3, 1.0, Vector3.DOWN, 0.5, 0.05, 1.0, 1.0)
 
 
 static func _goo_fan(pj: PathJutsu, c: Node3D, mouth: Vector3, dir: Vector3, reach: float) -> void:
 	var sd = L.side_of(dir)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(0.7, 0.05, func(i, _k):
-		var o = pj._mouth_pos(c) if pj.live(c) else mouth
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var o = pj._mouth_pos(c_can) if pj.live(c_can) else mouth
 		var ang = deg_to_rad(randf_range(-17.0, 17.0))
 		var dv = dir.rotated(Vector3.UP, ang) + Vector3.UP * randf_range(-0.05, 0.12)
 		dv = dv.normalized()
 		var dist = reach * randf_range(0.75, 1.0)
 		var r1 = randf_range(1.1, 1.8)
-		var b = L.paste_blob(0.2, L.K_GOO, 0.4, {"bub": 0.35, "wob": 0.12, "near": Vector2(2.0, 5.0), "nscale": 1.2})
+		var b = L.lava_blob(0.2, 1.05, 0.24, 0.4, {"bub": 0.35, "wob": 0.12, "near": Vector2(2.0, 5.0), "nscale": 1.2})
 		L.put(pj, b, o)
 		var stretch = Vector3(r1, r1 * 0.75, r1 * 1.5)
 		var tw = b.create_tween()
+		var b_kutu := [b]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(u: float) -> void:
-			if not is_instance_valid(b):
+			var b_can = VFX.canli(b_kutu)
+			if not is_instance_valid(b_can):
 				return
 			var e = 1.0 - (1.0 - u) * (1.0 - u)
-			b.global_position = o + dv * dist * e + Vector3.DOWN * u * u * 1.2
-			b.global_basis = Basis.looking_at(dv, Vector3.UP) * Basis.from_scale(Vector3.ONE * 0.2 + stretch * e), 0.0, 1.0, 0.5)
+			b_can.global_position = o + dv * dist * e + Vector3.DOWN * u * u * 1.2
+			b_can.global_basis = Basis.looking_at(dv, Vector3.UP) * Basis.from_scale(Vector3.ONE * 0.2 + stretch * e), 0.0, 1.0, 0.5)
 		tw.tween_method(L.pf(b, "fade"), 1.0, 0.0, 0.25)
 		tw.tween_callback(b.queue_free)
 		if i % 3 == 1:
 			_goo_hook(pj, o + dv * dist * 0.4, dv, sd)
 		if i % 2 == 0:
 			pj.after(0.3, func():
-				L.paste_drops(pj, o + dv * dist * 0.6, 3, 3.0, L.K_GOO, dv + Vector3.UP * 0.3, 0.7, 0.06, 1.2)))
+				L.lava_drops(pj, o + dv * dist * 0.6, 3, 3.0, dv + Vector3.UP * 0.3, 0.7, 0.06, 1.0, 1.2)))
 
 
 ## Çamurun kıvrık kanca ucu (ref: bulutun üstünden kıvrılan ince çamur dili)
@@ -427,7 +431,7 @@ static func _goo_hook(pj: PathJutsu, p: Vector3, dv: Vector3, sd: Vector3) -> vo
 		var a = u * PI * 1.3
 		pts.append(dv * u * 1.4 + Vector3.UP * sin(a) * 0.9 * u + sd * sgn * (1.0 - cos(a)) * 0.35 * u)
 		rr.append(0.12 * (1.0 - u * 0.8))
-	var mi = L.paste_mi(L.tube_mesh(pts, rr, 6, 0.1), L.K_GOO, {"wob": 0.03, "near": Vector2(2.0, 5.0), "nscale": 2.0})
+	var mi = L.lava_mi(L.tube_mesh(pts, rr, 6, 0.1), 1.05, 0.22, {"wob": 0.03, "near": Vector2(2.0, 5.0), "nscale": 2.0})
 	L.put(pj, mi, p)
 	mi.scale = Vector3.ONE * 0.2
 	var tw = mi.create_tween()
@@ -570,10 +574,12 @@ static func _armor_impact(pj: PathJutsu, at: Vector3, d: Vector3) -> void:
 	var bs = sp.basis
 	sp.basis = bs * Basis.from_scale(Vector3(0.2, 0.2, 0.05))
 	var tw = sp.create_tween()
+	var sp_kutu := [sp]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(u: float) -> void:
-		if is_instance_valid(sp):
-			sp.basis = bs * Basis.from_scale(Vector3(0.2 + 1.3 * u, 0.2 + 1.1 * u - 0.3 * u * u, 0.05 + 0.2 * u))
-			sp.global_position = at + d * (0.3 + 0.8 * u) + Vector3.DOWN * 0.5 * u * u, 0.0, 1.0, 0.35)
+		var sp_can = VFX.canli(sp_kutu)
+		if is_instance_valid(sp_can):
+			sp_can.basis = bs * Basis.from_scale(Vector3(0.2 + 1.3 * u, 0.2 + 1.1 * u - 0.3 * u * u, 0.05 + 0.2 * u))
+			sp_can.global_position = at + d * (0.3 + 0.8 * u) + Vector3.DOWN * 0.5 * u * u, 0.0, 1.0, 0.35)
 	tw.tween_method(L.pf(sp, "fade"), 1.0, 0.0, 0.3)
 	tw.tween_callback(sp.queue_free)
 	sp.create_tween().tween_method(L.pf(sp, "heat"), 1.15, 0.4, 0.65)
@@ -591,11 +597,11 @@ static func _armor_impact(pj: PathJutsu, at: Vector3, d: Vector3) -> void:
 ## ardında uzayan erimiş lav kuyruğu, düşen koyu kızıl damlalar; çarpınca yapışkan lav lekesine ezilir, kabuk kırıkları saçılır
 static func yoton_shakugaryugan_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	pj.busy(c, 1.0)
-	var tt = pj.tg(c, t, 26.0)
+	var tt_w = Combat.weak(pj.tg(c, t, 26.0))
 	for k in 5:
 		pj.after(k * 0.13, func():
 			if pj.live(c):
-				_ryugan_shot(pj, c, tt, pj._mouth_pos(c), k))
+				_ryugan_shot(pj, c, tt_w.get_ref(), pj._mouth_pos(c), k))
 	Sfx.play("fire", c.global_position, 0.6)
 
 
@@ -668,9 +674,7 @@ instance uniform float fade = 1.0;
 instance uniform float spin = 14.0;
 instance uniform float seed = 0.0;
 
-float dh(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
+float dh(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float dn(vec2 p) {
 	vec2 i = floor(p);
@@ -679,22 +683,24 @@ float dn(vec2 p) {
 	return mix(mix(dh(i), dh(i + vec2(1.0, 0.0)), f.x), mix(dh(i + vec2(0.0, 1.0)), dh(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 uv = UV * 2.0 - 1.0;
 	float r = length(uv);
 	float an = atan(uv.y, uv.x) + TIME * spin;
 	vec2 pc = vec2(cos(an), sin(an));
 	float n = dn(pc * 2.5 + vec2(r * 9.0, seed)) * 0.6 + dn(pc * 6.0 + vec2(r * 22.0, seed * 2.0)) * 0.4;
 	float edge = 0.92 + (n - 0.5) * 0.18;
-	if (r > edge || r < 0.14) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((edge) - (r))); hd_k *= (hd_ken((r) - (0.14))); }
 	float a = 0.4 + 0.32 * smoothstep(0.45, 0.62, n);
 	a *= smoothstep(edge, edge - 0.12, r) * smoothstep(0.14, 0.3, r);
-	vec3 col = n > 0.55 ? vec3(0.98, 0.98, 1.0) : vec3(0.8, 0.82, 0.86);
+	vec3 col = mix(vec3(0.8, 0.82, 0.86), vec3(0.98, 0.98, 1.0), hd_ken((n) - (0.55)));
 	col = mix(col, vec3(1.0, 0.7, 0.4), smoothstep(0.45, 0.2, r) * 0.6);
 	ALBEDO = pow(col, vec3(2.2));
 	ALPHA = a * fade * smoothstep(0.8, 2.5, -VERTEX.z);
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -702,7 +708,7 @@ void fragment() {
 static func _disc_mat() -> ShaderMaterial:
 	if not _cache.has("disc"):
 		var sh = Shader.new()
-		sh.code = DISC_SHADER
+		sh.code = Game.sh(DISC_SHADER)
 		var m = ShaderMaterial.new()
 		m.shader = sh
 		_cache["disc"] = m
@@ -762,10 +768,14 @@ static func senpo_yoton_rasenshuriken(pj: PathJutsu, c: Node3D, t: Node3D) -> vo
 	L.put(pj, held, from)
 	held.scale = Vector3.ONE * 0.1
 	var ht = held.create_tween()
+	var c_k := [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+	var held_kutu := [held]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	ht.tween_method(func(u: float):
-		if is_instance_valid(held) and pj.live(c):
-			held.global_position = pj.hand_pos(c, true) + Vector3.UP * 0.9
-			held.scale = Vector3.ONE * lerpf(0.1, 1.0, minf(1.0, u * 1.6)), 0.0, 1.0, 1.0)
+		var held_can = VFX.canli(held_kutu)
+		var c_g: Node3D = VFX.canli(c_k)
+		if is_instance_valid(held_can) and pj.live(c_g):
+			held_can.global_position = pj.hand_pos(c_g, true) + Vector3.UP * 0.9
+			held_can.scale = Vector3.ONE * lerpf(0.1, 1.0, minf(1.0, u * 1.6)), 0.0, 1.0, 1.0)
 	ht.tween_callback(held.queue_free)
 	pj.after(1.0, func():
 		if not pj.live(c):
@@ -800,14 +810,18 @@ static func _sage_gather(pj: PathJutsu, c: Node3D, to: Vector3) -> void:
 		var dly = randf() * 0.25
 		var tw = b.create_tween()
 		tw.tween_interval(dly)
+		var c_k := [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+		var b_kutu := [b]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(u: float) -> void:
-			if not is_instance_valid(b):
+			var b_can = VFX.canli(b_kutu)
+			var c_g: Node3D = VFX.canli(c_k)
+			if not is_instance_valid(b_can):
 				return
-			var dest = (pj.hand_pos(c, true) + Vector3.UP * 0.9) if pj.live(c) else to
+			var dest = (pj.hand_pos(c_g, true) + Vector3.UP * 0.9) if pj.live(c_g) else to
 			var a = a0 + u * 3.6
 			var rr = 1.5 * (1.0 - u)
-			b.global_position = dest + Vector3(cos(a) * rr, y0 * (1.0 - u), sin(a) * rr)
-			b.scale = Vector3.ONE * 0.09 * (1.0 + u * 0.6), 0.0, 1.0, maxf(0.1, 0.75 - dly)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			b_can.global_position = dest + Vector3(cos(a) * rr, y0 * (1.0 - u), sin(a) * rr)
+			b_can.scale = Vector3.ONE * 0.09 * (1.0 + u * 0.6), 0.0, 1.0, maxf(0.1, 0.75 - dly)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_callback(b.queue_free)
 	L.glow(pj, to + Vector3.UP * 0.5, 1.4, HOT, 1.0)
 
@@ -875,18 +889,21 @@ static func _rsh_burst(pj: PathJutsu, p: Vector3) -> void:
 ## hedefe çamur yapışıp aşağı sarkan ipler halinde akar, cızırdayıp buhar tüter; değdiği yerde kabarcıklı birikinti kalır
 static func terumi_yoton_yokai(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	pj.busy(c, 1.2)
-	var tt = pj.tg(c, t, 16.0)
+	var tt_w = Combat.weak(pj.tg(c, t, 16.0))
 	var d = pj.fwd(c, t)
 	pj.after(0.3, func():
 		if not pj.live(c):
 			return
 		var o = pj._mouth_pos(c) + d * 0.3
+		var tt = tt_w.get_ref()
 		var end = (tt.global_position + Vector3.UP * 1.0) if tt and pj.live(tt) else o + d * 12.0 - Vector3.UP * 0.8
-		var mi = L.paste_mi(L.blob_mesh(0), L.K_GOO, {"bub": 0.4, "wob": 0.06, "near": Vector2(1.2, 3.0), "nscale": 1.3})
+		var mi = L.lava_mi(L.blob_mesh(0), 1.05, 0.22, {"bub": 0.4, "wob": 0.06, "near": Vector2(1.2, 3.0), "nscale": 1.3})
 		mi.mesh = null
 		pj.get_tree().current_scene.add_child(mi)
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		var grow = func(u: float):
-			if not is_instance_valid(mi):
+			var mi_can = VFX.canli(mi_kutu)
+			if not is_instance_valid(mi_can):
 				return
 			var pts = []
 			var rr = []
@@ -895,20 +912,21 @@ static func terumi_yoton_yokai(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				var p = o.lerp(end, v) + Vector3.UP * sin(v * PI) * 0.6 + Vector3(sin(v * 9.0 + u * 6.0), 0, cos(v * 7.0)) * 0.12
 				pts.append(p)
 				rr.append(0.14 + v * 0.55 + sin(v * 11.0) * 0.08)
-			mi.mesh = L.tube_mesh(pts, rr, 10, 0.18, u * 3.0, 0.9)
+			mi_can.mesh = L.tube_mesh(pts, rr, 10, 0.18, u * 3.0, 0.9)
 		var tw = mi.create_tween()
 		tw.tween_method(grow, 0.05, 1.0, 0.35)
 		tw.tween_callback(func():
-			L.paste_drops(pj, end, 14, 5.0, L.K_GOO, Vector3.UP, 0.9, 0.12, 1.6)
-			L.goo_pool(pj, end, 1.5, 4.5)
-			if tt and pj.live(tt):
-				_goo_stick(pj, tt))
+			L.lava_drops(pj, end, 14, 5.0, Vector3.UP, 0.9, 0.12, 1.0, 1.6)
+			L.lava_pool(pj, end, 1.5, 4.5)
+			var t2 = tt_w.get_ref()
+			if t2 and pj.live(t2):
+				_goo_stick(pj, t2))
 		tw.tween_interval(0.35)
 		tw.tween_method(L.pf(mi, "fade"), 1.0, 0.0, 0.3)
 		tw.tween_callback(mi.queue_free)
 		for k in 4:
 			pj.after(0.08 * k, func():
-				L.paste_drops(pj, o.lerp(end, 0.25 + k * 0.2), 3, 2.0, L.K_GOO, Vector3.DOWN, 0.6, 0.08, 1.2))
+				L.lava_drops(pj, o.lerp(end, 0.25 + k * 0.2), 3, 2.0, Vector3.DOWN, 0.6, 0.08, 1.0, 1.2))
 		pj.after(0.3, func():
 			Combat.hit_zone(c, c.global_position, d, o.distance_to(end) + 1.5, 18.0, 2.5, pj.inf(c, "terumi_yoton_yokai", 1.8, {"knock": 8.0, "kind": "heavy", "element": "yoton", "burn": 5.0, "armor_break": 0.3}))))
 	Sfx.play("water", c.global_position, 0.5)
@@ -921,13 +939,13 @@ static func _goo_stick(pj: PathJutsu, tt: Node3D) -> void:
 	ClanJutsu.fit_body(tt, root)
 	var parts = []
 	for k in 3:
-		var b = L.paste_blob(0.28, L.K_GOO, 0.35, {"bub": 0.5, "wob": 0.05, "near": Vector2(0.5, 1.4)})
+		var b = L.lava_blob(0.28, 1.05, 0.24, 0.35, {"bub": 0.5, "wob": 0.05, "near": Vector2(0.5, 1.4)})
 		b.position = Vector3(randf_range(-0.25, 0.25), randf_range(0.9, 1.5), randf_range(-0.2, 0.2))
 		b.scale = Vector3(0.3, 0.24, 0.3)
 		root.add_child(b)
 		parts.append(b)
 		var pts = [b.position, b.position + Vector3(0.02, -0.35, 0.03), b.position + Vector3(-0.02, -0.75, 0.0)]
-		var dr = L.paste_mi(L.tube_mesh(pts, [0.07, 0.05, 0.02], 6, 0.1, 0.0, 1.2), L.K_GOO, {"wob": 0.02, "near": Vector2(0.5, 1.4), "nscale": 2.0})
+		var dr = L.lava_mi(L.tube_mesh(pts, [0.07, 0.05, 0.02], 6, 0.1, 0.0, 1.2), 1.05, 0.22, {"wob": 0.02, "near": Vector2(0.5, 1.4), "nscale": 2.0})
 		root.add_child(dr)
 		parts.append(dr)
 		dr.scale = Vector3(1, 0.1, 1)
@@ -954,38 +972,42 @@ static func kako_yoton_kazan(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var at = pj.gp(tt.global_position if tt else c.global_position + pj.fwd(c, t) * 8.0)
 	L.crack_zone(at, 4.0, 6.0)
 	L.cracks(pj, at, 4.0, 4.0, 1.1, 0.25, 2.8)
+	# zeminin kendisi krater ağzına kalkar: eteği geniş, dudağı tırtıklı koyu koni; yarıklarından ince lav süzülür
 	var cone = Node3D.new()
-	for k in 7:
-		var a = k * TAU / 7.0 + randf() * 0.3
-		var rk = L.lava_mi(L.blob_mesh(40 + k, 0.45, 6, 9), 0.2, 0.92, {"nscale": 2.0, "flow": 0.0, "wob": 0.0, "near": Vector2(1.5, 3.5)})
-		rk.position = Vector3(cos(a) * 1.3, 0.5, sin(a) * 1.3)
-		rk.scale = Vector3(0.75, 0.68, 0.62)
+	var sd0 = randf() * 9.0
+	var dag = L.lava_mi(L.tube_mesh([Vector3(0, -0.5, 0), Vector3(0, 0.15, 0), Vector3(0.05, 0.7, 0), Vector3(0.02, 1.25, 0.04), Vector3(0, 1.62, 0)],
+		[2.5, 2.05, 1.45, 1.02, 0.86], 18, 0.20, sd0, 0.05), 0.42, 0.80, {"nscale": 1.3, "flow": 0.05, "wob": 0.0, "near": Vector2(1.5, 3.5)})
+	cone.add_child(dag)
+	for k in 7:   # dudaktaki kırık kayalar
+		var a = k * TAU / 7.0 + randf() * 0.4
+		var rk = L.lava_mi(L.blob_mesh(40 + k, 0.45, 6, 9), 0.3, 0.92, {"nscale": 2.0, "flow": 0.0, "wob": 0.0, "near": Vector2(1.5, 3.5)})
+		rk.position = Vector3(cos(a) * 0.80, 1.58 + 0.12 * (k % 3), sin(a) * 0.80)
+		rk.scale = Vector3(0.30, 0.34 + 0.08 * (k % 2), 0.26)
 		rk.rotation.y = a
 		cone.add_child(rk)
-	for k in 4:
-		var a2 = k * TAU / 4.0 + 0.4
-		var rk2 = L.lava_mi(L.blob_mesh(50 + k, 0.45, 6, 9), 0.3, 0.85, {"nscale": 2.0, "flow": 0.0, "wob": 0.0, "near": Vector2(1.5, 3.5)})
-		rk2.position = Vector3(cos(a2) * 0.72, 1.15, sin(a2) * 0.72)
-		rk2.scale = Vector3(0.48, 0.45, 0.42)
-		rk2.rotation.y = a2
-		cone.add_child(rk2)
+	for k in 4:   # dudaktan eteğe süzülen lav dilleri
+		var a = k * TAU / 4.0 + randf() * 0.7
+		var o = Vector3(cos(a), 0, sin(a))
+		var y = Vector3(-o.z, 0, o.x) * randf_range(-0.35, 0.35)
+		cone.add_child(L.lava_mi(L.tube_mesh([o * 0.80 + Vector3.UP * 1.62, o * 1.12 + y * 0.5 + Vector3.UP * 1.18, o * 1.55 + y + Vector3.UP * 0.66, o * 2.1 + y * 1.2 + Vector3.UP * 0.12],
+			[0.13, 0.17, 0.15, 0.22], 7, 0.15, a, 1.0), 1.15, 0.12, {"nscale": 2.4, "flow": 0.9, "wob": 0.04, "near": Vector2(1.5, 3.5)}))
 	var crater = L.lava_blob(1.0, 1.2, 0.18, 0.15, {"nscale": 3.0, "flow": 0.6, "wob": 0.08, "near": Vector2(1.5, 3.5)})
-	crater.position = Vector3(0, 1.5, 0)
-	crater.scale = Vector3(0.62, 0.2, 0.62)
+	crater.position = Vector3(0, 1.60, 0)
+	crater.scale = Vector3(0.80, 0.16, 0.80)
 	cone.add_child(crater)
 	pj.get_tree().current_scene.add_child(cone)
-	cone.global_position = at - Vector3.UP * 1.0
+	cone.global_position = at - Vector3.UP * 2.0
 	var tw = cone.create_tween()
-	tw.tween_property(cone, "global_position", at + Vector3.UP * 0.8, 0.3).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(cone, "global_position", at, 0.3).set_trans(Tween.TRANS_BACK)
 	tw.tween_callback(func():
-		_kazan_fountain(pj, at + Vector3.UP * 2.2)
+		_kazan_fountain(pj, at + Vector3.UP * 1.65)
 		for k in 6:
 			var q = at + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
-			_kazan_bomb(pj, at + Vector3.UP * 2.5, q)
+			_kazan_bomb(pj, at + Vector3.UP * 1.9, q)
 		pj.hit(c, at + Vector3.UP, 3.5, pj.inf(c, "kako_yoton_kazan", 1.6, {"knock": 6.0, "launch": 10.0, "kind": "heavy", "element": "yoton", "burn": 4.0}))
 		pj.shake(0.6))
 	tw.tween_interval(2.0)
-	tw.tween_property(cone, "global_position", at - Vector3.UP * 1.0, 0.4)
+	tw.tween_property(cone, "global_position", at - Vector3.UP * 2.0, 0.5)
 	tw.tween_callback(cone.queue_free)
 	Sfx.play("fire", at, 0.5)
 
@@ -1020,10 +1042,12 @@ static func _kazan_bomb(pj: PathJutsu, p0: Vector3, q: Vector3) -> void:
 	var dest = L.floor_at(q)
 	var hgt = randf_range(1.5, 3.0)
 	var tw = rk.create_tween()
+	var rk_kutu := [rk]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(u: float) -> void:
-		if is_instance_valid(rk):
-			rk.global_position = p0.lerp(dest, u) + Vector3.UP * sin(u * PI) * hgt
-			rk.rotation = Vector3(u * 7.0, u * 4.0, 0.0), 0.0, 1.0, 0.6)
+		var rk_can = VFX.canli(rk_kutu)
+		if is_instance_valid(rk_can):
+			rk_can.global_position = p0.lerp(dest, u) + Vector3.UP * sin(u * PI) * hgt
+			rk_can.rotation = Vector3(u * 7.0, u * 4.0, 0.0), 0.0, 1.0, 0.6)
 	tw.tween_callback(func():
 		L.lava_pool(pj, dest, 0.6, 2.5, 1.0)
 		L.lava_drops(pj, dest + Vector3.UP * 0.2, 4, 3.0, Vector3.UP, 0.7, 0.07))
@@ -1086,9 +1110,11 @@ static func _ken_hit(pj: PathJutsu, c: Node3D, at: Vector3, k: int) -> void:
 	var bs = sp.basis
 	sp.basis = bs * Basis.from_scale(Vector3(0.1, 0.1, 0.04))
 	var st = sp.create_tween()
+	var sp_kutu := [sp]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	st.tween_method(func(u: float) -> void:
-		if is_instance_valid(sp):
-			sp.basis = bs * Basis.from_scale(Vector3(0.1 + 0.55 * s * u, 0.1 + 0.5 * s * u, 0.04 + 0.08 * u)), 0.0, 1.0, 0.12)
+		var sp_can = VFX.canli(sp_kutu)
+		if is_instance_valid(sp_can):
+			sp_can.basis = bs * Basis.from_scale(Vector3(0.1 + 0.55 * s * u, 0.1 + 0.5 * s * u, 0.04 + 0.08 * u)), 0.0, 1.0, 0.12)
 	st.tween_interval(0.12)
 	st.tween_method(L.pf(sp, "fade"), 1.0, 0.0, 0.25)
 	st.tween_callback(sp.queue_free)
@@ -1234,8 +1260,10 @@ static func _rubber_pour(pj: PathJutsu, o: Vector3, to: Vector3) -> void:
 	mi.mesh = null
 	pj.get_tree().current_scene.add_child(mi)
 	var tw = mi.create_tween()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(u: float) -> void:
-		if not is_instance_valid(mi):
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can):
 			return
 		var pts = []
 		var rr = []
@@ -1243,7 +1271,7 @@ static func _rubber_pour(pj: PathJutsu, o: Vector3, to: Vector3) -> void:
 			var v = (k / 7.0) * minf(1.0, u * 1.6)
 			pts.append(o.lerp(to, v) + Vector3.UP * sin(v * PI) * 0.5)
 			rr.append((0.12 + v * 0.18) * (1.0 - maxf(0.0, u - 0.6) * 2.0))
-		mi.mesh = L.tube_mesh(pts, rr, 8, 0.12, u * 2.0, 0.8), 0.0, 1.0, 0.45)
+		mi_can.mesh = L.tube_mesh(pts, rr, 8, 0.12, u * 2.0, 0.8), 0.0, 1.0, 0.45)
 	tw.tween_callback(mi.queue_free)
 
 
@@ -1312,11 +1340,17 @@ static func _rubber_lasso(pj: PathJutsu, c: Node3D, tt: Node3D) -> void:
 	mi.mesh = null
 	pj.get_tree().current_scene.add_child(mi)
 	var tw = mi.create_tween()
+	var c_k := [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+	var tt_k := [tt]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(u: float) -> void:
-		if not is_instance_valid(mi) or not pj.live(c) or not pj.live(tt):
+		var mi_can = VFX.canli(mi_kutu)
+		var c_g: Node3D = VFX.canli(c_k)
+		var tt_g: Node3D = VFX.canli(tt_k)
+		if not is_instance_valid(mi_can) or not pj.live(c_g) or not pj.live(tt_g):
 			return
-		var o = pj._mouth_pos(c)
-		var to = tt.global_position + Vector3.UP * 1.0
+		var o = pj._mouth_pos(c_g)
+		var to = tt_g.global_position + Vector3.UP * 1.0
 		var reach = minf(1.0, u * 2.2)
 		var pts = []
 		var rr = []
@@ -1324,7 +1358,7 @@ static func _rubber_lasso(pj: PathJutsu, c: Node3D, tt: Node3D) -> void:
 			var v = (k / 7.0) * reach
 			pts.append(o.lerp(to, v) + Vector3.UP * sin(v * PI) * 0.4)
 			rr.append(lerpf(0.1, 0.04, reach) * (1.0 + 0.5 * v))
-		mi.mesh = L.tube_mesh(pts, rr, 6, 0.1, u * 2.0, 0.8), 0.0, 1.0, 0.38)
+		mi_can.mesh = L.tube_mesh(pts, rr, 6, 0.1, u * 2.0, 0.8), 0.0, 1.0, 0.38)
 	tw.tween_callback(mi.queue_free)
 
 
@@ -1367,13 +1401,17 @@ static func _kosoku_string(pj: PathJutsu, pr: Node3D, o: Vector3) -> void:
 	mi.mesh = null
 	pj.get_tree().current_scene.add_child(mi)
 	var tw = mi.create_tween()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var pr_kutu := [pr]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(u: float) -> void:
-		if not is_instance_valid(mi):
+		var mi_can = VFX.canli(mi_kutu)
+		var pr_can = VFX.canli(pr_kutu)
+		if not is_instance_valid(mi_can):
 			return
-		if not is_instance_valid(pr) or not pr.is_inside_tree():
-			mi.mesh = null
+		if not is_instance_valid(pr_can) or not pr_can.is_inside_tree():
+			mi_can.mesh = null
 			return
-		var e = pr.global_position
+		var e = pr_can.global_position
 		var snap = maxf(0.0, (u - 0.7) / 0.3)
 		var a = o.lerp(e, snap * 0.5)
 		var b = e.lerp(o, snap * 0.5)
@@ -1383,7 +1421,7 @@ static func _kosoku_string(pj: PathJutsu, pr: Node3D, o: Vector3) -> void:
 			var v = k / 4.0
 			pts.append(a.lerp(b, v) + Vector3.DOWN * sin(v * PI) * 0.08)
 			rr.append(0.035 * (1.0 - snap * 0.7) * (1.0 - 0.5 * sin(v * PI)))
-		mi.mesh = L.tube_mesh(pts, rr, 5, 0.0, 0.0, 0.6), 0.0, 1.0, 0.3)
+		mi_can.mesh = L.tube_mesh(pts, rr, 5, 0.0, 0.0, 0.6), 0.0, 1.0, 0.3)
 	tw.tween_callback(mi.queue_free)
 
 

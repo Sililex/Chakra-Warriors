@@ -100,10 +100,12 @@ static func four_pillar_bind(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		for k in 4:
 			RaitonLib.crackle(Vector3(pts[k]) + Vector3.UP * 4.9, 0.8, 3.7, RaitonLib.RAI, 3, 0.035, 0.08))
 	_cross_bolts(pj, pts, at)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(4.0, 0.5, func(_i, _k):
-		if pj.live(tt):
-			tt.take_hit(pj.inf(c, "four_pillar_bind", 0.2, {"knock": 0.0, "kind": "light", "element": "raiton"}))
-			RaitonLib.body_arcs(tt, 0.4, RaitonLib.RAI, 3, 0.035), Callable())
+		var tt_can = VFX.canli(tt_kutu)
+		if pj.live(tt_can):
+			tt_can.take_hit(pj.inf(c, "four_pillar_bind", 0.2, {"knock": 0.0, "kind": "light", "element": "raiton"}))
+			RaitonLib.body_arcs(tt_can, 0.4, RaitonLib.RAI, 3, 0.035), Callable())
 	pj.shake(0.5)
 	Sfx.play("thunder", at, 0.8)
 
@@ -401,7 +403,7 @@ void fragment() {
 static func _armor_shader() -> Shader:
 	if _armor_sh == null:
 		_armor_sh = Shader.new()
-		_armor_sh.code = "shader_type spatial;\nrender_mode unshaded, cull_back, blend_add, depth_draw_never, shadows_disabled;\n" + RaitonLib.SH_NOISE + "\n" + SH_ARMOR
+		_armor_sh.code = Game.sh("shader_type spatial;\nrender_mode unshaded, cull_back, blend_add, depth_draw_never, shadows_disabled;\n" + RaitonLib.SH_NOISE + "\n" + SH_ARMOR)
 	return _armor_sh
 
 
@@ -445,20 +447,24 @@ static func raigeki_no_yoroi(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	var body = RaitonLib.crackle(RaitonLib.follow_fn(c, Vector3.UP * 1.0), 1.1, 12.0, col, 6, 0.045, 0.05, c)
 	if c is Player:
 		Buffs.add("raigeki_no_yoroi", 12.0, {"armor": 0.75})
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var body_kutu := [body]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(12.0, 0.3, func(i, _k):
-		if not pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not pj.live(c_can):
 			return
 		if i % 2 == 0:
-			RaitonLib.ground_arcs(pj.gp(c.global_position), 1.1, 0.4, col, 3, 0.035)
-		for e in pj.enemies_near(c, c.global_position, 1.8):
+			RaitonLib.ground_arcs(pj.gp(c_can.global_position), 1.1, 0.4, col, 3, 0.035)
+		for e in pj.enemies_near(c_can, c_can.global_position, 1.8):
 			if pj.live(e):
-				var v = e.global_position - c.global_position
+				var v = e.global_position - c_can.global_position
 				v.y = 0
-				RaitonLib.bolt(c.global_position + Vector3.UP, e.global_position + Vector3.UP, col, 0.15, 0.12, 2)
+				RaitonLib.bolt(c_can.global_position + Vector3.UP, e.global_position + Vector3.UP, col, 0.15, 0.12, 2)
 				RaitonLib.flash(e.global_position + Vector3.UP, 1.1, col, 0.1, 9.0)
-				pj.hit(c, e.global_position + Vector3.UP, e.radius + 0.3, pj.inf(c, "raigeki_no_yoroi", 0.2, {"knock": 10.0, "kind": "heavy", "element": "raiton", "stun": 0.5, "dir": v.normalized()})), func():
-		if is_instance_valid(body):
-			body.queue_free())
+				pj.hit(c_can, e.global_position + Vector3.UP, e.radius + 0.3, pj.inf(c_can, "raigeki_no_yoroi", 0.2, {"knock": 10.0, "kind": "heavy", "element": "raiton", "stun": 0.5, "dir": v.normalized()})), func():
+		var body_can = VFX.canli(body_kutu)
+		if is_instance_valid(body_can):
+			body_can.queue_free())
 	Sfx.play("chidori", c.global_position, 1.0)
 
 
@@ -714,11 +720,13 @@ static func raiton_chidori(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	_chidori_dash(pj, c, t, hand, 0.55, 30.0, {"dmg": 34.0 * m, "element": "raiton", "knock": 14.0, "launch": 3.0, "kind": "heavy", "hitstop": 0.12, "stun": 1.0},
 		Color(0.5, 0.75, 1.0))
 	# hazırlıkta elden yere inen arklar ve zeminde sıçrayan kıvılcım; sonunda ayak dibinde dağlanmış iz
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(0.55, 0.05, func(_i, _k):
-		if pj.live(c):
-			var g = pj.gp(c.global_position) + Vector3.UP * 0.05
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if pj.live(c_can):
+			var g = pj.gp(c_can.global_position) + Vector3.UP * 0.05
 			var gq = g + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))
-			RaitonLib.bolt(RaitonLib.hand_fn(pj, c), gq, Color(0.6, 0.85, 1.0), 0.07, 0.12, 1, 0.25)
+			RaitonLib.bolt(RaitonLib.hand_fn(pj, c_can), gq, Color(0.6, 0.85, 1.0), 0.07, 0.12, 1, 0.25)
 			if randf() < 0.5:
 				RaitonLib.sparks(gq, 3, RaitonLib.RAI, 4.0, 0.3, Vector3.UP, 0.8, 0.015), Callable())
 	pj.after(0.55, func():
@@ -892,12 +900,14 @@ static func chidori_nagashi(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	pj.busy(c, 0.7)
 	var at = c.global_position + Vector3.UP * 1.0
 	RaitonLib.body_arcs(c, 0.7, RaitonLib.PALE, 7, 0.05)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(0.6, 0.06, func(_i, _k):
-		if not pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not pj.live(c_can):
 			return
 		for k in 3:
 			var a = randf() * TAU
-			RaitonLib.bolt(c.global_position + Vector3.UP * randf_range(0.4, 1.6), c.global_position + Vector3(cos(a) * 5.5, randf_range(0.2, 2.8), sin(a) * 5.5), Color(0.85, 0.95, 1.0), 0.13, 0.18, 1, 0.07, 0.06, 4), Callable())
+			RaitonLib.bolt(c_can.global_position + Vector3.UP * randf_range(0.4, 1.6), c_can.global_position + Vector3(cos(a) * 5.5, randf_range(0.2, 2.8), sin(a) * 5.5), Color(0.85, 0.95, 1.0), 0.13, 0.18, 1, 0.07, 0.06, 4), Callable())
 	var g = pj.gp(at)
 	_ground_spokes(g, 4.5, 14, 0.6)
 	RaitonLib.flash(at, 2.4, RaitonLib.RAI, 0.14, 14.0)

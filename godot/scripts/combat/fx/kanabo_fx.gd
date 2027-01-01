@@ -133,7 +133,7 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 	key = "mat:" + key
 	if not _c.has(key):
 		var s = Shader.new()
-		s.code = code
+		s.code = Game.sh(code)
 		var m = ShaderMaterial.new()
 		m.shader = s
 		_c[key] = m
@@ -143,9 +143,11 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 static func _fade(gi: GeometryInstance3D, delay: float, t: float) -> void:
 	var tw = gi.create_tween()
 	tw.tween_interval(delay)
+	var gi_kutu := [gi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(v: float):
-		if is_instance_valid(gi):
-			gi.set_instance_shader_parameter("fade_k", v), 1.0, 0.0, t)
+		var gi_can = VFX.canli(gi_kutu)
+		if is_instance_valid(gi_can):
+			gi_can.set_instance_shader_parameter("fade_k", v), 1.0, 0.0, t)
 	tw.tween_callback(gi.queue_free)
 
 
@@ -189,8 +191,10 @@ static func _rocks(p: Vector3, n: int, up: float, spread: float, size: float, di
 	mi.global_transform = Transform3D.IDENTITY
 	var T = 0.7
 	var tw = mi.create_tween()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(t: float):
-		if not is_instance_valid(mi):
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can):
 			return
 		var fade = 1.0 - smoothstep(0.72 * T, T, t)
 		for i in n:

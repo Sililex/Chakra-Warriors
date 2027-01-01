@@ -189,7 +189,7 @@ static func _gate(c: Dictionary) -> void:
 		var pc: Array = K.brick_prof(4.0, 3.8, 0.0, 28.0, 1.6, BRICK, BRICK_D, true)
 		K.lathe(c, p, pc[0], BRICK, 20, true, pc[1])
 		K.lathe(c, p, [Vector2(3.7, 27.8), Vector2(4.8, 28.0), Vector2(4.6, 29.2), Vector2(4.1, 29.6), Vector2(0.0, 29.6)], BLUE, 20, true)
-		K.shrubs(c, p + Vector3(0, 29.6, 0), 3.0, 5, Builder.seeded(6120 + int(p.x) * 31 + int(p.z)))
+		K.shrubs(c, p + Vector3(0, 29.6, 0), 3.0, 5, RandomNumberGenerator.new())
 		for f in 6:
 			K.prim(c, "box", p + K.P(180.0 - s * 25.0, 3.85, 6.0 + f * 3.6), Vector3(1.4, 0.5, 0.06), DARK, Vector3(0, -(180.0 - s * 25.0), 0))
 	# levha (iki kule arasında, tünel ağzının üstü)

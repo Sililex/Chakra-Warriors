@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://assets/world_bl/konoha2/k2_tek.gdshader" id="1"]
+[ext_resource type="Texture2DArray" path="res://assets/world_bl/akatsuki2/ak_dizi.png" id="2"]
+
+[resource]
+resource_name = "AK_tek"
+shader = ExtResource("1")
+shader_parameter/dizi = ExtResource("2")

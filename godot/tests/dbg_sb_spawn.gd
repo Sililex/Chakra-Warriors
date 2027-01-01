@@ -19,8 +19,10 @@ class ErrCount extends Logger:
 			if bt.get_frame_count() > 0:
 				where = "%s:%d %s" % [bt.get_frame_file(0).get_file(), bt.get_frame_line(0), bt.get_frame_function(0)]
 				break
-		if lam and (where.begins_with("clan_jutsu") or where.begins_with("alet_kit")):
+		if lam and (where.begins_with("clan_jutsu") or where.begins_with("combat.gd") or where.begins_with("alet_kit")):
 			where += " <- " + str(Engine.get_meta("lam_cur", "?"))
+		elif where.contains(".cpp"):
+			where += " ~ " + str(Engine.get_meta("sw_cur", "?"))
 		var key := ("LAMBDA " if lam else "SCRIPT " + msg.substr(0, 60) + " ") + where
 		mx.lock()
 		counts[key] = int(counts.get(key, 0)) + 1

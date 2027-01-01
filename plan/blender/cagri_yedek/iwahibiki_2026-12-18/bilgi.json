@@ -1,0 +1,315 @@
+{
+ "ad": "iwahibiki",
+ "ucgen": 35104,
+ "kemik": 48,
+ "malzeme": 1,
+ "en_yuksek_m": 15.26,
+ "en_m": 30.08,
+ "boy_uzunluk_m": 26.42,
+ "eksen": "glTF +Y yukari, on -Z; 1 birim = 1 m",
+ "fps": 30,
+ "klipler": {
+  "idle": {
+   "frames": 120,
+   "sec": 4.0,
+   "loop": true,
+   "min_z_m": -0.14
+  },
+  "idle_aggro": {
+   "frames": 60,
+   "sec": 2.0,
+   "loop": true,
+   "min_z_m": -0.13
+  },
+  "walk": {
+   "frames": 48,
+   "sec": 1.6,
+   "loop": true,
+   "ground_speed_mps": 3.98,
+   "ayak_kaymasi_m_kare": 0.0,
+   "min_z_m": -0.14
+  },
+  "run": {
+   "frames": 30,
+   "sec": 1.0,
+   "loop": true,
+   "ground_speed_mps": 15.33,
+   "ayak_kaymasi_m_kare": 0.0,
+   "min_z_m": -0.14
+  },
+  "hit": {
+   "frames": 24,
+   "sec": 0.8,
+   "loop": false,
+   "min_z_m": -0.14
+  },
+  "stun": {
+   "frames": 72,
+   "sec": 2.4,
+   "loop": true,
+   "notes": "dongulu sersemleme",
+   "min_z_m": -0.22
+  },
+  "death": {
+   "frames": 84,
+   "sec": 2.8,
+   "loop": false,
+   "notes": "son kare yerde kalir",
+   "ik_uzama_m": 0.5,
+   "min_z_m": -1.4
+  },
+  "summon": {
+   "frames": 66,
+   "sec": 2.2,
+   "loop": false,
+   "release_frame": 15,
+   "notes": "gokten iner; yere degis karesi = release",
+   "min_z_m": -0.14
+  },
+  "attack_a": {
+   "frames": 42,
+   "sec": 1.4,
+   "loop": false,
+   "release_frame": 19,
+   "notes": "sag on ayak tokadi",
+   "ik_uzama_m": 0.7,
+   "min_z_m": -0.14
+  },
+  "attack_b": {
+   "frames": 48,
+   "sec": 1.6,
+   "loop": false,
+   "release_frame": 25,
+   "notes": "govde baskisi",
+   "min_z_m": -0.14
+  },
+  "roar": {
+   "frames": 60,
+   "sec": 2.0,
+   "loop": false,
+   "release_frame": 21,
+   "min_z_m": -0.14
+  },
+  "sk_davul": {
+   "frames": 72,
+   "sec": 2.4,
+   "loop": false,
+   "release_frame": 27,
+   "notes": "uc vurus: 27, 38, 51 (sonuncu en guclu)",
+   "ik_uzama_m": 1.72,
+   "min_z_m": -0.14
+  },
+  "sk_tas_yagmuru": {
+   "frames": 72,
+   "sec": 2.4,
+   "loop": false,
+   "release_frame": 35,
+   "notes": "levhalar 35'te firlatir",
+   "min_z_m": -0.17
+  },
+  "sk_gomul": {
+   "frames": 84,
+   "sec": 2.8,
+   "loop": false,
+   "release_frame": 50,
+   "notes": "13-25 topraga dalar, 26-43 yeraltinda (oyun bu arada hedefin altina tasir), 50'de alttan cikar",
+   "ik_uzama_m": 4.7,
+   "min_z_m": -29.92
+  },
+  "sk_kabuk": {
+   "frames": 84,
+   "sec": 2.8,
+   "loop": false,
+   "release_frame": 14,
+   "notes": "levhalar 14'te kilitlenir, 62'de acilir (oyun 16-62 arasini tutabilir)",
+   "min_z_m": -1.17
+  }
+ },
+ "sk_kareleri": {
+  "sk_davul": 27,
+  "sk_tas_yagmuru": 35,
+  "sk_gomul": 50,
+  "sk_kabuk": 14
+ },
+ "kemikler": [
+  "root",
+  "hips",
+  "spine_01",
+  "spine_02",
+  "chest",
+  "neck_01",
+  "head",
+  "jaw",
+  "mouth",
+  "head_top",
+  "sac",
+  "saddle",
+  "lev1_C",
+  "lev2_C",
+  "lev3_C",
+  "lev4_C",
+  "lev5_C",
+  "lev6_C",
+  "upper_arm.R",
+  "forearm.R",
+  "hand.R",
+  "fingers.R",
+  "thigh.R",
+  "shin.R",
+  "foot.R",
+  "toes.R",
+  "lid.R",
+  "lev1.R",
+  "lev2.R",
+  "lev3.R",
+  "lev4.R",
+  "lev5.R",
+  "lev6.R",
+  "upper_arm.L",
+  "forearm.L",
+  "hand.L",
+  "fingers.L",
+  "thigh.L",
+  "shin.L",
+  "foot.L",
+  "toes.L",
+  "lid.L",
+  "lev1.L",
+  "lev2.L",
+  "lev3.L",
+  "lev4.L",
+  "lev5.L",
+  "lev6.L"
+ ],
+ "yukseklik_m": 14.0,
+ "kamera_boy": 14,
+ "kamera_boyu": 18,
+ "kamera_merkez": [
+  0,
+  1.5,
+  5.5
+ ],
+ "yuz_merkez": [
+  0,
+  9.5,
+  7.2
+ ],
+ "yuz_uzaklik": 32,
+ "noktalar": {
+  "agiz": "mouth",
+  "sirt": "spine_02",
+  "binme": "saddle",
+  "bas_ustu": "head_top",
+  "kese": "sac"
+ },
+ "efektler": {
+  "davul": {
+   "glb": "fx/davul.glb",
+   "hareket": "sk_davul",
+   "baglanti": "root",
+   "baslangic_kare": 27,
+   "kare": 54,
+   "dongu": false,
+   "ucgen": 2890,
+   "kose": 6780,
+   "bicim_anahtari": 28,
+   "malzeme": [
+    "M_fx_davul",
+    "M_fx_toprak"
+   ],
+   "not": "3 vurus: efekt kareleri 0, 11, 24 (klip 27/38/51). Kehribar yay dalgalar one 45 m; altinda zemin karolari sirayla kalkar. Hasar alani: 110 derece, 40 m",
+   "MB": 4.69,
+   "kamera": [
+    0.9,
+    0.9,
+    0.75,
+    2.6
+   ],
+   "kamera_kay": [
+    0,
+    16,
+    -3
+   ]
+  },
+  "tas_yagmuru": {
+   "glb": "fx/tas_yagmuru.glb",
+   "hareket": "sk_tas_yagmuru",
+   "baglanti": "root",
+   "baslangic_kare": 35,
+   "kare": 70,
+   "dongu": false,
+   "ucgen": 3780,
+   "kose": 7326,
+   "bicim_anahtari": 36,
+   "malzeme": [
+    "M_fx_levha",
+    "M_fx_toprak"
+   ],
+   "not": "18 levha sirttan yaylanip 18-44 m one, saplanma kareleri 22-40; sonra topraga gomulur. Vurus yaricapi levha basi 3 m",
+   "MB": 5.54,
+   "kamera": [
+    1.0,
+    0.75,
+    0.55,
+    2.7
+   ],
+   "kamera_kay": [
+    0,
+    17,
+    2
+   ]
+  },
+  "gomul": {
+   "glb": "fx/gomul.glb",
+   "hareket": "sk_gomul",
+   "baglanti": "root",
+   "baslangic_kare": 50,
+   "kare": 60,
+   "dongu": false,
+   "ucgen": 3682,
+   "kose": 5896,
+   "bicim_anahtari": 31,
+   "malzeme": [
+    "M_fx_catlak",
+    "M_fx_toprak"
+   ],
+   "not": "alttan cikis: toprak kapaklar tac gibi disa devrilir, topaklar savrulur, catlak 14 m. Ayni efekt dalista da (klip kare 14) oynatilabilir",
+   "MB": 4.65,
+   "kamera": [
+    0.9,
+    0.9,
+    0.5,
+    2.2
+   ],
+   "kamera_kay": [
+    0,
+    0,
+    2
+   ]
+  },
+  "kabuk": {
+   "glb": "fx/kabuk.glb",
+   "hareket": "sk_kabuk",
+   "baglanti": "root",
+   "baslangic_kare": 14,
+   "kare": 66,
+   "dongu": false,
+   "ucgen": 4420,
+   "kose": 7378,
+   "bicim_anahtari": 34,
+   "malzeme": [
+    "M_fx_levha",
+    "M_fx_toprak"
+   ],
+   "not": "kilitlenince govdenin cevresinde arduvaz disler yerden kenetlenir; tut_kare'de bekletilebilir (48'den sonra iner)",
+   "MB": 6.28,
+   "tut_kare": 20,
+   "kamera": [
+    0.85,
+    1.0,
+    0.45,
+    2.0
+   ]
+  }
+ }
+}

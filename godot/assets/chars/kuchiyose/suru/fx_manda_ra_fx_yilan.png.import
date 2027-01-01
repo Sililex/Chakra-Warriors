@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cpxtfttd2a1p8"
-path="res://.godot/imported/fx_manda_ra_fx_yilan.png-168a2137e871005eae2d8297f8e2bb44.ctex"
+path.bptc="res://.godot/imported/fx_manda_ra_fx_yilan.png-168a2137e871005eae2d8297f8e2bb44.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d142e5d6c5fdf37ac017c6617fc450d5"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/suru/fx_manda_ra_fx_yilan.png"
-dest_files=["res://.godot/imported/fx_manda_ra_fx_yilan.png-168a2137e871005eae2d8297f8e2bb44.ctex"]
+dest_files=["res://.godot/imported/fx_manda_ra_fx_yilan.png-168a2137e871005eae2d8297f8e2bb44.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

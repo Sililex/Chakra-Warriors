@@ -18,14 +18,18 @@ instance uniform float prog = 0.0;
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float a = atan(p.y, p.x);
 	float t = pow(abs(cos(a * 2.5 + 0.5)), 16.0);
 	float e = (0.1 + 0.85 * t) * sin(3.14159 * min(1.0, prog + 0.1));
-	if (length(p) > e) discard;
+	{ hd_k *= (hd_ken((e) - (length(p)))); }
 	ALBEDO = vec3(1.0, 0.86, 0.6) * 1.8;
 	ALPHA = 1.0 - prog;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -63,9 +67,11 @@ static func _sparks(p: Vector3, f: Vector3, n: int) -> void:
 		var v = (f * randf_range(-0.4, 0.5) + Vector3(randf_range(-1, 1), randf_range(0.1, 1.1), randf_range(-1, 1))).normalized() * randf_range(2.5, 5.0)
 		mi.look_at_from_position(p, p + v, Vector3.UP if absf(v.normalized().y) < 0.95 else Vector3.RIGHT)
 		var tw = mi.create_tween()
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(t: float):
-			if is_instance_valid(mi):
-				mi.global_position = p + v * t + Vector3.DOWN * 7.0 * t * t, 0.0, 0.2, 0.2)
+			var mi_can = VFX.canli(mi_kutu)
+			if is_instance_valid(mi_can):
+				mi_can.global_position = p + v * t + Vector3.DOWN * 7.0 * t * t, 0.0, 0.2, 0.2)
 		tw.tween_callback(mi.queue_free)
 
 

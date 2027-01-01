@@ -23,7 +23,7 @@ static func build(m, s, col: Color, L: Dictionary) -> bool:
 		return true
 	var F := _field(m)
 	match s:
-		"kapuson": _kapuson(m, F, col, String(L.get("hood", "")))
+		"kapuson": _kapuson(m, F, col, (String(L["hood"]) if L.get("hood") is String else ""))
 		"bandaj": _bandaj(m, F, col)
 		"bere": _bere(m, F, col)
 		"basortusu": _basortusu(m, F, col)

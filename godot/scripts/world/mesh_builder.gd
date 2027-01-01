@@ -10,6 +10,110 @@ var idx := PackedInt32Array()
 
 static var _cache := {}
 
+# ------------------------------------------------------------------ dokulu mekân / oda (dok): Blender parçaları + boyalı doku katı
+## Mekân ve oda kurucuları dok = true yapar: köşe UV'si parçanın kendi ekseninde metre, renk alfası doku katı (yer.gdshader).
+## Çatı, kaya ve yaprak kümesi Blender modelidir (data/world/yer_kit.json, üreten: plan/blender/yer2/kit.py).
+enum {SIVA, TAHTA, TAS, KUMAS, METAL, KIREMIT, KAYA, YOSUN}
+const KAT_OLCEK := [Vector2(0.33, 0.33), Vector2(0.83, 0.42), Vector2(0.5, 0.5), Vector2(1.0, 1.0), Vector2(0.8, 0.8), Vector2(0.42, 0.42), Vector2(0.2, 0.2), Vector2(0.6, 0.6)]
+var dok := false
+static var kayit := false   # oda kaydı (tests/dbg_oda_kayit.gd): düz parçaların yeri / ölçüsü saklanır, Blender pahlı ve gölgeli kurar
+var parca := []
+static var _kit := {}
+static var _kit_kilit := Mutex.new()
+static var _mat: ShaderMaterial
+
+
+static func yer_mat() -> ShaderMaterial:
+	if _mat == null:
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/yer.gdshader")
+		m.set_shader_parameter("dizi", load("res://assets/world_bl/yer2/yer_dizi.png"))
+		_mat = m
+	return _mat
+
+
+## Blender parçası: {v, n, c, k, i}; karşılığı yoksa boş
+static func kit(kind: String, seg: int) -> Dictionary:
+	var ad := ""
+	match kind:
+		"boulder": ad = "kaya%d" % (seg % 6)
+		"crag": ad = "" if seg >= 200 else "sutun%d" % (seg % 5)
+		"prism": ad = "cati"
+		"yaprak": ad = "yaprak%d" % (seg % 2)
+		"manken": ad = "manken"
+	if ad == "":
+		return {}
+	_kit_kilit.lock()
+	if _kit.is_empty():
+		var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/yer_kit.json"))
+		for q in j:
+			var e: Dictionary = j[q]
+			var d := {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedFloat32Array(e["c"]), "k": PackedInt32Array(e["k"]), "i": PackedInt32Array(e["i"])}
+			for i in range(0, e["v"].size(), 3):
+				d["v"].append(Vector3(e["v"][i], e["v"][i + 1], e["v"][i + 2]))
+				d["n"].append(Vector3(e["n"][i], e["n"][i + 1], e["n"][i + 2]))
+			_kit[q] = d
+	_kit_kilit.unlock()
+	return _kit[ad]
+
+
+## Parçanın doku katı: rengine, biçimine ve boyuna göre
+static func kat(kind: String, c: Color, s: Vector3) -> int:
+	if kind in ["boulder", "crag"]:
+		return KAYA
+	if kind == "prism":
+		return KIREMIT
+	var kucuk := minf(s.x, minf(s.y, s.z))
+	if c.h > 0.2 and c.h < 0.46 and c.s > 0.3:
+		return YOSUN if kind != "box" else KUMAS
+	if c.s < 0.17:
+		if c.v > 0.78:
+			return SIVA
+		return METAL if (c.v < 0.3 or kucuk < 0.12) else TAS
+	if c.h > 0.02 and c.h < 0.14 and c.v < 0.78 and kind in ["box", "cyl", "soft"]:
+		return TAHTA
+	if c.v > 0.72 and c.s < 0.42:
+		return SIVA
+	return KUMAS if kind in ["box", "soft"] and kucuk < 0.2 else SIVA
+
+
+## Parça içi yerden (metre) doku koordinatı. uz: en uzun eksen (ahşap damarı), gen: kısa yüz genişliği
+static func _uv(l: Vector3, n: Vector3, k: int, uz: int, s: Vector3, kay: Vector2) -> Vector2:
+	var an := n.abs()
+	var ax := 0 if an.x > an.y and an.x > an.z else (1 if an.y > an.z else 2)
+	var o: Vector2 = KAT_OLCEK[k]
+	if k == TAHTA:
+		var v := uz if uz != ax else (ax + 1) % 3
+		var u := 3 - v - ax
+		if s[u] < 0.34:   # tek kalas / direk: ek yeri ortasından geçmesin
+			return Vector2(0.03 + (l[u] / maxf(s[u], 0.001) + 0.5) * 0.2 + floorf(kay.x * 4.0) * 0.25, l[v] * 0.2 + kay.y)
+		return Vector2(l[u] * o.x, l[v] * o.y) + kay
+	if k == KIREMIT:
+		return Vector2(l.z, absf(l.x) / maxf(an.y, 0.25)) * o
+	return (Vector2(l.x, l.z) if ax == 1 else Vector2(l.z if ax == 0 else l.x, -l.y)) * o + kay
+
+
+func _kit_ekle(d: Dictionary, size: Vector3, b: Basis, pos: Vector3, col: Color, k: int) -> void:
+	var base := verts.size()
+	var v: PackedVector3Array = d["v"]
+	var n: PackedVector3Array = d["n"]
+	var ks: PackedInt32Array = d["k"]
+	var cs: PackedFloat32Array = d["c"]
+	var h := hash(Vector3i(pos * 4.0))
+	var kay := Vector2((h % 97) / 97.0, (h / 97 % 89) / 89.0)
+	for i in v.size():
+		var l := v[i] * size
+		var nn := (n[i] / size).normalized()
+		var kk := ks[i] if ks[i] >= 0 else k
+		verts.append(pos + b * l)
+		normals.append(b * nn)
+		var c := col * cs[i]
+		c.a = (kk + 1) / 16.0
+		colors.append(c)
+		uvs.append(_uv(l, nn, kk, 2, size, kay))
+	for i in d["i"]:
+		idx.append(base + i)
+
 
 static func _prim_arrays(kind: String, seg: int = 8) -> Array:
 	var key := "%s_%d" % [kind, seg]
@@ -137,10 +241,22 @@ static func _halfcyl(seg: int) -> Array:
 
 ## Primitif ekler. pos merkez, size ölçek (box: kenarlar, cyl/cone/sphere: çap x yükseklik x çap), rot derece (x,y,z)
 func add(kind: String, pos: Vector3, size: Vector3, col: Color, rot := Vector3.ZERO, seg := 8) -> void:
-	var a := _prim_arrays(kind, seg)
 	var b := Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z)))
+	if dok:
+		var kk := kat(kind, col, size)
+		var kd := kind
+		if kind == "sphere" and kk == YOSUN and minf(size.x, size.z) > 0.6 and size.y > 0.45:
+			kd = "yaprak"
+		if kd != "prism" or (size.x > 1.4 and size.z > 0.9):
+			var d := kit(kd, seg)
+			if not d.is_empty():
+				_kit_ekle(d, size, b, pos, col, kk)
+				return
+		if kind in ["cyl", "cone", "frustum", "sphere", "hemi"] and maxf(size.x, size.z) > 0.25:
+			seg = maxi(seg, 16)
+	var a := _prim_arrays(kind, seg)
 	var xf := Transform3D(b * Basis.from_scale(size), pos)  # ölçek yerel eksenlerde (dönmüş kutular çarpılmasın)
-	add_arrays(a, xf, col)
+	add_arrays(a, xf, col, kind)
 
 
 ## Dikey renk geçişli primitif (yaprak kümeleri: altı koyu, tepesi açık)
@@ -214,6 +330,12 @@ func add_bevel(c: Vector3, size: Vector3, b: float, col: Color, bas := Basis.IDE
 		return
 	var h := size * 0.5
 	b = minf(b, minf(h.x, minf(h.y, h.z)) * 0.95)
+	var dk := kat("box", col, size) if dok else 0
+	var duz := 0 if size.x >= size.y and size.x >= size.z else (1 if size.y >= size.z else 2)
+	var hh0 := hash(Vector3i(c * 4.0)) if dok else 0
+	var kay := Vector2((hh0 % 97) / 97.0, (hh0 / 97 % 89) / 89.0)
+	if dok:
+		col = Color(col, (dk + 1) / 16.0)
 	var P := {}
 	for sx in [-1, 1]:
 		for sy in [-1, 1]:
@@ -249,11 +371,12 @@ func add_bevel(c: Vector3, size: Vector3, b: float, col: Color, bas := Basis.IDE
 			pts.reverse()
 			n = -n
 		var base := verts.size()
+		var ln := n * bas   # parçanın kendi ekseninde
 		for q in pts:
 			verts.append(q)
 			normals.append(n)
 			colors.append(col)
-			uvs.append(Vector2.ZERO)
+			uvs.append(_uv((q - c) * bas, ln, dk, duz, size, kay) if dok else Vector2.ZERO)
 		for t in range(1, pts.size() - 1):
 			idx.append(base)
 			idx.append(base + t + 1)
@@ -272,6 +395,12 @@ func add_soft(c: Vector3, size: Vector3, r: float, col: Color, bas := Basis.IDEN
 		return
 	col = _win_lit(col, c)
 	var inner := h - Vector3(r, r, r)
+	var dk := kat("box", col, size) if dok else 0
+	var duz := 0 if size.x >= size.y and size.x >= size.z else (1 if size.y >= size.z else 2)
+	var hh0 := hash(Vector3i(c * 4.0)) if dok else 0
+	var kay := Vector2((hh0 % 97) / 97.0, (hh0 / 97 % 89) / 89.0)
+	if dok:
+		col = Color(col, (dk + 1) / 16.0)
 	for ax in 3:
 		for sgn in [-1.0, 1.0]:
 			var a1 := (ax + 1) % 3
@@ -292,7 +421,7 @@ func add_soft(c: Vector3, size: Vector3, r: float, col: Color, bas := Basis.IDEN
 					verts.append(bas * pos + c)
 					normals.append((bas * nrm).normalized())
 					colors.append(col)
-					uvs.append(Vector2.ZERO)
+					uvs.append(_uv(pos, nrm, dk, duz, size, kay) if dok else Vector2.ZERO)
 			var m := s2.size()
 			for i in s1.size() - 1:
 				for j in m - 1:
@@ -316,7 +445,7 @@ static func _soft_samples(hh: float, r: float, seg: int) -> PackedFloat32Array:
 
 
 func add_xf(kind: String, xf: Transform3D, col: Color, seg := 8) -> void:
-	add_arrays(_prim_arrays(kind, seg), xf, col)
+	add_arrays(_prim_arrays(kind, seg), xf, col, kind)
 
 
 ## Gece yanan pencere: cam / shoji işaret rengindeki parçanın ~%28'i "yanık" işaret rengine çevrilir.
@@ -338,8 +467,11 @@ static func _win_lit(col: Color, p: Vector3) -> Color:
 	return WIN_LIT if w else SHOJI_LIT
 
 
-func add_arrays(a: Array, xf: Transform3D, col: Color) -> void:
+func add_arrays(a: Array, xf: Transform3D, col: Color, kind := "") -> void:
 	col = _win_lit(col, xf.origin)
+	if dok and kind != "":
+		_dok_ekle(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], a[Mesh.ARRAY_INDEX], xf, col, kind)
+		return
 	var base := verts.size()
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
@@ -351,6 +483,37 @@ func add_arrays(a: Array, xf: Transform3D, col: Color) -> void:
 		colors.append(col)
 		uvs.append(uv[i] if uv != null else Vector2.ZERO)
 	var ii: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for i in ii:
+		idx.append(base + i)
+
+
+func _dok_ekle(v: PackedVector3Array, n: PackedVector3Array, ii: PackedInt32Array, xf: Transform3D, col: Color, kind: String) -> void:
+	var s := xf.basis.get_scale()
+	var nb := xf.basis.inverse().transposed()
+	var k := kat(kind, col, s)
+	var uz := 0 if s.x >= s.y and s.x >= s.z else (1 if s.y >= s.z else 2)
+	var h := hash(Vector3i(xf.origin * 4.0))
+	var kay := Vector2((h % 97) / 97.0, (h / 97 % 89) / 89.0)
+	var base := verts.size()
+	if kayit:
+		var o := xf.origin
+		var q := xf.basis.orthonormalized()
+		parca.append([kind, base, v.size(), idx.size(), ii.size(), k, uz, kay.x, kay.y, s.x, s.y, s.z, o.x, o.y, o.z,
+			q.x.x, q.x.y, q.x.z, q.y.x, q.y.y, q.y.z, q.z.x, q.z.y, q.z.z, col.r, col.g, col.b])
+	var yuv := kind in ["cyl", "cone", "frustum"]
+	var c := Color(col, (k + 1) / 16.0)
+	for i in v.size():
+		var l := v[i] * s
+		verts.append(xf * v[i])
+		normals.append((nb * n[i]).normalized())
+		colors.append(c)
+		if yuv and absf(n[i].y) < 0.8:   # yuvarlak gövde: doku çevreyi sarar
+			var ac := atan2(v[i].x, v[i].z) / TAU
+			if absf(ac - 0.5) < 0.001 and n[i].x < 0.0:
+				ac = -0.5
+			uvs.append(Vector2(ac * maxf(1.0, roundf(PI * s.x * KAT_OLCEK[k].x)), -l.y * KAT_OLCEK[k].y) + kay)
+		else:
+			uvs.append(_uv(l, n[i], k, uz, s, kay))
 	for i in ii:
 		idx.append(base + i)
 
@@ -457,6 +620,8 @@ static var keep_arr := false   # CharacterModel.setup sırasında açık (dünya
 
 
 func build(material: Material = null) -> ArrayMesh:
+	if dok and material != null:
+		material = yer_mat()
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts

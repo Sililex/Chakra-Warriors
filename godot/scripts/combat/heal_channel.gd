@@ -25,8 +25,8 @@ static func start(caster: Node3D, id: String, jd: Dictionary) -> void:
 	if caster == null or not is_instance_valid(caster) or caster.get("hp") == null:
 		return
 	for n in caster.get_tree().get_nodes_in_group("heal_channel"):
-		if n.c == caster:
-			n.queue_free()
+		if n.c == caster and not n.is_queued_for_deletion():
+			n._end(false)   # başka can basma tekniğine geçildi: eskisi olağan bekleme süresiyle kapanır (9999 sn takılı kalıyordu)
 	var h = load("res://scripts/combat/heal_channel.gd").new()
 	h.c = caster
 	h.jid = id
@@ -65,8 +65,11 @@ func _end(hit: bool) -> void:
 func _process(dt: float) -> void:
 	if Game.paused:
 		return
-	if not is_instance_valid(c) or (c.has_method("is_dead") and c.is_dead()):
+	if not is_instance_valid(c):
 		queue_free()
+		return
+	if c.has_method("is_dead") and c.is_dead():
+		_end(false)
 		return
 	t += dt
 	# hasar: can, kanalın en son bıraktığı değerin altına düştüyse kesilir

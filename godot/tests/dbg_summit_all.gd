@@ -13,7 +13,10 @@ func _ready() -> void:
 	await _w(6.0)
 	while main.loading != null:
 		await _w(0.5)
+	await _w(3.0)
 	Hud.close_dialog()
+	if Interiors.inst and Interiors.inst.inside != "":   # evde uyanma sahnesi: çıkmadan gönderilen oyuncu Konoha'ya geri dönüyordu
+		await Interiors.inst.exit()
 	main.world.env.time_of_day = 0.45
 	WorldDay.auto = false
 	Game.profile["rank"] = 6
@@ -21,7 +24,7 @@ func _ready() -> void:
 	var KS = LazyFx.g("KageSummit")
 	var cam := Camera3D.new()
 	main.add_child(cam)
-	for host in ["suna", "kiri", "kumo", "iwa", "tetsu"]:
+	for host in (Array(OS.get_environment("V").split(",")) if OS.get_environment("V") != "" else ["suna", "kiri", "kumo", "iwa", "tetsu"]):
 		(WR.D()["war"] as Dictionary).clear()
 		if host == "tetsu":
 			WR.declare_war("kiri", "kumo")
@@ -31,14 +34,18 @@ func _ready() -> void:
 		ic.y = Game.ground_height(ic.x, ic.z) + 2.0
 		cam.current = false
 		main.player.respawn(ic)
+		var rec: Dictionary = Game.world.find_child("VillageStream", true, false).request(host)   # planlı köy plandan kurulur, beklenmezse kapı yok sanılır
+		for i in 120:
+			if bool(rec.get("done", false)): break
+			await _w(0.5)
 		var dr: Dictionary = {}
-		for i in 60:
+		for i in 20:
 			await _w(1.0)
 			dr = KS.host_door(host)
 			if not dr.is_empty():
 				break
 		if dr.is_empty():
-			print("SA ", host, " KAPI YOK")
+			print("SA ", host, " KAPI YOK oyuncu ", Game.to_map(main.player.global_position).round(), " köye ", int(Game.to_map(main.player.global_position).distance_to(Vector2(v["x"], v["y"]))), " kurulu ", Game.world.find_child("VillageStream", true, false).built.keys(), " done=", rec.get("done"), " nokta=", Interact.items.size(), " kapılar=", Interact.items.filter(func(it): return String(it.get("kind", "")) == "enter" and Game.to_map(it["pos"]).distance_to(Vector2(v["x"], v["y"])) < 3000.0).map(func(it): return [it.get("room"), int(Game.to_map(it["pos"]).distance_to(Vector2(v["x"], v["y"])))]))
 			continue
 		main.player.respawn(dr["pos"])
 		await _w(3.0)

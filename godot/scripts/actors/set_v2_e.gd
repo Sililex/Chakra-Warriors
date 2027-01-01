@@ -3,7 +3,7 @@ extends RefCounted
 
 const A = preload("res://scripts/actors/set_v2_a.gd")
 
-const SETS := ["set_rengo", "set_keimu", "set_oto", "set_aburame", "set_shugonin", "set_kaguya", "set_oto_yonin", "set_taki", "set_uzushio", "set_jinmon", "set_kusa", "set_yu", "set_shimo", "set_tani", "set_yamanaka", "set_kurama", "set_chinoike", "set_iburi", "set_funato", "set_hagoromo", "set_oinin", "set_konoha_eski", "set_iwa_eski", "set_sansho", "set_kumo_uta", "set_kumo_kenshi", "set_kumo_kunoichi", "set_aogiri", "set_iwa_kunoichi", "set_kuro_iryo", "set_uzumaki_haha", "set_tetsu_sho", "set_taka_kunoichi", "set_taka_kenshi", "set_nidaime_koromo", "set_uzushio_hime", "set_kumo_kyodai", "set_kiri_kenshi", "set_kurosuki", "set_kiri_kunoichi", "set_kiri_atki", "set_suna_rojo", "set_kazekiri", "set_shakunetsu", "set_yogan", "set_awa", "set_nanao", "set_nekomata", "set_genso"]
+const SETS := ["set_rengo", "set_keimu", "set_oto", "set_aburame", "set_shugonin", "set_kaguya", "set_oto_yonin", "set_taki", "set_uzushio", "set_jinmon", "set_kusa", "set_yu", "set_shimo", "set_tani", "set_yamanaka", "set_kurama", "set_chinoike", "set_iburi", "set_funato", "set_hagoromo", "set_oinin", "set_konoha_eski", "set_iwa_eski", "set_sansho", "set_kumo_uta", "set_kumo_kenshi", "set_kumo_kunoichi", "set_aogiri", "set_iwa_kunoichi", "set_kuro_iryo", "set_uzumaki_haha", "set_tetsu_sho", "set_taka_kunoichi", "set_taka_kenshi", "set_nidaime_koromo", "set_uzushio_hime", "set_kumo_kyodai", "set_kiri_kenshi", "set_kurosuki", "set_kiri_kunoichi", "set_kiri_atki", "set_suna_rojo", "set_shakunetsu", "set_yogan", "set_awa", "set_nanao", "set_nekomata", "set_genso"]
 
 const G_SHINOBI := [[-0.6, 0.8, 0.5, 0.8], [0.5, 0.8, 0.35, 0.15], [-0.1, 0.8, -0.55, 0.15], [0.05, 0.55, 0.2, 0.4], [-0.6, -0.35, -0.75, -0.75], [-0.25, -0.25, -0.1, -0.85], [-0.1, -0.85, 0.4, -0.85], [0.15, -0.2, 0.3, -0.4], [0.65, -0.35, 0.8, -0.7]]
 const G_SHI := [[-0.8, 0.8, 0.8, 0.8], [-0.2, 0.8, -0.7, -0.1], [-0.35, 0.35, 0.1, 0.35], [0.1, 0.35, -0.5, -0.75], [-0.3, 0.2, 0.0, -0.1], [0.35, 0.8, 0.35, -0.6], [0.35, -0.6, 0.85, -0.75], [0.35, 0.2, 0.8, 0.4]]
@@ -40,7 +40,6 @@ static func build(m, sid: String, g: Dictionary) -> void:
 		"set_oto_yonin": _yonin(c)
 		"set_yamanaka": _yamanaka(c)
 		"set_suna_rojo": _suna_rojo(c)
-		"set_kazekiri": _kazekiri(c)
 		"set_shakunetsu": _shakunetsu(c)
 		"set_yogan": _yogan(c)
 		"set_awa": _awa(c)
@@ -500,14 +499,6 @@ static func _suna_rojo(c: Dictionary) -> void:
 	var n: float = c["N"]; var h: float = c["H"]
 	A._seam(c, [Vector2(0.0, n - 0.1), Vector2(0.0, h + 0.07)], 0.006, 0.003, A.K("6a6270"))
 	A._ring(c, h + 0.045, 0.05, 0.009, A.K("5a4f60"))
-
-
-## Rüzgâr kesici (ref Baki_Naruto_Mobile): yüksek yaka, sağ uylukta sargı
-static func _kazekiri(c: Dictionary) -> void:
-	var h: float = c["H"]; var kn: float = c["Kn"]
-	A._neck(c, 0.0, 0.07, 0.018, A.K("3e4230"), 0.15)
-	A._wraps(c, 1.0, h - 0.12, (h + kn) * 0.5, 4, 0.024, A.K("e6e2d6"))
-	A._belt(c, h + 0.035, 0.028, A.K("2c2e24"), A.K("8a8e96"), 0.034)
 
 
 ## Kızgın sıcak ustası (ref Scorch_Release): boyun bağlı koyu üst, geniş gri kuşak

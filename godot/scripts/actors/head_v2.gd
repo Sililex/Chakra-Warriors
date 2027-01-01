@@ -172,7 +172,7 @@ static func _tengai(m, col: Color) -> void:
 # ---------------------------------------------------------------- yeni kafalıklar
 ## Kedi kulaklı başlık (ref Kankuro_Part_II)
 static func _neko(m, col: Color, L: Dictionary) -> void:
-	m.hood(col, String(L.get("hood", "")))
+	m.hood(col, (String(L["hood"]) if L.get("hood") is String else ""))
 	var hc: Vector3 = m._head_center()
 	var top: float = m.head_top()
 	var mb := MB.new()
@@ -185,7 +185,7 @@ static func _neko(m, col: Color, L: Dictionary) -> void:
 
 ## Yüzü örten başlık (ref Kakuzu_NXB): dar başlık + burundan boyna bez
 static func _fukumen(m, col: Color, L: Dictionary) -> void:
-	m.hood(col, String(L.get("hood", "")))
+	m.hood(col, (String(L["hood"]) if L.get("hood") is String else ""))
 	if L.get("face_style") == null:
 		m.face_item("cloth", col.lightened(0.06))
 

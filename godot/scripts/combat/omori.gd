@@ -1,12 +1,14 @@
 extends RefCounted
-## Omori (根性 yazılı bacak ağırlıkları; kanon: Rock Lee — refs/lee_weights). Bej levhalar tozluğun altında incikte taşınır: giyiliyken
+## Omori (根性 yazılı bacak ağırlıkları; kanon: Rock Lee — refs/lee_weights). Bej levhalar incikte taşınır: takılıyken
 ## yavaşlatır, çıkarılınca beden birden hafifler. Levhalar yere düşünce küçük bir çukur açar ve orada kalır.
 ## Geri takmak için yanlarına dönülür; bir süre sonra yerdekiler kaybolur, o zaman yedekler takılabilir.
-## Oyuncu: Gōken Shōzoku giyiliyken [P]. Düşman: ağırlıklı tozluk giyen ninja sıkışınca aynı işlemi yapar.
+## Oyuncu: ninja aletleri satıcısından alınır, Tab > Envanter'den her kıyafetin üstüne takılır, [P] ile çıkarılır / takılır. Düşman: ağırlıklı tozluk giyen ninja sıkışınca aynı işlemi yapar.
 
 const S = preload("res://scripts/combat/samehada_anim.gd")
-const KEYED = preload("res://scripts/combat/keyed_combos.gd")
+static var KEYED:
+	get: return LazyFx.g("KeyedCombos")   # gerekince: açılış derlemesini uzatmasın
 
+const MESH_ARR := preload("res://scripts/core/mesh_arr.gd")
 const WORN_SPEED := 0.75     # giyiliyken hız (Progress._weights_tick ile aynı)
 const FREE_SPEED := 1.3      # çıkarılınca hız
 const POSE_LEN := 0.8
@@ -22,13 +24,15 @@ static var _drops := {}      # kişi kimliği -> [düğümler]
 const CRATER_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 instance uniform float fade_k = 1.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	float a = atan(q.y, q.x);
 	float r = length(q) + 0.07 * sin(a * 7.0) + 0.04 * sin(a * 17.0 + 1.3);
-	float pit = 1.0 - smoothstep(0.58, 0.68, r);
-	float rim = smoothstep(0.56, 0.68, r) * (1.0 - smoothstep(0.72, 0.9, r));
-	float crack = smoothstep(0.93, 1.0, abs(sin(a * 5.0 + 0.6))) * smoothstep(0.5, 0.65, r) * (1.0 - smoothstep(0.8, 0.98, r));
+	float pit = 1.0 - hd_sm(0.58, 0.68, r);
+	float rim = hd_sm(0.56, 0.68, r) * (1.0 - smoothstep(0.72, 0.9, r));
+	float crack = hd_sm(0.93, 1.0, abs(sin(a * 5.0 + 0.6))) * smoothstep(0.5, 0.65, r) * (1.0 - smoothstep(0.8, 0.98, r));
 	ALBEDO = mix(vec3(0.42, 0.35, 0.27), vec3(0.11, 0.09, 0.07), max(pit, crack));
 	ALPHA = clamp(pit * 0.85 + rim * 0.45 + crack * 0.8, 0.0, 1.0) * fade_k;
 	if (ALPHA < 0.01) discard;
@@ -40,11 +44,42 @@ static func _is_player(who: Node3D) -> bool:
 	return who is Player
 
 
+## Oyuncu: ağırlık alınmış ve ayağa takılmış mı (yerde olsa da)
+static func takili(pr: Dictionary) -> bool:
+	return bool(pr.get("omori_takili", false)) and int((pr.get("inventory", {}) as Dictionary).get("omori", 0)) > 0
+
+
+## Envanterden tak / çıkar: kıyafetten bağımsız
+static func kusan(on: bool) -> void:
+	var pl = Game.player
+	Game.profile["omori_takili"] = on
+	Game.profile["omori_off"] = false
+	if is_instance_valid(pl):
+		_clear_drops(pl)
+		pl.rebuild_model()
+	Sfx.play("cloth")
+
+
+## Eski kayıt: ağırlık kıyafetin içindeydi. O kıyafete sahip olana ağırlık bir kez verilir; üstündeyse takılı gelir
+static func eski_kayit(pr: Dictionary) -> void:
+	if pr.get("omori_ayri", false):
+		return
+	pr["omori_ayri"] = true
+	var G = LazyFx.g("Gear")
+	for g in pr.get("gear", []):
+		if g is Dictionary and bool(G.item(String(g.get("id", ""))).get("agirlik", false)):
+			if not pr.get("inventory") is Dictionary:
+				pr["inventory"] = {}
+			pr["inventory"]["omori"] = 1
+			var gs: Dictionary = G.equipped(pr, "set")
+			pr["omori_takili"] = not gs.is_empty() and bool(G.item(String(gs["id"])).get("agirlik", false))
+			return
+
+
 ## Kişi ağırlık kuşanıyor mu (çıkarmış olsa da)
 static func has_set(who: Node3D) -> bool:
 	if _is_player(who):
-		var gs: Dictionary = LazyFx.g("Gear").equipped(Game.profile, "set")
-		return not gs.is_empty() and bool(LazyFx.g("Gear").item(String(gs["id"])).get("agirlik", false))
+		return takili(Game.profile)
 	var lk = who.get("look")
 	if not (lk is Dictionary):
 		return false
@@ -98,52 +133,172 @@ static func _root() -> Node:
 	return (ml as SceneTree).current_scene if ml is SceneTree else null
 
 
-## 根 ve 性: birim karede kısa dikdörtgen vuruşlar [x0, y0, x1, y1]
-const GLYPH_KON := [[0.22, 0.05, 0.22, 0.95], [0.02, 0.3, 0.42, 0.3], [0.2, 0.42, 0.02, 0.72], [0.24, 0.42, 0.42, 0.62],
-	[0.55, 0.08, 0.55, 0.92], [0.55, 0.08, 0.92, 0.08], [0.92, 0.08, 0.92, 0.5], [0.55, 0.28, 0.92, 0.28], [0.55, 0.5, 0.92, 0.5], [0.62, 0.58, 0.98, 0.95]]
-const GLYPH_SHO := [[0.2, 0.05, 0.2, 0.95], [0.04, 0.3, 0.08, 0.5], [0.36, 0.28, 0.32, 0.45],
-	[0.5, 0.15, 0.45, 0.32], [0.48, 0.3, 0.96, 0.3], [0.72, 0.05, 0.72, 0.9], [0.52, 0.58, 0.92, 0.58], [0.44, 0.9, 0.98, 0.9]]
+const MODEL := "res://assets/gear_bl/omori.glb"   # plan/blender/agirlik/omori.py: x = baldır çevresi, y = yükseklik, z = dışa
+const MODEL_R := 0.06        # düz modelin çevresi bu yarıçapa göre: x = ±π·R arkada birleşir
+static var _parca: Array = []   # [[köşeler, normaller, renkler, dizin], ...] levha + kayış
 
 
-static func _stroke(b: MB, g: Vector2, sz: float, s: Array, ink: Color) -> void:
-	var a = g + Vector2(float(s[0]), -float(s[1])) * sz
-	var c = g + Vector2(float(s[2]), -float(s[3])) * sz
-	var mid = (a + c) * 0.5
-	var L = maxf(a.distance_to(c), 0.004)
-	var ang = rad_to_deg(atan2(c.y - a.y, c.x - a.x))
-	b.add("box", Vector3(mid.x, 0.0225, -mid.y), Vector3(L + 0.003, 0.002, 0.0042), ink, Vector3(0, ang, 0))
+static func _parcalar() -> Array:
+	if _parca.is_empty():
+		var ps := load(MODEL) as PackedScene
+		if ps == null:
+			return []
+		var r := ps.instantiate()
+		var o: Array = []
+		for n in r.find_children("*", "MeshInstance3D", true, false):
+			var a: Array = MESH_ARR.get_arrays(n.mesh, 0)
+			o.append([a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], a[Mesh.ARRAY_COLOR], a[Mesh.ARRAY_INDEX]])
+		r.free()
+		_parca = o
+	return _parca
 
 
-## Levha: yerel XZ yüzeyi, +Y yüz (yere yatık düşer)
-static func _plate_mesh() -> ArrayMesh:
-	if _c.has("mesh:plate"):
-		return _c["mesh:plate"]
-	var b = MB.new()
-	var cream = Color(0.85, 0.83, 0.72)
-	var line = Color(0.42, 0.4, 0.34)
-	var ink = Color(0.07, 0.07, 0.07)
-	b.add("box", Vector3.ZERO, Vector3(0.2, 0.04, 0.28), cream)
-	for sx in [-1.0, 1.0]:
-		b.add("cyl", Vector3(sx * 0.078, 0.021, -0.122), Vector3(0.018, 0.006, 0.018), Color(0.45, 0.45, 0.5), Vector3.ZERO, 8)
-	for r in 3:
-		var z = -0.07 + r * 0.075
-		b.add("box", Vector3(0, 0.0205, z), Vector3(0.176, 0.001, 0.064), line)
-		b.add("box", Vector3(0, 0.0212, z), Vector3(0.17, 0.001, 0.058), cream)
-		var sz = 0.046
-		var o = Vector2(-0.062, -z + sz * 0.5)
-		for s in GLYPH_KON:
-			_stroke(b, o, sz, s, ink)
-		for s in GLYPH_SHO:
-			_stroke(b, o + Vector2(0.074, 0.0), sz, s, ink)
-	var m = b.build(LazyFx.g("Props").toon())
-	_c["mesh:plate"] = m
+static func _ag(vs: PackedVector3Array, ns: PackedVector3Array, cs: PackedColorArray, ix: PackedInt32Array, m: ArrayMesh = null) -> ArrayMesh:
+	var a: Array = []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = vs
+	a[Mesh.ARRAY_NORMAL] = ns
+	a[Mesh.ARRAY_COLOR] = cs
+	a[Mesh.ARRAY_INDEX] = ix
+	if m == null:
+		m = ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	m.surface_set_material(m.get_surface_count() - 1, LazyFx.g("Props").toon())
 	return m
+
+
+## Düz hâli (dükkân resmi, yere düşen levha). yatik: yerel XZ yüzeyi, +Y yüz
+static func duz_model(yatik := false) -> ArrayMesh:
+	var k := "mesh:yatik" if yatik else "mesh:duz"
+	if not _c.has(k):
+		var m: ArrayMesh = null
+		var bs := Basis(Vector3.RIGHT, -PI * 0.5) if yatik else Basis.IDENTITY
+		for q in _parcalar():
+			var vs := PackedVector3Array()
+			var ns := PackedVector3Array()
+			for i in q[0].size():
+				vs.append(bs * q[0][i])
+				ns.append(bs * q[1][i])
+			m = _ag(vs, ns, q[2], q[3], m)
+		_c[k] = m
+	return _c[k]
+
+
+## Ayağa takar: levha giyilen kıyafetin baldırdaki yüzeyi ölçülerek sarılır, incik kemiğine bağlanır
+static func tak(m) -> void:
+	if m.body_mesh == null or m.body_mesh.mesh == null or _parcalar().is_empty():
+		return
+	const BIN := 32
+	const SAT := 12
+	var ten: PackedVector3Array = m._body_vs()
+	var hepsi: PackedVector3Array = m._wear_vs()
+	var dugum: Array = []
+	for side in ["Left", "Right"]:
+		var kn: Vector3 = m._bp(side + "LowerLeg")
+		var an: Vector3 = m._bp(side + "Foot")
+		var on := signf(m._bp(side + "Toes").z - an.z)
+		if on == 0.0:
+			on = 1.0
+		var boy := kn.y - an.y
+		if boy < 0.05:
+			continue
+		var k := clampf(boy / 0.40, 0.55, 1.15)
+		var cy := an.y + boy * 0.53
+		var alt := cy - 0.115 * k
+		var ust := cy + 0.115 * k
+		# baldırın orta çizgisi: her satırda tenin kesit ortası
+		var orta: Array = []
+		for r in SAT:
+			var y := lerpf(alt, ust, (r + 0.5) / SAT)
+			var eks := an.lerp(kn, (y - an.y) / boy)
+			var mn := Vector2(INF, INF)
+			var mx := Vector2(-INF, -INF)
+			for v in ten:
+				if absf(v.y - y) < 0.022 and signf(v.x) == signf(kn.x) and Vector2(v.x - eks.x, v.z - eks.z).length() < 0.12:
+					mn = mn.min(Vector2(v.x, v.z))
+					mx = mx.max(Vector2(v.x, v.z))
+			orta.append((mn + mx) * 0.5 if mn.x < INF else Vector2(eks.x, eks.z))
+		var olc := func(vs: PackedVector3Array, tavan: float) -> PackedFloat32Array:
+			var t := PackedFloat32Array()
+			t.resize(BIN * SAT)
+			for v in vs:
+				if v.y < alt - 0.012 or v.y > ust + 0.012 or signf(v.x) != signf(kn.x):
+					continue
+				var r := clampi(int((v.y - alt) / (ust - alt) * SAT), 0, SAT - 1)
+				var h: Vector2 = Vector2(v.x, v.z) - orta[r]
+				var u := h.length()
+				if u > tavan or u < 0.01:
+					continue
+				var b := int(round(fposmod(atan2(h.x * on, h.y * on), TAU) / TAU * BIN)) % BIN
+				t[r * BIN + b] = maxf(t[r * BIN + b], u)
+			return t
+		var rt: PackedFloat32Array = olc.call(ten, 0.11)
+		var enb := 0.0
+		for x in rt:
+			enb = maxf(enb, x)
+		if enb <= 0.0:
+			continue
+		var rk: PackedFloat32Array = olc.call(hepsi, enb + 0.035)   # bol cübbe eteği sayılmaz: levha bacakta kalır
+		# levha serttir: komşularının en dışına göre durur, sonra yumuşatılır
+		var gen := PackedFloat32Array()
+		gen.resize(BIN * SAT)
+		for r in SAT:
+			for b in BIN:
+				var e := 0.0
+				for dr in [-1, 0, 1]:
+					for db in [-2, -1, 0, 1, 2]:
+						e = maxf(e, rk[clampi(r + dr, 0, SAT - 1) * BIN + posmod(b + db, BIN)])
+				gen[r * BIN + b] = e if e > 0.0 else enb
+		var R := PackedFloat32Array()
+		R.resize(BIN * SAT)
+		for r in SAT:
+			for b in BIN:
+				var t := 0.0
+				for dr in [-2, -1, 0, 1, 2]:
+					for db in [-2, -1, 0, 1, 2]:
+						t += gen[clampi(r + dr, 0, SAT - 1) * BIN + posmod(b + db, BIN)]
+				R[r * BIN + b] = t / 25.0
+		var ag: ArrayMesh = null
+		for q in _parcalar():
+			var vs := PackedVector3Array()
+			var ns := PackedVector3Array()
+			for i in q[0].size():
+				var v: Vector3 = q[0][i]
+				var n: Vector3 = q[1][i]
+				var y := cy + v.y * k
+				var a := v.x / MODEL_R
+				var fr := clampf((y - alt) / (ust - alt) * SAT - 0.5, 0.0, SAT - 1.0)
+				var fb := fposmod(a, TAU) / TAU * BIN
+				var r0 := int(fr)
+				var r1 := mini(r0 + 1, SAT - 1)
+				var b0 := int(fb) % BIN
+				var b1 := (b0 + 1) % BIN
+				var u := lerpf(lerpf(R[r0 * BIN + b0], R[r0 * BIN + b1], fb - floorf(fb)), lerpf(R[r1 * BIN + b0], R[r1 * BIN + b1], fb - floorf(fb)), fr - r0)
+				var c: Vector2 = (orta[r0] as Vector2).lerp(orta[r1], fr - r0)
+				var dis := Vector3(sin(a) * on, 0, cos(a) * on)
+				var yan := Vector3(cos(a) * on, 0, -sin(a) * on)
+				vs.append(Vector3(c.x, y, c.y) + dis * (u + 0.002 + v.z * maxf(k, 0.8)))
+				ns.append((yan * n.x + Vector3.UP * n.y + dis * n.z).normalized())
+			ag = _ag(vs, ns, q[2], q[3], ag)
+		var mi: MeshInstance3D = m._mesh_on(side + "LowerLeg", ag, Transform3D.IDENTITY)
+		mi.visible = not bool(m.look.get("omori_off", false))
+		dugum.append(mi)
+	m.set_meta("omori_n", dugum)
+
+
+static func _goster(who: Node3D, on: bool) -> void:
+	var m = who.get("model")
+	if m == null or not is_instance_valid(m) or not m.has_meta("omori_n"):
+		return
+	for n in m.get_meta("omori_n"):
+		if is_instance_valid(n):
+			n.visible = on
 
 
 static func _crater_mat() -> ShaderMaterial:
 	if not _c.has("mat:crater"):
 		var s = Shader.new()
-		s.code = CRATER_SH
+		s.code = Game.sh(CRATER_SH)
 		var m = ShaderMaterial.new()
 		m.shader = s
 		_c["mat:crater"] = m
@@ -197,7 +352,7 @@ static func _drop_one(who: Node3D, bone: String, sx: float, idx: int) -> void:
 	var ground = who.global_position + side * sx * 0.3 + f * 0.18
 	ground.y = who.global_position.y + 0.04
 	var mi = MeshInstance3D.new()
-	mi.mesh = _plate_mesh()
+	mi.mesh = duz_model(true)
 	root.add_child(mi)
 	mi.global_position = from
 	mi.rotation = Vector3(PI * 0.5, randf_range(-0.3, 0.3), 0)
@@ -232,6 +387,7 @@ static func release(who: Node3D) -> void:
 	tree.create_timer(DROP_AT).timeout.connect(func():
 		if not is_instance_valid(who):
 			return
+		_goster(who, false)
 		_drop_one(who, "LeftFoot", 1.0, 0)
 		_drop_one(who, "RightFoot", -1.0, 1)
 		if _is_player(who):
@@ -253,6 +409,9 @@ static func wear(who: Node3D) -> void:
 	_set_off(who, false)
 	_clear_drops(who)
 	_play_pose(who)
+	who.get_tree().create_timer(DROP_AT).timeout.connect(func():
+		if is_instance_valid(who) and not is_off(who):
+			_goster(who, true))
 	if _is_player(who):
 		who.input_locked = maxf(float(who.input_locked), POSE_LEN)
 		Hud.msg("Omori takıldı", Color(0.9, 0.85, 0.7), 2.0)
@@ -261,7 +420,7 @@ static func wear(who: Node3D) -> void:
 ## Oyuncu tuşu
 static func toggle(p: Node3D) -> void:
 	if not has_set(p):
-		Hud.msg("Ağırlıklı kıyafet giymiyorsun", Color(1, 0.8, 0.5), 2.0)
+		Hud.msg("Ayağında ağırlık yok. Ninja aletleri satıcısında bulunur, Tab > Envanter'den takılır.", Color(1, 0.8, 0.5), 3.5)
 		return
 	if is_off(p):
 		wear(p)

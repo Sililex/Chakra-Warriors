@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://gs48ntu57aal"
-path="res://.godot/imported/fx_sicrama_kalkis_fx_delik.png-e45f56f7fe02bd04169bbe1a66428fd8.ctex"
+path.bptc="res://.godot/imported/fx_sicrama_kalkis_fx_delik.png-e45f56f7fe02bd04169bbe1a66428fd8.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e3a18b77f5fe964e497d931cc2d8171a"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/aoda/fx_sicrama_kalkis_fx_delik.png"
-dest_files=["res://.godot/imported/fx_sicrama_kalkis_fx_delik.png-e45f56f7fe02bd04169bbe1a66428fd8.ctex"]
+dest_files=["res://.godot/imported/fx_sicrama_kalkis_fx_delik.png-e45f56f7fe02bd04169bbe1a66428fd8.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

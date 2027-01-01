@@ -124,7 +124,13 @@ static func _plant_needle(pj: PathJutsu, pos: Vector3, mesh: Mesh) -> void:
 	var dirv = (Vector3.UP + Vector3(randf_range(-0.35, 0.35), 0, randf_range(-0.35, 0.35))).normalized()
 	JitonLib.put(pj, mi, pos - dirv * 0.55)
 	mi.global_basis = _basis_y(dirv)
-	JitonLib.crumble(mi, randf_range(1.0, 1.8), 0.4)
+	var tw = mi.create_tween()
+	tw.tween_interval(randf_range(0.9, 1.6))
+	tw.tween_callback(func():
+		if is_instance_valid(mi):
+			JitonLib.grains(pj, mi.global_position + dirv * 0.5, 9, {"dir": Vector3.UP, "spread": 80.0, "vmin": 0.3, "vmax": 1.2, "g": 5.0, "life": 0.6, "size": 0.05}))
+	tw.tween_method(JitonLib.pf(mi, "tail"), 0.30, 1.15, 0.6)   # dipten başlar, ucu en son kalır
+	tw.tween_callback(mi.queue_free)
 	JitonLib.grains(pj, pos + Vector3.UP * 0.05, 8, {"dir": Vector3.UP, "spread": 70.0, "vmin": 1.5, "vmax": 3.5, "g": 12.0, "life": 0.45, "size": 0.06})
 
 
@@ -138,20 +144,22 @@ static func satetsu_kesshu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var at = pj.gp(tt.global_position if tt else c.global_position + pj.fwd(c, t) * 10.0)
 	var top = at + Vector3.UP * 12.0
 	var root = Node3D.new()
-	var py = JitonLib.gi(JitonLib.spike_mesh(2.5, 1.05, 4, 0.12, 5, 0.5), JitonLib.iron_mat(0.04, 0.3))
-	py.rotation.x = PI
-	py.position.y = 0.6
-	root.add_child(py)
-	JitonLib.grow_in(py, 0.5)
-	for k in 4:
-		var a = TAU * (k + 0.5) / 4.0 + randf_range(-0.2, 0.2)
-		var slab = JitonLib.gi(JitonLib.blade_mesh(2.3, 1.5, 0.16, k, 0.12), JitonLib.iron_mat(0.035))
-		var dv = Vector3(cos(a), randf_range(0.25, 0.6), sin(a))
-		slab.transform = Transform3D(_basis_y(dv), Vector3(cos(a), 0, sin(a)) * 0.55 + Vector3.UP * 0.45)
-		root.add_child(slab)
-		JitonLib.grow_in(slab, 0.3, 0.2)
+	var kut = JitonLib.gi(JitonLib.cokyuz_mesh(1.15, 5), JitonLib.iron_mat(0.04))
+	root.add_child(kut)
+	# tozdan sıkışma: önce gevşek ve delik deşik, sonra keskin yüzlü tek kütle
+	var kt = kut.create_tween()
+	kt.tween_method(JitonLib.pf(kut, "melt"), 0.72, 0.0, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	kt.tween_method(JitonLib.pf(kut, "parla"), 0.9, 0.0, 0.22)
+	var kos = JitonLib.cokyuz_nokta(1.15, 5)
+	for k in kos.size():   # her köşeden bir diken; alttaki uç en uzunu (yere o çakılır)
+		var dv = (kos[k] as Vector3).normalized()
+		var bo = 1.55 if k == 1 else randf_range(0.75, 1.25)
+		var dk = JitonLib.gi(JitonLib.spike_mesh(1.0, 1.0, 5, 0.12, 60 + k % 5, 0.42), JitonLib.iron_mat(0.03))
+		dk.transform = Transform3D(_basis_y(dv) * Basis.from_scale(Vector3(0.30, bo, 0.30)), (kos[k] as Vector3) * 0.90)
+		root.add_child(dk)
+		JitonLib.grow_in(dk, 0.13, 0.30 + k * 0.012)
 	JitonLib.put(pj, root, top)
-	root.scale = Vector3.ONE * 0.1
+	root.scale = Vector3.ONE * 0.7
 	root.set_meta("big", 1.8)   # ref: dev dikenli demir kum yapısı
 	root.rotation.y = randf() * TAU
 	for sx in [true, false]:
@@ -161,7 +169,7 @@ static func satetsu_kesshu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	_stop(pj, fall, 0.8)
 	var tw = root.create_tween()
 	tw.tween_property(root, "scale", Vector3.ONE * 1.8, 0.5)
-	tw.tween_property(root, "global_position", at + Vector3.UP * 3.4, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(root, "global_position", at + Vector3.UP * 3.9, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
 		pj.hit(c, at + Vector3.UP, 4.5, pj.inf(c, "satetsu_kesshu", 2.2, {"knock": 14.0, "kind": "heavy", "element": "jiton", "bleed": 3.0, "hitstop": 0.1}))
 		pj.shake(1.0)
@@ -193,7 +201,6 @@ static func jiton_sakin_taiso(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		Vector2(2.9, 5.6), Vector2(3.4, 4.7), Vector2(3.2, 3.7), Vector2(2.7, 3.2)]
 	var thick = [2.6, 2.4, 2.2, 1.9, 1.6, 1.3, 1.0, 0.75, 0.5, 0.3]
 	var wave = JitonLib.gi(JitonLib.curl_mesh(9.0, prof, thick, 11, randi() % 9, 0.7), JitonLib.gold_mat(0.05, 1.2))
-	wave.set_instance_shader_parameter("near_fade", 8.0)
 	piv.add_child(wave)
 	JitonLib.grow_in(wave, 0.5)
 	var spray = JitonLib.grains(pj, Vector3(0, 5.9, 2.4), 120, {"loop": true, "parent": piv, "gold": true, "r": 2.5, "dir": Vector3(0, 0.6, 1.0), "spread": 35.0,
@@ -212,7 +219,18 @@ static func jiton_sakin_taiso(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		JitonLib.patch(pj, at + d * 0.5, 7.0, 1, 3.4, 0.2)
 		JitonLib.grains(pj, at + Vector3.UP * 0.5, 200, {"gold": true, "r": 3.5, "dir": Vector3.UP, "spread": 75.0, "vmin": 4.0, "vmax": 10.0, "g": 12.0, "life": 1.1, "size": 0.12})
 		JitonLib.grains(pj, at + Vector3.UP * 1.0, 50, {"gold": true, "kind": 2, "r": 4.0, "dir": Vector3.UP, "spread": 90.0, "vmin": 1.0, "vmax": 4.0, "g": 1.0, "life": 0.9, "size": 0.3})
-		JitonLib.shards(pj, at + Vector3.UP * 0.4, 9, 0.35, 8.0, true, 0.9, 1.1))
+		JitonLib.shards(pj, at + Vector3.UP * 0.4, 9, 0.35, 8.0, true, 0.9, 1.1)
+		for k in 9:   # son sırttan süzülen ince tortu telleri
+			var bas = piv.global_transform * Vector3((k - 4) * 0.95 + randf_range(-0.2, 0.2), 4.6, 0.7)
+			var boy = maxf(0.6, bas.y - at.y)
+			var tel = JitonLib.gi(JitonLib.tube_mesh([Vector3.ZERO, Vector3(0.05, -boy * 0.4, 0.04), Vector3(0, -boy * 0.75, 0), Vector3(0, -boy, 0)], [0.07, 0.045, 0.05, 0.13], 6, 0.3, 40 + k), JitonLib.gold_mat(0.008, -3.5))
+			JitonLib.put(pj, tel, bas)
+			JitonLib.grow_in(tel, 0.30, 0.05 + randf() * 0.15)
+			var tt2 = tel.create_tween()
+			tt2.tween_interval(0.75 + randf() * 0.35)
+			tt2.tween_method(JitonLib.pf(tel, "tail"), 0.0, 1.15, 0.45)
+			tt2.tween_callback(tel.queue_free)
+			JitonLib.grains(pj, Vector3(bas.x, at.y + 0.1, bas.z), 14, {"gold": true, "r": 0.2, "dir": Vector3.UP, "spread": 70.0, "vmin": 0.6, "vmax": 1.8, "g": 7.0, "life": 0.7, "size": 0.07}))
 	tw.tween_method(_melt_fn(piv), 0.0, 1.0, 2.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)   # çöken kütle yatarken dağılır
 	tw.tween_callback(piv.queue_free)
 	Sfx.play("earth", at, 0.5)
@@ -234,34 +252,50 @@ static func jiton_jakuho_no_sojin(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		var from = c.global_position + Vector3.UP * 1.3 + d * 0.8
 		var aim = pj.aim_at(c, tt, from)
 		JitonLib.field_loops(pj, from, aim, 1.1, 5, 0.4, JitonLib.FIELD, 0.06)
+		var cark = []
 		for k in 5:
-			var pr = pj.shot(c, from, aim.rotated(Vector3.UP, (k - 2) * 0.17), 30.0, _plate(1.3), pj.inf(c, "jiton_jakuho_no_sojin", 1.1, {"knock": 2.0, "kind": "light", "element": "jiton", "bleed": 2.0}), null, false, 2.4,
+			var buyuk = k == 1 or k == 3
+			var pr = pj.shot(c, from, aim.rotated(Vector3.UP, (k - 2) * 0.17), 30.0, _cark(0.95 if buyuk else 0.34), pj.inf(c, "jiton_jakuho_no_sojin", 1.1, {"knock": 2.0, "kind": "light", "element": "jiton", "bleed": 2.0}), null, false, 2.4,
 				func(_p, e):
 					if pj.live(e):
 						JitonLib.magnetize(pj, c, e, 10.0, "Mıknatıslandı!", 0))
 			pr.spin = Vector3(0, 30.0, 0)
 			pr.radius = 0.5
-			JitonLib.trail(pj, pr, 2.7, 0.32, Color(0.86, 0.9, 1.0), 9)
+			if buyuk:
+				cark.append(pr)
+				JitonLib.trail(pj, pr, 1.5, 0.20, Color(0.57, 0.61, 0.67), 9)
+				JitonLib.grains(pj, Vector3.ZERO, 26, {"loop": true, "parent": pr, "r": 0.9, "spread": 180.0, "vmin": 0.1, "vmax": 0.6, "g": 1.0, "radial": -4.0, "life": 0.3, "size": 0.05})
 			pr.on_tick = func(p, _dt):
 				if p.homing != null:
 					return
 				for e in pj.enemies_near(c, p.global_position, 2.2):
 					JitonLib.magnetize(pj, c, e, 10.0, "Mıknatıslandı!", 0)   # sıyırması bile yeter
 					break
+		# iki çark arasında çekim yayı: yaklaştıkça kalınlaşır, hedefi geçince rotalarını birbirine büker
+		var a_ref = weakref(cark[0])
+		var b_ref = weakref(cark[1])
+		pj.every(1.6, 0.05, func(_i, _k):
+			var a = a_ref.get_ref()
+			var b = b_ref.get_ref()
+			if a == null or b == null or not is_instance_valid(a) or not is_instance_valid(b):
+				return
+			var ara_v = b.global_position - a.global_position
+			if ara_v.length() < 9.0:
+				JitonLib.arc(pj, a.global_position, b.global_position, 0.05 + 0.10 * (1.0 - ara_v.length() / 9.0), 0.10)
+			if a.homing == null and b.homing == null and a.global_position.distance_to(from) > 11.0 and ara_v.length() > 0.6:
+				var hz = a.vel.length()
+				a.vel = (a.vel.normalized() + ara_v.normalized() * 0.16).normalized() * hz
+				b.vel = (b.vel.normalized() - ara_v.normalized() * 0.16).normalized() * b.vel.length(), Callable())
 		Sfx.play("throw", from, 0.9))
 
 
-## Yassı kare çelik plaka (XZ düzleminde, Y'ye dik döner), ortasında kara delik
-static func _plate(s: float) -> Node3D:
-	var h = Node3D.new()
-	var pl = JitonLib.gi(JitonLib.star_mesh(2, 0.5, 0.5, 0.06, 3, 0.03), JitonLib.steel_mat(0.015))
-	pl.rotation.x = PI * 0.5
-	pl.scale = Vector3.ONE * s
-	h.add_child(pl)
-	var hole = JitonLib.gi(JitonLib.lump_mesh(0.5, 2, 0.05, 8, 4), JitonLib.iron_mat(0.0))
-	hole.scale = Vector3(0.11, 0.05, 0.11) * s
-	h.add_child(hole)
-	return h
+## Mıknatıslı çark: ortası delikli, eğik dişli demir disk; üstünde ikinci, ters eğimli ince halka
+static func _cark(r: float) -> Node3D:
+	var n = Node3D.new()
+	n.add_child(JitonLib.gi(JitonLib.cark_mesh(8, r * 0.34, r * 0.72, r * 1.08, r * 0.20), JitonLib.iron_mat(0.018)))
+	var g = JitonLib.gi(JitonLib.cark_mesh(16, r * 0.40, r * 0.50, r * 0.54, r * 0.30), JitonLib.steel_mat(0.008))
+	n.add_child(g)
+	return n
 
 
 # ================================================================== 5) Satetsu no Mākingu: demir kumu işareti (Shinki)
@@ -306,26 +340,26 @@ static func jiton_sakin_taisoso(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	for k in 10:
 		pj.after(k * 0.035, func():
 			var a = k * TAU / 10.0
-			var q = at + Vector3(cos(a), 0, sin(a)) * 3.4
-			_flow_arm(pj, q, at + Vector3.UP * 5.0, 0.32, 0.12, 1.5, randf_range(-0.8, 0.8), 0.25, 0.1, true, k))
+			var q = at + Vector3(cos(a), 0, sin(a)) * 3.8
+			_flow_arm(pj, q, at + Vector3.UP * 3.6, 0.20, 0.07, 1.6, randf_range(-0.8, 0.8), 0.25, 0.1, true, k))
 	JitonLib.gather(pj, at + Vector3.UP * 2.5, 4.0, 110, 0.45, true)
 	var mound = Node3D.new()
-	var py = JitonLib.gi(JitonLib.spike_mesh(5.4, 4.0, 4, 0.08, 7, 0.55), JitonLib.gold_mat(0.05, 0.4))
+	var py = JitonLib.gi(JitonLib.tepe_mesh(3.7, 5.2, 6, 7), JitonLib.gold_mat(0.04, 0.25))
 	py.rotation.y = randf() * TAU
 	mound.add_child(py)
-	for k in 12:   # ref: dibinde yığılmış düzensiz altın tozu topakları
+	for k in 12:   # dibe akan ağır tortu yığınları
 		var a = k * TAU / 12.0 + randf() * 0.4
-		var lm = JitonLib.gi(JitonLib.lump_mesh(1.0, k, 0.3, 9, 6), JitonLib.gold_mat(0.04, 0.2))
-		var rr = randf_range(2.2, 3.4)
-		lm.position = Vector3(cos(a) * rr, randf_range(0.0, 0.4), sin(a) * rr)
-		lm.scale = Vector3(randf_range(0.9, 1.5), randf_range(0.6, 1.1), randf_range(0.9, 1.5))
+		var lm = JitonLib.gi(JitonLib.lump_mesh(1.0, k % 5, 0.3, 9, 6), JitonLib.gold_mat(0.03, 0.2))
+		lm.position = Vector3(cos(a), 0.0, sin(a)) * randf_range(3.2, 4.1)
+		lm.scale = Vector3(randf_range(0.8, 1.4), randf_range(0.28, 0.5), randf_range(0.8, 1.4))
 		mound.add_child(lm)
 	pj.scene_add(mound, at)
 	mound.scale = Vector3(1.0, 0.02, 1.0)
 	var tw = mound.create_tween()
 	tw.tween_interval(0.3)
-	tw.tween_property(mound, "scale", Vector3.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.45)
+	for k in 6:   # altı kat, her kat bir itişle yükselir
+		tw.tween_property(mound, "scale:y", (k + 1) / 6.0, 0.067).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_method(JitonLib.pf(py, "kiris"), 0.0, 1.0, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)   # sıkışma tepeden tabana iner
 	tw.tween_property(mound, "scale", Vector3(0.55, 0.8, 0.55), 0.1)
 	tw.tween_interval(0.5)
 	tw.tween_property(mound, "scale", Vector3(0.7, 0.02, 0.7), 0.5)
@@ -383,23 +417,33 @@ static func sakin_kaihodama(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 
 
 static func _world_ball_burst(pj: PathJutsu, c: Node3D, p: Vector3) -> void:
-	var bl = JitonLib.blade_mesh(5.5, 0.62, 0.07, 2, 0.25)
 	for k in 24:
-		var dir = Vector3(randf_range(-1, 1), randf_range(-0.15, 0.9), randf_range(-1, 1)).normalized()
-		var L = randf_range(4.0, 7.5)
-		var sh = JitonLib.gi(bl, JitonLib.gold_mat(0.03))
-		JitonLib.put(pj, sh, p)
-		sh.global_basis = _basis_y(dir).rotated(dir, randf() * TAU) * Basis.from_scale(Vector3(randf_range(0.8, 1.3), L / 5.5, 1.0))
-		JitonLib.grow_in(sh, 0.1)
+		var u = (k + 0.5) / 24.0
+		var th = acos(1.0 - 1.55 * u)   # üst yarı + yanlar: yere gömülen diken yok
+		var ph = k * 2.39996
+		var dir = Vector3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph)).normalized()
+		var L = randf_range(3.6, 6.8)
+		var en = randf_range(0.34, 0.50)
+		var sh = JitonLib.gi(JitonLib.spike_mesh(1.0, 1.0, 4, 0.08, 70 + k % 4, 0.30), JitonLib.gold_mat(0.022))
+		JitonLib.put(pj, sh, p + dir * 0.95)
+		var bz = _basis_y(dir).rotated(dir, randf() * TAU)
+		sh.global_basis = bz * Basis.from_scale(Vector3(en * 0.3, 0.05, en * 0.3))
 		var tw = sh.create_tween()
-		tw.tween_interval(0.1 + 0.9)
-		tw.tween_method(JitonLib.pf(sh, "tail"), 0.0, 1.05, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_method(func(v: float):
+			if is_instance_valid(sh):
+				sh.global_basis = bz * Basis.from_scale(Vector3(en * v, 0.55 * v, en * v)), 0.3, 1.0, 0.08)
+		tw.tween_interval(0.03 + 0.05 * (k % 3) * 0.5)
+		tw.tween_method(func(v: float):
+			if is_instance_valid(sh):
+				sh.global_basis = bz * Basis.from_scale(Vector3(en * (1.0 - 0.35 * v), lerpf(0.55, L, v), en * (1.0 - 0.35 * v))), 0.0, 1.0, 0.13).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(0.75)
+		tw.tween_method(JitonLib.pf(sh, "tail"), 0.0, 1.15, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_callback(sh.queue_free)
 	var bulge = JitonLib.gi(JitonLib.lump_mesh(1.0, 13, 0.3, 10, 7), JitonLib.gold_mat(0.04))
 	JitonLib.put(pj, bulge, p)
 	bulge.scale = Vector3.ONE * 0.6
 	var bt = bulge.create_tween()
-	bt.tween_property(bulge, "scale", Vector3.ONE * 1.5, 0.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	bt.tween_property(bulge, "scale", Vector3.ONE * 1.25, 0.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	bt.tween_interval(0.7)
 	bt.tween_method(JitonLib.pf(bulge, "melt"), 0.0, 1.0, 0.4)
 	bt.tween_callback(bulge.queue_free)
@@ -433,12 +477,14 @@ static func kurogane_no_kobushi(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		JitonLib.grains(pj, h.global_position, 90, {"r": 1.2, "spread": 180.0, "vmin": 2.0, "vmax": 6.0, "g": 6.0, "life": 0.6, "size": 0.1})
 		JitonLib.grains(pj, h.global_position, 16, {"kind": 1, "r": 1.0, "spread": 180.0, "vmin": 1.5, "vmax": 4.0, "g": 4.0, "life": 0.5, "size": 0.5})
 		hands.append(h)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(1.0, 0.07, func(_i, _k):
+		var c_can: Node3D = VFX.canli(c_kutu)
 		for h in hands:
-			if is_instance_valid(h) and pj.live(c) and randf() < 0.7:
-				JitonLib.arc(pj, c.global_position + Vector3.UP * 1.2, h.global_position + Vector3(randf_range(-0.6, 0.6), randf_range(-0.8, 0.8), randf_range(-0.6, 0.6)), 0.13, 0.12), Callable())
+			if is_instance_valid(h) and pj.live(c_can) and randf() < 0.7:
+				JitonLib.arc(pj, c_can.global_position + Vector3.UP * 1.2, h.global_position + Vector3(randf_range(-0.6, 0.6), randf_range(-0.8, 0.8), randf_range(-0.6, 0.6)), 0.13, 0.12), Callable())
 	# sağ el: yumruk olur, hedefe iner
-	var fist: Node3D = hands[1]
+	var fist: Node3D = hands[1] if is_instance_valid(hands[1]) else null
 	pj.after(0.45, func():
 		if not is_instance_valid(fist):
 			return
@@ -465,24 +511,30 @@ static func kurogane_no_kobushi(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		tw.tween_method(_melt_fn(fist), 0.0, 1.0, 0.25)
 		tw.tween_callback(fist.queue_free))
 	# sol el: önünde kalkan (3 sn) — gelen fırlatılanları durdurur
-	var guard: Node3D = hands[0]
+	var guard: Node3D = hands[0] if is_instance_valid(hands[0]) else null
+	c_kutu = [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var guard_kutu := [guard]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var g_tick = func(_i, _k):
-		if not is_instance_valid(guard) or not pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var guard_can = VFX.canli(guard_kutu)
+		if not is_instance_valid(guard_can) or not pj.live(c_can):
 			return
-		var gp0 = c.global_position + c.face_dir() * 2.4 + Vector3.UP * 0.9
-		guard.global_position = guard.global_position.lerp(gp0, 0.3)
-		var fd = c.face_dir()
-		guard.global_basis = Basis((-fd).cross(Vector3.UP), -fd, Vector3.UP).scaled(guard.scale)
+		var gp0 = c_can.global_position + c_can.face_dir() * 2.4 + Vector3.UP * 0.9
+		guard_can.global_position = guard_can.global_position.lerp(gp0, 0.3)
+		var fd = c_can.face_dir()
+		guard_can.global_basis = Basis((-fd).cross(Vector3.UP), -fd, Vector3.UP).scaled(guard_can.scale)
 		for p in pj.get_tree().get_nodes_in_group("projectiles"):
-			if is_instance_valid(p) and p.get("shooter") != c and p.global_position.distance_to(guard.global_position + Vector3.UP * 2.2) < 3.4:
+			if is_instance_valid(p) and p.get("shooter") != c_can and p.global_position.distance_to(guard_can.global_position + Vector3.UP * 2.2) < 3.4:
 				JitonLib.grains(pj, p.global_position, 18, {"r": 0.3, "spread": 180.0, "vmin": 1.0, "vmax": 3.0, "g": 8.0, "life": 0.5, "size": 0.08})
 				p.queue_free()
+	var guard_kutu2 := [guard]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var g_done = func():
-		if is_instance_valid(guard):
-			JitonLib.grains(pj, guard.global_position + Vector3.UP * 1.5, 80, {"r": 1.4, "dir": Vector3.DOWN, "spread": 50.0, "vmin": 0.5, "vmax": 2.0, "g": 9.0, "life": 0.8, "size": 0.1})
-			var gt = guard.create_tween()
-			gt.tween_method(_melt_fn(guard), 0.0, 1.0, 0.3)
-			gt.tween_callback(guard.queue_free)
+		var guard_can = VFX.canli(guard_kutu2)
+		if is_instance_valid(guard_can):
+			JitonLib.grains(pj, guard_can.global_position + Vector3.UP * 1.5, 80, {"r": 1.4, "dir": Vector3.DOWN, "spread": 50.0, "vmin": 0.5, "vmax": 2.0, "g": 9.0, "life": 0.8, "size": 0.1})
+			var gt = guard_can.create_tween()
+			gt.tween_method(_melt_fn(guard_can), 0.0, 1.0, 0.3)
+			gt.tween_callback(guard_can.queue_free)
 	pj.after(0.4, func(): pj.every(3.0, 1.0 / 30.0, g_tick, g_done))
 	Sfx.play("earth", c.global_position, 0.8)
 
@@ -553,8 +605,10 @@ static func satetsu_renzan(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	tw.tween_callback(wall.queue_free)
 	JitonLib.patch(pj, at, 4.0, 0, 3.8, 0.2)
 	JitonLib.grains(pj, at + Vector3.UP * 0.5, 120, {"r": 2.5, "dir": Vector3.UP, "spread": 30.0, "vmin": 4.0, "vmax": 9.0, "g": 14.0, "life": 0.7, "size": 0.1})
+	var wall_kutu := [wall]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(3.2, 0.1, func(_i, _k):
-		if not is_instance_valid(wall):
+		var wall_can = VFX.canli(wall_kutu)
+		if not is_instance_valid(wall_can):
 			return
 		for p in pj.get_tree().get_nodes_in_group("projectiles"):
 			if is_instance_valid(p) and p.get("shooter") != c and absf((p.global_position - at).dot(d)) < 1.0 and absf((p.global_position - at).dot(side)) < 3.2 and p.global_position.y < at.y + 4.0:
@@ -610,15 +664,42 @@ static func satetsu_soso(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			lm.scale = Vector3.ONE * randf_range(0.6, 0.9)
 			grip.add_child(lm)
 		pj.free_after(1.9, grip)
+	var kamalar = Node3D.new()
+	JitonLib.put(pj, kamalar, tt.global_position + Vector3.UP)
+	kamalar.rotation.y = atan2(pj.fwd(c, tt).x, pj.fwd(c, tt).z) + PI * 0.25
+	for k in 4:
+		var kol = Node3D.new()
+		kol.rotation.y = k * PI * 0.5
+		kamalar.add_child(kol)
+		var km = JitonLib.gi(JitonLib.prizma_mesh([[0.0, 0.70], [0.25, 0.80], [2.3, 0.03]], 4, 0.5, 0.55), JitonLib.iron_mat(0.03, 0.4))
+		km.rotation.x = -PI * 0.5   # ucu içeri (-Z)
+		km.position = Vector3(0, 0, 4.6)
+		kol.add_child(km)
+		var kt = km.create_tween()
+		kt.tween_method(JitonLib.pf(km, "melt"), 0.9, 0.0, 0.30)
+		kt.tween_property(km, "position:z", 2.75, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		for sik in 4:   # her saplanan dikenle biraz daha içeri sıkışır
+			kt.tween_property(km, "position:z", 2.62 - sik * 0.15, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			kt.tween_interval(0.20)
+		kt.tween_method(JitonLib.pf(km, "melt"), 0.0, 1.0, 0.28)
+	pj.free_after(1.95, kamalar)
+	var kama_kutu := [kamalar]
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var col_m_kutu := [col_m]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(1.8, 1.0 / 40.0, func(_i, k):
-		if pj.live(tt):
-			var p = tt.global_position
+		var col_m_can = VFX.canli(col_m_kutu)
+		var tt_can = VFX.canli(tt_kutu)
+		if pj.live(tt_can):
+			var p = tt_can.global_position
 			p.y = base_y + 3.4 * minf(1.0, k * 4.0)
-			tt.global_position = p
-			if is_instance_valid(col_m):
+			tt_can.global_position = p
+			var kama_can = VFX.canli(kama_kutu)
+			if is_instance_valid(kama_can):
+				kama_can.global_position = p + Vector3.UP * 1.0
+			if is_instance_valid(col_m_can):
 				var hgt = maxf(0.1, p.y - base_y + 0.7)
-				col_m.scale = Vector3(1, hgt, 1)
-				col_m.global_position = Vector3(p.x, base_y, p.z)
+				col_m_can.scale = Vector3(1, hgt, 1)
+				col_m_can.global_position = Vector3(p.x, base_y, p.z)
 				if randf() < 0.25:
 					JitonLib.grains(pj, Vector3(p.x, base_y + 0.2, p.z), 8, {"r": 0.8, "dir": Vector3.UP, "spread": 40.0, "vmin": 1.5, "vmax": 4.0, "g": 8.0, "life": 0.5, "size": 0.08}), Callable())
 	var nd = JitonLib.spike_mesh(1.0, 0.5, 4, 0.15, 2, 0.5)
@@ -627,7 +708,8 @@ static func satetsu_soso(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			if not pj.live(tt) or not pj.live(c):
 				return
 			var o = tt.global_position + Vector3.UP * 1.0
-			var dir = Vector3(randf_range(-1, 1), randf_range(-0.4, 0.6), randf_range(-1, 1)).normalized()
+			var yon = atan2(pj.fwd(c, tt).x, pj.fwd(c, tt).z) + (k % 4) * PI * 0.5   # dört yandan, kamaların arasından
+			var dir = Vector3(sin(yon), randf_range(-0.25, 0.45), cos(yon)).normalized()
 			var sp = JitonLib.gi(nd, JitonLib.iron_mat(0.012))
 			JitonLib.put(pj, sp, o + dir * 3.2)
 			sp.global_basis = _basis_y(-dir) * Basis.from_scale(Vector3(0.16, 2.9, 0.16))
@@ -640,16 +722,15 @@ static func satetsu_soso(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		if not is_instance_valid(tt):
 			return
 		var o = tt.global_position + Vector3.UP * 1.0
-		for k in 3:   # ref: üst üste dönen kara dikenli yıldızlar
-			var st = JitonLib.gi(JitonLib.star_mesh(9 + k * 2, 0.45, 2.0 - k * 0.35, 0.3, k, 0.45), JitonLib.iron_mat(0.04))
-			JitonLib.put(pj, st, o)
-			_face_cam(pj, st)
-			st.rotate_object_local(Vector3.BACK, randf() * TAU)
-			st.scale = Vector3.ONE * 0.2
-			var tw = st.create_tween()
-			tw.tween_property(st, "scale", Vector3.ONE * (1.0 + k * 0.15), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			st.create_tween().tween_property(st, "rotation:z", (0.6 if k % 2 == 0 else -0.6), 0.75).as_relative()
-			JitonLib.crumble(st, 0.35, 0.4)
+		var pat = JitonLib.spike_mesh(1.0, 1.0, 5, 0.15, 88, 0.35)
+		for k in 18:   # sıkışan kütle her yöne diken olup patlar
+			var th = acos(1.0 - 2.0 * (k + 0.5) / 18.0)
+			var dv = Vector3(sin(th) * cos(k * 2.4), cos(th), sin(th) * sin(k * 2.4))
+			var dk = JitonLib.gi(pat, JitonLib.iron_mat(0.025))
+			JitonLib.put(pj, dk, o + dv * 0.2)
+			dk.global_basis = _basis_y(dv) * Basis.from_scale(Vector3(0.20, randf_range(1.5, 2.7), 0.20))
+			JitonLib.grow_in(dk, 0.09)
+			JitonLib.crumble(dk, 0.32 + randf() * 0.12, 0.35)
 		JitonLib.grains(pj, o, 170, {"r": 0.6, "spread": 180.0, "vmin": 6.0, "vmax": 14.0, "g": 10.0, "damp": 1.5, "life": 0.9, "size": 0.1})
 		JitonLib.shards(pj, o, 8, 0.28, 8.0, false, 0.6, 1.0)
 		JitonLib.patch(pj, o, 3.5, 2, 3.0, 0.15)
@@ -770,32 +851,68 @@ static func jitetsu_ryufusho(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	if tt == null:
 		return
 	var to = tt.global_position + Vector3.UP
-	_flow_arm(pj, hp, to, 0.2, 0.42, 0.8, randf_range(-0.6, 0.6), 0.3, 0.05, false, 7)
+	for k in 3:
+		_flow_arm(pj, hp, to + Vector3(0, (k - 1) * 0.35, 0), 0.05, 0.10, 0.5 + k * 0.3, (k - 1) * 0.9, 0.3, 0.05, false, 7 + k)
+	JitonLib.grains(pj, hp, 90, {"r": 0.2, "dir": to - hp, "spread": 6.0, "vmin": 12.0, "vmax": 20.0, "g": 0.0, "life": 0.35, "size": 0.07, "burst": 0.3})
 	pj.after(0.35, func():
 		if not pj.live(tt):
 			return
 		var shell = Node3D.new()
-		var dome = JitonLib.gi(JitonLib.lump_mesh(1.0, 9, 0.16, 14, 9), JitonLib.iron_mat(0.045, 0.4))
-		dome.scale = Vector3(0.95, 1.25, 0.95)
-		shell.add_child(dome)
-		for k in 10:   # ref: kabuk yüzeyinde dikenli sırtlar
-			var dv = Vector3(randf_range(-1, 1), randf_range(-0.5, 1.0), randf_range(-1, 1)).normalized()
-			var sp = JitonLib.gi(JitonLib.spike_mesh(1.0, 0.5, 4, 0.25, 50 + k % 6, 0.45), JitonLib.iron_mat(0.025))
-			sp.transform = Transform3D(_basis_y(dv) * Basis.from_scale(Vector3(0.3, randf_range(0.45, 0.8), 0.3)), Vector3(dv.x * 0.85, dv.y * 1.1, dv.z * 0.85))
-			shell.add_child(sp)
+		# işaret gövdeyi saran bir silindire yazılır; önde ve arkada aynı üç fırça yolu + nokta
+		var yollar = [
+			[[-0.85, 0.75], [-0.25, 0.92], [0.45, 0.80], [0.90, 0.48]],
+			[[0.10, 1.02], [0.02, 0.35], [-0.18, -0.30], [-0.75, -0.80]],
+			[[-0.55, 0.12], [0.10, 0.02], [0.55, -0.30], [0.92, -0.88], [0.62, -0.98]],
+		]
+		var agz = [[0.05, 0.17, 0.12, 0.03], [0.08, 0.19, 0.13, 0.02], [0.05, 0.11, 0.16, 0.18, 0.02]]
+		for yuzu in 2:
+			for y in yollar.size():
+				var ham = []
+				var gen = []
+				for q in yollar[y].size():
+					ham.append(Vector3(yollar[y][q][0], yollar[y][q][1], 0.0))
+					gen.append(float(agz[y][q]) * 1.7)
+				ham = JitonLib._sik(ham, 6)
+				gen = JitonLib._sik(gen, 6)
+				var nk = []
+				var yz = []
+				for q in ham:
+					var a = (q as Vector3).x * 1.05 + yuzu * PI
+					nk.append(Vector3(sin(a) * 0.72, (q as Vector3).y, cos(a) * 0.72))
+					yz.append(Vector3(sin(a), 0, cos(a)))
+				for q in gen.size():
+					gen[q] = maxf(0.02, gen[q])
+				var fy = JitonLib.gi(JitonLib.kusak_mesh(nk, yz, gen, 0.07), JitonLib.iron_mat(0.010, 0.8))
+				shell.add_child(fy)
+				JitonLib.grow_in(fy, 0.20, 0.02 + y * 0.13)   # taneler fırça yolunu sırayla doldurur
+				var ft = fy.create_tween()
+				ft.tween_interval(0.72)
+				ft.tween_method(JitonLib.pf(fy, "parla"), 0.85, 0.0, 0.30)
+		# son halka: ağır ağır kapanır, sonra bir anda sertleşir
+		var hk = []
+		var hy = []
+		var hg = []
+		for q in 41:
+			var a = TAU * q / 40.0
+			hk.append(Vector3(sin(a) * 0.80, -0.12 + 0.05 * sin(a * 2.0), cos(a) * 0.80))
+			hy.append(Vector3(sin(a), 0, cos(a)))
+			hg.append(0.15 + 0.03 * sin(a * 5.0))
+		var hal = JitonLib.gi(JitonLib.kusak_mesh(hk, hy, hg, 0.13), JitonLib.iron_mat(0.014))
+		shell.add_child(hal)
+		JitonLib.grow_in(hal, 0.26, 0.42)
+		var ht = hal.create_tween()
+		ht.tween_interval(0.68)
+		ht.tween_method(JitonLib.pf(hal, "parla"), 1.0, 0.0, 0.35)
+		ht.parallel().tween_property(hal, "scale", Vector3(0.90, 1.25, 0.90), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tt.add_child(shell)
 		pj.fit_body(tt, shell)   # hedef boyunda (kuyruklu/dev hedefte küçük kalmasın)
-		shell.position = Vector3.UP * 1.0
-		shell.scale = Vector3.ONE * 1.5
+		shell.position = Vector3.UP * 1.05
 		var mf = _melt_fn(shell)
-		mf.call(0.7)
 		var tw = shell.create_tween()
-		tw.tween_property(shell, "scale", Vector3.ONE, 0.3)
-		tw.parallel().tween_method(mf, 0.7, 0.0, 0.3)
-		tw.tween_interval(3.1)
+		tw.tween_interval(3.4)
 		tw.tween_callback(func():
 			if is_instance_valid(shell):
-				JitonLib.grains(pj, shell.global_position, 120, {"r": 1.2, "dir": Vector3.DOWN, "spread": 70.0, "vmin": 0.5, "vmax": 2.5, "g": 12.0, "life": 0.8, "size": 0.1}))
+				JitonLib.grains(pj, shell.global_position, 120, {"r": 0.8, "dir": Vector3.DOWN, "spread": 70.0, "vmin": 0.5, "vmax": 2.5, "g": 12.0, "life": 0.8, "size": 0.08}))
 		tw.tween_method(mf, 0.0, 1.0, 0.4)
 		tw.tween_callback(shell.queue_free)
 		JitonLib.gather(pj, to, 2.2, 90, 0.35)
@@ -813,6 +930,7 @@ static func satetsu_kurogane_no_tsubasa(pj: PathJutsu, c: Node3D, _t: Node3D) ->
 	var m = c.get("model")
 	var parts = []
 	var wings = []
+	var lamel = []
 	if m and m.skel:
 		var sk: Skeleton3D = m.skel
 		var chest_b = "UpperChest" if sk.find_bone("UpperChest") >= 0 else "Chest"
@@ -825,9 +943,10 @@ static func satetsu_kurogane_no_tsubasa(pj: PathJutsu, c: Node3D, _t: Node3D) ->
 				var ang = lerpf(-30.0, 70.0, k / 6.0)
 				var L = 1.4 + 0.6 * sin(PI * (k + 1) / 8.0)
 				var dv = Vector3(cos(deg_to_rad(ang)) * sx, sin(deg_to_rad(ang)), -0.15)
-				var fe = JitonLib.gi(JitonLib.blade_mesh(1.0, 0.34, 0.06, k, 0.3), JitonLib.iron_mat(0.012, 0.8))
-				fe.transform = Transform3D(_basis_y(dv) * Basis.from_scale(Vector3(1.0, L, 1.0)), dv * 0.06)
+				var fe = JitonLib.gi(JitonLib.blade_mesh(1.0, 0.21, 0.05, k, 0.10), JitonLib.iron_mat(0.010, 0.5))
+				fe.transform = Transform3D(_basis_y(dv) * Basis.from_scale(Vector3(1.0, L * 1.12, 1.0)), dv * 0.06)
 				wing.add_child(fe)
+				lamel.append([fe, fe.transform, sx, k])
 				JitonLib.grow_in(fe, 0.35, k * 0.03)
 			wing.scale = Vector3.ONE * 0.05
 			wing.create_tween().tween_property(wing, "scale", Vector3.ONE, 0.4).set_trans(Tween.TRANS_BACK)
@@ -843,6 +962,27 @@ static func satetsu_kurogane_no_tsubasa(pj: PathJutsu, c: Node3D, _t: Node3D) ->
 		Buffs.add("kurogane_tsubasa", 15.0, {"armor": 0.75, "_name": "Kara Demir Kanatlar", "_desc": "demir kum kanatlar: hasar azalır, uçabilirsin"})
 		if c.has_method("start_flight"):
 			c.start_flight("satetsu", {"drain": 0.0, "speed": 18.0, "dur": 15.0, "name": "Kara Demir Kanatlar"})
+	var c_kutu := [c]
+	var kat_d := {"v": 0.0}
+	pj.every(14.4, 1.0 / 30.0, func(_i, _k):
+		var cc = VFX.canli(c_kutu)
+		if cc == null or not pj.live(cc):
+			return
+		var sav = false
+		if cc is Player:
+			sav = cc.combat != null and cc.combat.action == "guard"
+		elif "guarding" in cc:
+			sav = bool(cc.guarding)
+		var once = float(kat_d.v)
+		kat_d.v = move_toward(once, 1.0 if sav else 0.0, 1.0 / 30.0 / 0.32)
+		if is_equal_approx(once, float(kat_d.v)):
+			return
+		for l in lamel:   # alttaki lamel önce, üstteki en son öne gelir
+			if is_instance_valid(l[0]):
+				var f = clampf(float(kat_d.v) * 2.2 - l[3] * 0.2, 0.0, 1.0)
+				f = f * f * (3.0 - 2.0 * f)
+				var t0: Transform3D = l[1]
+				(l[0] as Node3D).transform = Transform3D(Basis(Vector3.UP, -l[2] * f * 1.75), Vector3(0, 0, 0.10 * f)) * t0, Callable())
 	pj.after(14.5, func():
 		for w in wings:
 			if is_instance_valid(w):
@@ -852,3 +992,52 @@ static func satetsu_kurogane_no_tsubasa(pj: PathJutsu, c: Node3D, _t: Node3D) ->
 			if is_instance_valid(pp):
 				pp.queue_free())
 	Sfx.play("earth", c.global_position, 1.0)
+
+
+# ================================================================== 14) Satetsu Kaihō: demir kumu dünya yöntemi
+## Kart 593: iri, koyu omurgalar ana eksenlerde; her omurganın boyundan farklı açılarda çok ince uzun iğneler çıkar, kesişen
+## aralıklar keskin üçgen boşluklar bırakır. Vuruş anı, alanı ve süreleri eskisiyle aynı.
+static func satetsu_kaiho(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
+	pj.busy(c, 1.3)
+	var tt = pj.tg(c, t, 24.0)
+	var at = (tt.global_position if tt else c.global_position + pj.fwd(c, t) * 8.0) + Vector3.UP * 5.0
+	var core = JitonLib.gi(JitonLib.lump_mesh(1.0, 93, 0.3, 12, 8), JitonLib.iron_mat(0.035, 2.5))
+	JitonLib.put(pj, core, c.global_position + Vector3.UP * 2.0)
+	core.scale = Vector3.ONE * 0.3
+	JitonLib.gather(pj, c.global_position + Vector3.UP * 2.0, 2.2, 70, 0.3)
+	JitonLib.grains(pj, Vector3.ZERO, 60, {"loop": true, "parent": core, "r": 0.9, "spread": 180.0, "vmin": 0.2, "vmax": 1.0, "g": 3.0, "life": 0.4, "size": 0.09})
+	var tw = core.create_tween()
+	tw.tween_property(core, "global_position", at, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(core, "scale", Vector3.ONE * 1.25, 0.40)
+	tw.tween_property(core, "scale", Vector3.ONE * 0.85, 0.05)
+	tw.tween_callback(func():
+		var govde_m = JitonLib.spike_mesh(1.0, 1.0, 6, 0.14, 95, 0.40)
+		var igne_m = JitonLib.spike_mesh(1.0, 1.0, 4, 0.10, 96, 0.25)
+		var don = randf() * TAU
+		for k in 11:
+			var th = acos(1.0 - 2.0 * (k + 0.5) / 11.0)
+			var dir = Vector3(sin(th) * cos(k * 2.4 + don), cos(th), sin(th) * sin(k * 2.4 + don))
+			dir = (dir + Vector3(randf_range(-0.15, 0.15), -0.12, randf_range(-0.15, 0.15))).normalized()
+			var L = randf_range(5.0, 7.6)
+			var om = JitonLib.gi(govde_m, JitonLib.iron_mat(0.04))
+			JitonLib.put(pj, om, at + dir * 0.35)
+			om.global_basis = _basis_y(dir) * Basis.from_scale(Vector3(0.42, L, 0.42))
+			JitonLib.grow_in(om, 0.13)
+			JitonLib.crumble(om, 1.30 + randf() * 0.1, 0.35)
+			var yan = _basis_y(dir)
+			for j in 5:   # omurgadan ayrılan ince iğneler
+				var u = 0.16 + j * 0.15
+				var don2 = j * 2.4 + k
+				var ac = deg_to_rad(randf_range(28.0, 64.0))
+				var dv = (dir * cos(ac) + (yan.x * cos(don2) + yan.z * sin(don2)) * sin(ac)).normalized()
+				var ig = JitonLib.gi(igne_m, JitonLib.iron_mat(0.010))
+				JitonLib.put(pj, ig, at + dir * (0.35 + L * u))
+				ig.global_basis = _basis_y(dv) * Basis.from_scale(Vector3(0.085, randf_range(2.6, 5.2) * (1.15 - u * 0.5), 0.085))
+				JitonLib.grow_in(ig, 0.12, 0.07 + j * 0.018)
+				JitonLib.crumble(ig, 1.22 + randf() * 0.12, 0.3)
+		JitonLib.grains(pj, at, 170, {"r": 0.8, "spread": 180.0, "vmin": 6.0, "vmax": 13.0, "g": 9.0, "damp": 1.5, "life": 0.9, "size": 0.1})
+		JitonLib.crumble(core, 1.25, 0.35)
+		pj.after(0.12, func(): JitonLib.patch(pj, at - Vector3.UP * 5.0, 5.0, 2, 3.0, 0.15))
+		pj.hit(c, at - Vector3.UP * 3.0, 8.0, pj.inf(c, "satetsu_kaiho", 2.4, {"knock": 8.0, "kind": "heavy", "bleed": 5.0, "element": "jiton", "hitstop": 0.1}))
+		pj.shake(0.9))
+	Sfx.play("blade", c.global_position, 0.5)

@@ -1,12 +1,12 @@
 extends Node
 ## Derleme öncesi kıyafet pişirme (build.py çağırır, EL_PREBAKE=1): elle yapılmış her set iki cinsiyet için bir kez kurulur ve
-## user://el_prebake/ altına kaydedilir; build.py bunları godot/data/el'e koyar, oyun pakette hazır bulur (oyunda kurulum donması yok).
+## user://outfits_prebake/ altına kaydedilir; build.py bunları godot/data/el'e koyar, oyun pakette hazır bulur (oyunda kurulum donması yok).
 ## Yeni model saç + kıyafetleri de burada pişer (user://pb_prebake -> data/pbhair).
 ## 2026-12-12: tek açılışta 1300 kurulum belleği 10 GB'a çıkarıp derlemeyi öldürüyordu -> parça parça: her açılış CHUNK kurulum
 ## yapar, kaldığı yeri progress.txt'ye yazar, kapanır; build.py done.txt çıkana kadar yeniden açar.
 var main: Node
 const CHUNK := 200
-const DIR := "user://el_prebake"
+const DIR := "user://outfits_prebake"
 
 
 func _ready() -> void:
@@ -23,9 +23,12 @@ func _ready() -> void:
 	for sid in (ids if OS.get_environment("EL_HAIRONLY") == "" else []):   # EL_HAIRONLY=1: yalnız saçlar (kıyafet kodu değişmediyse)
 		for gd in ["m", "f"]:
 			jobs.append(["set", String(sid), gd])
-	for gd in (["m", "f"] if load("res://scripts/actors/proto_body.gd").mode != 0 else []):   # new body switched off: its hair is never used
+	for gd in (["m", "f"] if load("res://scripts/actors/proto_body.gd").mode != 0 else []):   # saç pişirimi yalnız deneme gövdesinin
 		for hs in load("res://scripts/actors/anime_hair.gd").STYLES:   # NPC'ler kütüphanedeki bütün saçları kullanır (yalnız seçilebilenler değil)
 			jobs.append(["hair", String(hs), gd])
+	var tek := OS.get_environment("EL_TEK")   # yalnız bu kıyafetler: "set_shugonin:m,set_x:f"
+	if tek != "":
+		jobs = Array(tek.split(",")).map(func(q): return ["set", q.get_slice(":", 0), q.get_slice(":", 1)])
 	var start := 0
 	if FileAccess.file_exists(DIR + "/progress.txt"):
 		start = int(FileAccess.get_file_as_string(DIR + "/progress.txt"))
@@ -51,7 +54,7 @@ func _ready() -> void:
 		holder.add_child(m)
 		m.setup(lk)
 		var w := 0
-		while not (m.built and (m.has_meta("proto_body") or (PB.mode == 0 and w >= 6))) and w < 200:   # new body off: it never comes, do not wait for it
+		while not (m.built and (PB.mode == 0 or m.has_meta("proto_body"))) and w < 200:   # deneme gövdesi kapalıyken işareti hiç gelmez: parça başı 200 kare boşa bekleniyordu
 			await get_tree().process_frame
 			w += 1
 		PB.hair_override = ""

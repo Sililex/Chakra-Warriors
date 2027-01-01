@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cyjgb6efcj0bs"
-path="res://.godot/imported/fx_kistir_fx_zemin.png-3eb1c236ce7a84976dcaddce607de964.ctex"
+path.bptc="res://.godot/imported/fx_kistir_fx_zemin.png-3eb1c236ce7a84976dcaddce607de964.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d7580bf3aebf5519033e26e87be40f94"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/gamaken/fx_kistir_fx_zemin.png"
-dest_files=["res://.godot/imported/fx_kistir_fx_zemin.png-3eb1c236ce7a84976dcaddce607de964.ctex"]
+dest_files=["res://.godot/imported/fx_kistir_fx_zemin.png-3eb1c236ce7a84976dcaddce607de964.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

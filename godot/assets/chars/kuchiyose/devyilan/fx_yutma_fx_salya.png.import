@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8v7kqh6o15x7"
-path="res://.godot/imported/fx_yutma_fx_salya.png-5ce1f602d290e74fec95116c8fddc5ce.ctex"
+path.bptc="res://.godot/imported/fx_yutma_fx_salya.png-5ce1f602d290e74fec95116c8fddc5ce.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b69d6e2bafe91a583c150ad6a5d4b137"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/devyilan/fx_yutma_fx_salya.png"
-dest_files=["res://.godot/imported/fx_yutma_fx_salya.png-5ce1f602d290e74fec95116c8fddc5ce.ctex"]
+dest_files=["res://.godot/imported/fx_yutma_fx_salya.png-5ce1f602d290e74fec95116c8fddc5ce.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

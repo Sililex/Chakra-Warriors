@@ -63,15 +63,17 @@ static func launch(who: Node3D, _start: Vector3, _dir: Vector3, target: Node3D) 
 	f.y = 0.0
 	v.rotation.y = atan2(-f.x, -f.z)
 	var e: Vector3 = mid + f.normalized() * 7.0
-	e.y = Game.ground_height(e.x, e.z)
+	e.y = Game.ayak_yeri(e)
+	var who_kutu := [who]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var glide = func(u: float) -> void:
-		if not is_instance_valid(who):
+		var who_can: Node3D = VFX.canli(who_kutu)
+		if not is_instance_valid(who_can):
 			return
 		var p = a.lerp(e, u)
 		p.y = lerpf(a.y, e.y, u) + sin(u * PI) * 8.0
-		who.global_position = p
-		if who is CharacterBody3D:
-			who.velocity = Vector3.ZERO
+		who_can.global_position = p
+		if who_can is CharacterBody3D:
+			who_can.velocity = Vector3.ZERO
 	var tw = who.create_tween()
 	tw.tween_method(glide, 0.0, 1.0, 1.7)
 	tw.tween_callback(v.queue_free)

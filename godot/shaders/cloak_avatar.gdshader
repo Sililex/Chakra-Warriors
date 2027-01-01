@@ -14,13 +14,15 @@ void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	camd = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float rim = 1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0);
 	vec4 s = cloak_shade(rim, wp * 0.12, lp, TIME);
 	vec3 c = mix(s.rgb, vec3(1.0, 0.98, 0.9), pow(rim, 2.5) * 0.7);
 	// 2026-12-08 kullanıcı: "dönüşümden sonraki çizgiler bile yanlış": canavarı zebra gibi saran yatay kuşaklar animede yok, kaldırıldı
 	float band = 1.0;
-	float mk = 1.0 - smoothstep(0.015, 0.03, band);
+	float mk = 1.0 - hd_sm(0.015, 0.03, band);
 	c = mix(c, mark_col.rgb, mk * 0.9);
 	ALBEDO = c;
 	float a = clamp(0.82 + rim * 0.18, 0.0, 1.0);

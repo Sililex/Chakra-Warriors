@@ -48,6 +48,7 @@ static func rel_word(fid: String) -> String:
 		"baba": return "Baban"
 		"anne": return "Annen"
 		"kardeş": return "Kardeşin"
+		"bakıcı": return String(f.get("title", ""))
 	if fid == Friends.spouse_id():
 		return "Eşin"
 	if f.get("child", false):
@@ -60,10 +61,12 @@ static func me_word(fid: String) -> String:
 	var f: Dictionary = Friends.all().get(fid, {})
 	var me_f = Friends.player_gender() == "f"
 	match String(f.get("kin", "")):
-		"baba", "anne": return "evladım"
+		"baba", "anne", "bakıcı": return "evladım"
 		"kardeş": return "kardeşim" if f.get("elder", false) else ("abla" if me_f else "ağabey")
 	if f.get("child", false):
 		return "anne" if me_f else "baba"
+	if not is_family(fid):
+		return String(Game.profile.get("name", "")).split(" ")[-1]
 	return "canım"
 
 
@@ -273,7 +276,7 @@ static func begin(fid: String, motive := "") -> bool:
 	var why := "Seninle bir hesabı varmış!"
 	var vn := ""
 	if _why_info.has("vil"):
-		vn = LazyFx.g("WorldPeople").vname(String(_why_info["vil"]))
+		vn = WorldPeople.vname(String(_why_info["vil"]))
 		if motive in ["savaş", "göz", "kan"]:
 			e["village"] = String(_why_info["vil"])
 	match motive:
@@ -370,7 +373,7 @@ static func _kill(fid: String, node: Node, seen: bool) -> void:
 	var e = entry()
 	if seen and node is Node3D and Game.player.combat and Game.player.combat.modes and Game.player.combat.modes.get("eyes"):
 		Game.player.combat.modes.eyes.on_ally_died(node, fid)
-	if node is Node and is_instance_valid(node):
+	if is_instance_valid(node) and node is Node:
 		node.remove_from_group("talkers")   # ceset: konuşulmaz, F seçeneği çıkmaz
 		node.set_meta("corpse", true)
 	f["status"] = "öldü"
@@ -379,6 +382,10 @@ static func _kill(fid: String, node: Node, seen: bool) -> void:
 	if not e.is_empty():
 		f["killer"] = int(e["id"])
 		f["killer_name"] = "«%s» %s" % [e["alias"], e["name"]]
+		var gk := int(ClanWorld.EYE_KIND.get(String(f.get("clan", "")), 0))
+		if gk in [1, 2, 3] and not e.has("calinti") and randf() < 0.4:   # katil gözlerini de aldı: onu bulup geri alabilirsin
+			e["calinti"] = {"ad": String(f["name"]), "fid": fid, "eye": [gk, 2]}
+			Hud.msg(LazyFx.g("Lang").t("%s gözlerini de aldı. Onu bulursan geri alabilirsin.") % String(f["killer_name"]), Color(1, 0.4, 0.4), 7.0)
 		(e["crimes"] as Array).insert(0, "Öldürdüğü kişi: %s" % String(f["name"]))
 		e["bounty"] = int(e["bounty"]) + 2000
 		Friends.log_event(f, "%s tarafından öldürüldü" % f["killer_name"])
@@ -386,7 +393,7 @@ static func _kill(fid: String, node: Node, seen: bool) -> void:
 	else:
 		Friends.log_event(f, "Kaçıranların elinde öldü")
 	_close(fid)
-	Game.save_game()
+	Game.save_soon()
 
 
 ## Tanıdık dövüşte öldü: katili bellidir. Katil sağsa adıyla Bingo Kitabı'na yazılır (o an karşındaki kişi odur: orada öldürürsen
@@ -428,7 +435,7 @@ static func slain(fid: String, body, foes: Array, at: Vector3, what: String) -> 
 		else:
 			Friends.log_event(f, what)
 			Hud.banner("%s ÖLDÜ" % up, what, Color(0.85, 0.85, 0.95))
-		Game.save_game()
+		Game.save_soon()
 		return
 	var e2: Dictionary = {}
 	if killer.has_meta("bingo_id"):
@@ -462,7 +469,7 @@ static func slain(fid: String, body, foes: Array, at: Vector3, what: String) -> 
 		Missions.set_tracked(int(e2["id"]))
 		Journal.add("%s öldü. Katili: %s. Bingo Kitabı'nda adı var — bulacağım." % [String(f["name"]), f["killer_name"]], "milestone")
 	Hud.banner("%s ÖLDÜ" % up, "Katili: %s. Adı Bingo Kitabı'na yazıldı — intikamını alabilirsin." % f["killer_name"], Color(1, 0.5, 0.45))
-	Game.save_game()
+	Game.save_soon()
 
 
 ## Tanıdık uzakta, görevde öldü: onu öldüren de dünyada biridir — adı Bingo Kitabı'na yazılır
@@ -484,7 +491,7 @@ static func slain_far(fid: String, what: String) -> void:
 		Missions.set_tracked(int(e2["id"]))
 		Journal.add("%s öldü. Katili: %s. Bingo Kitabı'nda adı var — bulacağım." % [String(f["name"]), f["killer_name"]], "milestone")
 	Hud.banner("%s ÖLDÜ" % String(f["name"]).to_upper(), "%s. Katili: %s — adı Bingo Kitabı'nda." % [what, f["killer_name"]], Color(1, 0.5, 0.45))
-	Game.save_game()
+	Game.save_soon()
 
 
 ## Tanıdık uzakta öldü ama katili yok (canavarın kontrolünü kaybetmek, kaza): yalnız ölüm kaydı — uydurma katil / Bingo girdisi
@@ -502,7 +509,7 @@ static func died_far(fid: String, what: String) -> void:
 	if is_family(fid) or Friends.closeness(fid) >= 40:
 		Journal.add("%s öldü: %s." % [String(f["name"]), what], "milestone")
 	Hud.banner("%s ÖLDÜ" % String(f["name"]).to_upper(), what, Color(0.85, 0.85, 0.95))
-	Game.save_game()
+	Game.save_soon()
 
 
 ## Bingo kaçağı öldürüldü (Missions._bingo_killed çağırır)
@@ -558,13 +565,31 @@ static func ward(inter: Node) -> void:
 	var hv: Dictionary = Game.village(Progress.home())
 	if inter.door.has("pos") and Game.to_map(inter.door["pos"]).distance_to(Vector2(float(hv.get("x", 0)), float(hv.get("y", 0)))) > float(hv.get("r", 300)) * 1.6:
 		return   # başka köyün hastanesi
+	var ids := yatanlar()
+	for i in mini(ids.size(), inter.ward_beds.size()):
+		var s = _spawn("ward", ids[i])
+		s.yatak = inter.ward_beds[i]
+		inter.room.add_child(s)
+
+
+## Kendi köyünün hastanesinde yatan yakınların: aile + yakın dostlar (Discord 2026-12-29 hauw: "close friend, mom, dad or kid"), en çok 3
+static func yatanlar() -> Array:
 	var now = Time.get_unix_time_from_system()
+	var aile := []
+	var dost := []
 	for fid in Friends.all():
 		var f: Dictionary = Friends.all()[fid]
-		if is_family(fid) and Friends.in_hospital(f) and String(f.get("status", "")) == "" and now < float(f.get("away", 0.0)) and not f.get("abducted", false):
-			var s = _spawn("ward", String(fid))
-			inter.room.add_child(s)
-			return
+		if not Friends.in_hospital(f) or String(f.get("status", "")) != "" or now >= float(f.get("away", 0.0)) or f.get("abducted", false):
+			continue
+		if is_family(fid):
+			aile.append(String(fid))
+		elif int(f.get("bond", 0)) >= DOST_BAG and String(f.get("village", Progress.home())) == Progress.home():
+			dost.append(String(fid))
+	return (aile + dost).slice(0, 3)
+
+
+const DOST_BAG := 30   # bu bağdan sonrası "yakın dost": yaralanınca başucuna gidilir
+var yatak := Vector3(3.6, 6.6, 1.0)   # x, derinlik, başın yönü (x)
 
 
 # ====================================================================== sahneler
@@ -647,7 +672,7 @@ func _make(n: Node3D, s: Dictionary) -> Dictionary:
 			a1.append_array(_ik(n, "Right", c + right * 0.07 - Vector3.UP * j, 24.0))
 			return {"arms": a1, "fL": GRIP, "fR": GRIP, "spine": 24.0, "neck": 16.0}
 		"hold":    # yerde yatanın başını ve göğsünü tutar
-			var o: Node3D = s["with"]
+			var o: Node3D = s["with"] if is_instance_valid(s["with"]) else null
 			var a2 = []
 			if is_instance_valid(o):
 				a2 = _ik(n, "Left", _bone(o, "Head") + Vector3.UP * 0.02, 38.0)
@@ -669,7 +694,7 @@ func _make(n: Node3D, s: Dictionary) -> Dictionary:
 			var tg = _bone(n, "RightUpperArm") + dv * 0.55 + Vector3.UP * 0.04
 			return {"arms": _ik(n, "Right", tg), "fL": HALF, "fR": [0.05, 0.95, 1.1, 1.2, 0.6], "spine": 0.0, "neck": 0.0}
 		"support": # yanındakinin sırtına kol atar
-			var o2: Node3D = s["with"]
+			var o2: Node3D = s["with"] if is_instance_valid(s["with"]) else null
 			var a3 = []
 			if is_instance_valid(o2):
 				a3 = _ik(n, String(s.get("side", "Right")), _bone(o2, "Chest") - _fd(o2) * 0.14 + Vector3.UP * 0.05)
@@ -721,7 +746,7 @@ func _news(lost: bool) -> void:
 		_turn(v, atan2(-to.x, -to.z), dt * 9.0)
 		v.global_position += to.normalized() * 6.5 * dt
 		v.global_position.y = Game.ground_height(v.global_position.x, v.global_position.z)
-		v.model.play("run", 0.15, 0.85)
+		_oyna(v, "run", 0.15, 0.85)
 		if to.length() < 7.0 and not pl.get("scene_hold"):
 			_lock(60.0)
 			pl.model.play("idle", 0.2)
@@ -755,7 +780,7 @@ func _news(lost: bool) -> void:
 		_say(v, "%s! (soluk soluğa) Sonunda... buldum seni!" % me, 3.0)
 		await _wait(2.6)
 		_clear_pose(v)
-		v.model.play("talk", 0.2)
+		_oyna(v, "talk", 0.2)
 		var why = String(d().get("why", "Seninle bir hesabı varmış!"))
 		_say(v, "%s %s kaçırıldı! Yapan «%s» — Bingo Kitabı'ndaki kaçak. %s" % [rel_word(id), short(id), String(e.get("alias", "?")), why], 5.5)
 		var paid := false
@@ -795,11 +820,11 @@ func _news(lost: bool) -> void:
 		_turn(v, atan2(-to2.x, -to2.z), dt2 * 9.0)
 		v.global_position += to2.normalized() * (6.5 if not lost else 1.5) * dt2
 		v.global_position.y = Game.ground_height(v.global_position.x, v.global_position.z)
-		v.model.play("run" if not lost else "walk", 0.15, 0.85 if not lost else 1.0)
+		_oyna(v, "run" if not lost else "walk", 0.15, 0.85 if not lost else 1.0)
 		await get_tree().process_frame
 	if is_instance_valid(v):
 		v.queue_free()
-	Game.save_game()
+	Game.save_soon()
 
 
 # ------------------------------------------------------------------ kamp: tutsak + kaçak
@@ -848,7 +873,7 @@ func _camp() -> void:
 		await _wait(0.25)
 		if not is_instance_valid(v) or d().is_empty():
 			return
-		var gone = not is_instance_valid(foe) or foe.dead or foe.global_position.distance_to(cp) > 28.0
+		var gone = Combat.out(foe) or foe.global_position.distance_to(cp) > 28.0
 		var pd = pl.global_position.distance_to(cp)
 		if not spoke and pd < 24.0 and not gone:
 			spoke = true
@@ -884,7 +909,7 @@ func _rescue(cp: Vector3, away: Vector3, hurt: bool, rope: Node3D) -> void:
 	_clear_pose(pl)
 	pl.model.play("idle", 0.3)
 	_clear_pose(v)
-	v.model.play("idle", 0.4)
+	_oyna(v, "idle", 0.4)
 	await _wait(0.8)
 	if hurt:
 		# ayakta duramaz: koluna girersin, birlikte yürürsünüz
@@ -911,7 +936,7 @@ func _rescue(cp: Vector3, away: Vector3, hurt: bool, rope: Node3D) -> void:
 			for n in [pl, v]:
 				n.global_position += home_dir * 0.95 * dt
 				n.global_position.y = Game.ground_height(n.global_position.x, n.global_position.z)
-				n.model.play("walk", 0.25, 0.7)
+				_oyna(n, "walk", 0.25, 0.7)
 			pl.velocity = Vector3.ZERO
 			await get_tree().process_frame
 		await Interiors.inst._fade(1.0, 0.6)
@@ -948,7 +973,7 @@ func _rescue(cp: Vector3, away: Vector3, hurt: bool, rope: Node3D) -> void:
 		_clear_pose(pl)
 		_clear_pose(v)
 		pl.model.play("idle", 0.3)
-		v.model.play("idle", 0.3)
+		_oyna(v, "idle", 0.3)
 		_say(v, "Eve dönelim. Herkes merak etmiştir.", 3.0)
 		_close(id)
 		Friends.add_bond(id, 12, true)
@@ -963,7 +988,7 @@ func _rescue(cp: Vector3, away: Vector3, hurt: bool, rope: Node3D) -> void:
 		await _go_w(v, v.global_position + hd.normalized() * 34.0, 6.0)
 		if is_instance_valid(v):
 			v.queue_free()
-	Game.save_game()
+	Game.save_soon()
 
 
 ## Geç kaldın: son nefes
@@ -1073,9 +1098,9 @@ func _late(cp: Vector3, away: Vector3) -> void:
 	# beden bir süre kalır (cenaze sistemi devralır)
 	var body = v
 	v = null
-	Friends.inst().get_tree().create_timer(40.0, false).timeout.connect(func():
+	Friends.inst().get_tree().create_timer(40.0, false).timeout.connect(Combat.if_alive([body], func():
 		if is_instance_valid(body):
-			body.queue_free())
+			body.queue_free()))
 
 
 # ------------------------------------------------------------------ hastane: yatan yakın, başucu
@@ -1092,14 +1117,87 @@ func _ward() -> void:
 	v.set_physics_process(false)
 	v.interior = true
 	I.npcs.append(v)
-	await get_tree().process_frame
-	_lie(v, I.L(3.42, 0.73, 6.6), Vector3(1, 0, 0), 0.0)
-	v.set_meta("bedside", true)
 	v.set_meta("ward", self)
-	var b = MB.new()
-	b.add("sphere", Vector3.ZERO, Vector3(1.45, 0.34, 0.92), Color(0.8, 0.9, 0.88), Vector3.ZERO, 14)
-	var m = _mesh(b)
-	m.global_position = I.L(3.3, 0.76, 6.6)
+	await yatir(v, I, yatak)
+
+
+## Hastayı yatağa yatırır: sırtüstü, baş yastıkta, üstünde yorgan (yatak: x, derinlik, başın yönü; y: yatağın kat / yer farkı)
+static func yatir(n: Node3D, inter: Node, yt: Vector3, y := 0.0) -> void:
+	n.set_physics_process(false)
+	n.set_meta("bedside", true)
+	await n.get_tree().process_frame
+	if not is_instance_valid(n) or not n.is_inside_tree() or n.model == null or not is_instance_valid(inter.room):
+		return
+	n.global_position = inter.L(yt.x - 0.08 * yt.z, 0.73 + y, yt.y)
+	n.facing = atan2(yt.z, 0.0)
+	n.model.rotation.y = n.facing
+	n.model.current = "getup"
+	n.model.anim.play(CharacterModel.ANIM["getup"], 0.0, -8.0, true)
+	n.model.overlay.foot_ik = false
+	_kumas_topla(n)
+	n.get_tree().create_timer(1.2).timeout.connect(func():   # kıyafet kademeli kurulur: kumaşı sonradan gelen palto da toplanır
+		if is_instance_valid(n) and n.is_inside_tree() and n.get_meta("bedside", false):
+			_kumas_topla(n))
+	var m := MeshInstance3D.new()
+	m.mesh = _yorgan()
+	var bm := StandardMaterial3D.new()
+	bm.vertex_color_use_as_albedo = true
+	bm.vertex_color_is_srgb = true
+	bm.roughness = 0.95
+	m.material_override = bm
+	inter.room.add_child(m)
+	m.global_position = inter.L(yt.x, 0.64 + y, yt.y)
+	if yt.z > 0.0:
+		m.rotation.y = PI   # yorgan modelinde baş -x
+
+
+## Yatan hastada palto / etek kumaşı yorganın altında bacağa toplanır (salınınca yorganı deliyordu)
+static func _kumas_topla(n: Node3D) -> void:
+	for d in n.model._dangles.duplicate():
+		if is_instance_valid(d) and d.ext_root >= 0:
+			for ch in d.chains:
+				var r: PackedVector3Array = ch["rest"]
+				for k in r.size():
+					var s := lerpf(1.0, 0.55, float(k) / maxf(1.0, r.size() - 1.0))
+					n.model.skel.set_bone_pose_position(int(ch["b0"]) + k, Vector3(r[k].x * s, r[k].y, r[k].z * s))
+					n.model.skel.set_bone_pose_rotation(int(ch["b0"]) + k, Quaternion.IDENTITY)
+			n.model._dangles.erase(d)
+
+
+## Yatağa serili yorgan: göğüsten ayak ucuna kadar bedenin üstünden iner, iki yandan ve ayak ucundan yatağın kenarına sarkar
+static var _yorgan_m: ArrayMesh
+static func _yorgan() -> ArrayMesh:
+	if _yorgan_m != null:
+		return _yorgan_m
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	var N := 26
+	var K := 22
+	var yer := func(i: int, k: int) -> Vector3:
+		var u := float(i) / N                    # 0 göğüs .. 1 ayak ucu
+		var w := float(k) / K * 2.0 - 1.0        # enine
+		var x := lerpf(-0.42, 1.12, u)
+		var z := w * 0.56
+		var gov := lerpf(0.35, 0.27, smoothstep(0.45, 0.65, u)) + 0.17 * smoothstep(0.62, 0.80, u)   # gövde, bacak, ayak kabarığı
+		var y := 0.015 + gov * pow(maxf(0.0, 1.0 - pow(absf(w) / 0.80, 2.4)), 0.7)
+		y += 0.010 * sin(u * 17.0 + w * 3.0) * (1.0 - absf(w)) + 0.007 * sin(w * 13.0 + u * 5.0)     # kırışık
+		var sark := maxf(smoothstep(0.84, 1.0, absf(w)), smoothstep(0.955, 1.0, u))                  # kenarlar aşağı sarkar
+		return Vector3(x, lerpf(y, -0.15, sark), z)
+	for i in N:
+		for k in K:
+			var c := Color(0.93, 0.95, 0.94) if i < 3 else Color(0.62, 0.77, 0.76)   # katlanmış çarşaf kenarı
+			var a: Vector3 = yer.call(i, k)
+			var b: Vector3 = yer.call(i + 1, k)
+			var d: Vector3 = yer.call(i, k + 1)
+			var e: Vector3 = yer.call(i + 1, k + 1)
+			for q in [a, b, d, b, e, d]:
+				st.set_color(c)
+				st.add_vertex(q)
+	st.index()
+	st.generate_normals()
+	_yorgan_m = st.commit()
+	return _yorgan_m
 
 
 func bedside() -> void:
@@ -1111,10 +1209,10 @@ func bedside() -> void:
 	var pl = Game.player
 	var f: Dictionary = Friends.all()[id]
 	_lock(40.0)
-	await _go_w(pl, I.L(3.75, 0.05, 5.7), 1.6)
+	await _go_w(pl, I.L(yatak.x + 0.15 * yatak.z, 0.05, yatak.y - 0.9), 1.6)
 	_face(pl, PI)   # yatağa dön (odanın derinine)
-	_look_at(pl, I.L(3.75, 0.05, 6.6))
-	var hand = I.L(3.7, 0.8, 6.2)
+	_look_at(pl, I.L(yatak.x + 0.15 * yatak.z, 0.05, yatak.y))
+	var hand = I.L(yatak.x + 0.1 * yatak.z, 0.8, yatak.y - 0.4)
 	_pose(pl, "clasp", {"anim": "idle", "sit": "seiza", "c": hand, "lift": 0.05})
 	await _wait(1.2)
 	var me = me_word(id)
@@ -1165,9 +1263,9 @@ func _grave() -> void:
 		Friends.inst().get_parent().add_child(band)
 		band.global_position = spot
 		band.global_basis = Basis(Vector3.UP, pl.facing + 0.3)
-		Friends.inst().get_tree().create_timer(600.0, false).timeout.connect(func():
+		Friends.inst().get_tree().create_timer(600.0, false).timeout.connect(Combat.if_alive([band], func():
 			if is_instance_valid(band):
-				band.queue_free())
+				band.queue_free()))
 		await _wait(0.8)
 		await _tell("Bandını getirdim. Artık rahat uyu.", 3.0)
 		f["avenged_told"] = true
@@ -1182,4 +1280,4 @@ func _grave() -> void:
 	await _wait(3.2)
 	_clear_pose(pl)
 	pl.model.play("idle", 0.4)
-	Game.save_game()
+	Game.save_soon()

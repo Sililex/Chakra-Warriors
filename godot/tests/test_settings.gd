@@ -88,7 +88,7 @@ func _ready() -> void:
 	ok(not Menus.settings_open() and live_children() > 0 and find_btn(Hud.dialog_layer, "Ayarlar") != null, "ana menü: Esc sonrası ana menü açık")
 	var cf = ConfigFile.new()
 	cf.load(Game.SETTINGS_PATH)
-	ok(is_equal_approx(float(cf.get_value("ayarlar", "sens", -1.0)), float(before["sens"])), "ana menü: Esc dosyaya yazmıyor")
+	ok(is_equal_approx(float(cf.get_value("settings", "sens", -1.0)), float(before["sens"])), "ana menü: Esc dosyaya yazmıyor")
 
 	# 3) Kaydet ve Geri: dosyaya yazar, sonra Esc bir şey bozmaz
 	Menus.settings(func(): Menus.main_menu(main))
@@ -99,7 +99,7 @@ func _ready() -> void:
 	await frames(3)
 	cf = ConfigFile.new()
 	cf.load(Game.SETTINGS_PATH)
-	ok(is_equal_approx(float(cf.get_value("ayarlar", "sens", -1.0)), 1.75) and String(cf.get_value("ayarlar", "display", "")) == "1366x768", "Kaydet ve Geri dosyaya yazıyor")
+	ok(is_equal_approx(float(cf.get_value("settings", "sens", -1.0)), 1.75) and String(cf.get_value("settings", "display", "")) == "1366x768", "Kaydet ve Geri dosyaya yazıyor")
 	ok(is_equal_approx(float(s["sens"]), 1.75) and not Menus.settings_open() and find_btn(Hud.dialog_layer, "Ayarlar") != null, "kaydedince değer kalıyor, ana menüye dönülüyor")
 
 	# 4) oyun içi duraklatma: ayarlarda Esc -> duraklatma menüsü (oyun duraklı kalır), ikinci Esc -> oyuna dön
@@ -309,7 +309,7 @@ func _ready() -> void:
 	await frames(4)
 	cf = ConfigFile.new()
 	cf.load(Game.SETTINGS_PATH)
-	ok(not Menus.settings_open() and bool(cf.get_value("ayarlar", "shadows", sh0)) != sh0, "uyarı: Kaydet ve Çık dosyaya yazıp çıktı")
+	ok(not Menus.settings_open() and bool(cf.get_value("settings", "shadows", sh0)) != sh0, "uyarı: Kaydet ve Çık dosyaya yazıp çıktı")
 	for k in before_click:
 		s[k] = before_click[k]
 

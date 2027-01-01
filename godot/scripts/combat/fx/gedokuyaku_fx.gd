@@ -54,10 +54,12 @@ static func _rise(t: Node3D) -> void:
 		var h = randf_range(0.7, 1.2)
 		var tw = mi.create_tween()
 		tw.tween_interval(k * 0.025)
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(v: float):
-			if is_instance_valid(mi):
-				mi.global_position = c + o * (1.0 + v * 0.5) + Vector3.UP * h * v
-				mi.scale = Vector3.ONE * (1.0 - v * v), 0.0, 1.0, 0.55)
+			var mi_can = VFX.canli(mi_kutu)
+			if is_instance_valid(mi_can):
+				mi_can.global_position = c + o * (1.0 + v * 0.5) + Vector3.UP * h * v
+				mi_can.scale = Vector3.ONE * (1.0 - v * v), 0.0, 1.0, 0.55)
 		tw.tween_callback(mi.queue_free)
 
 
@@ -114,10 +116,14 @@ static func _toss(who: Node3D, t: Node3D) -> void:
 	Kit.scene().add_child(mi)
 	mi.global_position = from
 	var tw = mi.create_tween()
+	var t_k := [t]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(v: float):
-		if is_instance_valid(mi) and is_instance_valid(t):
-			mi.global_position = from.lerp(Kit.chest(t), v) + Vector3.UP * sin(v * PI) * 0.8
-			mi.rotation = Vector3(v * 14.0, v * 5.0, 0.0), 0.0, 1.0, 0.32)
+		var mi_can = VFX.canli(mi_kutu)
+		var t_g: Node3D = VFX.canli(t_k)
+		if is_instance_valid(mi_can) and is_instance_valid(t_g):
+			mi_can.global_position = from.lerp(Kit.chest(t_g), v) + Vector3.UP * sin(v * PI) * 0.8
+			mi_can.rotation = Vector3(v * 14.0, v * 5.0, 0.0), 0.0, 1.0, 0.32)
 	tw.tween_callback(func():
 		if is_instance_valid(mi):
 			mi.queue_free()
@@ -148,12 +154,13 @@ static func player_use(p: Node3D) -> void:
 		return
 	var nm = str(Data.items.get("gedokuyaku", {"name": "Gedokuyaku"})["name"])
 	if not c.tool_owned("gedokuyaku"):
-		Hud.msg("%s sende yok — pazardan bir kez al, sonra sınırsız." % nm, Color(1, 0.6, 0.5))
+		Hud.msg("%s kalmadı: silahçıdan al ya da attıklarını topla." % nm, Color(1, 0.6, 0.5))
 		return
 	if float(c.tool_cd.get("gedokuyaku", 0.0)) > 0.0:
 		Hud.msg("%s hazır değil: %d sn" % [nm, ceili(float(c.tool_cd["gedokuyaku"]))], Color(1, 0.75, 0.5))
 		return
 	c.tool_cd["gedokuyaku"] = CD
+	LazyFx.g("Stats").harca("gedokuyaku")
 	c.action = "throw"
 	c.t = -0.15
 	use(p)

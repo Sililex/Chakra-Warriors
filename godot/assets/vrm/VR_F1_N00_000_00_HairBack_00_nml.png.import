@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://2oq8o30tffot"
-path="res://.godot/imported/VR_F1_N00_000_00_HairBack_00_nml.png-322505bfb132853f0d8f6e5df4c7d104.ctex"
+path.bptc="res://.godot/imported/VR_F1_N00_000_00_HairBack_00_nml.png-322505bfb132853f0d8f6e5df4c7d104.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8dd6b42dd3a503272e5a22a43edd0cec"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/vrm/VR_F1_N00_000_00_HairBack_00_nml.png"
-dest_files=["res://.godot/imported/VR_F1_N00_000_00_HairBack_00_nml.png-322505bfb132853f0d8f6e5df4c7d104.ctex"]
+dest_files=["res://.godot/imported/VR_F1_N00_000_00_HairBack_00_nml.png-322505bfb132853f0d8f6e5df4c7d104.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

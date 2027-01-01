@@ -70,7 +70,7 @@ static func read_tablet(pr: Dictionary) -> void:
 		for k in range(prev + 1, tier + 1):
 			Journal.add(String(notes[k]), "milestone")
 		Hud.banner("UCHİHA TABLETİ", ["", "Sharingan ile okunan satırlar", "Mangekyō'nun sırları", "Tabletin tamamı"][tier], Color(0.85, 0.15, 0.15))
-		Game.save_game()
+		Game.save_soon()
 
 
 static func _page(pages: Array, i: int) -> void:

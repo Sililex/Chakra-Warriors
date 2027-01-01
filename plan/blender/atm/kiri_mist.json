@@ -1,0 +1,131 @@
+{
+ "effect": "kiri_mist",
+ "desc": "Kiri: K1-K2 arasında yatay bulut kuşağı (K2'ye çıkınca sisin üstüne çıkılır) + göl yüzeyinde alçak sis; boru ağızlarından damlayan su (damla + suda halka).",
+ "meshes": [
+  {
+   "glb": "_tmp/assets/glb/atm_drip.glb",
+   "tris": 36,
+   "size_m": [
+    0.01,
+    0.0087,
+    0.023
+   ],
+   "desc": "su damlası",
+   "uv2": null,
+   "name": "drip"
+  },
+  {
+   "glb": "_tmp/assets/glb/atm_rain_ring.glb",
+   "tris": 48,
+   "size_m": [
+    0.13,
+    0.13,
+    0.01
+   ],
+   "desc": "sıçrama halkası",
+   "uv2": null,
+   "name": "rain_ring"
+  }
+ ],
+ "fog": {
+  "layers": [
+   {
+    "name": "bulut kuşağı K1-K2",
+    "h0_m": 9.0,
+    "h1_m": 16.0,
+    "soft_m": 2.5,
+    "density": 0.07,
+    "noise_scale_m": [
+     55,
+     55,
+     14
+    ],
+    "contrast": [
+     0.42,
+     0.66
+    ],
+    "wind_ms": [
+     0.6,
+     0.15
+    ]
+   },
+   {
+    "name": "göl sisi",
+    "h0_m": -0.5,
+    "h1_m": 1.6,
+    "soft_m": 0.9,
+    "density": 0.09,
+    "noise_scale_m": [
+     16,
+     16,
+     4
+    ],
+    "contrast": [
+     0.4,
+     0.65
+    ],
+    "wind_ms": [
+     0.35,
+     0.1
+    ]
+   }
+  ],
+  "heights": "köy tabanına (taban 6) göre; su yüzü 0",
+  "albedo": "#e6edef",
+  "emission": "#c7d4db",
+  "emission_energy": 0.2,
+  "emission_note": "çoklu saçılım yerine hafif öz ışık: sis koyu gri leke olmasın",
+  "anisotropy": 0.2,
+  "godot_fogvolume": {
+   "shape": "BOX",
+   "size": "köy çapı x 30 m (2 kutu: kuşak + göl)",
+   "material": "ShaderMaterial (shader_type fog) - aşağıdaki fog_shader",
+   "requires": "env.volumetric_fog_enabled (şimdi yalnız atmosphere_quality=2 + forward_plus); düşük ayarda yedek: env.fog_height=16, fog_height_density=0.08 (+ mevcut mist_points kaldırılır)",
+   "volumetric_fog_length": "80 m (mevcut) -> uzak kuşağı mevcut üstel pus taşır"
+  },
+  "fog_shader": "shader_type fog;\nuniform float density = 0.07; uniform vec3 albedo : source_color = vec3(0.78,0.82,0.83);\nuniform float base_y = 6.0; uniform float h0 = 9.0; uniform float h1 = 16.0; uniform float soft = 2.5;\nuniform vec2 wind = vec2(0.6, 0.15); uniform vec3 nscale = vec3(0.018, 0.071, 0.018);\nuniform sampler3D noise_tex : repeat_enable;\nvoid fog() {\n  float h = WORLD_POSITION.y - base_y;\n  float band = smoothstep(h0, h0 + soft, h) * (1.0 - smoothstep(h1 - soft, h1, h));\n  vec3 p = WORLD_POSITION - vec3(wind.x, 0.0, wind.y) * TIME;\n  float n = smoothstep(0.42, 0.66, texture(noise_tex, p * nscale).r);\n  DENSITY = density * band * n; ALBEDO = albedo;\n}"
+ },
+ "particles": {
+  "drip": {
+   "emitter": "boru ağızları (B-Ki1 cephe boruları, Ø30 cm) ve saçak uçları",
+   "interval_s": [
+    0.6,
+    1.6
+   ],
+   "hang_s": [
+    0.4,
+    0.9
+   ],
+   "gravity": 9.8,
+   "cap": 150,
+   "splash": "suya / zemine değince rain_ring (0.35 sn, 0.3 -> 1.6 ölçek)"
+  }
+ },
+ "where_when": {
+  "villages": [
+   "kiri"
+  ],
+  "time": "her saat; sabah (0.2-0.35) kuşak yoğunluğu x1.4, öğlen x0.8, gece x1.1 (ay ışığında gri-mavi)",
+  "weather": "'sis' havasında göl sisi x1.6; yağmurda damlalar sıklaşır (x2)"
+ },
+ "lod": {
+  "fog": "FogVolume froxel 80 m; uzağı mevcut üstel pus",
+  "drip_cull_m": 30
+ },
+ "fps_budget": {
+  "typical_on_screen": 60,
+  "max": 150,
+  "fog_cost": "volumetric fog açıkken ~1-2 ms GPU (2560); 4 GB kartta 'Atmosfer: Orta' ise yedek yükseklik pusu"
+ },
+ "logic": "Sis suyun üstünde ve K1-K2 bandında (yüksek kulelerin beli); damla yalnız boru ağzı / saçaktan, suya düşüp halka yapar. Mist kartı (QuadMesh) yerine hacim.",
+ "godot": {
+  "file": "godot/scripts/world/village_styles.gd + kiri_b/village.gd",
+  "node": "mist_points(...) çağrıları (peaks_mist)",
+  "replaces": "QuadMesh sis kartları -> FogVolume (fog shader); environment.gd _apply_atmo kiri fog_add korunur"
+ },
+ "preview": {
+  "video": "Ekran görüntüleri/2026-12-14/assets/atm_kiri_mist.mp4",
+  "sheet": "Ekran görüntüleri/2026-12-14/assets/atm_kiri_mist.png",
+  "builder": "plan/blender/atm_effects.py"
+ }
+}

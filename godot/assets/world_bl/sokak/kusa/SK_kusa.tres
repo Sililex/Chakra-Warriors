@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://shaders/sokak.gdshader" id="1"]
+[ext_resource type="Texture2DArray" path="res://assets/world_bl/kusa2/ks_dizi.png" id="2"]
+
+[resource]
+resource_name = "SK_kusa"
+shader = ExtResource("1")
+shader_parameter/dizi = ExtResource("2")
+shader_parameter/gunduz = 0.20

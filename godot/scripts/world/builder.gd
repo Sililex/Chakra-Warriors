@@ -23,6 +23,7 @@ var shift_off_road := false   # house(): yolu kapatıyorsa ATLAMA, yoldan dışa
 var house_ok := false   # son house() gerçekten kuruldu mu (yol yüzünden atlandıysa false: kapı/süs eklenmesin)
 var placed_xn := Vector2.ZERO  # son house() çağrısının gerçek konumu (kaydırıldıysa yeni yer)
 var last_house := {}  # son yerleştirilen şablon ev (w, d, h, roof_top)
+var bl := false   # köy dışı yapı: ev / çit / eşya Blender takımından (rural_bl.gd)
 var houses: Array = []  # [x, n, gen, der, yaw, taban, stil, kat] (peyzaj bahçeleri ve kapatıcı kutular için)
 var last_floors := 1
 var solids := {}  # 16 m ızgara (dünya xz) -> [[cx, cz, yarı_x, yarı_z, açı]] (peyzaj çakışma kontrolü)
@@ -30,6 +31,7 @@ var landscape := true  # finish()'te yeterince ev varsa CityLandscape ile bahçe
 const SCELL := 16.0
 static var _tree_mesh: Mesh
 static var _tree_meshes: Array = []
+static var _bl_agac: Array = []
 var house_grid := {}   # 32 m yerel ızgara -> ev kayıtları (ağaç yerleşimi hızlı kontrol)
 ## yaprak dökümü: köy ağaçlarının [dünya konumu (taç), renk, taç yarıçapı] listesi
 static var leaf_spots: Array = []
@@ -89,7 +91,10 @@ func _init(parent: Node3D, map_x: float, map_y: float, base_h: float, name := "Y
 
 
 ## yerel (x, y, n) -> Godot dünya
+var don := 0.0   # yerel eksenin dünyadaki dönüşü (radyan; Akatsuki kapısı kanyonda nehre bakar). 0: eski davranış
 func w(p: Vector3) -> Vector3:
+	if don != 0.0:
+		return origin + Basis(Vector3.UP, don) * Vector3(p.x, p.y + yoff, -p.z)
 	return origin + Vector3(p.x, p.y + yoff, -p.z)
 
 
@@ -113,6 +118,7 @@ func _cell(wp: Vector3, ti: int) -> MB:
 	var key = Vector3i(int(floor(wp.x / cs)), int(floor(wp.z / cs)), ti)
 	if not cells.has(key):
 		cells[key] = MB.new()
+		cells[key].dok = true
 	return cells[key]
 
 
@@ -261,9 +267,10 @@ func _collide_cyl(center: Vector3, r: float, h: float) -> void:
 func _collide_hull(kind: String, mv: int, center: Vector3, size: Vector3, yaw: float) -> void:
 	if not is_instance_valid(body):
 		return
-	var arr: Array = MB._prim_arrays(kind, mv)
-	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	var idx = arr[Mesh.ARRAY_INDEX]
+	var kt := MB.kit(kind, mv)   # görünen Blender kayasının kendisi
+	var arr: Array = MB._prim_arrays(kind, mv) if kt.is_empty() else []
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX] if kt.is_empty() else kt["v"]
+	var idx = arr[Mesh.ARRAY_INDEX] if kt.is_empty() else kt["i"]
 	var xf = Basis.from_euler(Vector3(0, deg_to_rad(yaw), 0)) * Basis.from_scale(size)
 	var pts = PackedVector3Array()
 	if idx != null and (idx as PackedInt32Array).size() > 0:
@@ -473,22 +480,6 @@ func kanji(p: Vector3, text: String, size: float, col: Color, yaw := 0.0) -> voi
 
 
 ## Yerel uzayda döndürülmüş ofset
-static func seeded(n: int) -> RandomNumberGenerator:
-	var r := RandomNumberGenerator.new()   # tohum verilmezse her açılışta farklı
-	r.seed = n
-	return r
-
-
-## Tohumlu karıştırma. Köy kurulumunda genel rastgele (shuffle / pick_random / randf) KULLANILMAZ: aynı kod her kurulumda aynı
-## köyü vermeli, yoksa değişmeyen köy de farklı pişer ve oyuncu her güncellemede bütün köyleri yeniden indirir.
-static func mix(arr: Array, r: RandomNumberGenerator) -> void:
-	for i in range(arr.size() - 1, 0, -1):
-		var j := r.randi_range(0, i)
-		var tmp = arr[i]
-		arr[i] = arr[j]
-		arr[j] = tmp
-
-
 static func rot(lx: float, ln: float, yaw: float) -> Vector2:
 	var a = deg_to_rad(yaw)
 	return Vector2(lx * cos(a) + ln * sin(a), -lx * sin(a) + ln * cos(a))
@@ -659,6 +650,9 @@ func _finish_rest_body(spread: bool) -> void:
 				lv = [[pe[0], 0.0, near], [LazyFx.g("AnimeTree").mesh(at[0], at[1], at[2], true), near, minf(mid, end)]]
 				if end > mid + 50.0:
 					lv.append([LazyFx.g("AnimeTree").mesh(at[0], at[1], at[2], true, true), mid, end])
+		elif pe[0] is ArrayMesh and (pe[0] as ArrayMesh).has_meta("bl_far"):   # Blender ağacı: kendi uzak kopyası (otomatik sadeleştirme yaprakları siler)
+			if end > near + 50.0:
+				lv = [[pe[0], 0.0, near], [(pe[0] as ArrayMesh).get_meta("bl_far"), near, end]]
 		elif pe[0] is ArrayMesh and end > near + 50.0 and _tris(pe[0]) > 300:
 			lv = [[pe[0], 0.0, near], [LazyFx.g("AssetLib").lod(pe[0], 0.15), near, end]]
 		var psz := 0.0   # gruptaki en büyük örneğin boyu
@@ -879,7 +873,7 @@ func house(x: float, n: float, wdt: float, dep: float, floors: int, yaw: float, 
 			return   # yoldan çıkacak yer yok: yolun ortasına kurma
 		placed_xn = Vector2(x, n)
 	var g = _ground_off(x, n, maxf(wdt, dep) * 0.6)
-	if g.y - g.x > 0.25:
+	if g.y - g.x > 0.25 and not bl:
 		var stone = Color(0.56, 0.53, 0.5) if style != "suna" else Color(0.74, 0.62, 0.45)
 		var fh = g.y - g.x + 0.8
 		box(Vector3(x, g.x - 0.6 + fh * 0.5, n), Vector3(wdt + 0.8, fh, dep + 0.8), stone, yaw)
@@ -935,6 +929,8 @@ static func _hb_script(style: String):
 
 
 func _house_body(x: float, n: float, wdt: float, dep: float, floors: int, yaw: float, style: String, rng: RandomNumberGenerator) -> void:
+	if bl and load("res://scripts/world/rural_bl.gd").ev(self, x, n, wdt, dep, yaw, style):
+		return
 	var hgt = floors * 4.2
 	# 2026-12-04: köyün elle 3B ev seti (<köy>_b/houses.gd içinde static func house_body(b, x, n, wdt, dep, floors, yaw, rng) -> bool);
 	# OLDB=1 eski evler. Dosya yoksa / false dönerse eski yol.
@@ -1169,8 +1165,9 @@ func tree(x: float, n: float, s: float, rng: RandomNumberGenerator, y := 0.0) ->
 		return   # uçurum yüzüne / dik yamaca ağaç dikilmez (2026-11-27: Hokage Kayası yüzünde ağaçlar)
 	# prosedürel ağaç (hazır paket ağaçları doğal durmuyordu; kullanıcı eskisini tercih etti)
 	if _tree_meshes.is_empty():
+		_bl_agac = load("res://scripts/world/rural_bl.gd").agaclar()   # yalnız Blender ağaçları (eski kod yapımı köy ağacı yok)
 		for v in LazyFx.g("Props").VILLAGE_TREE_W.size():
-			_tree_meshes.append(LazyFx.g("Props").village_tree_mesh(v))   # tür başına tek mesh: hücre başına tür başına tek MultiMesh
+			_tree_meshes.append(_bl_agac[v % _bl_agac.size()][0] if not _bl_agac.is_empty() else LazyFx.g("Props").village_tree_mesh(v))
 		_tree_mesh = _tree_meshes[0]
 	# tür: ağırlıklı rastgele (hep aynı ağaç olmasın)
 	var tot = 0
@@ -1201,8 +1198,9 @@ func tree(x: float, n: float, s: float, rng: RandomNumberGenerator, y := 0.0) ->
 			return   # yanında başka ağaç var: gövdeler iç içe, taçlar birbirine giriyordu
 		tree_mark(Vector2(wp0.x, wp0.z), sc)
 		var rot = rng.randf() * 360.0
-		pack_mesh(tm, Vector3(x, y, n), rot, sc, 1.0, false)   # gövde çarpışması aşağıda (kendi kurulumu)
-		tree_limbs(tm, Vector3(x, y, n), rot, sc)
+		pack_mesh(tm, Vector3(x, y, n), rot, sc * (float(_bl_agac[vi % _bl_agac.size()][1]) if not _bl_agac.is_empty() else 1.0), 1.0, false)   # gövde çarpışması aşağıda (kendi kurulumu)
+		if _bl_agac.is_empty():
+			tree_limbs(tm, Vector3(x, y, n), rot, sc)
 		leaf_spots.append([w(Vector3(x, y + LazyFx.g("Props").VILLAGE_TREE_TOP[vi] * sc, n)), LazyFx.g("Props").VILLAGE_TREE_LEAF[vi], 3.0 * sc])
 		add_solid(w(Vector3(x, 0, n)), 2.6 * s, 2.6 * s, 0.0)   # yerleşim için taç genişliği (gövde değil): sonradan konan evlerin içinden ağaç geçmesin
 		if tm is ArrayMesh and tm.has_meta("trunk") and is_instance_valid(body):   # gövdenin kendisi (ince/eğik gövdede kalın dik silindir boşluğa çarpıyordu)

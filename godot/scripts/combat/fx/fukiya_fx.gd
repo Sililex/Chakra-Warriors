@@ -93,9 +93,11 @@ static func _drips(t: Node3D, n: int) -> void:
 			var p: Vector3 = base + Vector3(randf_range(-0.16, 0.16), randf_range(-0.2, 0.2), randf_range(-0.16, 0.16))
 			mi.global_position = p
 			var tw = mi.create_tween()
+			var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 			tw.tween_method(func(v: float):
-				if is_instance_valid(mi):
-					mi.global_position = p + Vector3.DOWN * 3.6 * v * v, 0.0, 0.5, 0.5)
+				var mi_can = VFX.canli(mi_kutu)
+				if is_instance_valid(mi_can):
+					mi_can.global_position = p + Vector3.DOWN * 3.6 * v * v, 0.0, 0.5, 0.5)
 			tw.tween_callback(mi.queue_free))
 
 

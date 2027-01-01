@@ -46,16 +46,34 @@ func execute_ok(atk: Node, target: Node) -> bool:
 
 
 ## take_hit başında: tek atan darbeyi güce göre kırpar (gerekirse kopya döndürür)
+## Yakın dövüş ağırlığı: can Güç'le vuruştan hızlı büyüyor (dengine vuruş Güç 8'de canın %2'si, 120'de %1.1'i): aradaki farkı kapatır.
+## Güç 15'e dek 1, 100'de ve sonrasında 2.4. Oyuncu ve yapay zekâ aynı.
+func yakin_agirlik(guc: float) -> float:
+	return lerpf(1.0, 2.4, clampf((guc - 15.0) / 85.0, 0.0, 1.0))
+
+
 func cap_one_shot(target: Node, info: Dictionary) -> Dictionary:
 	var atk = info.get("attacker")
 	var mx = float(target.get("max_hp")) if target.get("max_hp") != null else 0.0
 	if mx <= 0.0 or not is_instance_valid(atk) or atk == target:
 		return info
+	if bool(info.get("melee", false)) and not info.has("tier") and not bool(info.get("execute", false)) and "chakra" in target and "chakra" in atk:
+		info = info.duplicate()
+		info["dmg"] = float(info.get("dmg", 0.0)) * yakin_agirlik(power_of(atk))
+	if acik(target) and not bool(info.get("execute", false)):
+		info = info.duplicate()
+		info["dmg"] = float(info.get("dmg", 0.0)) * ACIK_HASAR
 	if info.has("hp_cap") and float(info.get("dmg", 0.0)) > mx * float(info["hp_cap"]):   # senaryo üst sınırı (ör. yetimin Gedō Mazō'su: tek atmaz)
 		info = info.duplicate()
 		info["dmg"] = mx * float(info["hp_cap"])
 	var dmg = float(info.get("dmg", 0.0))
 	if dmg < mx * 0.6 and not bool(info.get("execute", false)):
+		return info
+	# hazırlıklı ve dengi olan hedef tek darbede cevapsız ölmez: yakalanmamış, chakrası var, saldıran 1.5 kattan güçlü değil
+	if not bool(info.get("execute", false)) and not caught(target, atk) and not acik(target) and "chakra" in target \
+			and float(target.chakra) > float(target.max_chakra) * 0.12 and power_of(atk) < power_of(target) * 1.5:
+		info = info.duplicate()
+		info["dmg"] = mx * 0.6
 		return info
 	if execute_ok(atk, target):
 		return info
@@ -87,7 +105,7 @@ func speed_dodge(target: Node, info: Dictionary) -> bool:
 		return false
 	target.set_meta("mikiri_n", int(target.get_meta("mikiri_n")) - 1)
 	var atk = info.get("attacker")
-	var from: Vector3 = (atk as Node3D).global_position if atk is Node3D and is_instance_valid(atk) else target.global_position - Vector3.FORWARD
+	var from: Vector3 = (atk as Node3D).global_position if is_instance_valid(atk) and atk is Node3D else target.global_position - Vector3.FORWARD
 	var v: Vector3 = target.global_position - from
 	v.y = 0.0
 	var side = Vector3(-v.z, 0, v.x).normalized() * (1.0 if randf() < 0.5 else -1.0)
@@ -96,7 +114,7 @@ func speed_dodge(target: Node, info: Dictionary) -> bool:
 	FX.afterimage(target, 0.5, 0.35)
 	var p0: Vector3 = target.global_position
 	var p1: Vector3 = p0 + side * 1.8
-	p1.y = Game.ground_height(p1.x, p1.z)
+	p1.y = Game.ayak_yeri(p1)
 	target.global_position = p1
 	for q in 3:
 		var o = Vector3.UP * (0.4 + q * 0.5)
@@ -122,7 +140,7 @@ func shirahadori_catch(target: Node, info: Dictionary) -> bool:
 		return false
 	target.remove_meta("shirahadori_t")
 	popup_text(target.global_position + Vector3.UP * 2.4, "Shirahadori!", Color(1.0, 0.9, 0.6))
-	FX.hit_spark(target.global_position + Vector3.UP * 1.3, Color(1.0, 0.95, 0.8), 1.2)
+	preload("res://scripts/combat/fx/taijutsu_g19.gd").shirahadori_yakala(target)   # kendi Blender kıvılcımı (grup_19)
 	Sfx.play("clash", target.global_position, 1.1)
 	if is_instance_valid(atk) and atk.has_method("apply_status"):
 		atk.apply_status("stun", 1.3)
@@ -172,6 +190,11 @@ func note_hit(target: Node, info: Dictionary) -> void:
 	if a != null and is_instance_valid(a) and a != target:
 		target.set_meta("hit_by", weakref(a))
 		target.set_meta("hit_by_t", Time.get_ticks_msec() / 1000.0)
+		# Güç dövüşten: oyuncunun karşısındaki gerçek rakibin gücü (kukla, köpek, klon sayılmaz)
+		if a is Player and (target is Enemy or target is TailedBeast):
+			LazyFx.g("Mastery").rakip_gor(power_of(target))
+		elif target is Player and (a is Enemy or a is TailedBeast):
+			LazyFx.g("Mastery").rakip_gor(power_of(a))
 
 
 func cc_power_k(n: Node) -> float:
@@ -193,7 +216,7 @@ func _genjutsu_src(n: Node) -> bool:
 		return false
 	if now - float(cc_src.get_meta("jid_t", -99.0)) > 6.0:
 		return false
-	return String(Data.jutsu.get(String(cc_src.get_meta("jid")), {}).get("category", "")) == "genjutsu"
+	return Mastery.branch_of(Data.jutsu.get(String(cc_src.get_meta("jid")), {})) == "genjutsu"
 
 
 func cc_dur(n: Node, kind: String, d: float) -> float:
@@ -305,6 +328,10 @@ func jutsu_factor(info: Dictionary) -> float:
 ## beklemeler dakikalara uzuyordu). Bekleme yalnız rütbe süresi (jutsu_cd). Oyuncu ve AI aynı kural.
 const DMG_CD := false
 func note_jutsu_dmg(atk, info: Dictionary, dmg: float) -> void:
+	if dmg > 0.0 and not info.get("melee", false) and is_instance_valid(atk) and atk is Node:
+		atk.set_meta("dev_degdi_ms", Time.get_ticks_msec())
+	if dmg > 0.0 and is_instance_valid(atk) and atk is Player:
+		LazyFx.g("Istatistik").vurdu(dmg)
 	if not DMG_CD:
 		return
 	if info.get("melee", false) or atk == null or not is_instance_valid(atk) or not atk.has_meta("jid") or dmg <= 0.0:
@@ -349,18 +376,120 @@ func shuri_cd(jid: String, mastery: float) -> float:
 	return 1.0 / (1.0 + maxf(mastery, 0.0) / 100.0)
 
 
-func jutsu_cd(j: Dictionary) -> float:
+## YOĞURMA (CLAUDE.md 26): tekniğe hâkim olunca (jutsu_ustalik >= 1) tuş basılı tuttukça chakra yoğrulur: jutsu büyür ve güçlenir (YOGURMA_*).
+## Oyuncu ve yapay zekâ aynı (player_combat._yogur, enemy.gd jutsu seçimi).
+const ELEMENT_DOGA := ["katon", "suiton", "raiton", "fuuton", "doton"]
+## 2026-12-21 kullanıcı: "chakra adamın, niye sınırlıyorsun": üst sınır YOK, katlanmaz; basılı tuttukça sabit hızda yer ve büyür,
+## chakra bitince durur. YOGURMA_MAX yalnız yapay zekânın "güvenli an" isteğinin ölçeği.
+const YOGURMA_MAX := 2.2
+const YOGURMA_HIZ := 0.6     # saniyede büyüme (1 -> 2.2 ~2 sn)
+const YOGURMA_BEDEL := 0.55  # saniyede tekniğin bedelinin bu katı kadar chakra
+
+
+func yogurulur(j: Dictionary) -> bool:
+	if j.is_empty() or j.has("virtual") or j.has("bijuu") or String(j.get("category", "")) == "taijutsu":
+		return false
+	for e in ([String(j.get("element", ""))] + Array(j.get("elements", []))):
+		if e in ELEMENT_DOGA:
+			return true
+	return false
+
+
+## yapan ninjanın son yoğurduğu chakranın katı (atıştan sonra 12 sn geçerli: gecikmeli vuruşlar da büyür)
+func yogurma(c: Node) -> float:
+	if c == null or not is_instance_valid(c) or not c.has_meta("yogurma"):
+		return 1.0
+	if Game.now() - float(c.get_meta("yogurma_t", 0.0)) > 12.0:
+		return 1.0
+	return float(c.get_meta("yogurma"))
+
+
+func jutsu_cd(j: Dictionary, who = null) -> float:
 	if j.has("bijuu") or String(j.get("virtual", "")) != "":
 		return float(j.get("cd", 6.0))   # göz / canavar teknikleri kendi süresini kullanır
-	var t = clampi(int(j.get("tier", 2)), 0, 5)
-	var raw = float(j.get("cd", CD_AVG[t]))
-	if String(j.get("shape", "")) in CD_UTIL:
-		return maxf(raw, CD_TIER[t])
-	return snappedf(CD_TIER[t] * clampf(raw / CD_AVG[t], 0.8, 1.4), 0.5)
+	if Game.has_meta("sandbox"):
+		return 0.0
+	var t := clampi(int(j.get("tier", 2)), 0, 5)
+	var id := String(j.get("id", ""))
+	var ust: float = LazyFx.g("Mastery").get_v(Game.profile, LazyFx.g("Mastery").branch_of(j)) if _oyuncu_mu(who) else float(LazyFx.g("Stats").npc_avg_mastery(float(who.get("level"))))
+	var r := ust / float(CD_UST[t])   # 1 = bu rütbeye yeten ustalık, 3 = çok üstünde
+	var x := jutsu_ustalik(who, id)
+	var k := lerpf(float(CD_ACEMI[t]), 1.0, r) if r < 1.0 else lerpf(1.0, 0.6, clampf((r - 1.0) * 0.5, 0.0, 1.0))
+	k *= lerpf(1.2, 1.0, x) if x < 1.0 else lerpf(1.0, 0.85, x - 1.0)
+	if LazyFx.g("Stats").is_taijutsu(j):
+		k *= 0.6   # beden tekniği: asıl sınırı stamina
+	return float(CD_TIER[t]) * clampf(float(j.get("cd", CD_AVG[t])) / float(CD_AVG[t]), 0.7, 1.5) * k
+
+
+## BEKLEME GERİ GELDİ (kullanıcı 2026-12-30: "cooldown olmaması oyunu bozmuş... cooldownları da ayarla gücüne göre", öneri Cottos):
+## rütbe tabanı x tekniğin karakteri x (dal ustalığı / rütbenin istediği) x o tekniği kaç kez attığın. Acemi S rütbeyi ~90 sn'de,
+## usta ~15 sn'de bir atar. Oyuncu ve yapay zekâ aynı.
+const CD_UST := [2.0, 6.0, 15.0, 30.0, 55.0, 90.0]
+const CD_ACEMI := [1.2, 1.3, 1.5, 1.8, 2.2, 2.8]
+const HAKIM_ATIS := [10, 10, 15, 20, 25, 25]   # tekniğe hâkim olmak için atış sayısı (rütbeye göre)
+const HAKIM_GUC := [5.0, 10.0, 20.0, 35.0, 60.0, 110.0]   # düşmanın karşılığı: bu Güçte tekniğe hâkim
+
+
+func _oyuncu_mu(who) -> bool:
+	return who == null or not is_instance_valid(who) or who is Player or who.get("level") == null
+
+
+## Tekniğe hâkimiyet: 0 yeni öğrenildi, 1 hâkim (basılı tutup büyütebilir), 2 bu teknikte usta (hâkimiyetin 5 katı atış)
+func jutsu_ustalik(who, id: String) -> float:
+	if id == "" or Game.has_meta("sandbox"):
+		return 1.0
+	var t := clampi(int((Data.jutsu.get(id, {}) as Dictionary).get("tier", 2)), 0, 5)
+	var n: float
+	if _oyuncu_mu(who):
+		n = float((Game.profile.get("jcast", {}) as Dictionary).get(id, 0)) / float(HAKIM_ATIS[t])
+	else:
+		n = float(who.get("level")) / float(HAKIM_GUC[t])
+	return n if n < 1.0 else 1.0 + clampf((n - 1.0) / 4.0, 0.0, 1.0)
+
+
+## Hâkimiyetin boya ve güce etkisi: ilk atışta 0.8, hâkim olunca 1, ustada 1.25 (beden, çağrı, gizlenme, şifa teknikleri hariç)
+func ustalik_boy(who, id: String) -> float:
+	var j: Dictionary = Data.jutsu.get(id, {})
+	if j.is_empty() or String(j.get("shape", "")) in CD_UTIL or String(j.get("shape", "")) in ["mode", "buff", "self_buff", "self", "eye"] or LazyFx.g("Stats").is_taijutsu(j):
+		return 1.0
+	var x := jutsu_ustalik(who, id)
+	return lerpf(0.8, 1.0, x) if x < 1.0 else lerpf(1.0, 1.25, x - 1.0)
+
+
+## Değen düz vuruş biraz chakra getirir (oyuncu Cottos'un önerisi 2026-12-30): dövüşün ritmi yakın dövüşle döner. Oyuncu ve düşman aynı.
+func vurus_chakra(a: Node, info: Dictionary) -> void:
+	if info.has("tier") or float(info.get("dmg", 0.0)) <= 0.0 or a.get("chakra") == null or a.get("max_chakra") == null or a.has_meta("shoten_copy"):
+		return
+	var s := Game.now()
+	if s - float(a.get_meta("vur_ch_t", -9.0)) < 0.2:
+		return
+	a.set_meta("vur_ch_t", s)
+	a.set("chakra", minf(float(a.get("max_chakra")), float(a.get("chakra")) + 0.5 + float(a.get("max_chakra")) * 0.006))
 
 
 ## Blok jutsuya karşı: küçük jutsu çoğunlukla bloklanır, büyük jutsu bloğu deler (geçen hasar oranı)
 const BLOCK_PASS := [0.25, 0.3, 0.4, 0.55, 0.75, 0.9]
+
+
+## Dev gövdenin (kuyruklu canavar, dev çağrı) bedeniyle vurduğu darbe insan boyundaki birinin kollarıyla / silahıyla tutulmaz:
+## blok ezilir. Teknikler (tier) kendi blok kuralında kalır. Oyuncu ve yapay zekâ aynı.
+const GIANT_H := 6.0
+func body_height(n) -> float:
+	if n == null or not is_instance_valid(n):
+		return 0.0
+	if n is Player:
+		var cl = n.combat.modes.cloak if n.combat and n.combat.modes else null
+		if cl != null and int(cl.level) == 6 and is_instance_valid(cl.rig):
+			return float(cl.rig.height_m)
+	var h = n.get("height")
+	return float(h) if h != null else 0.0
+
+
+func crushes_guard(info: Dictionary, target: Node) -> bool:
+	if info.has("tier") or float(info.get("dmg", 0.0)) <= 0.0:
+		return false
+	var ah := body_height(info.get("attacker"))
+	return ah >= GIANT_H and ah >= body_height(target) * 3.0
 
 
 func block_pass(info: Dictionary, melee_pass: float) -> float:
@@ -435,12 +564,20 @@ func touching(attacker: Node3D, pt: Vector3, r: float) -> bool:
 
 
 ## Yaklaşma mesafesi: vuruş anında uzvun gövde yüzeyine tam değeceği gövde-gövde boşluğu (ölçülmüş adım; yoksa -1)
+## Kombonun ilk vuruşu: rakibe en çok bu kadar eksik mesafe adımla kapanır (oyuncu = düşman). Eskiden 0,6 m'de kesiliyordu: kolu kısa
+## çocuk / genç, dövüş mesafesinde (1,5 m) hiç adım atmıyor, ilk üç yumruğu boşa gidiyordu (2026-12-25 ölçüm)
+const ADIM_BOSLUK := 1.0
+static func adim_hizi(bosluk: float) -> float:
+	return 3.0 if bosluk < 0.6 else 4.2
+
+
 func contact_stand(model: Node, ks, my_radius: float) -> float:
 	if not (ks is Dictionary) or not ks.has("eff_fw") or model == null or model.overlay == null:
 		return -1.0
 	var bm = model.overlay._bm
 	var s: float = bm._s if bm != null and bm._s > 0.0 else 1.0
-	return maxf(0.0, float(ks["eff_fw"]) * s - model.overlay.rt_now.z - my_radius - 0.06)
+	var by: float = (model as Node3D).global_transform.basis.get_scale().z   # bedenin gerçek boyu: çocuk / genç yetişkin mesafesinde durup vuruyor, yumruğu 1-5 cm kala boşa gidiyordu
+	return maxf(0.0, (float(ks["eff_fw"]) * s - model.overlay.rt_now.z) * by - my_radius - 0.06)
 
 
 ## GÖVDE (2026-12-06, kullanıcı): içte dar fizik kapsülü (gövdeler iç içe girmesin) + dışta yalnız hasar algılayan Hurtbox Area3D.
@@ -500,7 +637,7 @@ func hurt_query(center: Vector3, radius: float) -> Dictionary:
 	_hq.transform = Transform3D(Basis(), center)
 	for res in w.direct_space_state.intersect_shape(_hq, 256):
 		var a = res.get("collider")
-		if a is Area3D and is_instance_valid(a):
+		if is_instance_valid(a) and a is Area3D:
 			out[a.get_parent()] = true
 	return out
 
@@ -519,6 +656,10 @@ func note_block(target: Node3D, info: Dictionary) -> void:
 	var atk = info.get("attacker")
 	if not info.get("melee", false) or not (atk is CharacterBody3D) or not is_instance_valid(atk) or atk == target:
 		return
+	if denge_ekle(target, DENGE_BLOK * (2.0 if String(info.get("kind", "light")) == "heavy" else 1.0)):
+		target.apply_status("stun", COMBO_STUN)   # blokta ezildi
+	if target == Game.player and not atk is TsuriMaruta:   # gelen darbeyi tutmak da bedeni pişirir (kütük kendi payını veriyor)
+		Mastery.gain(Game.profile, "dayaniklilik", 0.08 * (2.0 if String(info.get("kind", "light")) == "heavy" else 1.0))
 	var back: Vector3 = atk.global_position - target.global_position
 	back.y = 0.0
 	if back.length() > 0.01:
@@ -597,7 +738,7 @@ func combo_stun(atk) -> float:
 		return 0.0
 	if atk is Player:
 		var pc = atk.combat
-		if pc == null or pc.action != "attack" or pc.air_attack or pc.branch != "" or pc.step < 0 or pc.step >= pc.COMBO.size() - 1:
+		if pc == null or pc.action != "attack" or pc.air_attack or pc.branch != "" or pc.step < 0 or pc.step >= pc.son_adim():
 			return 0.0
 		return clampf(float(pc._combo(pc.step)["dur"]) - float(pc.t) + float(pc._combo(pc.step + 1)["hit"]) + 0.6, 0.0, 2.3)
 	if atk is Enemy and atk.state == "attack" and not atk.key_step.is_empty() and atk.combo_left > 1 and atk.key_step.get("mv", {}).is_empty():
@@ -631,8 +772,37 @@ func down_impact(who: Node3D, hard: bool) -> void:
 			Game.world.env.add_shake(0.5)
 
 
+## Ağır temelli silahsız tarz kendi vuruşunu savururken hafif düz vuruşla kesilmez (hasarı yer, sarsılır, savuruşu sürer).
+## Art arda AGIR_DAYANMA darbeye dayanır, sonraki keser; ağır vuruş, fırlatma, jutsu ve dengesi kırıkken gelen darbe hep keser.
+## Oyuncu ve yapay zekâ aynı.
+const AGIR_DAYANMA := 2
+func agir_dayanir(f: Node, info: Dictionary) -> bool:
+	if not storm or not info.get("melee", false) or String(info.get("kind", "light")) != "light" or float(info.get("launch", 0.0)) > 0.0 \
+			or float(info.get("stun", 0.0)) > 0.0 or info.get("force_down", false) or info.get("combo_break", false) or acik(f):
+		return false
+	var st := ""
+	if f is Player:
+		var pc = f.combat
+		if pc == null or pc.action != "attack" or pc.air_attack or pc.branch != "" or pc._branch_armed():
+			return false
+		st = String(pc.style_id)
+	elif f is Enemy:
+		if f.state != "attack" or f.e_branch != "":
+			return false
+		st = String(f.key_step.get("id", ""))   # silahlıysa silahın adı: tarz değil
+	if load("res://scripts/combat/tai_styles.gd").temel(st) != "agir":
+		return false
+	var now := Time.get_ticks_msec()
+	var d: Array = f.get_meta("agir_n", [0, -9999])
+	var n: int = 0 if now - int(d[1]) > 2500 else int(d[0])
+	if n >= AGIR_DAYANMA:
+		return false
+	f.set_meta("agir_n", [n + 1, now])
+	return true
+
+
 func knocks_down(info: Dictionary) -> bool:
-	return float(info.get("launch", 0.0)) >= 3.0 or float(info.get("knock", 0.0)) >= 14.0
+	return info.get("force_down", false) or float(info.get("launch", 0.0)) >= 3.0 or float(info.get("knock", 0.0)) >= 14.0
 
 
 ## Oyuncunun yanındaki savaşan kişi sayısı (oyuncu dahil): 40 m içinde yaşayan takım arkadaşı / dost / görev müttefiki.
@@ -727,6 +897,8 @@ func absorb(n: Node, dmg: float) -> float:
 		var took = minf(float(s["hp"]), dmg)
 		s["hp"] = float(s["hp"]) - took
 		dmg -= took
+		if bname == "suna_no_yoroi":   # kum kabuğu yalnız vurulan yerde açılır
+			LazyFx.g("KumV2").zirh_isabet(n, {})
 		if float(s["hp"]) <= 0.0:
 			popup_text(pos, "Kalkan kırıldı!", Color(1.0, 0.6, 0.4))
 			FX.hit_spark(pos, Color(0.7, 0.85, 1.0), 1.6)
@@ -869,8 +1041,14 @@ func _on_lane(xz: Vector2) -> bool:
 ## vuran oyuncuysa ve vurulan canlı ya da antrenman kuklasıysa duruş 5 sn açılır (darbe alınca açılması player.gd'de)
 static func landed(info: Dictionary, target: Node) -> void:
 	var at = info.get("attacker")
-	if at != null and at == Game.player and is_instance_valid(at) and target != at:
+	# antrenman kuklası savaş değildir (kullanıcı 2026-12-25: "dummye vurdum diye köylüler kaçmaya başladı"): savaş hâli açılmaz, duruş yine alınır
+	if at != null and at == Game.player and is_instance_valid(at) and target != at and target.get("team") != "dummy":
 		at.fight_until = maxf(float(at.fight_until), Game.now() + 5.0)
+	# dövüş duruşu yalnız yakın dövüşte (kullanıcı 2026-12-24: "jutsu atarken düz vuruş duruşu gelmesin"): vuran da yiyen de, oyuncu = düşman
+	if info.get("melee", false) and at != null and is_instance_valid(at) and target != at:
+		for k in [at, target]:
+			if "yakin_until" in k:
+				k.yakin_until = Game.now() + 5.0
 
 
 func _grass_hidden(viewer: Node, n: Node) -> bool:
@@ -969,7 +1147,7 @@ func caught(n: Node, attacker: Node = null) -> bool:
 			return true
 	elif "state" in n and String(n.state) in ["attack", "cast", "throw", "hitstun", "knockdown", "charge"]:
 		return true
-	if attacker is Node3D and is_instance_valid(attacker) and n is Node3D and n.has_method("face_dir") and not Eyes.byakugan_on(n):   # Byakugan 360° görür: arkadan yakalanmaz
+	if is_instance_valid(attacker) and attacker is Node3D and n is Node3D and n.has_method("face_dir") and not Eyes.byakugan_on(n):   # Byakugan 360° görür: arkadan yakalanmaz
 		var to_a: Vector3 = (attacker as Node3D).global_position - (n as Node3D).global_position
 		to_a.y = 0.0
 		if to_a.length() > 0.5 and n.face_dir().dot(to_a.normalized()) < -0.35:   # arkadan (~110°+)
@@ -994,29 +1172,292 @@ var _main_tid := OS.get_main_thread_id()
 ## Kombo kırılması (2026-12-03 Discord önerisi): aynı saldırgandan kısa aralıklarla art arda COMBO_BREAK_N yakın dövüş vuruşu
 ## yiyen (oyuncu ya da NPC, aynı kural) son vuruşta geri savrulur ve sendeler: takip fırsatı. Sersemletme ortak "stun" kuralından
 ## geçer (art arda kilitlemeye karşı direnç dahil). Vuruşlar arası COMBO_GAP_MS'den uzun ara sayacı sıfırlar.
-const COMBO_BREAK_N := 4
-const COMBO_GAP_MS := 900
 const COMBO_STUN := 1.2
-var _combo_rec := {}
-func _combo_break(attacker: Node, f: Node, inf: Dictionary) -> void:
-	if not inf.get("melee", false) or attacker == null or not is_instance_valid(attacker) or inf.get("juggle", false):
-		return
+## DENGE (çekirdek 5-6, 2026-12-21): her yakın vuruş hedefin dengesini bozar (hafif 25, ağır 34; tutulan darbe 8, mükemmel blok saldırana 45).
+## 100'de denge kırılır: hedef AÇIK kalır (kaçamaz, Kawarimi / blok yapamaz), büyük jutsu bu açığa atılır.
+## Aynı adım kısa sürede tekrarlanınca rakip okur: dengeyi giderek az bozar. Oyuncu ve yapay zekâ aynı.
+const DENGE_HAFIF := 38.0
+const DENGE_AGIR := 50.0
+const DENGE_BLOK := 14.0
+const DENGE_MUKEMMEL := 45.0
+const DENGE_DUR_MS := 5000      # son darbeden sonra denge bu kadar bekler, sonra toparlanır
+const DENGE_TOPAR := 8.0       # saniyede
+const ACIK_MS := 2000
+const ACIK_HASAR := 2.8        # dengesi kırık hedef bu kadar kat fazla hasar yer (dövüşü kısaltan şey doğru oynamak)
+const OKUMA_MS := 12000
+const OKUMA_K := [1.0, 0.65, 0.3, 0.15]
+
+func denge(f: Node) -> float:
+	if not f.has_meta("denge"):
+		return 0.0
+	var d: Array = f.get_meta("denge")
+	var gec: int = Time.get_ticks_msec() - int(d[1]) - DENGE_DUR_MS
+	return maxf(0.0, float(d[0]) - maxf(0.0, gec / 1000.0) * DENGE_TOPAR)
+
+
+func acik(f: Node) -> bool:
+	return f != null and is_instance_valid(f) and Time.get_ticks_msec() < int(f.get_meta("acik_ms", 0))
+
+
+## true: bu darbeyle denge kırıldı
+func denge_ekle(f: Node, n: float) -> bool:
+	if n <= 0.0 or acik(f) or not ("chakra" in f) or body_height(f) >= GIANT_H:
+		return false
+	var v := denge(f) + n
+	if v < 100.0:
+		f.set_meta("denge", [v, Time.get_ticks_msec()])
+		return false
+	f.set_meta("denge", [0.0, Time.get_ticks_msec()])
+	f.set_meta("acik_ms", Time.get_ticks_msec() + ACIK_MS)
+	gard_birak(f)
+	popup_text((f as Node3D).global_position + Vector3.UP * 2.3, "Denge kırıldı!", Color(1.0, 0.82, 0.35))
+	return true
+
+
+func gard_birak(f: Node) -> void:
+	if f is Player:
+		if f.combat and f.combat.action == "guard":
+			f.combat.action = ""
+			f.model.overlay.set_pose("guard", 0.0)
+	elif f is Enemy:
+		f.guard_cd = maxf(f.guard_cd, 3.0)
+		if f.guarding:
+			f.guarding = false
+			f.model.overlay.set_pose("guard", 0.0)
+			f.state = "chase"
+
+
+func gardda(f: Node) -> bool:
+	if f is Player:
+		return f.combat != null and f.combat.action == "guard"
+	return f is Enemy and bool(f.guarding)
+
+
+func _adim_imza(a: Node) -> String:
+	if a is Player and a.combat:
+		return "%s%s%d%s" % [a.combat.dbg_wid, a.combat.branch, a.combat.step, "h" if a.combat.air_attack else ""]
+	if a is Enemy:
+		return "%s%s%s" % [a.e_branch, a.key_step.get("id", ""), a.key_step.get("i", 0)]
+	return "x"
+
+
+## hedef bu adımı kaçıncı kez görüyor: 1'den aşağı inen kat
+func _okuma(a: Node, f: Node) -> float:
 	var now := Time.get_ticks_msec()
-	var key := f.get_instance_id()
-	var rec = _combo_rec.get(key)
-	if rec == null or int(rec[0]) != attacker.get_instance_id() or now - int(rec[2]) > COMBO_GAP_MS:
-		rec = [attacker.get_instance_id(), 0, now]
-	rec[1] = int(rec[1]) + 1
-	rec[2] = now
-	if int(rec[1]) >= COMBO_BREAK_N:
-		rec[1] = 0
-		inf["knock"] = maxf(float(inf.get("knock", 2.0)), 9.0)
+	var o: Dictionary = f.get_meta("okuma", {})
+	if o.size() > 60:
+		o = {}
+	var k := "%d|%s" % [a.get_instance_id(), _adim_imza(a)]
+	var r: Array = o.get(k, [0, now])
+	var n: int = 0 if now - int(r[1]) > OKUMA_MS else int(r[0])
+	o[k] = [n + 1, now]
+	f.set_meta("okuma", o)
+	if n == 3:
+		popup_text((f as Node3D).global_position + Vector3.UP * 2.5, "Kombonu okudu!", Color(0.75, 0.9, 1.0))
+	return OKUMA_K[mini(n, OKUMA_K.size() - 1)]
+
+
+func _combo_break(attacker: Node, f: Node, inf: Dictionary) -> void:
+	if attacker == null or not is_instance_valid(attacker) or inf.get("juggle", false) or gardda(f):
+		return
+	if not inf.get("melee", false):   # tutan jutsu da dengeyi sarsar: canın %5'ini alan darbe 12, en çok 40
+		var mh = f.get("max_hp")
+		if mh != null and float(mh) > 0.0 and float(inf.get("dmg", 0.0)) > float(mh) * 0.01:
+			denge_ekle(f, minf(40.0, float(inf["dmg"]) / float(mh) * 240.0))
+		return
+	var g := DENGE_AGIR if String(inf.get("kind", "light")) == "heavy" else DENGE_HAFIF
+	if denge_ekle(f, g * _okuma(attacker, f)):
+		inf["knock"] = maxf(float(inf.get("knock", 2.0)), 4.0)
 		inf["stun"] = maxf(float(inf.get("stun", 0.0)), COMBO_STUN)
 		inf["combo_break"] = true
-		popup_text((f as Node3D).global_position + Vector3.UP * 2.3, "Kombo!", Color(1.0, 0.82, 0.35))
-	_combo_rec[key] = rec
-	if _combo_rec.size() > 400:
-		_combo_rec.clear()
+
+
+## TUTUŞ: bloğu yener; vuruş yapan ya da kaçan rakibe tutmaz.
+const TUTUS_R := 2.6
+func tutus(a: Node3D, f: Node3D) -> bool:
+	if f == null or not is_instance_valid(f) or not gardda(f) or a.global_position.distance_to(f.global_position) > TUTUS_R or body_height(f) >= GIANT_H:
+		return false
+	gard_birak(f)
+	denge_ekle(f, 50.0)
+	var d: Vector3 = f.global_position - a.global_position
+	d.y = 0.0
+	popup_text(f.global_position + Vector3.UP * 2.3, "Tutuş!", Color(1.0, 0.75, 0.4))
+	Sfx.play("hit_heavy", f.global_position, 0.85, 0.7)
+	f.take_hit({"dmg": float(f.max_hp) * 0.03, "knock": 6.0, "launch": 4.0, "kind": "heavy", "melee": true, "force_down": true, "juggle": true,
+		"attacker": a, "dir": d.normalized() if d.length() > 0.01 else Vector3.FORWARD})
+	return true
+
+
+## CHAKRA BİTİNCE (çekirdek 4): eksik kalan chakra candan ödenir; öldürecekse yapılamaz.
+func can_bedeli(n: Node, cost: float) -> float:
+	return maxf(0.0, cost - float(n.chakra)) / maxf(1.0, float(n.max_chakra)) * float(n.max_hp) * 0.6
+
+
+func chakra_ode(n: Node, cost: float) -> void:
+	var can := can_bedeli(n, cost)
+	n.chakra = maxf(0.0, float(n.chakra) - cost)
+	if can > 0.0:
+		n.hp = maxf(1.0, float(n.hp) - can)
+		popup_text((n as Node3D).global_position + Vector3.UP * 2.3, "Canından yaktı!", Color(1.0, 0.45, 0.4))
+
+
+## DEV TEKNİK (çekirdek 7): A ve S rütbe saldırı tekniği uzun hazırlanır, geldiği belli olur, boşa giderse yorar.
+func dev_teknik(j: Dictionary) -> bool:
+	return int(j.get("tier", 2)) >= 4 and not j.has("virtual") and not j.has("bijuu") and not String(j.get("shape", "")) in CD_UTIL \
+		and not String(j.get("category", "")) in ["taijutsu", "medical", "summoning"]
+
+
+func dev_hazirlik(j: Dictionary) -> float:
+	# 2026-12-25 oyuncu + kullanıcı ("akıcılık önemli"): A rütbe 1.2, S rütbe 1.8 sn zorunlu bekliyordu, MÜHÜRSÜZ teknik bile geç çıkıyordu.
+	# Süreyi mühürler koyar (kural 26); yalnız mühür isteyen S rütbe saldırının alt sınırı var. Mühürsüz teknik hemen çıkar (kanon)
+	return 1.1 if dev_teknik(j) and int(j.get("tier", 2)) >= 5 and not (j.get("seals", []) as Array).is_empty() else 0.0
+
+
+func dev_belirti(a: Node3D, dur: float) -> void:
+	popup_text(a.global_position + Vector3.UP * 2.6, "Büyük chakra!", Color(1.0, 0.6, 0.35))
+	var n := int(ceil(dur / 0.3))
+	for i in n:
+		if not is_instance_valid(a) or a.is_dead():
+			return
+		if i > 0 and not (a.combat != null and a.combat.action == "cast" if a is Player else String(a.get("state")) == "cast"):
+			return   # mühür bölündü: hazırlık sarsıntısı da durur
+		if Game.world and Game.player and Game.player.global_position.distance_to(a.global_position) < 60.0:
+			Game.world.env.add_shake(0.1 + 0.25 * float(i + 1) / n)
+		await get_tree().create_timer(0.3).timeout
+
+
+## hasar vermeyen büyük teknikler: isabet beklenmez (mod açan, duvar ören, bağlayan "boşa gitti" sayılıp yoruluyordu)
+const DEV_HASARSIZ := ["mode", "buff", "self", "self_buff", "aura", "wall", "shield", "bind", "genjutsu_stun", "seal", "debuff", "trap", "field"]
+
+
+func dev_izle(a: Node3D, j: Dictionary) -> void:
+	if String(j.get("shape", "")) in DEV_HASARSIZ:
+		return
+	var t0 := Time.get_ticks_msec()   # an ile karşılaştırılır: 5 sn içinde ikinci büyük teknik, ilkinin isabetini silmesin
+	await get_tree().create_timer(5.0).timeout
+	if not is_instance_valid(a) or a.is_dead() or int(a.get_meta("dev_degdi_ms", -1)) >= t0:
+		return
+	a.stamina = maxf(0.0, float(a.stamina) - 35.0)
+	a.set("_stam_rest", 0.0)
+	a.apply_status("slow", 1.5)
+	popup_text(a.global_position + Vector3.UP * 2.3, "Boşa gitti, yoruldu!", Color(0.8, 0.85, 1.0))
+
+
+## GEÇİCİ TARAF DEĞİŞTİRME (zihin / beden ele geçirme). Discord "Iwa akıncısı ortada pasif duruyor, muhafızlar vurmadan başına yığılıyor":
+## her teknik tarafı kendi değiştirip kendi geri veriyordu; muhafızın Shintenshin'i hiç geri vermiyor, bazıları herkesi "enemy" yapıyor,
+## yapan ölünce ya da iki teknik üst üste binince kişi yanlış tarafta KALICI kalıyordu. Artık tek kayıt: asıl taraf burada saklanır,
+## süre yapandan bağımsız işler, son teknik de bitince kişi asıl tarafına döner. done: bitişte bir kez (hedef yaşıyorsa).
+var _sway_n := 0
+
+func sway(t: Node, to_team: String, dur: float, done := Callable()) -> int:
+	_sway_sync(t)
+	var s: Dictionary = t.get_meta("sway") if t.has_meta("sway") else {"base": String(t.team), "list": []}
+	_sway_n += 1
+	var id := _sway_n
+	s["list"].append({"id": id, "team": to_team, "done": done})
+	t.set_meta("sway", s)
+	t.team = to_team
+	t.set("target", null)
+	_hc.clear()
+	get_tree().create_timer(dur).timeout.connect(func():
+		if t != null:
+			unsway(t, id))
+	return id
+
+
+## Tekniği bitirir (süre dolmadan da); aynı kayıt ikinci kez bitirilirse bir şey yapmaz
+func unsway(t: Node, id: int) -> void:
+	if t == null or not is_instance_valid(t) or not t.has_meta("sway"):
+		return
+	_sway_sync(t)
+	var s: Dictionary = t.get_meta("sway")
+	var l: Array = s["list"]
+	for i in l.size():
+		if int(l[i]["id"]) != id:
+			continue
+		var done: Callable = l[i]["done"]
+		l.remove_at(i)
+		t.team = s["base"] if l.is_empty() else l[-1]["team"]
+		if l.is_empty():
+			t.remove_meta("sway")
+		_hc.clear()
+		if not t.is_dead():
+			t.set("target", null)
+			if done.is_valid():
+				done.call()
+		return
+
+
+## Etki sürerken taraf başka bir olayla kalıcı değiştiyse (teslim oldu, savaşı bıraktı) o kalır
+func _sway_sync(t: Node) -> void:
+	if not t.has_meta("sway"):
+		return
+	var s: Dictionary = t.get_meta("sway")
+	if String(t.team) != String(s["list"][-1]["team"]):
+		s["base"] = String(t.team)
+		for e in s["list"]:
+			e["team"] = s["base"]
+
+
+## Kişinin asıl tarafı (geçici ele geçirme sayılmaz)
+func true_team(t: Node) -> String:
+	_sway_sync(t)
+	return String(t.get_meta("sway")["base"]) if t.has_meta("sway") else String(t.team)
+
+
+## SAVAŞI KALICI BIRAKMA (Izanami'yle kaderini kabul etme). Ölüm değildir ama dövüş biter: eskiden yalnız taraf "neutral" oluyordu,
+## görev sayacı ve canlı olaylar (köy saldırısı, baskın, savunma dalgası...) ölüm beklediği için sonsuza dek açık kalıyordu.
+## Canavarlar, dostça düello ve "yere serilince biten" rakipler (sınav, kaçırma) bu yolla bırakmaz.
+func can_give_up(t: Node) -> bool:
+	return not (t is Player) and not (t is TailedBeast) and "team" in t and not t.has_meta("spare") and not t.has_meta("kidnap") and not friendly_bout(t)
+
+
+func give_up(t: Node, by: Node = null) -> void:
+	if t.has_meta("gave_up"):
+		return
+	var foe: bool = true_team(t) == "enemy"
+	if t.has_meta("sway"):   # süren ele geçirme bitince eski tarafına dönmesin
+		var s: Dictionary = t.get_meta("sway")
+		s["base"] = "neutral"
+		for x in s["list"]:
+			x["team"] = "neutral"
+	t.team = "neutral"
+	t.set("target", null)
+	t.set_meta("gave_up", true)
+	_hc.clear()
+	if not foe or not t is Enemy:
+		return
+	t.set_meta("kill_credit", t.kill_credit({"attacker": by} if by != null and is_instance_valid(by) else {}))
+	LazyFx.g("WorldAssault").on_give_up(t)
+	Progress.on_enemy_killed(t, true)
+	get_tree().create_timer(3.5).timeout.connect(func():   # dövüş alanından çekilir
+		if t != null and not t.is_dead() and not t.is_queued_for_deletion():
+			FX.smoke_puff(t.global_position + Vector3.UP, 0.9, 12)
+			t.queue_free())
+
+
+## Gecikmeli / tekrarlayan efekt adımı: tuttuğu düğümlerden biri sahneden silindiyse hiç çağrılmaz. Adımın içindeki
+## is_instance_valid denetimi yetmez: motor, silinmiş düğümü tutan lambda'yı her çağırışta kayda uyarı basar.
+func if_alive(nodes: Array, fn: Callable, gone: Variant = null) -> Callable:
+	var ids := PackedInt64Array()
+	for n in nodes:
+		ids.append(n.get_instance_id() if n != null and is_instance_valid(n) else 0)
+	return func(...args: Array) -> Variant:
+		for id in ids:
+			if id == 0 or not is_instance_id_valid(id):
+				return gone
+		return fn.callv(args) if fn.is_valid() else gone
+
+
+## Zayıf bağ; düğüm çoktan silinmişse boş bağ verir (düz weakref silinmiş düğümde hata verip işi yarıda keser)
+func weak(n) -> WeakRef:
+	return weakref(n if is_instance_valid(n) else null)
+
+
+## Dövüş dışı mı: yok, ölü ya da savaşı kalıcı bıraktı. Olaylar "yenildi mi"yi bununla sorar (konuşma sırasında bilerek
+## "neutral" duran haydut dövüş dışı DEĞİLDİR; geçici ele geçirilen de değildir)
+func out(t) -> bool:
+	return t == null or not is_instance_valid(t) or t.is_dead() or (t.has_meta("gave_up") and true_team(t) == "neutral")
 
 
 func hostile(a: Node, b: Node) -> bool:
@@ -1036,9 +1477,22 @@ func hostile(a: Node, b: Node) -> bool:
 	return v
 
 
+var mac_var := false   # köy turnuvasında maç var (KoyTurnuva)
+
+## Turnuvadaki takım numarası (klon ve çağrı sahibininki); sahada değilse -1
+func _mac_tk(n: Node) -> int:
+	if n.has_meta("mac_takim"):
+		return int(n.get_meta("mac_takim"))
+	var o = n.get("owner_f")
+	return int(o.get_meta("mac_takim", -1)) if o is Node and is_instance_valid(o) else -1
+
+
 func _hostile(a: Node, b: Node) -> bool:
 	if is_instance_valid(Ceremony.cur) and (a == Game.player or b == Game.player):
 		return false   # tören sahnesi sürerken kimse oyuncuyu hedef almaz (af töreninde av ninjaları, nöbetçiler)
+	# konuşma sürerken kimse oyuncuya dalmaz: saldırı cevaptan sonra (2026-12-26). Dövüşün ortasında açılan pencere ateşkes değil.
+	if (a == Game.player or b == Game.player) and Hud.in_talk():
+		return false
 	# zincire vurulmuş götürülürken (2026-12-10 oyuncu: "tutuklu gidiyorum, yine dalıyorlar"): eli kolu bağlı tutukluya kimse saldırmaz,
 	# o da kimseye; zinciri kırınca (dövüş aşaması) kural kalkar
 	if (a == Game.player or b == Game.player) and String(LazyFx.g("Capture").phase) == "transport":
@@ -1046,18 +1500,62 @@ func _hostile(a: Node, b: Node) -> bool:
 	# öfke krizi (kontrolü kaybeden jinchūriki): canavar herkese saldırır, dostlar dahil; onlar da kendini korur
 	if (a.has_meta("berserk") or b.has_meta("berserk")) and not (a is Prey or b is Prey):
 		return a.get("hp") != null and b.get("hp") != null
+	return _hostile_n(a, b)
+
+
+## ÖFKE KRİZİ KURALLARI (kullanıcı 2026-12-30: "dost most demeden saldırsın kuduz köpek gibi ama bu moddayken saldırılar rogue yapmasın"):
+## kriz = kontrolü yitirmiş jinchūriki ("berserk") + bittikten sonraki 3 sn (havadaki darbeler). Krizde suç yazılmaz, alarm çalmaz;
+## aslında düşman olmayanı (dost, köylü, köyün ninjası) öldürmez, yere serer. Gerçek düşmanı öldürür. Oyuncu ve düşman aynı.
+func krizde(n) -> bool:
+	return n != null and is_instance_valid(n) and n is Node and (n.has_meta("berserk") or Game.now() - float(n.get_meta("kriz_son", -99.0)) < 3.0)
+
+
+func kriz_masum(atk, f: Node) -> bool:
+	return krizde(atk) and atk != f and not _hostile_n(atk, f)
+
+
+## Krizdeki oyuncunun darbesi konuşulan köylüye değdi: ölmez, dövüşe dönmez; yere serilir, sonra kaçar
+func _kriz_koylu(attacker: Node3D, center: Vector3, radius: float) -> void:
+	for v in get_tree().get_nodes_in_group("talkers"):
+		if not is_instance_valid(v) or not v is Villager or not v.visible or v.interior or v.is_queued_for_deletion():
+			continue
+		if (v.global_position + Vector3.UP * 0.9 - center).length() < radius + 0.5 and Game.now() > float(v.get_meta("kriz_yerde", -1.0)):
+			v.set_meta("kriz_yerde", Game.now() + 6.0)
+			var d: Vector3 = v.global_position - attacker.global_position
+			d.y = 0.0
+			v._face(-d.normalized())
+			v.model.play("death", 0.08)
+			FX.blood(v.global_position + Vector3.UP * 1.1, d.normalized(), 0.4)
+			Sfx.play("hit_heavy", v.global_position, 1.0, 0.6)
+
+
+func _hostile_n(a: Node, b: Node) -> bool:
 	if a is Prey or b is Prey:   # av hayvanı: yalnız oyuncu (ve klonu / çağrısı) avlar; köy takımları, haydutlar karışmaz
 		var o = b if a is Prey else a
 		return o == Game.player or o is ShadowClone or (o is Summon and o.get("owner_f") == Game.player)
+	if mac_var:   # köy turnuvası sürüyor: sahadakiler yalnız karşı tarafla, dışarıdan kimse karışmaz
+		var ma := _mac_tk(a)
+		var mb := _mac_tk(b)
+		if ma >= 0 or mb >= 0:
+			return ma >= 0 and mb >= 0 and ma != mb
 	# dostça idman / düello: rakip yalnız oyuncuyla dövüşür; yandaki ninjalar, takım arkadaşların, başka düşmanlar karışmaz
 	var fa_b := friendly_bout(a)
 	if fa_b or friendly_bout(b):
-		return (b if fa_b else a) == Game.player
+		var karsi: Node = b if fa_b else a
+		return karsi == Game.player or karsi.has_meta("duello_yan")   # duello_yan: takım çalışmasında hocaya karşı yanında dövüşen arkadaş
 	var ta = a.get("team"); var tb = b.get("team")
 	if ta == null or tb == null:
 		return false
+	if ta is String and (ta == "koylu" or tb == "koylu"):   # beceri atılırken köylünün yerine geçen hedef: yalnız oyuncunun tekniğine
+		return a == Game.player or b == Game.player
 	if (a == Game.player and b.has_meta("war_neutral")) or (b == Game.player and a.has_meta("war_neutral")):
 		return false   # cephede tarafsız oyuncuya iki taraf da dokunmaz (WarFront; vurursan döner: Enemy.take_hit)
+	# yoldaki düello: iki ninja yalnız birbirinin düşmanı; oyuncu (ve yanındakiler) taraf seçene ya da birine vurana kadar
+	# onlara karışmaz, onlar da oyuncuya dalmaz (oyuncunun kendi vuruşu değer: Enemy.take_hit "karisti")
+	if a.has_meta("duello_yol") and not a.has_meta("karisti") and not b.has_meta("duello_yol"):
+		return false
+	if b.has_meta("duello_yol") and not b.has_meta("karisti") and not a.has_meta("duello_yol") and a != Game.player:
+		return false
 	if tb == "dummy" or ta == "dummy":
 		return ta != tb
 	if ta == "enemy" and tb == "enemy":
@@ -1085,7 +1583,12 @@ func faction_hostile(fa: String, fb: String) -> bool:
 ## o kişi yerinde gerçek savaşçıya döner (Crime.attack — konuşmadaki "Saldır!" ile aynı) ve aynı vuruşu yer.
 ## Köyüne bağlı oyuncuda yok: düz vuruş yanlışlıkla suç sayılmasın (yalnız konuşmadan saldırır).
 func _rogue_strike(attacker: Node3D, center: Vector3, radius: float, info: Dictionary) -> void:
-	if not attacker is Player or float(info.get("dmg", 0.0)) <= 0.0 or info.get("heal", false):
+	if float(info.get("dmg", 0.0)) <= 0.0 or info.get("heal", false):
+		return
+	if krizde(attacker):
+		_kriz_koylu(attacker, center, radius)
+		return
+	if not attacker is Player:
 		return
 	# köyüne bağlıyken vuruş köylünün içinden geçer: antrenmanda / dövüşte yanlışlıkla değen vuruş suç ve kalıcı düşmanlık
 	# doğurmuyordu (2026-11-29 kullanıcı: "köylüye yanlışlıkla vursan hemen kaçak oluyorsun"). Bağlıyken saldırı yalnız konuşmadan.
@@ -1097,23 +1600,31 @@ func _rogue_strike(attacker: Node3D, center: Vector3, radius: float, info: Dicti
 			continue
 		var d: Vector3 = v.global_position + Vector3.UP * 0.9 - center
 		if d.length() < radius + 0.5:
-			var ne = LazyFx.g("Crime").on_struck(v)
-			if ne != null and is_instance_valid(ne) and ne.has_method("take_hit"):
-				var inf2 = info.duplicate()   # köylüyü dövüşe çeviren vuruş ona da işler (eskiden ilk vuruş boşa gidiyordu)
-				inf2["attacker"] = attacker
-				if not inf2.has("dir"):
-					var dd: Vector3 = ne.global_position - attacker.global_position
-					dd.y = 0
-					inf2["dir"] = dd.normalized() if dd.length() > 0.01 else -attacker.global_transform.basis.z
-				ne.take_hit(inf2)
+			koyluye_vur(v, attacker, info)
 
 
+## Konuşulan köylüye inen vuruş (küre vuruşu ya da beceri hedefi, world/koylu_hedef.gd): dövüşe döner ve aynı vuruşu yer
+func koyluye_vur(v: Node, attacker: Node3D, info: Dictionary) -> void:
+	var ne = LazyFx.g("Crime").on_struck(v)
+	if ne != null and is_instance_valid(ne) and ne.has_method("take_hit"):
+		var inf2 = info.duplicate()   # köylüyü dövüşe çeviren vuruş ona da işler (eskiden ilk vuruş boşa gidiyordu)
+		inf2["attacker"] = attacker
+		if not inf2.has("dir"):
+			var dd: Vector3 = ne.global_position - attacker.global_position
+			dd.y = 0
+			inf2["dir"] = dd.normalized() if dd.length() > 0.01 else -attacker.global_transform.basis.z
+		ne.take_hit(inf2)
+
+
+var kalabalik: Node = null   # şehir kalabalığı (world/kalabalik.gd kendini yazar): iskeletsiz köylüler de vuruştan etkilenir
 var dbg_hits = null   # hata ayıklama görünümü (hitbox videosu): dizi verilirse her isabet küresi kaydedilir
 func hit_sphere(attacker: Node3D, center: Vector3, radius: float, info: Dictionary, exclude: Array = []) -> Array:
 	var hits: Array = []
 	_blk = false
 	var hq := hurt_query(center, radius)
 	WorldDamage.impact(center, radius, info)   # ağaçlar/evler yanar, devrilir, yıkılır
+	if kalabalik != null:
+		kalabalik.vur(center, radius, info, attacker)
 	_rogue_strike(attacker, center, radius, info)
 	if String(info.get("element", "")) == "fuuton" and get_tree().has_group("kemuri_bulut"):
 		load("res://scripts/combat/fx/kemuridama_fx.gd").wind(center, radius)   # rüzgâr dumanı dağıtır
@@ -1136,6 +1647,8 @@ func hit_sphere(attacker: Node3D, center: Vector3, radius: float, info: Dictiona
 		if body_hit(hq, center, f, radius):
 			var inf = info.duplicate()
 			inf["attacker"] = attacker
+			if radius < 1.2 and not inf.has("pt"):
+				inf["pt"] = center   # değdiği nokta: beden oradan savrulur (baş / gövde / bacak, sağ / sol)
 			inf["_r"] = radius   # alan genişliği: geniş alandan kaçış tam değil, sıyırır (Player.take_hit)
 			if not inf.has("dir"):
 				var d: Vector3 = f.global_position - attacker.global_position
@@ -1146,6 +1659,8 @@ func hit_sphere(attacker: Node3D, center: Vector3, radius: float, info: Dictiona
 			hits.append(f)
 			if inf.get("melee", false):
 				_lion_drain(attacker, f)
+				if not _blk:
+					vurus_chakra(attacker, inf)
 				if attacker.has_meta("biju_mode"):
 					LazyFx.g("BijuModes").on_melee(attacker, f)   # kuyruklu chakra modunun vuruş mekaniği (oyuncu + NPC)
 				if attacker.has_meta("doku_n"):
@@ -1181,7 +1696,9 @@ func larch_counter(def: Node3D, info: Dictionary) -> bool:
 	var atk = info.get("attacker")
 	var dmg = float(info.get("dmg", 0.0))
 	info["dmg"] = dmg * 0.25
-	if atk is Node3D and is_instance_valid(atk) and atk.has_method("take_hit") and not atk.is_dead():
+	if is_instance_valid(atk) and atk is Node3D:   # görünüş: yalnız vurulan taraftaki kemikler titrer
+		def.set_meta("karamatsu_vur", [saat_ms(), ((atk.global_position - def.global_position) * Vector3(1, 0, 1)).normalized()])
+	if is_instance_valid(atk) and atk is Node3D and atk.has_method("take_hit") and not atk.is_dead():
 		var heavy = String(info.get("kind", "light")) == "heavy"
 		atk.take_hit({"dmg": dmg * (1.6 if heavy else 1.1) + 6.0, "knock": 4.0, "kind": "heavy" if heavy else "light", "bleed": 3.0,
 			"attacker": def, "dir": (atk.global_position - def.global_position).normalized()})
@@ -1211,9 +1728,9 @@ func _lion_drain(attacker: Node3D, f: Node3D) -> void:
 func provoke(n: Node) -> void:
 	if not n.is_in_group("ambient_team"):
 		return
-	if not Orgs.is_rogue():
+	if not Orgs.is_rogue() or krizde(Game.player):
 		return   # köyüne bağlıyken yanlışlıkla değen vuruş takımı düşmana çevirmez (2026-11-29: "takımca gezen geninlere vurabiliyorum")
-	var at =get_tree().current_scene.find_child("AmbientTeams", true, false)
+	var at =Game.find_named(get_tree().current_scene, "AmbientTeams")
 	if at != null and at.has_method("provoke"):
 		at.provoke(n)
 
@@ -1226,6 +1743,8 @@ func hit_zone(attacker: Node3D, origin: Vector3, dir: Vector3, reach: float, hal
 	dir.y = 0
 	dir = dir.normalized() if dir.length() > 0.01 else Vector3.ZERO
 	WorldDamage.impact(origin + dir * reach * 0.55, reach * 0.45, info)
+	if kalabalik != null:
+		kalabalik.vur(origin + dir * reach * 0.55, reach * 0.55, info, attacker)
 	var cmin = cos(deg_to_rad(half_deg))
 	_rogue_strike(attacker, origin + dir * reach * 0.55, reach * 0.55, info)
 	if attacker is Player:
@@ -1239,7 +1758,7 @@ func hit_zone(attacker: Node3D, origin: Vector3, dir: Vector3, reach: float, hal
 		var fr: float = f.radius if "radius" in f else 0.5
 		if f.has_method("hit_test"):
 			fr = maxf(fr, float(f.height) * 0.3)
-		if v.y < -3.0 - fr or v.y > height:
+		if v.y < -maxf(3.0, reach * 0.4) - fr or v.y > height:   # dev gövde yokuş aşağıdaki hedefe de yetişir
 			continue
 		var vh = Vector3(v.x, 0, v.z)
 		var dh = vh.length()
@@ -1260,8 +1779,23 @@ func hit_zone(attacker: Node3D, origin: Vector3, dir: Vector3, reach: float, hal
 	return hits
 
 
-func nearest_enemy(from: Node3D, max_d: float, dir := Vector3.ZERO, cone := -1.0) -> Node3D:
+## koylu: beceri atılırken hedef olan köylü de sayılır, ama yalnız menzilde gerçek düşman yoksa (yumruk ve hedef kilidi saymaz)
+## "Savaşta mı" sorusu: yakında gerçekten tehdit olan biri var mı. nearest_enemy nişan içindir, yoldan geçen köylüyü, talim kuklasını, av
+## hayvanını da verir; onunla sorulunca köyde zihin dünyası hiç açılmıyordu (2026-12-27 oyuncu: "mod kapandıktan sonra giremiyorum")
+func tehdit_var(from: Node3D, max_d: float) -> bool:
+	var d2 := max_d * max_d
+	for f in get_tree().get_nodes_in_group("fighters"):
+		if not is_instance_valid(f) or f == from or f is Prey or str(f.get("team")) in ["koylu", "dummy"]:
+			continue
+		if f.global_position.distance_squared_to(from.global_position) <= d2 and not f.is_dead() and hostile(from, f):
+			return true
+	return false
+
+
+func nearest_enemy(from: Node3D, max_d: float, dir := Vector3.ZERO, cone := -1.0, koylu := true) -> Node3D:
 	var best: Node3D = null
+	var bk: Node3D = null
+	var bkd := INF
 	if max_d < 0.0:
 		return null
 	var bd2: float = max_d * max_d
@@ -1282,9 +1816,14 @@ func nearest_enemy(from: Node3D, max_d: float, dir := Vector3.ZERO, cone := -1.0
 			var vf = Vector3(v.x, 0, v.z).normalized()
 			if vf.dot(dir) < cone:
 				continue
+		if f.get("team") is String and f.team == "koylu":
+			if koylu and d2 < bkd:
+				bkd = d2
+				bk = f
+			continue
 		bd2 = d2
 		best = f
-	return best
+	return best if best != null else bk
 
 
 ## Vuruş anında oyunu kısa süre yavaşlat (Storm hissi). Gerçek zamanla ölçülür.
@@ -1316,8 +1855,15 @@ func hitstop(t: float) -> void:
 	Engine.time_scale = 0.05
 
 
+## Oyun saati (ms): vuruş duraksamasında oyunla birlikte yavaşlar. Kemiğe bağlı efekt parçaları pozla aynı anda bitsin diye bunu okur
+var _saat := 0.0
+func saat_ms() -> int:
+	return int(_saat * 1000.0)
+
+
 var _grass_t := 0.0
 func _process(_dt: float) -> void:
+	_saat += _dt
 	_grass_t -= _dt
 	if _grass_t <= 0.0:
 		_grass_t = 0.5

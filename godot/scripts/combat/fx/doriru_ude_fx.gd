@@ -14,12 +14,19 @@ const DIVE_T := 0.8
 const DUST_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 instance uniform float fade_k = 1.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	float v = 1.0 - abs(UV.y * 2.0 - 1.0);
 	float w = 0.5 + 0.5 * sin(UV.x * 34.0 - TIME * 40.0);
-	if (v < 0.25 + 0.4 * w * UV.x) discard;
+	ke_k *= ke_ad(0.25 + 0.4 * w * UV.x, v); if (ke_k <= 0.004) { discard; }
 	ALBEDO = mix(vec3(0.34, 0.27, 0.2), vec3(0.62, 0.53, 0.42), w);
 	ALPHA = fade_k * (1.0 - UV.x * 0.6);
+	ALPHA *= ke_k;
 }
 """
 
@@ -118,7 +125,7 @@ static func _dive(who: Node3D) -> void:
 		dest = tg.global_position + b * 1.6
 	else:
 		dest = from + f * 9.0
-	dest.y = Game.ground_height(dest.x, dest.z)
+	dest.y = Game.ayak_yeri(dest)
 	var m = who.get("model")
 	_spray(Yk.gp(from + f * 0.8), Vector3.UP, 10)
 	Sfx.play("earth", from, 0.8, 0.8)
@@ -127,19 +134,21 @@ static func _dive(who: Node3D) -> void:
 			m.visible = false)
 	var tw = who.create_tween()
 	tw.tween_interval(0.16)
+	var who_k := [who]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 	tw.tween_method(func(u: float):
-		if not is_instance_valid(who):
+		var who_g: Node3D = VFX.canli(who_k)
+		if not is_instance_valid(who_g):
 			return
-		if who is Player:
-			who.evade_t = 0.47
-			who.evade_inv = 0.47
-		elif who.get("sub_inv") != null:
-			who.sub_inv = 0.2
+		if who_g is Player:
+			who_g.evade_t = 0.47
+			who_g.evade_inv = 0.47
+		elif who_g.get("sub_inv") != null:
+			who_g.sub_inv = 0.2
 		var p = from.lerp(dest, u)
-		p.y = Game.ground_height(p.x, p.z)
-		who.global_position = p
-		if who is CharacterBody3D:
-			who.velocity = Vector3.ZERO, 0.0, 1.0, DIVE_T)
+		p.y = Game.ayak_yeri(p)
+		who_g.global_position = p
+		if who_g is CharacterBody3D:
+			who_g.velocity = Vector3.ZERO, 0.0, 1.0, DIVE_T)
 	tw.tween_callback(func():
 		if m != null and is_instance_valid(m):
 			m.visible = true
@@ -165,9 +174,11 @@ static func _fire_hand(who: Node3D, dmg: float) -> void:
 	var cable = Yk.chain(scene, _cable(), func(): return (h as Node3D).global_position if is_instance_valid(h) else a, func(): return c.global_position if is_instance_valid(c) else a, 0.62, 80, 0.14, 0.05)
 	var b = Basis.looking_at(-(end - a).normalized(), Vector3.UP)
 	var tw = c.create_tween()
+	var c_k := [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 	tw.tween_method(func(u: float):
-		if is_instance_valid(c):
-			c.global_transform = Transform3D(b * Basis(Vector3.BACK, u * 40.0), a.lerp(end, u)), 0.0, 1.0, 0.2)
+		var c_g = VFX.canli(c_k)
+		if is_instance_valid(c_g):
+			c_g.global_transform = Transform3D(b * Basis(Vector3.BACK, u * 40.0), a.lerp(end, u)), 0.0, 1.0, 0.2)
 	tw.tween_callback(func():
 		if is_instance_valid(who):
 			for x in Combat.hit_sphere(who, end, 1.4, {"dmg": dmg, "knock": 2.0, "kind": "heavy", "hitstop": 0.06, "melee": false}):
@@ -175,9 +186,13 @@ static func _fire_hand(who: Node3D, dmg: float) -> void:
 					x.velocity = (who.global_position - x.global_position).normalized() * 12.0 + Vector3.UP * 2.0
 		_spray(end, Vector3.UP, 5))
 	tw.tween_interval(0.08)
+	c_k = [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+	var h_kutu := [h]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(u: float):
-		if is_instance_valid(c) and is_instance_valid(h):
-			c.global_position = end.lerp((h as Node3D).global_position, u), 0.0, 1.0, 0.26)
+		var h_can = VFX.canli(h_kutu)
+		var c_g = VFX.canli(c_k)
+		if is_instance_valid(c_g) and is_instance_valid(h_can):
+			c_g.global_position = end.lerp((h_can as Node3D).global_position, u), 0.0, 1.0, 0.26)
 	tw.tween_callback(func():
 		if is_instance_valid(h):
 			(h as Node3D).visible = true

@@ -18,13 +18,20 @@ const BIG_MUL := 1.6
 const CUT_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_add, shadows_disabled;
 instance uniform float fade_k = 1.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	float x = UV.x;
 	float w = 0.5 * sin(3.14159 * pow(x, 0.7)) * (0.35 + 0.65 * fade_k);
 	float d = abs(UV.y - 0.5);
-	if (d > w) discard;
+	ke_k *= ke_ad(d, w); if (ke_k <= 0.004) { discard; }
 	ALBEDO = mix(vec3(0.72, 0.84, 1.0), vec3(1.0), 1.0 - d / max(w, 0.001)) * 1.8;
 	ALPHA = fade_k;
+	ALPHA *= ke_k;
 }
 """
 
@@ -128,7 +135,7 @@ static func _rest_when_free(who: Node3D, w: Dictionary, tok: int, tries: int) ->
 ## alınıyordu -> bekleme duruşunda kılıç son karedeki gibi dik, keskin ağız gövdeye dönük ("ters") kalıyordu. Elde normal kılıç
 ## tutuşuna (CharacterModel._place_weapons ile aynı: ağız aşağı, uç biraz aşağı) döndür. Oyuncu ve düşman aynı.
 static func _rest_basis(w: Dictionary) -> void:
-	var n: Node3D = w["node"]
+	var n: Node3D = w["node"] if is_instance_valid(w["node"]) else null
 	if not is_instance_valid(n) or n.get_parent() != w["hand"]:
 		return
 	var sc = n.transform.basis.get_scale()

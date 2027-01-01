@@ -2,6 +2,21 @@ extends Node
 ## İlk kullanımda yüklenen betikler (LazyFx) için duman testi: her jutsu bir kez atılır (hızlandırılmış), dünya / NPC / menü
 ## akışı da çalışır. Günlükte "base 'GDScript'" hataları tembel çağrının bozulduğunu gösterir. PART=i/N ile bölümlenir.
 var main: Node
+var din := Dinle.new()
+
+
+## Hata dinleyicisi: silinmiş parçayı tutan işlevlerin kaynağını sayar (LAMDBG=1 ile clan_jutsu o anki yeri bırakır)
+class Dinle extends Logger:
+	var m := Mutex.new()
+	var say := {}
+
+	func _log_error(_f: String, _d: String, _l: int, kod: String, neden: String, _e: bool, _t: int, _s: Array[ScriptBacktrace]) -> void:
+		if (kod + neden).contains("Lambda capture"):
+			var y := String(Engine.get_meta("lam_cur", "?"))
+			m.lock()
+			say[y] = int(say.get(y, 0)) + 1
+			m.unlock()
+
 
 func _foe(pos: Vector3) -> Enemy:
 	var e := Enemy.new()
@@ -15,6 +30,7 @@ func _foe(pos: Vector3) -> Enemy:
 	return e
 
 func _ready() -> void:
+	OS.add_logger(din)
 	await get_tree().process_frame
 	main.creator_state = {"slot": 3, "name": "Test", "gender": "m", "clan": "none", "element": "katon", "hair_style": "diken",
 		"hair": Color(0.2, 0.2, 0.2), "top": Color(0.15, 0.2, 0.33), "pants": Color(0.15, 0.15, 0.17), "skin": Color(0.96, 0.8, 0.66), "eye": Color(0.2, 0.2, 0.2)}
@@ -40,6 +56,7 @@ func _ready() -> void:
 	var n = ids.size()
 	var lo = n * int(pp[0]) / int(pp[1]); var hi = n * (int(pp[0]) + 1) / int(pp[1])
 	var t0 := Time.get_ticks_msec()
+	var artik: Array = []
 	for k in range(lo, hi):
 		var id: String = ids[k]
 		var before := {}
@@ -52,9 +69,15 @@ func _ready() -> void:
 		print("LZ ", id)
 		Jutsu.execute(pl, id, f)
 		await get_tree().create_timer(1.6).timeout
+		var yeni: Array = []   # efekt parçaları kendi süresinde silinsin (oyundaki gibi); 6 teknik sonra kalan zorla silinir
 		for ch in get_tree().current_scene.get_children():
 			if not before.has(ch) and ch != pl:
-				ch.queue_free()
+				yeni.append(ch)
+		artik.append(yeni)
+		if artik.size() > 25:
+			for ch in artik.pop_front():
+				if is_instance_valid(ch):
+					ch.queue_free()
 		for f2 in get_tree().get_nodes_in_group("fighters"):
 			if f2 != pl and is_instance_valid(f2):
 				f2.queue_free()
@@ -72,5 +95,9 @@ func _ready() -> void:
 			pl.model.visible = true
 		await get_tree().process_frame
 	Engine.time_scale = 1.0
+	var yer: Array = din.say.keys()
+	yer.sort_custom(func(a, b): return din.say[a] > din.say[b])
+	for y in yer:
+		print("LAM %d %s" % [din.say[y], y])
 	print("LZ BITTI %d-%d / %d  %.0f sn" % [lo, hi, n, (Time.get_ticks_msec() - t0) / 1000.0])
 	get_tree().quit()

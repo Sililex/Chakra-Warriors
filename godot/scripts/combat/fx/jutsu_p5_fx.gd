@@ -10,7 +10,7 @@ static var _meshes := {}
 static func _mat(key: String, code: String) -> ShaderMaterial:
 	if not _mats.has(key):
 		var sh = Shader.new()
-		sh.code = code
+		sh.code = Game.sh(code)
 		var m = ShaderMaterial.new()
 		m.shader = sh
 		_mats[key] = m
@@ -53,9 +53,11 @@ static func _cards(n: int, fn: Callable) -> ArrayMesh:
 static func _param(mi: GeometryInstance3D, p: String, a: float, b: float, t: float, free_after := false) -> void:
 	mi.set_instance_shader_parameter(p, a)
 	var tw = mi.create_tween()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(v: float):
-		if is_instance_valid(mi):
-			mi.set_instance_shader_parameter(p, v), a, b, t)
+		var mi_can = VFX.canli(mi_kutu)
+		if is_instance_valid(mi_can):
+			mi_can.set_instance_shader_parameter(p, v), a, b, t)
 	if free_after:
 		tw.tween_callback(mi.queue_free)
 
@@ -177,19 +179,22 @@ render_mode unshaded, cull_disabled, depth_draw_opaque, shadows_disabled;
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float a = atan(p.y, p.x);
 	float t = TIME * 3.0;
 	float e = 0.76 + 0.09 * sin(a * 3.0 + t) + 0.06 * sin(a * 7.0 - t * 1.4);
 	float r = length(p);
-	if (r > e + 0.13) discard;
+	{ hd_k *= (hd_ken((e + 0.13) - (r))); }
 	vec3 c = vec3(1.0);
 	if (r < e) {
 		float b = sin(p.x * 5.0 + t) * cos(p.y * 4.0 - t * 0.7) + p.y * 0.8;
-		c = b > 0.45 ? vec3(0.84, 0.62, 0.92) : (b > -0.25 ? vec3(0.66, 0.36, 0.82) : vec3(0.47, 0.2, 0.66));
+		c = mix(mix(vec3(0.47, 0.2, 0.66), vec3(0.66, 0.36, 0.82), hd_ken((b) - (-0.25))), vec3(0.84, 0.62, 0.92), hd_ken((b) - (0.45)));
 	}
 	ALBEDO = c;
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -219,13 +224,20 @@ void vertex() {
 	VERTEX = v.xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float ke_k = 1.0;
 	// ref: içi dolu, damla biçimli mor loblar; açık kontur, boyuna akan beyaz parıltı çizgileri
 	vec2 p = st * 2.0 - 1.0;
 	float y = p.y * 0.5 + 0.5;
 	float w = sqrt(max(0.0, 1.0 - p.y * p.y)) * mix(0.3, 1.0, smoothstep(0.0, 0.75, y));
 	w *= 0.93 + 0.07 * sin(p.y * 6.0 + sd * 40.0 + TIME * 0.7);
-	if (abs(p.x) > w) discard;
+	ke_k *= ke_ad(abs(p.x), w); if (ke_k <= 0.004) { discard; }
 	float s = p.x / max(w, 0.001);
 	float tone = smoothstep(-0.5, 0.6, s + p.y * 0.35);
 	vec3 c = mix(vec3(0.42, 0.16, 0.62), vec3(0.6, 0.31, 0.8), tone);
@@ -233,9 +245,10 @@ void fragment() {
 	float len = smoothstep(-0.55, -0.1, p.y) * (1.0 - smoothstep(0.45, 0.8, p.y));
 	float th = (0.05 + 0.07 * fract(sd * 7.0)) * len;
 	if (abs(s + 0.42 - wob) < th || abs(s - 0.2 - wob * 1.4) < th * 0.55) c = vec3(0.94, 0.88, 0.98);
-	if (abs(s) > 0.9) c = vec3(0.86, 0.73, 0.95);
+	c = mix(c, vec3(0.86, 0.73, 0.95), hd_ken((abs(s)) - (0.9)));
 	ALBEDO = c;
 	ALPHA = 0.88 * fade;
+	ALPHA *= ke_k;
 }
 """
 
@@ -268,6 +281,8 @@ static func _gas(pj, c: Node3D, at: Vector3, id: String) -> void:
 	Sfx.play("poof", at, 0.65, 0.9)
 	var cw = weakref(c)
 	var last := {}
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var root_kutu := [root]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(dur, 0.2, func(_i, _k):
 		var cc = cw.get_ref()
 		if cc == null or not is_instance_valid(cc) or cc.is_dead():
@@ -277,10 +292,12 @@ static func _gas(pj, c: Node3D, at: Vector3, id: String) -> void:
 			if Game.now() >= float(last.get(key, 0.0)):
 				last[key] = Game.now() + 4.0
 				_smell_hit(pj, cc, e, id), func():
-		if is_instance_valid(mi):
-			_param(mi, "fade", 1.0, 0.0, 0.7)
-		if is_instance_valid(root):
-			root.get_tree().create_timer(0.75).timeout.connect(root.queue_free))
+		var mi_can = VFX.canli(mi_kutu)
+		var root_can = VFX.canli(root_kutu)
+		if is_instance_valid(mi_can):
+			_param(mi_can, "fade", 1.0, 0.0, 0.7)
+		if is_instance_valid(root_can):
+			root_can.get_tree().create_timer(0.75).timeout.connect(root_can.queue_free))
 
 
 static func sumerudama(pj, c: Node3D, t: Node3D) -> void:
@@ -327,14 +344,17 @@ void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	VERTEX.xy *= size;
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float a = atan(p.y, p.x);
 	float e = 0.86 + 0.07 * sin(a * 4.0 + sd * 30.0 + TIME * 1.6) + 0.04 * sin(a * 9.0 - TIME + sd * 9.0);
 	float r = length(p);
-	if (r > e) discard;
+	{ hd_k *= (hd_ken((e) - (r))); }
 	float l = dot(normalize(vec3(p / e, sqrt(max(1.0 - r * r / (e * e), 0.0)))), normalize(vec3(-0.3, 0.8, 0.5)));
-	ALBEDO = l > 0.25 ? vec3(0.74, 0.76, 0.68) : (l > -0.2 ? vec3(0.6, 0.63, 0.55) : vec3(0.45, 0.48, 0.42));
+	ALBEDO = mix(mix(vec3(0.45, 0.48, 0.42), vec3(0.6, 0.63, 0.55), hd_ken((l) - (-0.2))), vec3(0.74, 0.76, 0.68), hd_ken((l) - (0.25)));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -400,7 +420,9 @@ static func enryu(pj, c: Node3D, t: Node3D) -> void:
 			tw2.tween_property(head, "scale", Vector3.ONE * 0.01, 0.3)
 			tw2.tween_callback(head.queue_free)
 	Sfx.play("wind", from, 0.7, 0.6)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(dur, 1.0 / 30.0, func(_i, _k):
+		var tt_can = VFX.canli(tt_kutu)
 		if s["gone"]:
 			return
 		var cc = cw.get_ref()
@@ -415,25 +437,25 @@ static func enryu(pj, c: Node3D, t: Node3D) -> void:
 			wipe.call()
 			return
 		for pr in cc.get_tree().get_nodes_in_group("projectiles"):   # Suiton dağıtır; fiziksel darbe duman geçer
-			if pr is Projectile and is_instance_valid(pr) and pr.shooter != cc and str(pr.info.get("element", "")) == "suiton" and pr.global_position.distance_to(hp) < 3.0 + float(pr.radius):
+			if is_instance_valid(pr) and pr is Projectile and pr.shooter != cc and str(pr.info.get("element", "")) == "suiton" and pr.global_position.distance_to(hp) < 3.0 + float(pr.radius):
 				Combat.popup_text(hp + Vector3.UP, "Duman dağıldı", Color(0.8, 0.88, 0.85))
 				wipe.call()
 				return
 		var goal: Vector3 = hp + (s["dir"] as Vector3) * 3.0
-		var locked = pj.live(tt) and tt.global_position.distance_to(cc.global_position) < 32.0
+		var locked = pj.live(tt_can) and tt_can.global_position.distance_to(cc.global_position) < 32.0
 		if locked:
-			goal = tt.global_position + Vector3.UP * 1.4
+			goal = tt_can.global_position + Vector3.UP * 1.4
 		var to: Vector3 = goal - hp
 		var close = locked and to.length() < 1.9
 		if close:   # kanon: sarıp boğar
 			var a = float(s["t"]) * 5.0
-			goal = tt.global_position + Vector3(cos(a) * 1.25, 1.0 + sin(a * 0.7) * 0.5, sin(a) * 1.25)
+			goal = tt_can.global_position + Vector3(cos(a) * 1.25, 1.0 + sin(a * 0.7) * 0.5, sin(a) * 1.25)
 			to = goal - hp
 			s["tick"] = float(s["tick"]) + dt
 			if float(s["tick"]) >= 0.5:
 				s["tick"] = 0.0
-				tt.take_hit(pj.inf(cc, id, 0.16, {"knock": 0.0, "kind": "light", "hitstop": 0.0, "dir": Vector3.ZERO}))
-				pj.st(tt, "bind", 0.7)
+				tt_can.take_hit(pj.inf(cc, id, 0.16, {"knock": 0.0, "kind": "light", "hitstop": 0.0, "dir": Vector3.ZERO}))
+				pj.st(tt_can, "bind", 0.7)
 		var weave: Vector3 = Vector3.UP.cross(to.normalized() if to.length() > 0.05 else Vector3.FORWARD) * sin(float(s["t"]) * 5.0) * (0.0 if close else 2.2)
 		var step: Vector3 = (to.normalized() * 12.5 + weave) * dt
 		if step.length() > to.length() and not close:
@@ -462,13 +484,18 @@ const RING_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_add, shadows_disabled;
 instance uniform float prog = 0.0;
 instance uniform float fade = 1.0;
-float rnd(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float rnd(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float jit(float x) {
 	float t = floor(TIME * 14.0);
 	float i = floor(x);
 	return mix(rnd(vec2(i, t)), rnd(vec2(i + 1.0, t)), fract(x)) - 0.5;
 }
 float line(float d, float w) { return 1.0 - smoothstep(w * 0.35, w, abs(d)); }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
@@ -483,16 +510,16 @@ void fragment() {
 		vec2 dir = vec2(cos(b), sin(b));
 		float along = dot(p, dir);
 		float off = dot(p, vec2(-dir.y, dir.x));
-		m = max(m, line(off - jit(along * 30.0 + float(k) * 5.0) * 0.016, 0.011) * step(abs(along), 0.98));
+		m = max(m, line(off - jit(along * 30.0 + float(k) * 5.0) * 0.016, 0.011) * ke_ad(abs(along), 0.98));
 	}
 	float seg = fract((a + 0.3927) / 0.7854);
 	vec2 g = vec2((seg - 0.5) * 3.2, (r - 0.72) / 0.1);
 	if (abs(g.y) < 1.0 && abs(g.x) < 0.8) {
 		float cell = floor((a + 0.3927) / 0.7854);
 		float stroke = sin(g.y * 7.0 + cell * 2.0 + sin(g.x * 9.0 + cell) * 1.4);
-		m = max(m, step(0.72, stroke) * (1.0 - smoothstep(0.55, 0.8, abs(g.x))));
+		m = max(m, ke_ad(0.72, stroke) * (1.0 - smoothstep(0.55, 0.8, abs(g.x))));
 	}
-	m *= step(r, prog * 1.05);
+	m *= ke_ad(r, prog * 1.05);
 	float haze = exp(-pow((r - 0.58) * 2.0, 2.0)) * 0.05;
 	ALBEDO = mix(vec3(1.0, 0.16, 0.14), vec3(1.0, 0.72, 0.62), m * m) * 1.5;
 	ALPHA = clamp(m + haze, 0.0, 1.0) * fade;
@@ -505,16 +532,25 @@ instance uniform float fade = 1.0;
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(normalize(cross(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[2].xyz)), 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec4(INV_VIEW_MATRIX[2].xyz, 0.0), MODEL_MATRIX[3]);
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float ke_k = 1.0;
 	vec2 p = vec2(UV.x * 2.0 - 1.0, (1.0 - UV.y) * 2.0);
 	p.x += sin(p.y * 3.0 + TIME * 3.0) * 0.07 * (1.0 - p.y * 0.3);
-	float head = 1.0 - smoothstep(0.17, 0.25, length(p - vec2(0.0, 1.62)));
+	float head = 1.0 - hd_sm(0.17, 0.25, length(p - vec2(0.0, 1.62)));
 	float w = mix(0.08, 0.36, smoothstep(1.42, 1.15, p.y)) * smoothstep(0.0, 0.65, p.y);
-	float body = (1.0 - smoothstep(w * 0.75, w, abs(p.x))) * step(p.y, 1.42);
+	float body = (1.0 - smoothstep(w * 0.75, w, abs(p.x))) * ke_ad(p.y, 1.42);
 	float m = max(head, body);
-	if (m < 0.02) discard;
+	ke_k *= ke_ad(0.02, m); if (ke_k <= 0.004) { discard; }
 	ALBEDO = mix(vec3(0.7, 0.84, 1.0), vec3(1.0), m * 0.5) * 1.1;
 	ALPHA = m * 0.62 * fade;
+	ALPHA *= ke_k;
 }
 """
 
@@ -566,8 +602,10 @@ static func konshin_betsuri(pj, c: Node3D, t: Node3D) -> void:
 		root.get_tree().create_timer(0.55).timeout.connect(func():
 			if is_instance_valid(root):
 				root.queue_free())
+	var root_kutu := [root]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(dur, 0.1, func(_i, _k):
-		if s["over"] or not is_instance_valid(root):
+		var root_can = VFX.canli(root_kutu)
+		if s["over"] or not is_instance_valid(root_can):
 			return
 		var cc = cw.get_ref()
 		if cc == null or not pj.live(cc):

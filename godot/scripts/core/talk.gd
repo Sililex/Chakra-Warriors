@@ -257,7 +257,7 @@ static func _fill(s: String) -> String:
 static func hello(f: Dictionary) -> String:
 	var r = rel(f)
 	var rm = remark(f, r)
-	if rm != "":
+	if rm != "" and (KinTalk.key(f).is_empty() or KinTalk.fits(rm, r)):
 		return _fill(rm)
 	if not KinTalk.key(f).is_empty():
 		return KinTalk.hello(r, String(pr().get("name", "")))
@@ -369,7 +369,7 @@ static func _data(s: String, f: Dictionary) -> String:
 	if s == "%FAM1" or s == "%FAM2":
 		return _family_line(f, s == "%FAM2")
 	if s == "%KIDS":
-		var kids = (pr().get("children", []) as Array)
+		var kids = (pr().get("children", []) as Array).filter(func(c): return c is Dictionary and not c.get("sib", false) and not c.has("aunt"))   # yalnız ikinizin çocukları
 		if kids.is_empty():
 			return ""
 		var k = kids.pick_random()
@@ -420,6 +420,9 @@ static func _family_line(f: Dictionary, lost: bool) -> String:
 # ---------------------------------------------------------------------- köylüler
 ## "Köyde neler oluyor?": önce dünyada gerçekten olan (haber), sonra tanıdıklarının başına gelen, en son sıradan söylenti
 static func village_news() -> String:
+	var yoldan: String = LazyFx.g("HaberAgi").erken_haber()   # uzaktan gelen haber: yolcudan önce duyuldu
+	if yoldan != "":
+		return LazyFx.g("Lang").t("Yolculardan duydum: %s") % _dot(LazyFx.g("Lang").t(yoldan))
 	var c = []
 	for h in WorldNews.recent():
 		c.append("Duymadın mı? %s" % _dot(String(h)))
@@ -448,6 +451,13 @@ static func stranger(v: Node, base: String) -> String:
 	var pl = Game.player
 	if pl != null and float(pl.hp) < float(pl.max_hp) * 0.4:
 		return String(STR_HURT.pick_random())
+	var dil: String = LazyFx.g("HaberAgi").soylenti_sozu()   # senin hakkında konuşulan
+	if dil != "" and randf() < 0.3:
+		return dil
+	var burasi: String = LazyFx.g("VillageFall").vid_at((v as Node3D).global_position)
+	var eski: String = LazyFx.g("AtaDefteri").soz(burasi) if randf() < 0.5 else LazyFx.g("Tarih").ani(burasi)   # eski karakterlerin / köyün tarihi
+	if eski != "" and randf() < 0.2:
+		return eski
 	if randf() > 0.4:
 		return base
 	var look: Dictionary = v.get("look") if v.get("look") is Dictionary else {}
@@ -547,6 +557,9 @@ static func react(f: Dictionary, ev: String, gift := "") -> String:
 	var r = rel(f)
 	var tr = String(f.get("trait", ""))
 	var pool: Array = d.get(r, d.get(tr, d["*"]))
+	if not KinTalk.key(f).is_empty():
+		var ok = pool.filter(func(x): return KinTalk.fits(String(x), r))
+		pool = ok if not ok.is_empty() else d["*"]
 	var s = Lang.t(String(_pick(pool, f, "re_" + ev)))
 	return s.replace("%G", Lang.t(gift)).replace("%N", String(f.get("name", "")).split(" ")[-1]).replace("%R", Friends.rank_label(f))
 
@@ -648,7 +661,7 @@ const KIN_MORE := {
 
 
 static func kin_topic(f: Dictionary, kk: String, key: String) -> Array:
-	var pool = [KinTalk.TALK[kk][key]]
+	var pool: Array = [KinTalk.TALK[kk][key]] if KinTalk.TALK.has(kk) else []
 	var t = KIN_MORE.get(kk, {}).get(key, [])
 	if not t.is_empty():
 		var line = String(t[0])
@@ -659,6 +672,12 @@ static func kin_topic(f: Dictionary, kk: String, key: String) -> Array:
 			line = line.replace("%AGE", str(int(Aging.person_years(f))))
 		if line != "":
 			pool.append([line, t[1]])
+	pool = pool.filter(func(x): return KinTalk.topic_fits(x, kk))
+	var ls: Array = KinTalk.LOSS.get(kk, {}).get(key, [])
+	if not ls.is_empty() and (kk == "bakici" or pool.is_empty() or not (LazyFx.g("Kin").alive("anne") and LazyFx.g("Kin").alive("baba"))):
+		pool.append(ls)
+	if pool.is_empty():
+		pool = [["Hm. Bunu başka zaman konuşalım.", [["destek", "Olur."], ["dinle", "Ne zaman istersen."], ["dürüst", "Peki."]]]]
 	return _pick(pool, f, "ktp_%s" % key)
 
 

@@ -11,7 +11,7 @@ extends RefCounted
 ##  · cekisme : (Konoha, kanon) Uchiha – Senju
 ##  · bas     : klanın yeni başı tanınmak ister (ClanFolk: baş öldü, yerine geçen)
 ##  · goz     : dōjutsu klanının üyesi düşman elinde öldü; gözlerinin peşine düşülmesi istenir (gerçek görev)
-const YEAR := 450.0   # dünya saati (VillageFall / ClanFolk ile aynı birim)
+const YEAR := Aging.YEAR   # 450'de kalmıştı: "bir yıl savunmadan muaf" 7 dakika sürüyor, reddedilen dert 11 dakikada geri geliyordu
 const DOJUTSU := ["uchiha", "hyuga", "chinoike"]
 
 
@@ -94,6 +94,8 @@ static func _rep_of(vid: String, c: String) -> String:
 
 ## Köydeysen klanın bir üyesi yanına yürüyüp haber verir ve Kage kulesini işaretler (iç mekânda / köy dışında haber kulede bekler)
 static func messenger(vid: String, c: String, msg: String, anbu := false, wp_vid := "", who := "", look := {}, opts := []) -> void:
+	while LazyFx.g("Friends").toren():   # cenazede kimse iş konuşmaya gelmez (2026-12-25: elçinin penceresi vedayı kapatıyordu)
+		await Game.get_tree().create_timer(2.0).timeout
 	var pl = Game.player
 	if pl == null or LazyFx.g("VillageFall").vid_at(pl.global_position, 1.0) != vid or (Interiors.inst != null and Interiors.inst.inside != ""):
 		return
@@ -108,6 +110,7 @@ static func messenger(vid: String, c: String, msg: String, anbu := false, wp_vid
 		v.look_extra = Interiors.anbu_look("anbu_kurt", randi(), vid)
 	elif not p.is_empty():
 		v.display_override = CF().pname(p, c)
+		v.set_meta("clan_folk", [vid, c, String(p["id"])])
 		v.look_extra = ClanWorld.clan_look(c, "chunin" if int(p["r"]) > 0 else "civ", vid, bool(p["f"]), Aging.stage(CF().years(p)))
 	else:
 		v.display_override = CP().cn(c)
@@ -126,6 +129,10 @@ static func messenger(vid: String, c: String, msg: String, anbu := false, wp_vid
 		t += 0.3
 		if not is_instance_valid(v) or Game.player == null:
 			return
+		if LazyFx.g("Friends").toren():   # yoldayken tören başladı: uzakta bekler
+			v.goal = v.global_position
+			t -= 0.3
+			continue
 		v.goal = Game.player.global_position
 		v.wait = 0.0
 		if v.global_position.distance_to(Game.player.global_position) < 2.6 and not Hud.dialog_open():
@@ -162,9 +169,8 @@ static func audience(it: Dictionary) -> void:
 			break
 	if e.is_empty():
 		Hud.dialog(String(it.get("who", "")), LazyFx.g("Lang").t("Derdimiz çözüldü, Kage-sama. Teşekkür ederiz."), [])
-		var n0 = it.get("npc")
-		if n0 != null and is_instance_valid(n0):
-			n0.vanish()
+		if Interiors.inst != null:
+			Interiors.inst.isi_bitti(it)
 		return
 	var opts := []
 	for o in options(vid, c, e):
@@ -174,11 +180,8 @@ static func audience(it: Dictionary) -> void:
 			var more: bool = issues(vid, c).any(func(x): return not x.get("mission", false))
 			var nxt := [] if not more else [{"label": LazyFx.g("Lang").t("Başka bir derdiniz var mı?"), "cb": func(): audience(it)}]
 			Hud.dialog(String(it.get("who", "")), r if r != "" else "...", nxt)
-			if r != "" and not more:
-				var n = it.get("npc")
-				if n != null and is_instance_valid(n):
-					n.going_home = false
-					n.vanish()})
+			if r != "" and not more and Interiors.inst != null:
+				Interiors.inst.isi_bitti(it)})   # konuşma noktası da kişiyle birlikte gider (2026-12-25 oyuncu: "kişi yok ama hâlâ konuşuyorum")
 	Hud.dialog(String(it.get("who", "")), text(vid, c, e), opts)
 
 
@@ -240,8 +243,8 @@ static func scan(vid: String, c: String) -> void:
 	# çözülmeyen dert bağlılığı aşındırır; NPC Kage kendisi karar verir
 	for e in issues(vid, c).duplicate():
 		if CP().player_kage_of(vid):
-			if now - float(e["since"]) > YEAR * 0.5:
-				CP().change(vid, c, -1)
+			if now - float(e["since"]) > YEAR * 0.25:   # bir mevsim bekletilen dert
+				CP().change(vid, c, -1, LazyFx.g("Lang").t("Derdi bekletiliyor: %s") % title(vid, c, e))
 		elif randf() < 0.35:
 			_npc_decide(vid, c, e)
 
@@ -302,6 +305,15 @@ static func options(vid: String, c: String, e: Dictionary) -> Array:
 
 ## Karar: sonuçlar gerçek (ev el değiştirir, klan savunmadan muaf olur, ölümler kayda geçer, görev açılır)
 static func resolve(vid: String, c: String, id: int, key: String, by_npc := false) -> String:
+	for x in issues(vid, c):   # bağlılık defterine sebep: kararın konusu
+		if int(x["id"]) == id:
+			CP().neden = "%s: %s" % [CP().cn(c), title(vid, c, x)]
+	var out := _resolve(vid, c, id, key, by_npc)
+	CP().neden = ""
+	return out
+
+
+static func _resolve(vid: String, c: String, id: int, key: String, by_npc := false) -> String:
 	var e := {}
 	for x in issues(vid, c):
 		if int(x["id"]) == id:

@@ -8,10 +8,10 @@ extends RefCounted
 ## Şimşek, duman bulutu, düz halka dalgası yok.
 ## Oynanış PathJutsu'daki eski gövdelerden satır satır taşındı ("meiton_store" birikimi, emme kalkanı, yansıtma, bağ, emme).
 
-const INK := Color(0.022, 0.008, 0.045)
-const VIOLET := Color(0.40, 0.14, 0.70)
-const INDIGO := Color(0.17, 0.07, 0.42)
-const LILAC := Color(0.86, 0.75, 1.0)
+const INK := Color(0.075, 0.050, 0.115)
+const VIOLET := Color(0.43, 0.28, 0.60)
+const INDIGO := Color(0.26, 0.17, 0.37)
+const LILAC := Color(0.737, 0.635, 0.98)
 
 static var _shaders := {}
 static var _cache := {}
@@ -20,12 +20,12 @@ static var _cache := {}
 # ═════════════════════════════════════════ gölgelendiriciler ═════════════════════════════════════════
 
 const SH_NOISE := """
-float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float h2(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float n2(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float h3(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float n3(vec3 x) {
 	vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
 	float a = mix(mix(h3(i), h3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(h3(i + vec3(0.0, 1.0, 0.0)), h3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y);
@@ -37,9 +37,9 @@ float n3(vec3 x) {
 ## Mürekkep gövde: koyu öz, içte gürültülü mor ışıltı (cel basamak), ince leylak kenar. invert=1: kenar kara, leylak bant
 ## siluetin hemen içinde (boşluk küresi). wobble: yüzey dalgalanır. dissolve: gürültüyle aşınır, aşınma kenarı leylak.
 const SH_INK := """
-uniform vec4 core : source_color = vec4(0.022, 0.008, 0.045, 1.0);
-uniform vec4 glow : source_color = vec4(0.32, 0.11, 0.62, 1.0);
-uniform vec4 rim : source_color = vec4(0.86, 0.75, 1.0, 1.0);
+uniform vec4 core : source_color = vec4(0.075, 0.050, 0.115, 1.0);
+uniform vec4 glow : source_color = vec4(0.40, 0.26, 0.56, 1.0);
+uniform vec4 rim : source_color = vec4(0.737, 0.635, 0.98, 1.0);
 uniform float rim_w = 0.14;
 uniform float glow_amt = 0.6;
 uniform float dark_below = 0.0;
@@ -54,8 +54,9 @@ varying vec3 lp;
 void vertex() {
 	lp = VERTEX;
 	if (wobble > 0.0) {
-		float w = n3(VERTEX * wob_freq + vec3(0.0, TIME * 1.6, TIME * 0.7));
-		VERTEX += NORMAL * (w - 0.5) * wobble;
+		vec3 dq = mat3(vec3(0.36, 0.48, -0.8), vec3(-0.8, 0.60, 0.0), vec3(0.48, 0.64, 0.60)) * VERTEX;
+		float w = n3(dq * wob_freq * 1.5 + vec3(0.0, TIME * 1.6, TIME * 0.7)) * 0.45 + n3(dq.zxy * wob_freq * 2.6 + vec3(TIME * 1.1, 3.0, 5.0)) * 0.35 + (0.5 + 0.5 * sin(dq.x * wob_freq * 4.1 + dq.y * wob_freq * 2.7 + TIME * 2.0)) * 0.20;
+		VERTEX += NORMAL * (w - 0.5) * wobble;   // gürültü ızgarası döndürülür: küre köşeli kabarmaz
 	}
 	if (spikes > 0.0) {   // tüylü / dikenli mürekkep silueti (Yami Yami karanlığı gibi)
 		float s = n3(lp * spike_freq + vec3(TIME * 0.8, -TIME * 1.1, TIME * 0.3));
@@ -66,23 +67,20 @@ void fragment() {
 	float fr = 1.0 - abs(dot(NORMAL, VIEW));
 	float n = n3(lp * 3.5 + vec3(0.0, -TIME * 0.9, TIME * 0.4));
 	float d = n3(lp * 5.0 + vec3(7.3, 1.1, 3.7));
-	if (d < dissolve) { discard; }
-	if (h2(floor(FRAGCOORD.xy)) > fade) { discard; }
-	vec3 col = core.rgb;
-	// iç ışıltı iki cel basamak: geniş koyu çivit gölge + küçük mor çekirdek lekeleri (gövde mürekkep siyahı kalır)
-	float g = (1.0 - fr) * (0.45 + 0.85 * n);
-	col = mix(col, glow.rgb * 0.32, step(0.42, g) * glow_amt);
-	col = mix(col, glow.rgb, step(0.66, g) * glow_amt * 0.85);
-	// zemine / köke yakın taraf koyulaşır (dark_below: yerel y; 0 = kapalı)
+	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	// koyu kütle; ışık alan sırtında mor fırça izleri, silüetinde yumuşak leylak ışık
+	float firca = n3(lp * vec3(2.4, 7.0, 2.4) + vec3(TIME * 0.5, -TIME * 1.2, 1.7));
+	float g = (1.0 - fr) * 0.35 + wn.y * 0.22 + n * 0.45 + (firca - 0.5) * 0.45;
+	vec3 col = mix(core.rgb * 0.7, glow.rgb * 0.42, smoothstep(0.22, 0.52, g) * min(glow_amt * 1.5, 1.0));
+	col = mix(col, glow.rgb, smoothstep(0.55, 0.88, g) * glow_amt);
 	float db = step(0.0001, dark_below);
 	col = mix(core.rgb * 0.6, col, mix(1.0, smoothstep(0.0, max(dark_below, 0.0001), lp.y), db));
-	// leylak kenarın içinde ince kara kontur
-	col = mix(col, core.rgb * 0.5, step(1.0 - rim_w - 0.1, fr) * (1.0 - invert));
-	float band_n = step(1.0 - rim_w, fr);
-	float band_i = step(0.6, fr) * (1.0 - step(0.6 + rim_w, fr));
-	col = mix(col, rim.rgb, mix(band_n, band_i, invert));
-	col = mix(col, vec3(0.0), invert * step(0.6 + rim_w, fr));
-	col = mix(col, rim.rgb, step(d, dissolve + 0.07) * step(0.001, dissolve));
+	float dis = smoothstep(1.0 - rim_w - 0.30, 1.0 - rim_w * 0.25, fr) * (0.45 + 0.55 * firca);
+	float icb = smoothstep(0.48, 0.62, fr) * (1.0 - smoothstep(0.62, 0.74 + rim_w, fr));
+	col = mix(col, rim.rgb, mix(dis * 0.85, icb, invert));
+	col = mix(col, vec3(0.0), invert * smoothstep(0.6 + rim_w, 0.75 + rim_w, fr));
+	col = mix(col, rim.rgb * 1.25, (1.0 - smoothstep(dissolve, dissolve + 0.07, d)) * step(0.001, dissolve));
+	ALPHA = smoothstep(dissolve - 0.05, dissolve + 0.05, d + step(dissolve, 0.0005)) * fade;
 	ALBEDO = col;
 }
 """
@@ -90,36 +88,34 @@ void fragment() {
 ## Şerit (iplik / bağ / iz): ortası mürekkep, yanları mor, en kenar leylak; kenarı yırtık. flow>0: leylak atımlar UV.x=0
 ## ucuna (avuca) doğru akar. Saydamlık köşe renginden (COLOR.a).
 const SH_STRIP := """
-uniform vec4 core : source_color = vec4(0.022, 0.008, 0.045, 1.0);
-uniform vec4 glow : source_color = vec4(0.40, 0.14, 0.70, 1.0);
-uniform vec4 rim : source_color = vec4(0.86, 0.75, 1.0, 1.0);
+uniform vec4 core : source_color = vec4(0.075, 0.050, 0.115, 1.0);
+uniform vec4 glow : source_color = vec4(0.43, 0.28, 0.60, 1.0);
+uniform vec4 rim : source_color = vec4(0.737, 0.635, 0.98, 1.0);
 uniform float flow = 0.0;
 uniform float pulses = 5.0;
 uniform float ragged = 1.0;
 void fragment() {
 	float e = abs(UV.y - 0.5) * 2.0;
-	float w = 1.0 - ragged * 0.35 * n2(vec2(UV.x * 9.0 - TIME * 2.0, 0.5)) - ragged * 0.25 * step(0.6, h2(vec2(floor(UV.x * 40.0), 3.0)));
-	if (e > w) { discard; }
-	e /= w;
-	vec3 col = core.rgb;
-	col = mix(col, glow.rgb * 0.45, step(0.4, e));
-	col = mix(col, glow.rgb, step(0.62, e) * 0.9);
-	col = mix(col, rim.rgb, step(0.86, e));
-	if (flow > 0.0) {
-		float pl = step(0.8, fract(UV.x * pulses + TIME * flow));
-		col = mix(col, rim.rgb, pl * (1.0 - step(0.5, e)));
+	float lif = n2(vec2(UV.x * 7.0 - TIME * 2.0, UV.y * 5.0));
+	float w = 1.0 - ragged * 0.45 * n2(vec2(UV.x * 9.0 - TIME * 2.0, 0.5));
+	e /= max(w, 0.05);
+	vec3 col = mix(core.rgb, glow.rgb, smoothstep(0.25, 0.75, e + (lif - 0.5) * 0.5));
+	col = mix(col, rim.rgb, smoothstep(0.62, 0.92, e + (lif - 0.5) * 0.25));
+	if (flow > 0.0) {   // mor düğümler akar
+		float x = fract(UV.x * pulses + TIME * flow);
+		col = mix(col, rim.rgb * 1.15, smoothstep(0.55, 0.85, x) * (1.0 - smoothstep(0.9, 1.0, x)) * (1.0 - smoothstep(0.2, 0.8, e)));
 	}
 	ALBEDO = col;
-	ALPHA = COLOR.a;
+	ALPHA = COLOR.a * (1.0 - smoothstep(0.72, 1.0, e));
 }
 """
 
 ## Mühür: daire + iç halka + dönen radyal çentikler + ters dönen dört kol + ortada dönen eşkenar dörtgen; arkasında kararan
 ## mürekkep diski (ışık mühre doğru kararır). reveal: halkalar merkezden açılır. bb=1: kameraya döner.
 const SH_GLYPH := """
-uniform vec4 ink : source_color = vec4(0.022, 0.008, 0.045, 1.0);
-uniform vec4 glow : source_color = vec4(0.40, 0.14, 0.70, 1.0);
-uniform vec4 rim : source_color = vec4(0.86, 0.75, 1.0, 1.0);
+uniform vec4 ink : source_color = vec4(0.075, 0.050, 0.115, 1.0);
+uniform vec4 glow : source_color = vec4(0.43, 0.28, 0.60, 1.0);
+uniform vec4 rim : source_color = vec4(0.737, 0.635, 0.98, 1.0);
 uniform float power = 1.0;
 uniform float spin = 2.0;
 uniform float reveal = 1.0;
@@ -169,11 +165,11 @@ void fragment() {
 	float diamond = 1.0 - smoothstep(lw, lw * 2.2, abs(abs(q.x) + abs(q.y) - 0.4));
 	float dot_c = 1.0 - smoothstep(0.09, 0.11, r);
 	float m = max(max(max(ring_o, ring_m), max(tick, spoke)), max(max(diamond, dot_c), ring_x));
-	float hot = step(0.0, sin(TIME * 7.0 - r * 9.0));
+	float hot = 0.5 + 0.5 * sin(TIME * 5.0 - r * 7.0);
 	vec3 col = mix(glow.rgb, rim.rgb, 0.35 + 0.65 * hot);
 	float bk = back * (1.0 - smoothstep(0.85, 1.0, r)) * (0.6 + 0.4 * (1.0 - r));
 	// zemin dolgusu: halkalar arası koyu çivit, dışa doğru mor parıltı
-	vec3 fill = mix(ink.rgb, glow.rgb * 0.45, rich * smoothstep(0.3, 0.95, r) * step(0.5, n2(p * 5.0 + vec2(TIME * 0.3, 0.0))));
+	vec3 fill = mix(ink.rgb, glow.rgb * 0.45, rich * smoothstep(0.3, 0.95, r) * smoothstep(0.3, 0.7, n2(p * 5.0 + vec2(TIME * 0.3, 0.0))));
 	ALBEDO = mix(fill, col, m);
 	ALPHA = clamp(max(m, bk) * power, 0.0, 1.0);
 }
@@ -182,7 +178,7 @@ void fragment() {
 ## Mercek: kameraya dönük disk; arkasındaki görüntüyü merkeze doğru sıkıştırıp burar ve karartır (ışık mühre / boşluğa bükülür)
 const SH_LENS := """
 uniform sampler2D scr : hint_screen_texture, filter_linear_mipmap;
-uniform vec4 tint : source_color = vec4(0.40, 0.14, 0.70, 1.0);
+uniform vec4 tint : source_color = vec4(0.43, 0.28, 0.60, 1.0);
 uniform float strength = 0.05;
 uniform float dark = 0.6;
 uniform float swirl = 2.5;
@@ -213,9 +209,9 @@ void fragment() {
 ## leylak kontur; zemine değdiği yerde yumuşak söner (derinlik).
 const SH_FOG := """
 uniform sampler2D dtex : hint_depth_texture, filter_nearest;
-uniform vec4 ink : source_color = vec4(0.022, 0.008, 0.045, 1.0);
-uniform vec4 glow : source_color = vec4(0.17, 0.07, 0.42, 1.0);
-uniform vec4 rim : source_color = vec4(0.86, 0.75, 1.0, 1.0);
+uniform vec4 ink : source_color = vec4(0.075, 0.050, 0.115, 1.0);
+uniform vec4 glow : source_color = vec4(0.26, 0.17, 0.37, 1.0);
+uniform vec4 rim : source_color = vec4(0.737, 0.635, 0.98, 1.0);
 uniform float density = 1.0;
 uniform float layer = 0.0;
 uniform float soft = 0.5;
@@ -227,10 +223,13 @@ void fragment() {
 	float n = n2(wp.xz * 0.45 + vec2(TIME * 0.25, -TIME * 0.18)) * 0.6 + n2(wp.xz * 1.3 - vec2(TIME * 0.4, TIME * 0.1)) * 0.4;
 	float edge = smoothstep(1.0, 0.55 - 0.25 * n, r);
 	float dens = edge * (n + 0.35 - layer * 0.45);
-	float band = step(0.28, dens) * 0.55 + step(0.5, dens) * 0.3 + step(0.72, dens) * 0.15;
-	vec3 col = mix(ink.rgb, glow.rgb, step(0.62, dens) * 0.7);
-	col = mix(col, rim.rgb * 0.8, (step(0.28, dens) - step(0.32, dens)) * (1.0 - layer));
+	float band = smoothstep(0.12, 0.70, dens) * 0.92;
+	vec3 col = mix(ink.rgb, glow.rgb, smoothstep(0.35, 0.85, dens - layer * 0.1 + n * 0.25));
+	col = mix(col, rim.rgb * 0.8, smoothstep(0.78, 1.05, dens + n * 0.2) * 0.45);
 	float depth = texture(dtex, SCREEN_UV).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	depth = depth * 2.0 - 1.0;
+#endif
 	vec4 vw = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	vw.xyz /= vw.w;
 	float sf = clamp((VERTEX.z - vw.z) / soft, 0.0, 1.0);
@@ -241,9 +240,9 @@ void fragment() {
 
 ## Bacaklara sarılan sis: açık silindir, aşağıda yoğun, yukarı doğru yırtılarak incelir
 const SH_WISP := """
-uniform vec4 ink : source_color = vec4(0.022, 0.008, 0.045, 1.0);
-uniform vec4 glow : source_color = vec4(0.40, 0.14, 0.70, 1.0);
-uniform vec4 rim : source_color = vec4(0.86, 0.75, 1.0, 1.0);
+uniform vec4 ink : source_color = vec4(0.075, 0.050, 0.115, 1.0);
+uniform vec4 glow : source_color = vec4(0.43, 0.28, 0.60, 1.0);
+uniform vec4 rim : source_color = vec4(0.737, 0.635, 0.98, 1.0);
 uniform float power = 1.0;
 varying float ly;
 varying vec2 dv;
@@ -251,9 +250,9 @@ void vertex() { ly = VERTEX.y + 0.5; dv = normalize(VERTEX.xz + vec2(0.0001, 0.0
 void fragment() {
 	float n = n2(dv * 2.2 + vec2(ly * 3.0 - TIME * 0.8, TIME * 0.5));
 	float d = (1.0 - ly) * (0.55 + 0.7 * n) - ly * 0.2;
-	float band = step(0.35, d) * 0.6 + step(0.6, d) * 0.3;
-	vec3 col = mix(ink.rgb, glow.rgb, step(0.75, d) * 0.5);
-	col = mix(col, rim.rgb * 0.85, step(0.35, d) - step(0.4, d));
+	float band = smoothstep(0.18, 0.75, d) * 0.88;
+	vec3 col = mix(ink.rgb, glow.rgb, smoothstep(0.30, 0.95, n * 0.8 + ly * 0.45));
+	col = mix(col, rim.rgb * 0.85, smoothstep(0.55, 0.9, n) * smoothstep(0.3, 0.9, ly) * 0.55);
 	ALBEDO = col;
 	ALPHA = band * power;
 }
@@ -261,35 +260,35 @@ void fragment() {
 
 ## Kara gölcük: düzensiz kenarlı parlak mürekkep, içinde dönen mor akıntılar, kenarda leylak çizgi
 const SH_POOL := """
-uniform vec4 ink : source_color = vec4(0.022, 0.008, 0.045, 1.0);
-uniform vec4 glow : source_color = vec4(0.40, 0.14, 0.70, 1.0);
-uniform vec4 rim : source_color = vec4(0.86, 0.75, 1.0, 1.0);
+uniform vec4 ink : source_color = vec4(0.075, 0.050, 0.115, 1.0);
+uniform vec4 glow : source_color = vec4(0.43, 0.28, 0.60, 1.0);
+uniform vec4 rim : source_color = vec4(0.737, 0.635, 0.98, 1.0);
 uniform float open = 1.0;
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	vec2 dirv = p / max(r, 0.0001);
 	float er = open * (0.8 + 0.16 * n2(dirv * 2.5 + vec2(TIME * 0.4, -TIME * 0.3)));
-	if (r > er) { discard; }
+	float ic = 1.0 - smoothstep(er - 0.12, er, r);
 	float ang = TIME * 0.7 + r * 4.0;
 	vec2 rd = vec2(cos(ang) * dirv.x - sin(ang) * dirv.y, sin(ang) * dirv.x + cos(ang) * dirv.y);
 	float sw = n2(rd * 3.0 + vec2(r * 5.0, r * 3.0));
 	vec3 col = ink.rgb;
-	col = mix(col, glow.rgb * 0.8, step(0.7, sw) * step(0.15, r));
-	col = mix(col, rim.rgb, step(er - 0.045, r));
+	col = mix(col, glow.rgb * 0.8, smoothstep(0.45, 0.85, sw) * smoothstep(0.05, 0.3, r));
+	col = mix(col, rim.rgb, smoothstep(er - 0.20, er - 0.06, r) * 0.8);
 	ALBEDO = col;
-	ALPHA = 0.96;
+	ALPHA = 0.94 * ic;
 }
 """
 
 ## Emilen saldırının üstüne binen kaplama: amt arttıkça saldırı mürekkebe döner (kenar leylak)
 const SH_OVERLAY := """
-uniform vec4 ink : source_color = vec4(0.022, 0.008, 0.045, 1.0);
-uniform vec4 rim : source_color = vec4(0.86, 0.75, 1.0, 1.0);
+uniform vec4 ink : source_color = vec4(0.075, 0.050, 0.115, 1.0);
+uniform vec4 rim : source_color = vec4(0.737, 0.635, 0.98, 1.0);
 uniform float amt = 0.0;
 void fragment() {
 	float fr = 1.0 - abs(dot(NORMAL, VIEW));
-	ALBEDO = mix(ink.rgb, rim.rgb, step(0.7, fr));
+	ALBEDO = mix(ink.rgb, rim.rgb, smoothstep(0.45, 0.95, fr));
 	ALPHA = amt;
 }
 """
@@ -297,9 +296,9 @@ void fragment() {
 ## Tüylü karanlık hâlesi (kameraya dönük): dikenli / tüylü mürekkep kenarı, içte çivit-mor ışınsal çizgiler. flow<0 çizgiler
 ## merkeze akar (emme girdabı), flow>0 dışa (salım). hollow=1: ortası boş (bir nesnenin çevresinde taç).
 const SH_FUR := """
-uniform vec4 ink : source_color = vec4(0.022, 0.008, 0.045, 1.0);
-uniform vec4 glow : source_color = vec4(0.17, 0.07, 0.42, 1.0);
-uniform vec4 rim : source_color = vec4(0.62, 0.55, 1.0, 1.0);
+uniform vec4 ink : source_color = vec4(0.075, 0.050, 0.115, 1.0);
+uniform vec4 glow : source_color = vec4(0.26, 0.17, 0.37, 1.0);
+uniform vec4 rim : source_color = vec4(0.737, 0.635, 0.98, 1.0);
 uniform float power = 1.0;
 uniform float flow = -1.0;
 uniform float inner = 0.55;
@@ -315,26 +314,26 @@ void fragment() {
 	float r = length(p);
 	vec2 dirv = p / max(r, 0.0001);
 	float a = atan(p.y, p.x);
-	float cell = floor((a + 3.14159265) / 6.2831853 * cells);
-	float sp = pow(n2(dirv * 7.0 + vec2(TIME * 0.6, -TIME * 0.4)), 2.0) * 0.6 + pow(h2(vec2(cell, 0.0)), 3.0) * 0.4;
-	float er = min(1.0, inner + spike * sp * power);
-	if (r > er) { discard; }
+	float ak = TIME * flow;
+	// yumuşak alev dilleri: açı boyunca kesintisiz, içe akan lifler
+	float lif = n2(dirv * 9.0 + vec2(r * 2.2 - ak * 0.8, r * 1.6));
+	float lif2 = n2(dirv * 21.0 + vec2(-r * 3.0 + ak, 4.0));
+	float er = min(1.0, inner + spike * (lif * lif * 1.25 + lif2 * 0.25) * power);
 	float tt = clamp((r - inner) / max(er - inner, 0.001), 0.0, 1.0);
-	float streak = step(0.55, h2(vec2(cell, 1.0))) * step(0.45, fract(r * 3.0 - TIME * flow + h2(vec2(cell, 2.0))));
-	float outside = step(inner, r);
-	vec3 col = ink.rgb;
-	col = mix(col, glow.rgb, streak * outside * (1.0 - tt * 0.5));
-	col = mix(col, rim.rgb, streak * outside * step(0.8, tt));
-	col = mix(col, glow.rgb * 0.7, (1.0 - outside) * step(0.62, n2(p * 4.0 + vec2(TIME, -TIME * 0.7))) * 0.6);
+	float outside = smoothstep(inner - 0.10, inner + 0.04, r);
+	float dis = 1.0 - smoothstep(er - 0.16, er, r);
+	vec3 col = mix(ink.rgb, glow.rgb, smoothstep(0.35, 0.8, lif2 * 0.6 + tt * 0.5));
+	col = mix(col, rim.rgb, smoothstep(0.55, 0.95, tt) * lif * 0.8);
+	col = mix(col, glow.rgb * 0.7, (1.0 - outside) * smoothstep(0.45, 0.8, n2(p * 4.0 + vec2(TIME, -TIME * 0.7))) * 0.6);
 	ALBEDO = col;
-	ALPHA = power * mix(1.0 - hollow, 1.0, outside);
+	ALPHA = power * dis * mix(1.0 - hollow, 0.92, outside);
 }
 """
 
 const RENDER := {
 	"fur": "render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;",
-	"ink": "render_mode unshaded, cull_back, shadows_disabled;",
-	"ink2": "render_mode unshaded, cull_disabled, shadows_disabled;",
+	"ink": "render_mode unshaded, cull_back, depth_prepass_alpha, shadows_disabled;",
+	"ink2": "render_mode unshaded, cull_disabled, depth_prepass_alpha, shadows_disabled;",
 	"strip": "render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;",
 	"glyph": "render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;",
 	"lens": "render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;",
@@ -369,7 +368,7 @@ static func _shader(key: String) -> Shader:
 		"fur":
 			body = SH_FUR
 	var s = Shader.new()
-	s.code = "shader_type spatial;\n" + String(RENDER[key]) + "\n" + SH_NOISE + "\n" + body
+	s.code = Game.sh("shader_type spatial;\n" + String(RENDER[key]) + "\n" + SH_NOISE + "\n" + body)
 	_shaders[key] = s
 	return s
 
@@ -628,7 +627,7 @@ static func trail(pj: PathJutsu, target: Node3D, width: float, mat: Material, ma
 		var al = []
 		for i in n:
 			var f = float(i) / float(n - 1)
-			ws.append(width * f)
+			ws.append(width * f * smoothstep(-0.02, 0.22, 1.0 - f))   # uç küt bitmesin, iki yanda incelir
 			al.append(f)
 		_strip(im, mat, hist, ws, al, _cam(node))
 		return true)
@@ -690,7 +689,7 @@ static func cord(pj: PathJutsu, a_fn: Callable, b_fn: Callable, dur: float, widt
 		for bd in beads.duplicate():
 			var u2 = float(bd["u"]) - dt * 2.2
 			bd["u"] = u2
-			var mi2: MeshInstance3D = bd["mi"]
+			var mi2: MeshInstance3D = bd["mi"] if is_instance_valid(bd["mi"]) else null
 			if u2 <= 0.0 or not is_instance_valid(mi2):
 				if is_instance_valid(mi2):
 					mi2.queue_free()
@@ -855,7 +854,7 @@ static func splash(pj: PathJutsu, at: Vector3, n: int, speed: float, size: float
 
 ## Kabaran kara-mor kütle: r0 → r1 yarıçapa büyür, yüzeyi kaynar, sonra gürültüyle aşınıp erir
 static func _mass(pj: PathJutsu, at: Vector3, r0: float, r1: float, dur: float, invert := 0.0) -> void:
-	var m = _mat("ink", {"wobble": 0.18, "wob_freq": 2.2, "glow_amt": 0.7 * (1.0 - invert), "invert": invert, "rim_w": 0.16, "spikes": 0.05, "spike_freq": 6.0})
+	var m = _mat("ink", {"wobble": 0.18, "wob_freq": 2.2, "glow_amt": 0.32 * (1.0 - invert), "invert": invert, "rim_w": 0.10, "spikes": 0.11, "spike_freq": 6.0})
 	var mi = _mi(_sphere_hi(), m)
 	mi.scale = Vector3.ONE * r0 * 2.0
 	var host = Ticker.new()
@@ -871,6 +870,81 @@ static func _mass(pj: PathJutsu, at: Vector3, r0: float, r1: float, dur: float, 
 		return true
 	_scene(pj).add_child(host)
 	host.global_position = at
+
+
+const SH_DALGA := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
+instance uniform float yas = 0.0;
+instance uniform float sonum = 0.0;
+NOISE
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+void fragment() {
+	float r = UV.y;                       // 0 merkez, 1 kenar
+	vec2 yon = vec2(cos(UV.x * 6.2831853), sin(UV.x * 6.2831853));
+	float lif = n2(yon * 2.6 + vec2(r * 1.7 - TIME * 2.2, 3.0));
+	float lif2 = n2(yon * 6.0 + vec2(-r * 1.6 + TIME * 3.0, 9.0));
+	float kenar = 0.80 + 0.20 * lif;
+	vec3 col = mix(vec3(0.012, 0.007, 0.022), vec3(0.085, 0.036, 0.16), smoothstep(0.50, 0.92, r + (lif - 0.5) * 0.5));
+	float agiz = smoothstep(kenar - 0.13, kenar - 0.07, r);
+	col = mix(col, vec3(0.30, 0.13, 0.78), agiz * (0.45 + 0.55 * lif2));
+	col = mix(col, vec3(0.80, 0.62, 1.35), smoothstep(kenar - 0.07, kenar - 0.035, r) * lif2);   // yalnız dudakta ince parlak çizgi
+	float bos = clamp(yas * 0.7, 0.0, 0.42);      // merkez geriye söner
+	float a = smoothstep(bos - 0.22, bos + 0.16, r + 0.001 + (lif - 0.5) * 0.2) * (1.0 - smoothstep(kenar - 0.10, kenar, r));
+	a *= smoothstep(sonum - 0.2, sonum + 0.05, lif * 0.7 + lif2 * 0.3 + ke_ad(sonum, 0.001));
+	ALBEDO = col;
+	ALPHA = clamp(a, 0.0, 1.0) * 0.95;
+}
+"""
+
+
+## Öne kabaran, kenarı geriye kıvrılan dalga (yarıçap 1, -Z ileri)
+static func _dalga_mesh() -> ArrayMesh:
+	if _cache.has("dalga"):
+		return _cache["dalga"]
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sg = 40
+	var hl = 9
+	for i in sg + 1:
+		var a = TAU * i / sg
+		var yol = [0.0]   # kesit boyunca gerçek uzunluk: mor yalnız dudakta kalsın, gövde kara
+		var onc = Vector2.ZERO
+		for k in hl:
+			var r1 = (k + 1) / float(hl)
+			var g1 = 0.55 * r1 * r1 + 1.05 * pow(r1, 6.0) * (1.0 + 0.55 * sin(a * 5.0) + 0.3 * sin(a * 9.0 + 1.3))
+			yol.append(float(yol[k]) + onc.distance_to(Vector2(r1, g1)))
+			onc = Vector2(r1, g1)
+		for k in hl + 1:
+			var r = k / float(hl)
+			var geri = 0.55 * r * r + 1.05 * pow(r, 6.0) * (1.0 + 0.55 * sin(a * 5.0) + 0.3 * sin(a * 9.0 + 1.3))   # dudak dil dil geriye yırtılır
+			st.set_uv(Vector2(i / float(sg), float(yol[k]) / float(yol[hl])))
+			st.add_vertex(Vector3(cos(a) * r, sin(a) * r * 0.82, geri - 0.35))
+	for i in sg:
+		for k in hl:
+			var p = i * (hl + 1) + k
+			for q in [p, p + hl + 1, p + 1, p + 1, p + hl + 1, p + hl + 2]:
+				st.add_index(q)
+	var m = st.commit()
+	_cache["dalga"] = m
+	return m
+
+
+static func _dalga() -> MeshInstance3D:
+	if not _cache.has("m_dalga"):
+		var sh = Shader.new()
+		sh.code = Game.sh(SH_DALGA.replace("NOISE", SH_NOISE))
+		var m = ShaderMaterial.new()
+		m.shader = sh
+		_cache["m_dalga"] = m
+	var mi = _mi(_dalga_mesh(), _cache["m_dalga"])
+	mi.set_instance_shader_parameter("yas", 0.0)
+	mi.set_instance_shader_parameter("sonum", 0.0)
+	return mi
 
 
 ## Kara-mor salım dalgası: yerde dışa yuvarlanan kalın mürekkep kabarması (sırtı leylak), açıldıkça aşınır
@@ -905,7 +979,7 @@ static func _wave_mesh() -> ArrayMesh:
 
 
 static func ink_wave(pj: PathJutsu, at: Vector3, R: float, kp: float) -> void:
-	var m = _mat("ink2", {"wobble": 0.12, "wob_freq": 3.0, "glow_amt": 0.55, "rim_w": 0.2})
+	var m = _mat("ink2", {"wobble": 0.12, "wob_freq": 3.0, "glow_amt": 0.35, "rim_w": 0.12})
 	var mi = _mi(_wave_mesh(), m)
 	var H = 0.55 + kp * 0.22
 	mi.scale = Vector3(0.5, H, 0.5)
@@ -925,6 +999,42 @@ static func ink_wave(pj: PathJutsu, at: Vector3, R: float, kp: float) -> void:
 	host.global_position = at
 
 
+const SH_SIS := """
+shader_type spatial;
+render_mode unshaded, cull_back, blend_mix, depth_draw_never, shadows_disabled;
+instance uniform float guc = 1.0;
+varying vec3 wp;
+NOISE
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	VERTEX += NORMAL * (n3(wp * 1.3 + vec3(0.0, TIME * 0.35, 0.0)) - 0.5) * 0.55;
+}
+void fragment() {
+	float ndv = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
+	float n = n3(wp * 1.5 + vec3(TIME * 0.12, TIME * 0.30, 0.0));
+	float m = n3(wp * 3.6 + vec3(0.0, TIME * 0.45, 4.0));
+	float ust = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz).y * 0.5 + 0.5;
+	vec3 col = mix(vec3(0.010, 0.006, 0.020), vec3(0.052, 0.024, 0.090), smoothstep(0.25, 0.75, n * 0.7 + ust * 0.35));
+	col = mix(col, vec3(0.20, 0.11, 0.36), smoothstep(0.62, 0.95, ust * 0.6 + m * 0.6) * 0.75);   // sırtlar mora solar
+	ALBEDO = col;
+	ALPHA = smoothstep(0.12, 0.85, ndv + (n - 0.5) * 0.7) * guc * 0.62;
+}
+"""
+
+
+static func _sis() -> MeshInstance3D:
+	if not _cache.has("m_sis"):
+		var sh = Shader.new()
+		sh.code = Game.sh(SH_SIS.replace("NOISE", SH_NOISE))
+		var m = ShaderMaterial.new()
+		m.shader = sh
+		_cache["m_sis"] = m
+	var mi = _mi(_sphere_hi(), _cache["m_sis"])
+	mi.extra_cull_margin = 1.0
+	mi.set_instance_shader_parameter("guc", 0.0)
+	return mi
+
+
 ## Yere çöken mürekkep sisi: üç katman (alt yoğun, üst yırtık), açılır, dur sn kalır, söner
 static func mist(pj: PathJutsu, at: Vector3, R: float, dur: float) -> void:
 	var host = Ticker.new()
@@ -937,12 +1047,30 @@ static func mist(pj: PathJutsu, at: Vector3, R: float, dur: float) -> void:
 		mi.extra_cull_margin = 2.0
 		host.add_child(mi)
 		mats.append(m)
+	var perde = []
+	for q in 16:   # omuz hizasından dökülen yumuşak sis kütleleri; yere inince yayılır
+		var pm = _sis()
+		var a = q * 2.399
+		var rr = R * (0.18 + 0.62 * sqrt((q + 0.5) / 16.0))
+		pm.rotation.y = a
+		host.add_child(pm)
+		perde.append([pm, Vector3(cos(a) * rr, 0, sin(a) * rr), randf_range(0.85, 1.25), fmod(q * 0.37, 1.0)])
 	host.fn = func(_node, _dt, age) -> bool:
 		if age > dur + 0.9:
 			return false
 		var k = clampf(age / 0.7, 0.0, 1.0) * clampf((dur + 0.9 - age) / 0.9, 0.0, 1.0)
 		for q in mats.size():
 			mats[q].set_shader_parameter("density", k * (1.0 - q * 0.22))
+		for q in perde.size():
+			var gec: float = perde[q][3]
+			var u = clampf((age - gec * 0.35) / 0.95, 0.0, 1.0)
+			var dus = u * u * (3.0 - 2.0 * u)
+			var yer: Vector3 = perde[q][1]
+			var bo: float = perde[q][2]
+			var sal = sin(age * 0.7 + gec * TAU)
+			perde[q][0].position = yer * lerpf(0.55, 1.0, dus) + Vector3(sal * 0.18, lerpf(1.75, 0.72, dus) + sal * 0.05, 0.0)
+			perde[q][0].scale = Vector3(lerpf(0.7, 1.75, dus), lerpf(0.75, 0.95, dus), lerpf(0.7, 1.75, dus)) * bo
+			perde[q][0].set_instance_shader_parameter("guc", k * smoothstep(0.0, 0.25, u))
 		return true
 	_scene(pj).add_child(host)
 	host.global_position = at
@@ -1040,17 +1168,17 @@ static func _arm_mesh(h: float) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var bi = [0]
 	var wy = h * 0.82
-	_tube(st, [Vector3(0, -0.15, -0.02), Vector3(0, h * 0.25, -0.06), Vector3(0.02, h * 0.5, -0.04), Vector3(0, h * 0.68, 0.0), Vector3(0, wy, 0.05)], [0.15, 0.13, 0.11, 0.09, 0.066], 12, bi, 6, 1.0)
-	var pt = Vector3(0, wy + 0.13, 0.1)
-	_tube(st, [Vector3(0, wy, 0.05), Vector3(0, wy + 0.07, 0.08), pt], [0.07, 0.085, 0.07], 10, bi, 2, 0.4)
+	_tube(st, [Vector3(0, -0.15, -0.02), Vector3(0, h * 0.25, -0.06), Vector3(0.02, h * 0.5, -0.04), Vector3(0, h * 0.68, 0.0), Vector3(0, wy, 0.05)], [0.19, 0.16, 0.13, 0.10, 0.075], 12, bi, 6, 1.0)
+	var pt = Vector3(0, wy + 0.20, 0.13)
+	_tube(st, [Vector3(0, wy, 0.05), Vector3(0, wy + 0.07, 0.08), pt], [0.085, 0.14, 0.125], 10, bi, 2, 0.4)
 	for f in 4:
-		var x = (f - 1.5) * 0.045
-		var sp = (f - 1.5) * 0.03
+		var x = (f - 1.5) * 0.075
+		var sp = (f - 1.5) * 0.055
 		var b0 = Vector3(x, pt.y - 0.01, pt.z)
 		var L = 0.95 + 0.12 * (1.0 - absf(f - 1.5) / 1.5)
-		_tube(st, [b0, b0 + Vector3(sp, 0.12, 0.03) * L, b0 + Vector3(sp * 1.6, 0.23, 0.11) * L, b0 + Vector3(sp * 1.9, 0.29, 0.22) * L, b0 + Vector3(sp * 2.0, 0.28, 0.32) * L], [0.026, 0.022, 0.018, 0.012, 0.003], 6, bi, 2, 0.0)
-	var tb = Vector3(-0.07, wy + 0.06, 0.09)
-	_tube(st, [tb, tb + Vector3(-0.08, 0.06, 0.06), tb + Vector3(-0.1, 0.12, 0.15), tb + Vector3(-0.08, 0.14, 0.22)], [0.026, 0.021, 0.014, 0.003], 6, bi, 2, 0.0)
+		_tube(st, [b0, b0 + Vector3(sp, 0.17, 0.04) * L, b0 + Vector3(sp * 1.6, 0.32, 0.14) * L, b0 + Vector3(sp * 1.9, 0.41, 0.29) * L, b0 + Vector3(sp * 2.0, 0.40, 0.43) * L], [0.042, 0.038, 0.031, 0.021, 0.004], 6, bi, 2, 0.0)
+	var tb = Vector3(-0.12, wy + 0.08, 0.10)
+	_tube(st, [tb, tb + Vector3(-0.12, 0.09, 0.08), tb + Vector3(-0.15, 0.18, 0.20), tb + Vector3(-0.12, 0.21, 0.31)], [0.042, 0.035, 0.023, 0.004], 6, bi, 2, 0.0)
 	return st.commit()
 
 
@@ -1319,10 +1447,16 @@ static func hoshutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	gather(pj, _palm_fn(pj, c, 0.15), 1.2 + k_pow * 0.3, 5 + int(k_pow * 2.0), 0.18)   # biriken chakra avuçta toplanır
 	var core = Node3D.new()
 	var sz = 0.6 + k_pow * 0.25
-	var blob = _mi(_sphere_hi(), _mat("ink", {"wobble": 0.22, "wob_freq": 2.0, "glow_amt": 0.8, "rim_w": 0.12, "spikes": 0.06, "spike_freq": 5.0}))
-	blob.scale = Vector3.ONE * sz
-	core.add_child(blob)
-	fur(pj, blob, 1.6, 1.8, 1.0, 0.6, 0.42)   # tüylü dikenli kara kenar, çivit çizgiler dışa
+	for q in 3:   # iç içe üç dalga; arkadakiler daha dar ve daha boş
+		var dl = _dalga()
+		dl.position = Vector3(0, 0, q * 0.42)
+		dl.rotation.z = q * 1.1
+		core.add_child(dl)
+		var tam = sz * (1.55 - q * 0.36)
+		dl.scale = Vector3.ONE * 0.12
+		var dt2 = dl.create_tween().set_parallel()
+		dt2.tween_property(dl, "scale", Vector3(tam, tam, tam * 0.8), 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		dt2.tween_method(func(v: float): dl.set_instance_shader_parameter("yas", v), q * 0.18, 0.75, 0.8)
 	Sfx.play("genjutsu", from, 0.6)
 	var pr = pj.shot(c, from, pj.aim_at(c, tt, from), 30.0, core, pj.inf(c, id, 1.4 * k_pow, {"knock": 10.0 + k_pow * 4.0, "launch": 2.0, "kind": "heavy", "element": "meiton", "hitstop": 0.08, "pierce_guard": k_pow > 2.0}), null, k_pow > 2.0, 1.6, func(p, _h):
 		_ink_burst(pj, p, k_pow)
@@ -1342,7 +1476,17 @@ static func hoshutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 
 
 static func _ink_burst(pj: PathJutsu, p: Vector3, k: float) -> void:
-	_mass(pj, p, 0.3 + k * 0.12, minf(1.2 + k * 0.4, 2.2), 0.45)
+	for q in 3:   # dalga hedefte açılıp yırtılır
+		var dl = _dalga()
+		pj.scene_add(dl, p)
+		dl.rotation = Vector3(randf_range(-0.6, 0.6), randf() * TAU, randf() * TAU)
+		var tam = minf(1.3 + k * 0.45, 2.6) * (1.0 - q * 0.18)
+		dl.scale = Vector3.ONE * tam * 0.25
+		var dt2 = dl.create_tween().set_parallel()
+		dt2.tween_property(dl, "scale", Vector3.ONE * tam, 0.42).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		dt2.tween_method(func(v: float): dl.set_instance_shader_parameter("yas", v), 0.0, 0.75, 0.4)
+		dt2.tween_method(func(v: float): dl.set_instance_shader_parameter("sonum", v), 0.0, 1.1, 0.4).set_delay(0.14)
+		dt2.chain().tween_callback(dl.queue_free)
 	pj.after(0.3, func(): residue(pj, p, 0.9 + k * 0.4, 2.4))
 	splash(pj, p, 12 + int(k * 4.0), 6.0 + k * 2.0, 0.12 + k * 0.03, Vector3.UP * 0.4, 0.8)
 	for q in 8:   # fırlayıp yere düşen mürekkep dilleri
@@ -1651,7 +1795,7 @@ static func kokuyodan(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	for q in 6:
 		pj.after(0.6 + q * 0.09, func():
 			var cc = cw.get_ref()
-			var o: Node3D = orbs[q]
+			var o: Node3D = orbs[q] if is_instance_valid(orbs[q]) else null
 			if not is_instance_valid(o):
 				return
 			if cc == null or not pj.live(cc):
@@ -1705,7 +1849,9 @@ static func meiku_ho(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	ct.tween_property(core, "scale", Vector3.ONE * (0.9 + kp * 0.4), 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	Sfx.play("absorb", at, 0.4)
 	var center = func() -> Vector3: return at
+	var core_kutu := [core]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(DUR, 0.05, func(i, _k):
+		var core_can = VFX.canli(core_kutu)
 		var cc = cw.get_ref()
 		if cc == null or not pj.live(cc):
 			return
@@ -1733,13 +1879,14 @@ static func meiku_ho(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 					p.queue_free()
 				else:
 					p.vel = Vector3(p.vel).lerp(pv.normalized() * Vector3(p.vel).length(), 0.3)
-		if is_instance_valid(core):
-			core.scale = Vector3.ONE * (0.9 + kp * 0.4) * (1.0 + sin(i * 0.8) * 0.06), func():
+		if is_instance_valid(core_can):
+			core_can.scale = Vector3.ONE * (0.9 + kp * 0.4) * (1.0 + sin(i * 0.8) * 0.06), func():
+		var core_can = VFX.canli(core_kutu)
 		var cc = cw.get_ref()
-		if is_instance_valid(core):
-			var t2 = core.create_tween()
-			t2.tween_property(core, "scale", Vector3.ONE * 0.05, 0.12).set_ease(Tween.EASE_IN)
-			t2.tween_callback(core.queue_free)
+		if is_instance_valid(core_can):
+			var t2 = core_can.create_tween()
+			t2.tween_property(core_can, "scale", Vector3.ONE * 0.05, 0.12).set_ease(Tween.EASE_IN)
+			t2.tween_callback(core_can.queue_free)
 		pj.after(0.12, func():
 			_void_burst(pj, at, R)
 			pj.shake(0.5)

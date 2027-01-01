@@ -246,7 +246,7 @@ static func _rival_tick(dt: float) -> void:
 	var wq: Dictionary = WorldPeople.get_p(String(r.get("pid", ""))) if r.has("pid") else {}
 	var a = WorldPeople.arch_of(wq) if not wq.is_empty() and WorldPeople.alive(wq) else Enemy.archetype(String(r["kind"]) if String(r["kind"]) in ["rogue", "oto", "kumo", "kiri", "iwa", "suna", "samurai", "genin_rival", "bandit"] else "rogue", 0)
 	a["respawn"] = false
-	a["name"] = "«Rakip» " + String(r["name"]).replace("«Rakip» ", "")
+	a["name"] = LazyFx.g("Lang").t("«Rakip» ") + LazyFx.g("Lang").t(String(r["name"]).replace("«Rakip» ", "").replace("«Rival» ", ""))
 	# rakip seni yenen kişinin Güç'üyle döner ve kendi hızıyla güçlenir: her karşılaşmada biraz daha güçlü
 	# (eskiden kayıttaki "level" okunmuyordu: kim yenerse yensin Güç 6-12 + ayrı can formülü -> tek vuruşluk)
 	var rlv = int(r.get("lv", r.get("level", randi_range(6, 12))))

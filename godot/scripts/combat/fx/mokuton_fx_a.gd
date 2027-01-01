@@ -61,9 +61,11 @@ static func moku_bunshin_no_jutsu(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		var tw = d.create_tween()
 		tw.tween_property(d, "global_position", at, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_interval(0.25)
+		var d_kutu := [d]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(a: float):
-			if is_instance_valid(d):
-				ML.skin_peel(sk["l"], a, d.global_position.y), 0.0, 1.0, 0.6)
+			var d_can = VFX.canli(d_kutu)
+			if is_instance_valid(d_can):
+				ML.skin_peel(sk["l"], a, d_can.global_position.y), 0.0, 1.0, 0.6)
 		tw.tween_callback(func(): ML.skin_off(sk["l"])))
 	Sfx.play("earth", at, 1.2)
 
@@ -216,26 +218,20 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 varying float heat;
 varying float alv;
 
-float fh(vec2 p) {
-	p = fract(p * vec2(234.34, 435.345));
-	p += dot(p, p + 34.23);
-	return fract(p.x * p.y);
-}
+float fh(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 void vertex() {
 	heat = COLOR.r;
 	alv = COLOR.a;
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float hz = fh(floor(FRAGCOORD.xy));
-	if (hz > alv) {
-		discard;
-	}
+	{ hd_k *= (clamp(alv, 0.0, 1.0)); }
 	float dist = length(VERTEX);
-	if (hz > smoothstep(1.2, 3.0, dist)) {
-		discard;
-	}
+	{ hd_k *= (clamp(smoothstep(1.2, 3.0, dist), 0.0, 1.0)); }
 	float ndv = abs(dot(NORMAL, VIEW));
 	float hc = ndv + heat * 0.5 - 0.35;
 	vec3 c = vec3(0.55, 0.1, 0.03);
@@ -252,6 +248,7 @@ void fragment() {
 		c *= 0.55;
 	}
 	ALBEDO = pow(c, vec3(2.2));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -260,7 +257,7 @@ static func _flame_mat() -> ShaderMaterial:
 	if _cache.has("flame"):
 		return _cache["flame"]
 	var sh = Shader.new()
-	sh.code = FLAME_SHADER
+	sh.code = Game.sh(FLAME_SHADER)
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_cache["flame"] = m
@@ -368,19 +365,39 @@ static func issai_kaiku(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		if not pj.live(c):
 			return
 		pj.anim(c, "push", 1.4)
-		for j in mouths.size():
-			var sg = -1.0 if j < 2 else 1.0
-			var dirv = (d + side * sg * 0.08 - Vector3.UP * 0.05).normalized()
-			_flames(pj, mouths[j], dirv, 60, 0.6, 28.0, 38.0, 9.0, 1.4, 1.2, {"rad": 0.2})
-		_flames(pj, at + d * 5.0 + Vector3.UP * 1.5, d, 70, 1.1, 14.0, 24.0, 22.0, 3.2, 1.2, {"rad": 2.0, "damp": 1.0})
+		# dört ağızdan çıkan dar alev boyunları öne doğru genişler, birbirine karışıp yere yatar
+		var agz: Array = mouths.duplicate()
+		LazyFx.g("KurbagaV2").diller(pj, 224, 2.1, func(i: int, el: float) -> Array:
+			var j := i % 4
+			var z := el - 0.0058 * i
+			if z < 0.0 or z > 0.82:
+				return [Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), agz[j]), 0.0, 0.0]
+			var u := z / 0.82
+			var f := i * 2.399
+			var m0: Vector3 = agz[j]
+			var yan: float = (float(j) - 1.5) * 1.5
+			var ac: Vector3 = (side * cos(f) + Vector3.UP * (0.5 + 0.5 * sin(f))) * (0.12 + 3.0 * u * u)
+			var q: Vector3 = m0 + d * (30.0 * (1.0 - pow(1.0 - u, 1.6))) + side * yan * u + ac
+			q.y = lerpf(q.y, at.y + 0.4 + (0.5 + 0.5 * sin(f)) * 3.4 * u, u)
+			var yonu: Vector3 = (d * lerpf(1.6, 0.35, u) + Vector3.UP * lerpf(0.05, 1.1, u) + side * cos(f) * 0.3).normalized()
+			var by: Vector3 = yonu
+			var bx: Vector3 = by.cross(Vector3.UP).normalized()
+			var ol := lerpf(0.55, 2.9, pow(u, 0.7)) * (0.8 + 0.4 * sin(i * 1.7))
+			var bb := Basis(bx, by, bx.cross(by)).scaled_local(Vector3(ol * 0.8, ol * lerpf(1.7, 1.15, u), ol * 0.8))
+			return [Transform3D(bb, q), fposmod(f, 1.0) * 0.75 + 0.25, 1.0 - 0.75 * u * u])
 		ML.light(pj, at + d * 14.0 + Vector3.UP * 3.0, Color(1.0, 0.55, 0.15), 12.0, 50.0, 2.5)
 		for k in 22:
 			pj.after(0.25 + k * 0.05, func():
 				var q = pj.gp(at + d * (4.0 + k * 1.5) + side * randf_range(-6.0, 6.0) * (0.4 + k / 22.0))
 				ML.scar(pj, q, 2.3, 6.0, {"lines": 7.0, "pit": 0.5, "glow": Color(1.0, 0.55, 0.12), "soil": Color(0.2, 0.12, 0.08), "t_open": 0.15})
 				_crack_zone(q, 2.5, 6.0)
-				_flames(pj, q + Vector3.UP * 0.3, Vector3.UP, 12, 0.8, 8.0, 15.0, 12.0, 1.8, 0.0, {"rad": 0.6})
-				_flames(pj, q + Vector3.UP * 1.0, Vector3.UP, 6, 0.7, 10.0, 16.0, 30.0, 0.4, 0.0, {"rad": 0.4, "damp": 1.0})
+				# yarıkların ucunda yanan küme: kökü yerde, dilleri sırayla uzayıp kısalır
+				LazyFx.g("KurbagaV2").diller(pj, 7, 2.4, func(i: int, el: float) -> Array:
+					var f := i * 2.399 + k
+					var r: float = 0.25 + 0.16 * i
+					var gun := smoothstep(0.0, 0.14, el) * (1.0 - smoothstep(1.3, 2.4, el))
+					var b2: float = gun * (1.9 - 0.17 * i) * (0.8 + 0.2 * sin(el * 9.0 + f * 3.0))
+					return [Transform3D(Basis(Vector3.UP, f).scaled_local(Vector3(0.95, 1.0, 0.95) * maxf(b2, 0.0001)), q + Vector3(cos(f) * r, 0.02, sin(f) * r)), fposmod(f, 1.0) * 0.75 + 0.25, clampf(gun + 0.15, 0.0, 1.0)])
 				for e in pj.enemies_near(c, q, 2.6):
 					if not is_instance_valid(e) or e.is_dead():
 						continue
@@ -430,10 +447,12 @@ static func jukai_shinshoku(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				ML.chips(pj, pj.gp(tip) + Vector3.UP * 0.2, 8, 5.0, {"col": soil, "col2": soil.lightened(0.2), "size": 0.3}))
 	ML.scar(pj, o, 3.5, 4.5, {"lines": 11.0, "pit": 0.4})
 	_crack_zone(o, 3.0)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(3.5, 0.5, func(i, k):
-		if not pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not pj.live(c_can):
 			return
-		for e in pj.enemies_near(c, at, 11.0):
+		for e in pj.enemies_near(c_can, at, 11.0):
 			if not is_instance_valid(e) or e.is_dead():
 				continue
 			pj.st(e, "bind", 0.6)
@@ -441,7 +460,7 @@ static func jukai_shinshoku(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				ML.chips(pj, e.global_position + Vector3.UP * 0.3, 6, 4.0, {"col": soil, "col2": soil.lightened(0.2), "size": 0.28})
 			if i % 2 == 0:
 				_root_coil(pj, e.global_position)
-			e.take_hit(pj.inf(c, "jukai_shinshoku", 0.35, {"knock": 0.0, "kind": "light", "element": "mokuton"})), Callable())
+			e.take_hit(pj.inf(c_can, "jukai_shinshoku", 0.35, {"knock": 0.0, "kind": "light", "element": "mokuton"})), Callable())
 	pj.shake(0.6)
 	Sfx.play("earth", at, 0.5)
 
@@ -463,7 +482,7 @@ static func mokuton_daijurin_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> vo
 			var to = hp + d * randf_range(14.0, 22.0) + off * 1.8
 			var dv = to - hp
 			var g = ML.Geo.new()
-			var res = ML.tree(g, Vector3.ZERO, dv.normalized(), dv.length(), randf_range(0.28, 0.45) * 1.3, {"hard": true, "sides": 6, "bend": 0.18,
+			var res = ML.tree(g, Vector3.ZERO, dv.normalized(), dv.length(), randf_range(0.28, 0.45) * 1.3, {"hard": true, "sides": 14, "bend": 0.18,
 				"depth": 1, "kids": 2, "spread": 0.5, "tip": 0.3, "seg_len": 1.6, "cap_end": true})
 			var mi = ML.inst(pj, g.build(), hp, {"taper": 2.0, "ow": 0.04, "shadow": true, "nf": 3.2, "seed": k * 1.1})
 			ML.life(mi, float(res["len"]), 0.45, 1.6, 0.5, 0.0, {"taper": 2.0})
@@ -553,7 +572,8 @@ static func mokuton_mokujin_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> voi
 			_mokujin_hit(pj, goal, mj, right)
 			_crack_zone(goal, 3.5 * 4.0)   # eski isabet çatlağı
 			_crack_zone(goal, 14.0)
-			pj.hit(c, goal + Vector3.UP, 9.0, pj.inf(c, "mokuton_mokujin_no_jutsu", 1.4, {"knock": 20.0, "launch": 6.0, "kind": "heavy", "element": "mokuton", "hitstop": 0.12}))
+			if is_instance_valid(c):
+				pj.hit(c, goal + Vector3.UP, 9.0, pj.inf(c, "mokuton_mokujin_no_jutsu", 1.4, {"knock": 20.0, "launch": 6.0, "kind": "heavy", "element": "mokuton", "hitstop": 0.12}))
 			pj.shake(1.4))
 	tw.tween_interval(0.8)
 	tw.tween_callback(func(): mj.set_pose("stand", 0.4))
@@ -777,11 +797,15 @@ static func _drain_wisps(J, from: Vector3, head: Node3D) -> void:
 		var bow = Vector3(randf_range(-1.5, 1.5), randf_range(0.5, 2.0), randf_range(-1.5, 1.5))
 		var tw = mi.create_tween()
 		tw.tween_interval(k * 0.06)
+		var head_kutu := [head]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(q: float):
-			if not is_instance_valid(mi):
+			var head_can = VFX.canli(head_kutu)
+			var mi_can = VFX.canli(mi_kutu)
+			if not is_instance_valid(mi_can):
 				return
-			var goal = head.global_position if is_instance_valid(head) else p0
-			mi.global_position = p0.lerp(goal, q) + bow * sin(q * PI), 0.0, 1.0, 0.32)
+			var goal = head_can.global_position if is_instance_valid(head_can) else p0
+			mi_can.global_position = p0.lerp(goal, q) + bow * sin(q * PI), 0.0, 1.0, 0.32)
 		tw.tween_callback(mi.queue_free)
 
 
@@ -873,8 +897,10 @@ static func mokuton_mokuryu_no_jutsu(J, c: Node3D, t: Node3D) -> void:
 		var nx = (base - Vector3.UP * 4.0).lerp(top, minf(1.0, k + 0.03)) + side * sin(minf(1.0, k + 0.03) * TAU) * 4.0
 		head.global_position = p
 		head.look_at(nx, Vector3.RIGHT if absf((nx - p).normalized().y) > 0.98 else Vector3.UP), 0.0, 1.0, 0.7)
+	var tg_k := [tg]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 	tw.tween_method(func(k: float):   # dalış
-		var goal = (tg.global_position + Vector3.UP * 1.5 if tg and is_instance_valid(tg) else c.global_position + fd * 26.0)
+		var tg_g = VFX.canli(tg_k)
+		var goal = tg_g.global_position + Vector3.UP * 1.5 if is_instance_valid(tg_g) else ((c.global_position if is_instance_valid(c) else base) + fd * 26.0)
 		var p = top.lerp(goal, k * k)
 		if p.distance_to(head.global_position) > 0.01:
 			head.look_at(p, Vector3.UP)
@@ -885,15 +911,18 @@ static func mokuton_mokuryu_no_jutsu(J, c: Node3D, t: Node3D) -> void:
 		ML.splinters(J, p, 6, 0.9, 10.0, {"col": DRAGON})
 		ML.chips(J, p, 18, 12.0, {"col": ML.soil_col(gq), "size": 0.5})
 		ML.dust_ring(J, gq, 2.0, 8, 1.3, 1.1)
-		Combat.hit_sphere(c, p, 4.5, J._inf(c, "mokuton_mokuryu_no_jutsu", 0.6, {"knock": 0.0}))
-		if tg and is_instance_valid(tg):
+		if is_instance_valid(c):
+			Combat.hit_sphere(c, p, 4.5, J._inf(c, "mokuton_mokuryu_no_jutsu", 0.6, {"knock": 0.0}))
+		if is_instance_valid(tg):
 			tg.apply_status("bind", 3.6)
 			Combat.popup_text(tg.global_position + Vector3.UP * 2.6, "Mokuryū sardı!", Color(0.8, 0.75, 0.5))
 		if Game.world: Game.world.env.add_shake(0.8))
 	# sarma: baş rakibin çevresinde iki tur yükselerek döner, gövde sarmal halka olur; sonra ısırır
 	var ctr = {"p": Vector3.ZERO}
+	tg_k = [tg]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 	tw.tween_method(func(k: float):
-		var cp = tg.global_position if tg and is_instance_valid(tg) else ctr["p"]
+		var tg_g = VFX.canli(tg_k)
+		var cp = tg_g.global_position if tg_g and is_instance_valid(tg_g) else ctr["p"]
 		if ctr["p"] == Vector3.ZERO:
 			ctr["p"] = cp
 		var a = k * TAU * 2.0
@@ -913,7 +942,7 @@ static func mokuton_mokuryu_no_jutsu(J, c: Node3D, t: Node3D) -> void:
 	var drain = func():
 		for k in 6:
 			J.get_tree().create_timer(k * 0.35).timeout.connect(func():
-				if not (tg and is_instance_valid(tg)) or tg.is_dead():
+				if not is_instance_valid(tg) or not is_instance_valid(c) or tg.is_dead():
 					return
 				if tg.has_method("has_status") and not tg.has_status("bind"):
 					return   # kurtuldu: ejderin dişleri boşa kapandı
@@ -935,3 +964,75 @@ static func mokuton_mokuryu_no_jutsu(J, c: Node3D, t: Node3D) -> void:
 		ML.splinters(J, head.global_position, 10, 0.9, 10.0, {"col": DRAGON})
 		ML.chips(J, head.global_position, 20, 10.0, {"col": DRAGON, "size": 0.6})
 		head.queue_free())
+
+
+# ================================================================== Shichūrō no Jutsu
+## Kare kafes: önce taban çevresindeki dikmeler kökten uca çıkar, sonra üst traversler yandan sürülüp köşelerde birbirine
+## kilitlenir. Dikmeler arası açık (arkadaki kişi görünür). Köşe direkleri iki lif demetinin sarmalı; dönüş yönü köşeden köşeye
+## değişir. Süre bitince traversler çözülür, dikmeler köküne çekilir.
+static func shichuro(pj: PathJutsu, at: Vector3, sure: float) -> void:
+	var kok := Node3D.new()
+	pj.get_tree().current_scene.add_child(kok)
+	kok.global_position = at
+	kok.rotation.y = randf() * TAU
+	var R := 2.45
+	var H := 5.0
+	var g = ML.Geo.new()
+	var L := 0.0
+	for i in 4:
+		var a := PI * 0.25 + i * PI * 0.5
+		var q := Vector3(cos(a), 0.0, sin(a)) * R * 1.36
+		var yon := 1.0 if i % 2 == 0 else -1.0
+		for k in 2:   # köşe: iki kalın lif demeti birbirine burulur
+			var pts: Array = []
+			var rad: Array = []
+			for n in 15:
+				var u := n / 14.0
+				var b := yon * u * TAU * 1.25 + k * PI
+				pts.append(q + Vector3(cos(b) * 0.17, u * (H + 0.55) - 0.4, sin(b) * 0.17))
+				rad.append(lerpf(0.34, 0.21, u))
+			L = maxf(L, ML.tube(g, pts, rad, {"sides": 9, "gnarl": 0.12, "seed": i + k * 4.0, "cap_end": true}))
+	var dik := ML.inst(pj, g.build(), Vector3.ZERO, {"parent": kok, "soft": false, "shadow": true, "ow": 0.05, "grow": 0.0, "taper": 0.9, "nf": 2.0})
+	ML.grow_to(dik, 0.0, L + 1.0, 0.30, 0.0, Tween.TRANS_QUAD)
+	var g2 = ML.Geo.new()
+	var L2 := 0.0
+	for i in 4:
+		var n0 := Vector3(cos(i * PI * 0.5), 0.0, sin(i * PI * 0.5))
+		var yan := Vector3(-n0.z, 0.0, n0.x)
+		for k in 3:   # her yüzde üç yontma dikme: aralarında bir gövdeden geniş boşluk
+			L2 = maxf(L2, ML.beam(g2, n0 * R * 0.96 + yan * (k - 1) * 1.18 - Vector3.UP * 0.4, H + 0.35, 0.27, {"seed": i * 3.0 + k, "gnarl": 0.0}))
+	var ara := ML.inst(pj, g2.build(), Vector3.ZERO, {"parent": kok, "soft": false, "shadow": true, "ow": 0.045, "grow": 0.0, "taper": 0.7, "nf": 2.0})
+	ML.grow_to(ara, 0.0, L2 + 1.0, 0.28, 0.08, Tween.TRANS_QUAD)
+	var trav: Array = []
+	for i in 6:   # dört çevre traversi + tepede çapraz iki kiriş; her biri kendi ekseninde kayarak oturur
+		var g3 = ML.Geo.new()
+		var cap := i >= 4
+		var a := i * PI * 0.5 + (PI * 0.25 if cap else 0.0)
+		var n0 := Vector3(cos(a), 0.0, sin(a))
+		var yan := Vector3(-n0.z, 0.0, n0.x)
+		var boy := R * (3.1 if cap else 2.75)
+		ML.beam(g3, -yan * boy * 0.5, boy, 0.30 if cap else 0.36, {"dir": yan, "seed": 20.0 + i, "gnarl": 0.0})
+		var yer := (Vector3.ZERO if cap else n0 * R * 0.96) + Vector3.UP * (H + 0.05 + (0.34 + 0.24 * (i - 4) if cap else 0.20 * (i % 2)))
+		var tr := ML.inst(pj, g3.build(), yer - yan * boy * 1.1, {"parent": kok, "soft": false, "shadow": true, "ow": 0.045, "nf": 2.0})
+		tr.visible = false
+		trav.append([tr, yer, yan * boy])
+		var tw := tr.create_tween()
+		tw.tween_interval(0.30 + i * 0.045)
+		tw.tween_callback(tr.show)
+		tw.tween_property(tr, "position", yer + yan * 0.10, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(tr, "position", yer, 0.07)
+		tw.tween_callback(func():
+			ML.chips(pj, tr.global_position, 5, 3.0, {"size": 0.22})
+			if i == 3 or i == 5:
+				Sfx.play("hit_staff", at, 0.62))
+	ML.dust_ring(pj, at, R * 1.3, 9, 0.9, 0.9)
+	var son := kok.create_tween()
+	son.tween_interval(sure)
+	son.tween_callback(func():
+		for t in trav:
+			var tw := (t[0] as Node3D).create_tween()
+			tw.tween_property(t[0], "position", (t[1] as Vector3) + (t[2] as Vector3) * 0.25 - Vector3.UP * (float((t[1] as Vector3).y) + 0.8), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		ML.grow_to(dik, L + 1.0, 0.0, 0.5, 0.08)
+		ML.grow_to(ara, L2 + 1.0, 0.0, 0.42, 0.04))
+	son.tween_interval(0.62)
+	son.tween_callback(kok.queue_free)

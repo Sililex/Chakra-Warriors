@@ -29,16 +29,43 @@ static func has(id: String) -> bool:
 	return _d.has(id)
 
 
-static func steps(id: String) -> Array:
+## Son vuruşun sırası (tarzların vuruş sayısı 3-9 arası; tarz değilse eski altılı düzen)
+static func son(id: String) -> int:
+	return (_d[id]["names"] as Array).size() - 1 if has(id) else 5
+
+
+## Tarzın temeli: seri / agir / tekme / gures / karsi ("" = tarz değil)
+static func temel(id: String) -> String:
+	return String(_d[id].get("temel", "")) if has(id) else ""
+
+
+## Havada sürdürme: çakmadan önceki vuruş sayısı
+const HAVA := {"seri": 4, "agir": 1, "tekme": 5, "gures": 2, "karsi": 3}
+
+
+## hiz: tarzın oynatma çarpanı. En hızlı tarzlar bile insan temposunda kalır: iki vuruş arası en az ~0.29 sn, hız sırası korunur
+static func steps(id: String, hiz := 1.0) -> Array:
 	if _steps.has(id):
 		return _steps[id]
 	var out := []
+	var ham := 0.0
+	var acik := 0.0
 	for nm in (_d[id]["names"] as Array):
 		var s := TemelBM.measured(String(nm))
 		if s.is_empty():
 			push_error("Taijutsu adımı yok: " + String(nm))
 			return []
-		out.append(s)
+		out.append(s if String(nm).begins_with("tai_bar_") or String(nm).begins_with("tai_kapi_") or String(nm).begins_with("tai_juin_") or String(nm).begins_with("tai_mod_") else TemelBM.yay(s, temel(id)))   # Baryon vuruşları kendi temposunda yazıldı
+		ham += float(s.get("chain", s["len"])) / hiz
+		acik += float(out[-1].get("chain", out[-1]["len"])) / hiz
+	ham /= maxf(1.0, out.size())
+	acik /= maxf(1.0, out.size())
+	var r := (0.22 + 0.7 * ham) / maxf(0.05, acik)
+	if not id.begins_with("style_bar_") and not id.begins_with("style_kapi_") and not id.begins_with("style_juin_") and not id.begins_with("style_mod_") and r > 1.02 and TemelBM.tempo and TemelBM.TEMPO.has(temel(id)):
+		var k: Array = TemelBM.TEMPO[temel(id)]
+		out.clear()
+		for nm in (_d[id]["names"] as Array):
+			out.append(TemelBM.yay_k(TemelBM.measured(String(nm)), [float(k[0]) * r, minf(float(k[1]) * r, 1.35), float(k[2]) * r]))
 	_steps[id] = out
 	return out
 
@@ -70,7 +97,7 @@ static func start(id: String, i: int, who: Node3D, ov) -> void:
 		var sd := Vector3.UP.cross(away)
 		var off: Vector3 = away * 1.15 if i % 2 == 1 else sd * (1.15 if randf() < 0.5 else -1.15)   # arkasına ya da yanına
 		var to: Vector3 = tg.global_position + off
-		to.y = Game.ground_height(to.x, to.z)
+		to.y = Game.ayak_yeri(to)
 		who.global_position = to
 		if who is CharacterBody3D:
 			who.velocity = Vector3.ZERO
@@ -85,7 +112,7 @@ static func start(id: String, i: int, who: Node3D, ov) -> void:
 ## Vuruş anı: yalnız tarzın darbe sesi (görsel / alan etkisi yok — temas tepkisi ortak darbe sisteminden)
 static func strike(id: String, i: int, who: Node3D, at: Vector3) -> void:
 	var snd: Array = _d[id].get("sound", ["punch", 1.0])
-	var fin := i >= 5
+	var fin := i >= son(id)
 	Sfx.play(String(snd[0]), at, float(snd[1]) * (0.88 if fin else randf_range(0.96, 1.08)), 0.9 if fin else 0.5)
 
 
@@ -93,6 +120,8 @@ static func strike(id: String, i: int, who: Node3D, at: Vector3) -> void:
 static func hands(fid: String) -> Dictionary:
 	_load()
 	var id := "style_" + fid
+	if fid.begins_with("bek_"):   # modun sakin bekleyişi / pelerin yürüyüşü: gevşek el
+		return {"fist": {"Left": 0.22, "Right": 0.22}}
 	if not _d.has(id):
 		return {}
 	return _d[id].get("hands", {})
@@ -103,10 +132,16 @@ static func stance(fid: String) -> Array:
 	var id := "style_" + fid
 	if _st.has(id):
 		return _st[id]
+	if fid.begins_with("bek_"):   # doğrudan kayıt: data/anim/tai_mod_<ad>.json
+		_st[id] = TemelBM.measured("tai_mod_" + fid.trim_prefix("bek_")).get("keys", [])
+		return _st[id]
 	_load()
 	if not _d.has(id):
 		return []
 	var p: Dictionary = _d[id].get("stance", {})
+	if p.has("kayit"):   # Blender'da yapılmış bekleyiş döngüsü (Sekiz Kapı)
+		_st[id] = TemelBM.measured(p["kayit"]).get("keys", [])
+		return _st[id]
 	var base := TemelBM.idle_keys()
 	var out := []
 	var tl := maxf(0.01, float(base[base.size() - 1]["t"]))

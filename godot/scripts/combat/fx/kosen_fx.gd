@@ -120,26 +120,35 @@ static func _dodging(t: Node3D) -> bool:
 
 # ------------------------------------------------------------------ atış
 static func launch(who: Node3D, start: Vector3, dir: Vector3, _target: Node3D) -> Projectile:
+	var who_w2 = weakref(who)
 	var pr = Kit.launch(who, start, dir, "kosen", SPEED, 2.5, _head_mesh(), HIT_DMG * Kit.tool_mult(who))
+	var pr_w = Combat.weak(pr)
 	pr.life = 0.62
 	pr.info["knock"] = 0.0
 	(pr.get_child(0) as Node3D).rotation.y = PI   # mermi -Z yönüne bakar, model ucu +Z
 	var fly = {"pr": pr}
+	var who_w = weakref(who)   # yakalanan düğüm silinince motor her karede uyarı basıyordu
 	var alive = func(_dt: float) -> bool:
-		return not is_instance_valid(fly["pr"]) or bool((fly["pr"] as Projectile).dead) or not is_instance_valid(who)
+		var who_ = who_w.get_ref()
+		return not is_instance_valid(fly["pr"]) or bool((fly["pr"] as Projectile).dead) or not is_instance_valid(who_)
 	var root = Kit.ticker(start, alive)
 	var w = _wire(root)
+	var w_w = Combat.weak(w)
 	var follow = func(_p, _dt) -> void:
-		if is_instance_valid(w) and is_instance_valid(who):
-			_span(w, _hand(who), pr.global_position)
+		var who_r: Node3D = who_w2.get_ref()
+		var w_ = w_w.get_ref()
+		var pr_ = pr_w.get_ref()
+		if is_instance_valid(w_) and is_instance_valid(who_r):
+			_span(w_, _hand(who_r), pr_.global_position)
 	pr.on_tick = follow
 	pr.on_hit = func(pos: Vector3, t: Node3D) -> void:
-		if not is_instance_valid(who):
+		var who_r: Node3D = who_w2.get_ref()
+		if not is_instance_valid(who_r):
 			return
 		if t != null and is_instance_valid(t) and not _dodging(t) and not t.is_dead():
-			_bind(who, t)
+			_bind(who_r, t)
 		else:
-			_trap(who, pos, Vector3(dir.x, 0, dir.z).normalized())
+			_trap(who_r, pos, Vector3(dir.x, 0, dir.z).normalized())
 	Sfx.play("swing_chain", start, 1.9, 0.45)
 	return pr
 
@@ -156,22 +165,26 @@ static func _bind(who: Node3D, t: Node3D) -> void:
 	var dur = BIND_T if fits else 0.25
 	var coils: Array = []
 	var n := {}   # düğümler işlevden sonra kurulur: işlev sözlüğü yakalar
+	var t_w = weakref(t)   # yakalanan düğüm silinince motor her karede uyarı basıyordu
+	var who_w = weakref(who)
 	var fn = func(dt: float) -> bool:
+		var t_ = t_w.get_ref()
+		var who_ = who_w.get_ref()
 		var main_w: MeshInstance3D = n["w"]
 		var flame = n.get("flame")
 		s["t"] += dt
 		var k: float = s["t"]
-		if k >= dur or not is_instance_valid(who) or not is_instance_valid(t) or t.is_dead():
+		if k >= dur or not is_instance_valid(who_) or not is_instance_valid(t_) or t_.is_dead():
 			return true
-		if who.has_method("has_status") and who.has_status("stun"):
+		if who_.has_method("has_status") and who_.has_status("stun"):
 			return true   # tutan sersemledi: tel gevşer
-		var c = Kit.chest(t)
-		var h = _hand(who)
+		var c = Kit.chest(t_)
+		var h = _hand(who_)
 		_span(main_w, h, c)
-		var r = maxf(float(t.get("radius")) if t.get("radius") != null else 0.4, 0.3) + 0.08
-		var ht = Kit.height_of(t)
+		var r = maxf(float(t_.get("radius")) if t_.get("radius") != null else 0.4, 0.3) + 0.08
+		var ht = Kit.height_of(t_)
 		for i in coils.size():
-			var y = t.global_position.y + ht * (0.3 + i * 0.13)
+			var y = t_.global_position.y + ht * (0.3 + i * 0.13)
 			var tilt = Basis(Vector3.RIGHT, 0.16 * (1 if i % 2 == 0 else -1))
 			coils[i].global_transform = Transform3D(tilt.scaled(Vector3(r * 2.0, 1.0, r * 2.0)), Vector3(c.x, y, c.z))
 		if fire and flame != null:
@@ -181,9 +194,9 @@ static func _bind(who: Node3D, t: Node3D) -> void:
 			main_w.set_instance_shader_parameter("heat", clampf(u * 1.6, 0.0, 1.0) * (1.0 - clampf((k - 0.8) / 0.4, 0.0, 1.0)))
 			if u >= 1.0 and not bool(s["burnt"]):
 				s["burnt"] = true
-				t.take_hit({"dmg": FIRE_DMG * Kit.tool_mult(who), "knock": 0.0, "kind": "light", "element": "katon", "attacker": who, "dir": Vector3.ZERO, "tool": "kosen"})
-				if t.has_method("apply_status"):
-					t.apply_status("burn", 3.0)
+				t_.take_hit({"dmg": FIRE_DMG * Kit.tool_mult(who_), "knock": 0.0, "kind": "light", "element": "katon", "attacker": who_, "dir": Vector3.ZERO, "tool": "kosen"})
+				if t_.has_method("apply_status"):
+					t_.apply_status("burn", 3.0)
 				Sfx.play("fire", c, 1.2, 0.8)
 		return false
 	var root = Kit.ticker(t.global_position, fn)
@@ -231,8 +244,10 @@ static func _trap(who: Node3D, pos: Vector3, f: Vector3) -> void:
 	var a = _anchor(c, side, who)
 	var b = _anchor(c, -side, who)
 	var s = {"t": 0.0, "acc": 0.0}
+	var who_w = weakref(who)   # yakalanan düğüm silinince motor her karede uyarı basıyordu
 	var fn = func(dt: float) -> bool:
-		if not is_instance_valid(who):
+		var who_ = who_w.get_ref()
+		if not is_instance_valid(who_):
 			return true
 		s["t"] += dt
 		if float(s["t"]) >= TRAP_T:
@@ -244,7 +259,7 @@ static func _trap(who: Node3D, pos: Vector3, f: Vector3) -> void:
 		var ab = Vector2(b.x - a.x, b.z - a.z)
 		var len2 = maxf(ab.length_squared(), 0.01)
 		for x in Kit.fighters():
-			if not Combat.hostile(who, x) or x.is_dead() or x.get("grounded") == false:
+			if not Combat.hostile(who_, x) or x.is_dead() or x.get("grounded") == false:
 				continue
 			var v = x.get("velocity")
 			if v is Vector3 and Vector2(v.x, v.z).length() < 1.5:
@@ -259,7 +274,7 @@ static func _trap(who: Node3D, pos: Vector3, f: Vector3) -> void:
 				continue
 			if x.has_method("apply_status"):
 				x.apply_status("bind", 0.8)
-			x.take_hit({"dmg": TRIP_DMG * Kit.tool_mult(who), "knock": 0.0, "kind": "heavy", "attacker": who, "dir": Vector3(v.x, 0, v.z).normalized() if v is Vector3 else f, "tool": "kosen", "melee": true})
+			x.take_hit({"dmg": TRIP_DMG * Kit.tool_mult(who_), "knock": 0.0, "kind": "heavy", "attacker": who_, "dir": Vector3(v.x, 0, v.z).normalized() if v is Vector3 else f, "tool": "kosen", "melee": true})
 			Combat.popup_text(p + Vector3.UP * (Kit.height_of(x) + 0.3), "Tele takıldı!", Color(0.85, 0.88, 0.95))
 			Sfx.play("clink", p, 2.1, 0.8)
 			return true

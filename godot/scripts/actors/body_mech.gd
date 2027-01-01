@@ -295,7 +295,7 @@ func apply(ov, sk: Skeleton3D, k0: Dictionary, k1: Dictionary, k2: Dictionary, k
 		var p := "l" if side == "Left" else "r"
 		var ank: Vector3 = _cr(_v(k0, p + "f"), _v(k1, p + "f"), _v(k2, p + "f"), _v(k3, p + "f"), u) * s
 		ank += _bal * clampf((ank.y / s - 0.02) / 0.08, 0.0, 1.0)   # havadaki ayak gövdeyle taşınır (denge kayması)
-		if (meas or k1.get("fl", false)) and ov.grounded:
+		if (meas or k1.get("fl", false)) and ov.grounded and not (ov.fst_yuru and ov.key_t < 0.0):
 			ank = _foot_lock(ov, sk, p, ank, dt)   # "fl": elle kurulan / çevrilen silah anahtarlarında da basan ayak kaymaz
 		_leg(ov, sk, side, ank, sc[p + "fh"], sc[p + "fy"], hy, [k0, k1, k2, k3], u, w)
 	# --- omuzlar dinlenmede (alttaki klibin omuz silkmesi taşınmaz), sonra kollar

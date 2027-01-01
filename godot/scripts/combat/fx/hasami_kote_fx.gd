@@ -14,11 +14,18 @@ const GRAB_R := 3.0
 const SLASH_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 instance uniform float fade_k = 1.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	float v = 1.0 - abs(UV.y * 2.0 - 1.0);
-	if (v < 0.2 + 0.5 * UV.x) discard;
+	ke_k *= ke_ad(0.2 + 0.5 * UV.x, v); if (ke_k <= 0.004) { discard; }
 	ALBEDO = mix(vec3(0.3, 0.3, 0.33), vec3(0.95, 0.96, 0.98), smoothstep(0.5, 0.95, v));
 	ALPHA = fade_k;
+	ALPHA *= ke_k;
 }
 """
 
@@ -112,9 +119,11 @@ static func _to(who: Node3D, k: float, t: float) -> void:
 	if n == null or not n.has_meta("hs_piv"):
 		return
 	var a = float(n.get_meta("hs_k", OPEN_IDLE))
+	var n_k := [n]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 	n.create_tween().tween_method(func(v: float):
-		if is_instance_valid(n):
-			_pose(n, v), a, k, t).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		var n_g = VFX.canli(n_k)
+		if is_instance_valid(n_g):
+			_pose(n_g, v), a, k, t).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 # ------------------------------------------------------------------ görsel
@@ -142,11 +151,13 @@ static func _shards(p: Vector3, n: int, up: float) -> void:
 		var v = Vector3(randf_range(-3, 3), randf_range(0.6, 1.0) * up, randf_range(-3, 3))
 		var s = randf() * TAU
 		var tw = mi.create_tween()
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(t: float):
-			if is_instance_valid(mi):
+			var mi_can = VFX.canli(mi_kutu)
+			if is_instance_valid(mi_can):
 				var q = p + v * t + Vector3.DOWN * 11.0 * t * t
 				q.y = maxf(q.y, p.y)
-				mi.global_transform = Transform3D(Basis(Vector3(0.4, 0.8, 0.3).normalized(), s + t * 7.0).scaled(Vector3.ONE * (1.0 - t * 1.2)), q), 0.0, 0.7, 0.7)
+				mi_can.global_transform = Transform3D(Basis(Vector3(0.4, 0.8, 0.3).normalized(), s + t * 7.0).scaled(Vector3.ONE * (1.0 - t * 1.2)), q), 0.0, 0.7, 0.7)
 		tw.tween_callback(mi.queue_free)
 
 
@@ -164,10 +175,14 @@ static func _grab(who: Node3D, dmg: float) -> void:
 	var t0 = Time.get_ticks_msec()
 	var keep = tg.global_position.y
 	var tw = who.create_tween()
+	var tg_k := [tg]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+	var who_k := [who]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 	tw.tween_method(func(_v: float):
-		if is_instance_valid(who) and is_instance_valid(tg) and not tg.is_dead() and int(who.get_meta("hs_tut", 0)) == tg.get_instance_id() and Time.get_ticks_msec() - t0 < HOLD * 1000.0:
-			var p: Vector3 = who.global_position + Yk.face(who) * 1.5
-			tg.global_position = Vector3(p.x, keep, p.z), 0.0, 1.0, HOLD)
+		var tg_g = VFX.canli(tg_k)
+		var who_g: Node3D = VFX.canli(who_k)
+		if is_instance_valid(who_g) and is_instance_valid(tg_g) and not tg_g.is_dead() and int(who_g.get_meta("hs_tut", 0)) == tg_g.get_instance_id() and Time.get_ticks_msec() - t0 < HOLD * 1000.0:
+			var p: Vector3 = who_g.global_position + Yk.face(who_g) * 1.5
+			tg_g.global_position = Vector3(p.x, keep, p.z), 0.0, 1.0, HOLD)
 
 
 static func _crush(who: Node3D, dmg: float) -> void:

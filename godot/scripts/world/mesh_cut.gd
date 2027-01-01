@@ -7,6 +7,7 @@ const CACHE := 14
 static var _t := {}        # mesh düğümü kimliği -> {ref, orig, aabb, feet, dirty}
 static var _arrs := {}     # mesh düğümü kimliği -> yüzey dizileri (son kullanılanlar)
 static var _job := {}      # süren iş
+static var bekle := 0      # çöken bina kendi parçasını karodan alana dek kesim bekler (cokus.gd)
 
 
 static func orig(mi: MeshInstance3D) -> Mesh:
@@ -14,23 +15,28 @@ static func orig(mi: MeshInstance3D) -> Mesh:
 	return e["orig"] if e != null else mi.mesh
 
 
-static func cut(mi: MeshInstance3D, id: int, foot: Array) -> void:
+static func cut(mi: MeshInstance3D, id: int, foot: Array, koru: Array = []) -> void:
 	var k := mi.get_instance_id()
 	var e = _t.get(k)
 	if e == null:
 		if not mi.mesh is ArrayMesh or (mi.mesh as ArrayMesh).get_surface_count() == 0:
 			return
-		e = {"ref": weakref(mi), "orig": mi.mesh, "feet": {}, "dirty": false}
+		e = {"ref": weakref(mi), "orig": mi.mesh, "feet": {}, "koru": {}, "dirty": false}
 		_t[k] = e
 	if not e["feet"].has(id):
 		e["feet"][id] = []
 	e["feet"][id].append(foot)
+	if not koru.is_empty():
+		if not e["koru"].has(id):
+			e["koru"][id] = []
+		e["koru"][id].append_array(koru)
 	e["dirty"] = true
 
 
 static func uncut(mi: MeshInstance3D, id: int) -> void:
 	var e = _t.get(mi.get_instance_id())
 	if e != null and e["feet"].erase(id):
+		e["koru"].erase(id)
 		e["dirty"] = true
 
 
@@ -55,6 +61,8 @@ static func tick() -> void:
 		if jm != null and is_instance_valid(jm) and not je["feet"].is_empty():
 			_put(jm, je, jb)
 		return   # takma ve yeni işi başlatma ayrı karelerde
+	if bekle > 0:
+		return
 	var pp: Vector3 = Game.player.global_position if Game.player != null else Vector3.ZERO
 	var best = null
 	var bd := 1e18
@@ -95,9 +103,12 @@ static func tick() -> void:
 	var feet: Array = []
 	for id in b["feet"]:
 		feet.append_array(b["feet"][id])
-	var job := {"k": best, "arrs": _arrs[best], "feet": feet.duplicate(true), "xf": node.global_transform, "out": []}
+	var koru: Array = []
+	for id in b["koru"]:
+		koru.append_array(b["koru"][id])
+	var job := {"k": best, "arrs": _arrs[best], "feet": feet.duplicate(true), "koru": koru.duplicate(true), "xf": node.global_transform, "out": []}
 	_job = job
-	job["task"] = WorkerThreadPool.add_task(func(): _scan(job))
+	job["task"] = WorkerThreadPool.add_task(_scan.bind(job))
 
 
 static func _put(mi: MeshInstance3D, e: Dictionary, jb: Dictionary) -> void:
@@ -123,9 +134,29 @@ static func in_foot(f: Array, x: float, z: float, m: float) -> bool:
 	return absf(dx * float(f[2]) - dz * float(f[3])) <= float(f[4]) + m and absf(dx * float(f[3]) + dz * float(f[2])) <= float(f[5]) + m
 
 
+## Yol / avlu yüzeyi: zemin yüksekliğinde yatık üçgen. Bina gövdesi yerin altına indiği için dibindeki yol da sökülüyor, altından
+## çimen çıkıyordu (2026-12-26). f[12]: binanın yerindeki zemin yüksekliği.
+static func zemin(f: Array, a: Vector3, b: Vector3, c: Vector3) -> bool:
+	if f.size() < 13:
+		return false
+	var g := float(f[12])
+	if maxf(a.y, maxf(b.y, c.y)) > g + 0.9 or minf(a.y, minf(b.y, c.y)) < g - 2.5:
+		return false
+	var n := (b - a).cross(c - a)
+	return absf(n.y) > n.length() * 0.85
+
+
 ## Üçgenin her köşesi binanın çevresinde mi: yanındaki dağın / yarın dev üçgenleri binayla birlikte sökülmesin (Kumo kayası)
 static func _own(f: Array, p: Vector3) -> bool:
 	return p.y < float(f[9]) + float(f[8]) + 24.0 and in_foot(f, p.x, p.z, float(f[10]) + 3.0 + float(f[7]) * 0.15)
+
+
+## Merdiven, korkuluk, köprü, set duvarı: yanındaki bina yıkılınca onunla sökülmez (altındaki boşluk açığa çıkıyordu, 2026-12-26)
+static func korunur(l: Array, p: Vector3) -> bool:
+	for f in l:
+		if p.y > float(f[9]) - 0.6 and p.y < float(f[9]) + float(f[8]) + 0.5 and in_foot(f, p.x, p.z, 0.2):
+			return true
+	return false
 
 
 static func _scan(job: Dictionary) -> void:
@@ -161,7 +192,7 @@ static func _scan(job: Dictionary) -> void:
 				for f in lst:
 					if c.y > float(f[9]) + 0.3 and c.y < float(f[9]) + float(f[8]) + (float(f[11]) if f.size() > 11 else 18.0) and in_foot(f, c.x, c.z, float(f[10])) \
 							and _own(f, gt * vs[i0]) and _own(f, gt * vs[i1]) and _own(f, gt * vs[i2]):
-						kill = true
+						kill = not korunur(job["koru"], c) and not zemin(f, gt * vs[i0], gt * vs[i1], gt * vs[i2])
 						break
 			if not kill:
 				keep.append(i0)
@@ -170,3 +201,86 @@ static func _scan(job: Dictionary) -> void:
 		if keep.is_empty():
 			keep = PackedInt32Array([0, 0, 0])   # boş yüzey olmasın: düğüm yakın parçaların görünme eşi olarak kalır
 		job["out"].append(keep)
+
+## Kesilen binanın kendi parçası (şantiyede yükselen görüntü): karo mesh'inden yalnız bu binanın üçgenleri, küçük yeni mesh.
+## İş parçacığında hazırlanır: ayikla_basla -> ayikla_al (null: sürüyor, false: parça yok)
+static func ayikla_basla(mi: MeshInstance3D, id: int) -> Dictionary:
+	var k := mi.get_instance_id()
+	var e = _t.get(k)
+	if e == null or not e["feet"].has(id):
+		return {}
+	var om: ArrayMesh = e["orig"]
+	var l: Array = _arrs.get(k, [])
+	if l.is_empty():
+		for s in om.get_surface_count():
+			l.append(om.surface_get_arrays(s))
+		while _arrs.size() >= CACHE:
+			_arrs.erase(_arrs.keys()[0])
+		_arrs[k] = l
+	var mats: Array = []
+	for s in om.get_surface_count():
+		mats.append(om.surface_get_material(s) if om.surface_get_primitive_type(s) == Mesh.PRIMITIVE_TRIANGLES else null)
+	var jb := {"arrs": l, "feet": (e["feet"][id] as Array).duplicate(true), "koru": (e["koru"].get(id, []) as Array).duplicate(true), "xf": mi.global_transform, "mats": mats, "out": []}
+	jb["task"] = WorkerThreadPool.add_task(_ayikla.bind(jb))
+	return jb
+
+
+static func ayikla_al(jb: Dictionary):
+	if not WorkerThreadPool.is_task_completed(jb["task"]):
+		return null
+	WorkerThreadPool.wait_for_task_completion(jb["task"])
+	var am := ArrayMesh.new()
+	for s in (jb["out"] as Array).size():
+		if jb["out"][s] != null:
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, jb["out"][s])
+			am.surface_set_material(am.get_surface_count() - 1, jb["mats"][s])
+	return am if am.get_surface_count() > 0 else false
+
+
+static func _ayikla(jb: Dictionary) -> void:
+	var gt: Transform3D = jb["xf"]
+	for s in (jb["arrs"] as Array).size():
+		var arr: Array = jb["arrs"][s]
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ix := PackedInt32Array()
+		if arr[Mesh.ARRAY_INDEX] != null:
+			ix = arr[Mesh.ARRAY_INDEX]
+		var has := ix.size() > 0
+		var yer := {}
+		var al := PackedInt32Array()      # yeni köşe -> eski köşe
+		var yeni := PackedInt32Array()
+		for t in (ix.size() if has else vs.size()) / 3:
+			var q := [ix[t * 3], ix[t * 3 + 1], ix[t * 3 + 2]] if has else [t * 3, t * 3 + 1, t * 3 + 2]
+			var a: Vector3 = gt * vs[q[0]]
+			var b: Vector3 = gt * vs[q[1]]
+			var c: Vector3 = gt * vs[q[2]]
+			var o := (a + b + c) / 3.0
+			for f in jb["feet"]:
+				if o.y > float(f[9]) + 0.3 and o.y < float(f[9]) + float(f[8]) + (float(f[11]) if f.size() > 11 else 18.0) and in_foot(f, o.x, o.z, float(f[10])) \
+						and _own(f, a) and _own(f, b) and _own(f, c) and not korunur(jb["koru"], o) and not zemin(f, a, b, c):
+					for v in q:
+						if not yer.has(v):
+							yer[v] = al.size()
+							al.append(v)
+						yeni.append(yer[v])
+					break
+		if yeni.is_empty() or jb["mats"][s] == null:
+			jb["out"].append(null)
+			continue
+		var out := []
+		out.resize(Mesh.ARRAY_MAX)
+		for k in Mesh.ARRAY_MAX:
+			if arr[k] == null or k == Mesh.ARRAY_INDEX or k == Mesh.ARRAY_BONES or k == Mesh.ARRAY_WEIGHTS:
+				continue
+			var kay = arr[k]
+			var ad: int = kay.size() / vs.size()
+			if ad < 1:
+				continue
+			var hed = kay.slice(0, 0)
+			hed.resize(al.size() * ad)
+			for i in al.size():
+				for j in ad:
+					hed[i * ad + j] = kay[al[i] * ad + j]
+			out[k] = hed
+		out[Mesh.ARRAY_INDEX] = yeni
+		jb["out"].append(out)

@@ -301,7 +301,7 @@ static func _rock_mesh() -> Mesh:
 static func _rock_mat() -> ShaderMaterial:
 	if not _c.has("rm"):
 		var s = Shader.new()
-		s.code = ROCK_SH
+		s.code = Game.sh(ROCK_SH)
 		var m = ShaderMaterial.new()
 		m.shader = s
 		_c["rm"] = m
@@ -333,8 +333,10 @@ static func _rocks(p: Vector3, n: int, up: float, spread: float, size: float) ->
 	mi.global_transform = Transform3D.IDENTITY
 	var T = 0.62
 	var tw = mi.create_tween()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(t: float):
-		if not is_instance_valid(mi):
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can):
 			return
 		var fade = 1.0 - smoothstep(0.7 * T, T, t)
 		for i in n:
@@ -395,13 +397,21 @@ static func _launch(who: Node3D, mode: String, dmg: float) -> void:
 				hanging.set_process(true)
 				hanging.visible = true
 	var tw = head.create_tween()
+	var head_kutu := [head]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var n_kutu := [n]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var tg_kutu := [tg]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var who_kutu := [who]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var step = func(k: float) -> void:
-		if not is_instance_valid(head) or not is_instance_valid(who):
+		var head_can = VFX.canli(head_kutu)
+		var n_can = VFX.canli(n_kutu)
+		var tg_can = VFX.canli(tg_kutu)
+		var who_can: Node3D = VFX.canli(who_kutu)
+		if not is_instance_valid(head_can) or not is_instance_valid(who_can):
 			return
-		var hand: Vector3 = n.global_transform * Vector3(0, 0, 0.3) if is_instance_valid(n) else who.global_position + Vector3.UP
+		var hand: Vector3 = n_can.global_transform * Vector3(0, 0, 0.3) if is_instance_valid(n_can) else who_can.global_position + Vector3.UP
 		var to: Vector3 = track.call()
 		var p: Vector3
-		var look: Vector3 = to - head.global_position
+		var look: Vector3 = to - head_can.global_position
 		match mode:
 			"throw":
 				if k < HIT:
@@ -432,7 +442,7 @@ static func _launch(who: Node3D, mode: String, dmg: float) -> void:
 				elif k < HIT:
 					var u = (k - 0.14) / (HIT - 0.14)
 					p = mouth.lerp(to_g, u) + Vector3.DOWN * 1.2
-					head.visible = false
+					head_can.visible = false
 					look = to_g - mouth
 					var tick = int(u * 8.0)
 					if tick != int(st["tick"]):   # yerin altındaki baş üstünde toprak kabarır
@@ -440,27 +450,27 @@ static func _launch(who: Node3D, mode: String, dmg: float) -> void:
 						_rocks(_gp(p), 4, 3.2, 0.9, 0.11)
 				elif k < 0.78:
 					var u = (k - HIT) / (0.78 - HIT)
-					head.visible = true
-					head.mesh = CharacterModel.weapon_mesh("konbo_bas")
+					head_can.visible = true
+					head_can.mesh = CharacterModel.weapon_mesh("konbo_bas")
 					p = to_g + Vector3.UP * lerpf(-0.8, 2.4, sin(u * PI * 0.5))
 					look = Vector3.UP
 				else:
 					var u = (k - 0.78) / 0.22
 					p = (to_g + Vector3.UP * 2.4).lerp(hand, u * u)
 					look = p - hand
-		head.global_transform = Transform3D(_aim_basis(look if look.length() > 0.05 else f), p)
+		head_can.global_transform = Transform3D(_aim_basis(look if look.length() > 0.05 else f), p)
 		if k >= HIT and not bool(st["done"]):
 			st["done"] = true
 			var c: Vector3 = st["target"]
 			match mode:
 				"throw":
-					_smash(who, c, 1.5, dmg * 1.05, tg, {"knock": 8.0})
+					_smash(who_can, c, 1.5, dmg * 1.05, tg_can, {"knock": 8.0})
 				"wing":
-					_smash(who, c, 2.2, dmg * 1.3, tg, {"knock": 3.0, "stun": 0.4})
+					_smash(who_can, c, 2.2, dmg * 1.3, tg_can, {"knock": 3.0, "stun": 0.4})
 					_rocks(_gp(c), 10, 5.0, 3.0, 0.16)
 				_:
 					var gc = _gp(c)
-					_smash(who, gc + Vector3.UP * 0.9, 2.3, dmg * 1.5, tg, {"knock": 1.5, "launch": 8.5})
+					_smash(who_can, gc + Vector3.UP * 0.9, 2.3, dmg * 1.5, tg_can, {"knock": 1.5, "launch": 8.5})
 					_rocks(gc, 18, 8.5, 3.6, 0.22)
 	tw.tween_method(step, 0.0, 1.0, T)
 	tw.tween_callback(finish)

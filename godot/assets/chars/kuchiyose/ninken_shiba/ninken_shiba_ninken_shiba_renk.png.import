@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://22ybtxhhw8wp"
-path="res://.godot/imported/ninken_shiba_ninken_shiba_renk.png-5d439d806e7c5bff1559fd4853e98f9f.ctex"
+path.bptc="res://.godot/imported/ninken_shiba_ninken_shiba_renk.png-5d439d806e7c5bff1559fd4853e98f9f.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "02d3b1adba491ac0ae987b48410de2cf"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/ninken_shiba/ninken_shiba_ninken_shiba_renk.png"
-dest_files=["res://.godot/imported/ninken_shiba_ninken_shiba_renk.png-5d439d806e7c5bff1559fd4853e98f9f.ctex"]
+dest_files=["res://.godot/imported/ninken_shiba_ninken_shiba_renk.png-5d439d806e7c5bff1559fd4853e98f9f.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

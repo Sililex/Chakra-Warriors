@@ -6,6 +6,7 @@ extends RefCounted
 ## "b" olarak dosyada; yeni yüz = şablon + Σ (değer - b) × alan.
 ## look["vr"] = {"p": {Kategori: parça adı}, "s": {kaydırıcı: değer (elle)}, "b": {beden ayarı: -1..1}}
 
+const MeshArr := preload("res://scripts/core/mesh_arr.gd")
 const BIN := "res://data/vroid_face.bin"
 const CAT := "res://data/vroid_face_cat.json"
 const TEX_DIR := "res://assets/vroid_face/%s.png"
@@ -161,9 +162,6 @@ static func build_face(base: Dictionary, vals: Dictionary) -> Dictionary:
 	var hb: Basis = (base["hb"] as Transform3D).basis
 	var src: ArrayMesh = base["mesh"]
 	var am := ArrayMesh.new()
-	var tds: Array = base.get("td", [])
-	if not tds.is_empty():
-		am.add_blend_shape("talk")
 	var aabb := AABB()
 	var first := true
 	var iris := AABB()
@@ -176,7 +174,10 @@ static func build_face(base: Dictionary, vals: Dictionary) -> Dictionary:
 			if gi[k] >= 0:
 				vv[k] += hb * dlt[gi[k]]
 		a[Mesh.ARRAY_VERTEX] = vv
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, talk_arrs(a, tds[si]) if not tds.is_empty() else [])
+		_kapak_uydur(base, si, a, dlt)
+		_cene_alti(base, si, a)
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, sekil_bayrak(a))
+		MeshArr.ilistir(am, si, a)
 		for q in vv:
 			if first:
 				aabb = AABB(q, Vector3.ZERO)
@@ -208,15 +209,140 @@ static func build_face(base: Dictionary, vals: Dictionary) -> Dictionary:
 				iris_c = [Vector3((bx[0][0] + bx[0][1]) * 0.5, (bx[0][2] + bx[0][3]) * 0.5, bx[0][4] / bx[0][5]),
 					Vector3((bx[1][0] + bx[1][1]) * 0.5, (bx[1][2] + bx[1][3]) * 0.5, bx[1][4] / bx[1][5]),
 					(bx[0][1] - bx[0][0]) * 0.5, (bx[0][3] - bx[0][2]) * 0.5, ub[0], ub[1]]
+	if base["mesh"].has_meta("sekil"):
+		am.set_meta("sekil", true)
 	var out := {"mesh": am, "mats": base["mats"], "aabb": aabb, "iris": iris, "iris_c": iris_c, "gi": base["gi"], "hb": base["hb"], "arrs": base["arrs"], "vroid": true}
-	if not tds.is_empty():
-		out["td"] = tds
 	if OS.has_environment("VR_PROF"):
 		print("VRFACE kurulum %.1f ms (kaydırıcı dahil %d yüz önbellekte)" % [(Time.get_ticks_usec() - t0) / 1000.0, _faces.size() + 1])
 	if _faces.size() > 96:
 		_faces.clear()   # modeller kendi ağlarını tutar; önbellek yalnız tekrar eden yüzler için
 	_faces[vk] = out
 	return out
+
+
+## Çene altı (2026-12-27, oyuncu görüntüsü "boyun boş"): yüz ağının alt kenarı açıktır ve şablon yüzde boyna tam oturur. Çeneyi
+## kaldıran / öne iten kaydırıcılar (Çene Çizgisi, Çene Ucu...) o kenarı da götürünce boyunla arada delik kalıyordu. Kenardan
+## şablondaki yerine, oradan boynun içine inen ten şeridi eklenir: çene şekli aynı kalır, altı kapanır.
+static var _kenar := {}       # yüzey -> alt kenarın çiftleri [a, b] (üçgen yönünde)
+static func _alt_kenar(base: Dictionary, si: int) -> PackedInt32Array:
+	var ky := "%d_%d" % [(base["mesh"] as Mesh).get_instance_id(), si]
+	if _kenar.has(ky):
+		return _kenar[ky]
+	var a: Array = base["arrs"][si]
+	var vv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var hbi: Transform3D = (base["hb"] as Transform3D).affine_inverse()
+	var no := {}
+	var kn := PackedInt32Array()
+	kn.resize(vv.size())
+	for i in vv.size():
+		var k := _vkey(vv[i])
+		if not no.has(k):
+			no[k] = no.size()
+		kn[i] = no[k]
+	var say := {}
+	for t in range(0, ix.size(), 3):
+		for e in 3:
+			var p := kn[ix[t + e]]
+			var q := kn[ix[t + (e + 1) % 3]]
+			var ek := Vector2i(mini(p, q), maxi(p, q))
+			if say.has(ek):
+				say[ek] = []
+			else:
+				say[ek] = [ix[t + e], ix[t + (e + 1) % 3]]
+	# açık kenarları bağlı parçalara ayır: alt kenar en geniş parçadır (göz ve ağız delikleri küçük)
+	var kom := {}
+	for ek in say:
+		if not (say[ek] as Array).is_empty():
+			for u in [ek.x, ek.y]:
+				if not kom.has(u):
+					kom[u] = []
+				kom[u].append(ek)
+	var gor := {}
+	var en := []
+	var en_g := 0.0
+	for u0 in kom:
+		if gor.has(u0):
+			continue
+		var yig := [u0]
+		gor[u0] = true
+		var ks := {}
+		var kutu := AABB(hbi * vv[say[kom[u0][0]][0]], Vector3.ZERO)
+		while not yig.is_empty():
+			var u: int = yig.pop_back()
+			for ek in kom[u]:
+				ks[ek] = true
+				kutu = kutu.expand(hbi * vv[say[ek][0]])
+				for w in [ek.x, ek.y]:
+					if not gor.has(w):
+						gor[w] = true
+						yig.append(w)
+		if OS.has_environment("VR_KENAR"):
+			print("KENAR yuzey %d parca %d kenar, kutu %s" % [si, ks.size(), kutu])
+		if kutu.size.x > en_g:
+			en_g = kutu.size.x
+			en = ks.keys()
+	var out := PackedInt32Array()
+	if en_g > 0.12:   # yalnız ten yüzeyi (kirpik, göz çevresi parçaları dar)
+		for ek in en:
+			if maxf((hbi * vv[say[ek][0]]).y, (hbi * vv[say[ek][1]]).y) > 1.45:
+				continue   # kulak üstü ve alın: saçın altında
+			out.append(say[ek][0])
+			out.append(say[ek][1])
+	_kenar[ky] = out
+	return out
+
+
+static func _cene_alti(base: Dictionary, si: int, a: Array) -> void:
+	var ed := _alt_kenar(base, si)
+	if ed.is_empty():
+		return
+	var hb: Transform3D = base["hb"]
+	var hbi := hb.affine_inverse()
+	var vb: PackedVector3Array = base["arrs"][si][Mesh.ARRAY_VERTEX]
+	var n := vb.size()
+	var ks := PackedInt32Array()   # şeridin kopyaladığı köşeler: önce kaymış kenar, sonra şablondaki yeri, sonra boynun içi
+	var yeni := {}
+	for i in ed:
+		if not yeni.has(i):
+			yeni[i] = ks.size()
+			ks.append(i)
+	var m := ks.size()
+	var eski: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ek := PackedVector3Array()
+	for i in ks:
+		ek.append(eski[i])
+	for i in ks:
+		ek.append(vb[i])
+	for i in ks:
+		var g := hbi * vb[i]
+		var ic := Vector3(-g.x, 0.0, -0.012 - g.z)
+		ek.append(hb * (g + ic.limit_length(0.012) + Vector3(0, -0.004, 0)))
+	for c in Mesh.ARRAY_MAX:   # öteki veriler (UV, normal, konuşma şekli) kenar köşesinden aynen
+		if c == Mesh.ARRAY_INDEX or c == Mesh.ARRAY_VERTEX or a[c] == null:
+			continue
+		var kay = a[c]
+		var adim: int = kay.size() / n
+		if adim < 1:
+			continue
+		var d = kay.duplicate()
+		for kat in 3:
+			for i in ks:
+				for z in adim:
+					d.append(kay[i * adim + z])
+		a[c] = d
+	var tum := eski.duplicate()
+	tum.append_array(ek)
+	a[Mesh.ARRAY_VERTEX] = tum
+	var ix: PackedInt32Array = (a[Mesh.ARRAY_INDEX] as PackedInt32Array).duplicate()
+	for e in range(0, ed.size(), 2):
+		var p: int = n + int(yeni[ed[e]])
+		var q: int = n + int(yeni[ed[e + 1]])
+		for kat in 2:   # iki yüzlü: nereden bakılırsa bakılsın dolu
+			var p0 := p + kat * m
+			var q0 := q + kat * m
+			ix.append_array(PackedInt32Array([q0, p0, p0 + m, q0, p0 + m, q0 + m, p0, q0, p0 + m, q0, q0 + m, p0 + m]))
+	a[Mesh.ARRAY_INDEX] = ix
 
 
 # ------------------------------------------------------------------ yaratıcı
@@ -361,6 +487,178 @@ static func random_hair(seed_s: String, gender: String) -> String:
 
 static func cat_parts_hair(c: String) -> Array:
 	return load("res://scripts/actors/vroid_hair.gd").parts(c)
+
+
+## ---- yaşayan yüz: VRoid'in kendi ifade şekilleri ----------------------------------------------------------------
+## [şekil adı sonu, güç] toplamları; sıra: konuşma ağzı, göz kapağı, öfke, gülme, üzüntü. Köşe başına dört özel kanalda (yarım duyarlık)
+## saklanır, ağırlığı gölgelendirici uygular (yuz_sekil.gdshaderinc): ağ şekli gibi her kare hesap işi açmaz.
+const SEKILLER := [[["MTH_A", 1.0]], [["EYE_Close", 1.0]], [["BRW_Angry", 0.8], ["EYE_Angry", 1.0], ["MTH_Angry", 0.8]],
+	[["BRW_Fun", 0.5], ["EYE_Fun", 0.8], ["MTH_Fun", 0.75]], [["BRW_Sorrow", 0.7], ["EYE_Sorrow", 0.7], ["MTH_Sorrow", 0.55]]]
+
+
+## yüzey köşelerinin şekil kaymaları: 5 dizi (kaynak uzayında); şekli olmayan ağda boş
+static func sekil_kayma(mesh: Mesh, si: int, vv: PackedVector3Array) -> Array:
+	if not (mesh is ArrayMesh):
+		return []
+	var am := mesh as ArrayMesh
+	var no := {}
+	for bi in am.get_blend_shape_count():
+		no[String(am.get_blend_shape_name(bi)).get_slice("Fcl_", 1)] = bi
+	var bs: Array = am.surface_get_blend_shape_arrays(si)
+	var out := []
+	for sk in SEKILLER:
+		var top := PackedVector3Array()
+		top.resize(vv.size())
+		for e in sk:
+			var bi: int = no.get(e[0], -1)
+			if bi < 0 or bi >= bs.size() or (bs[bi] as Array).size() <= Mesh.ARRAY_VERTEX:
+				continue
+			var bv: PackedVector3Array = bs[bi][Mesh.ARRAY_VERTEX]
+			if bv.size() != vv.size():
+				continue
+			# Godot şekli mutlak konum da verebilir. Kaş / kirpik / göz akı yüzeyinde her köşe oynar: köşe sayısına değil uzaklığa bakılır
+			var tabana := 0.0
+			var sifira := 0.0
+			for k in bv.size():
+				tabana += bv[k].distance_to(vv[k])
+				sifira += bv[k].length()
+			var mutlak := tabana < sifira
+			var g: float = e[1]
+			for k in bv.size():
+				top[k] += (bv[k] - vv[k] if mutlak else bv[k]) * g
+		out.append(top)
+	return out
+
+
+static func _yarim(f: PackedFloat32Array) -> PackedByteArray:
+	var n := f.size() / 4
+	var im := Image.create_from_data(n, 1, false, Image.FORMAT_RGBAF, f.to_byte_array()) if n <= 16384 else null
+	if im == null:
+		var b := PackedByteArray()
+		b.resize(n * 8)
+		for i in f.size():
+			b.encode_half(i * 2, f[i])
+		return b
+	im.convert(Image.FORMAT_RGBAH)
+	return im.get_data()
+
+
+## şekilleri yüzey dizisine yazar (CUSTOM0..3)
+static func sekil_yaz(a: Array, sk: Array) -> void:
+	var n := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var uz: PackedVector3Array = sk[4]
+	for c in 4:
+		var f := PackedFloat32Array()
+		f.resize(n * 4)
+		var d: PackedVector3Array = sk[c]
+		for k in n:
+			f[k * 4] = d[k].x
+			f[k * 4 + 1] = d[k].y
+			f[k * 4 + 2] = d[k].z
+			if c < 3:
+				f[k * 4 + 3] = uz[k][c]
+		a[Mesh.ARRAY_CUSTOM0 + c] = _yarim(f)
+
+
+## Göz kapağı şekli şablonun göz boyuna göredir: gözü büyütülmüş / kaydırılmış yüzde kapak alt kirpiğe yetişmiyordu (göz yarı açık kalırdı).
+## Kapağın kapalıyken geldiği yer, oradaki derinin kaydırıcıyla kaydığı kadar kayar. Komşular şablon başına bir kez bulunur.
+static func _kapak_uydur(base: Dictionary, si: int, a: Array, dlt: PackedVector3Array) -> void:
+	if a[Mesh.ARRAY_CUSTOM1] == null:
+		return
+	if not base.has("kapak"):
+		base["kapak"] = _kapak_komsu(base)
+	var km: Array = base["kapak"][si]
+	var ks: PackedInt32Array = km[0]
+	if ks.is_empty():
+		return
+	var kom: PackedInt32Array = km[1]
+	var ag: PackedFloat32Array = km[2]
+	var gi: PackedInt32Array = base["gi"][si]
+	var hb: Basis = (base["hb"] as Transform3D).basis
+	var f := _tam(a[Mesh.ARRAY_CUSTOM1])
+	for j in ks.size():
+		var k := ks[j]
+		var d := -dlt[gi[k]]
+		for c in 4:
+			d += dlt[kom[j * 4 + c]] * ag[j * 4 + c]
+		d = hb * d
+		f[k * 4] += d.x
+		f[k * 4 + 1] += d.y
+		f[k * 4 + 2] += d.z
+	a[Mesh.ARRAY_CUSTOM1] = _yarim(f)
+
+
+static func _tam(b: PackedByteArray) -> PackedFloat32Array:
+	var n := b.size() / 8
+	if n <= 16384:
+		var im := Image.create_from_data(n, 1, false, Image.FORMAT_RGBAH, b)
+		im.convert(Image.FORMAT_RGBAF)
+		return im.get_data().to_float32_array()
+	var f := PackedFloat32Array()
+	f.resize(n * 4)
+	for i in f.size():
+		f[i] = b.decode_half(i * 2)
+	return f
+
+
+## yüzey başına [kapanınca oynayan köşeler, kapandığı yerdeki dört deri köşesi (şablon no), ağırlıkları]
+static func _kapak_komsu(base: Dictionary) -> Array:
+	const KARE := 0.006
+	var izgara := {}
+	for si in base["arrs"].size():
+		var mat: Material = base["mats"][si]
+		if mat == null or not String(mat.resource_name).contains("Face_00_SKIN"):
+			continue
+		var vv: PackedVector3Array = base["arrs"][si][Mesh.ARRAY_VERTEX]
+		var gi: PackedInt32Array = base["gi"][si]
+		for k in vv.size():
+			if gi[k] >= 0:
+				var h := Vector3i((vv[k] / KARE).floor())
+				if not izgara.has(h):
+					izgara[h] = []
+				izgara[h].append([vv[k], gi[k]])
+	var out := []
+	for si in base["arrs"].size():
+		var ks := PackedInt32Array()
+		var kom := PackedInt32Array()
+		var ag := PackedFloat32Array()
+		var c1 = base["arrs"][si][Mesh.ARRAY_CUSTOM1]
+		if c1 != null and not izgara.is_empty():
+			var f := _tam(c1)
+			var vv: PackedVector3Array = base["arrs"][si][Mesh.ARRAY_VERTEX]
+			var gi: PackedInt32Array = base["gi"][si]
+			for k in vv.size():
+				var d := Vector3(f[k * 4], f[k * 4 + 1], f[k * 4 + 2])
+				if gi[k] < 0 or d.length_squared() < 0.0004 * 0.0004:
+					continue
+				var q := vv[k] + d
+				var h := Vector3i((q / KARE).floor())
+				var yakin := []
+				for x in range(-2, 3):
+					for y in range(-2, 3):
+						for z in range(-2, 3):
+							for e in izgara.get(h + Vector3i(x, y, z), []):
+								yakin.append([q.distance_squared_to(e[0]), e[1]])
+				if yakin.size() < 4:
+					continue
+				yakin.sort_custom(func(m, n): return m[0] < n[0])
+				var top := 0.0
+				for c in 4:
+					top += 1.0 / (yakin[c][0] + 1e-8)
+				ks.append(k)
+				for c in 4:
+					kom.append(yakin[c][1])
+					ag.append(1.0 / (yakin[c][0] + 1e-8) / top)
+		out.append([ks, kom, ag])
+	return out
+
+
+static func sekil_bayrak(a: Array) -> int:
+	var f := 0
+	for c in 4:
+		if a[Mesh.ARRAY_CUSTOM0 + c] != null:
+			f |= Mesh.ARRAY_CUSTOM_RGBA_HALF << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
+	return f
 
 
 ## Konuşma ağzı: şablon yüzün "A" şeklinin köşe kaymaları (yüzey köşe sırasıyla). Godot şekli mutlak konum da verebilir

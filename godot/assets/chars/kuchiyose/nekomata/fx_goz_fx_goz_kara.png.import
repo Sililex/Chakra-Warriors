@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://y3mgn6bqff5s"
-path="res://.godot/imported/fx_goz_fx_goz_kara.png-2b3a2fd1e5b503d057aaa3a1ed56aeb2.ctex"
+path.bptc="res://.godot/imported/fx_goz_fx_goz_kara.png-2b3a2fd1e5b503d057aaa3a1ed56aeb2.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e098355d109cf195faa7aba266502368"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/nekomata/fx_goz_fx_goz_kara.png"
-dest_files=["res://.godot/imported/fx_goz_fx_goz_kara.png-2b3a2fd1e5b503d057aaa3a1ed56aeb2.ctex"]
+dest_files=["res://.godot/imported/fx_goz_fx_goz_kara.png-2b3a2fd1e5b503d057aaa3a1ed56aeb2.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

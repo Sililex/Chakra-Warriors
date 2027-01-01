@@ -406,7 +406,7 @@ static func flat_water_mat(col: Color) -> ShaderMaterial:
 	if _flat.has(key):
 		return _flat[key]
 	var sh = Shader.new()
-	sh.code = """
+	sh.code = Game.sh("""
 shader_type spatial;
 render_mode cull_back, specular_schlick_ggx, depth_draw_opaque;
 #include "res://shaders/water_ripples.gdshaderinc"
@@ -424,7 +424,7 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = spec;
 }
-"""
+""")
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	m.set_shader_parameter("col", col)
@@ -440,7 +440,7 @@ static var _psh: Shader
 static func _drop_mat() -> ShaderMaterial:
 	if _dmat == null:
 		var sh = Shader.new()
-		sh.code = """
+		sh.code = Game.sh("""
 shader_type spatial;
 render_mode cull_back, diffuse_toon, specular_toon, depth_draw_opaque;
 void fragment() {
@@ -452,7 +452,7 @@ void fragment() {
 	ROUGHNESS = 0.15;
 	SPECULAR = 0.8;
 }
-"""
+""")
 		_dmat = ShaderMaterial.new()
 		_dmat.shader = sh
 	return _dmat
@@ -461,7 +461,7 @@ void fragment() {
 static func _steam_mat() -> ShaderMaterial:
 	if _smat == null:
 		var sh = Shader.new()
-		sh.code = """
+		sh.code = Game.sh("""
 shader_type spatial;
 render_mode unshaded, cull_back, depth_draw_never, blend_mix;
 void fragment() {
@@ -470,7 +470,7 @@ void fragment() {
 	ALBEDO = vec3(0.93, 0.95, 0.97);
 	ALPHA = COLOR.a * pow(f, 2.2) * 0.5;
 }
-"""
+""")
 		_smat = ShaderMaterial.new()
 		_smat.shader = sh
 	return _smat
@@ -479,7 +479,7 @@ void fragment() {
 static func _patch_shader() -> Shader:
 	if _psh == null:
 		_psh = Shader.new()
-		_psh.code = """
+		_psh.code = Game.sh("""
 shader_type spatial;
 render_mode cull_disabled, diffuse_toon, specular_schlick_ggx, depth_draw_opaque;
 #include "res://shaders/water_ripples.gdshaderinc"
@@ -502,5 +502,5 @@ void fragment() {
 	ROUGHNESS = 0.08;
 	SPECULAR = 0.7;
 }
-"""
+""")
 	return _psh

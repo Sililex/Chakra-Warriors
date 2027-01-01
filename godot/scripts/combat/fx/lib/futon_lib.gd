@@ -22,11 +22,7 @@ static var _cache := {}
 
 # ================================================================== shader parçaları
 const FNOISE := """
-float wh(vec2 p) {
-	p = fract(p * vec2(233.34, 851.73));
-	p += dot(p, p + 23.45);
-	return fract(p.x * p.y);
-}
+float wh(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float wn(vec2 p) {
 	vec2 i = floor(p);
@@ -64,23 +60,25 @@ instance uniform vec4 tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 
 FNOISE
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	float ke_k = 1.0;
 	float u = UV.x;
-	if (u > head || u < tail) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((head) - (u))); hd_k *= (hd_ken((u) - (tail))); }
 	float span = max(head - tail, 0.0001);
 	float lu = clamp((u - tail) / span, 0.0, 1.0);
 	float taper = smoothstep(0.0, 0.4, lu) * (1.0 - 0.75 * smoothstep(0.86, 1.0, lu));
 	float v = abs(UV.y * 2.0 - 1.0);
 	float e = 1.0 - v / max(taper, 0.001);
-	if (e <= 0.0) {
-		discard;
-	}
+	ke_k *= ke_ad(0.0, e); if (ke_k <= 0.004) { discard; }
 	float br = wn(vec2(u * 14.0 - TIME * flow + seed * 7.0, seed * 3.0));
-	if (br < 0.32 * (1.0 - lu)) {
-		discard;
-	}
+	ke_k *= ke_ad(0.32 * (1.0 - lu), br); if (ke_k <= 0.004) { discard; }
 	vec3 col = tint.rgb;
 	float a = 0.45;
 	if (e > 0.42) {
@@ -89,6 +87,9 @@ void fragment() {
 	}
 	ALBEDO = col;
 	ALPHA = a * tint.a * fade * smoothstep(near * 0.35, near, length(VERTEX));
+	ALPHA *= ke_k;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -109,25 +110,30 @@ instance uniform vec4 tint : source_color = vec4(0.88, 0.96, 1.0, 1.0);
 
 FNOISE
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	float ke_k = 1.0;
 	float u = UV.x;
-	if (u > head || u < tail) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((head) - (u))); hd_k *= (hd_ken((u) - (tail))); }
 	float span = max(head - tail, 0.0001);
 	float lu = clamp((u - tail) / span, 0.0, 1.0);
 	float taper = smoothstep(0.0, 0.3, lu) * (1.0 - 0.6 * smoothstep(0.8, 1.0, lu));
 	float v = UV.y * 2.0 - 1.0;
 	float wob = (wn(vec2(u * 4.0 - TIME * flow * 0.5, seed)) - 0.5) * 0.35;
 	float av = abs(v + wob);
-	if (av > taper) {
-		discard;
-	}
+	ke_k *= ke_ad(av, taper); if (ke_k <= 0.004) { discard; }
 	float edge = 1.0 - smoothstep(taper * 0.5, taper, av);
 	float body = wf(vec2(u * 5.0 - TIME * flow + seed * 4.0, v * 2.0 + seed));
 	float lv = (v + wob) * lines + body * 0.8;
 	float ln = fract(lv);
-	float stk = smoothstep(0.4, 0.5, ln) * (1.0 - smoothstep(0.5, 0.62, ln));
+	float stk = hd_sm(0.4, 0.5, ln) * (1.0 - hd_sm(0.5, 0.62, ln));
 	float gate = step(0.42, wn(vec2(u * 9.0 - TIME * flow * 1.6 + seed, floor(lv) * 1.7)));
 	vec3 col = tint.rgb;
 	float a = edge * 0.28;
@@ -144,6 +150,9 @@ void fragment() {
 	}
 	ALBEDO = col;
 	ALPHA = clamp(a * opacity * 2.0, 0.0, 1.0) * tint.a * fade * smoothstep(near * 0.35, near, length(VERTEX));
+	ALPHA *= ke_k;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -162,6 +171,7 @@ instance uniform vec4 tint : source_color = vec4(0.88, 0.96, 1.0, 1.0);
 
 FNOISE
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
 	vec2 p = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0);
 	vec2 c1 = vec2(0.0, -0.1);
@@ -184,7 +194,7 @@ void fragment() {
 			a = 1.0;
 		} else if (eo >= 0.04) {
 			float sl = wn(vec2(d1 * 34.0 + seed, ang * 2.0 - TIME * 3.0));
-			col = sl > 0.62 ? mix(tint.rgb, vec3(1.0), 0.8) : tint.rgb;
+			col = mix(tint.rgb, mix(tint.rgb, vec3(1.0), 0.8), hd_ken((sl) - (0.62)));
 			a = ei > thick * 0.45 ? 0.62 : 0.34;
 			if (sl > 0.62) {
 				a = 0.8;
@@ -231,12 +241,16 @@ void vertex() {
 	}
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
-	if (r > 1.0) {
-		discard;
-	}
+	ke_k *= ke_ad(r, 1.0); if (ke_k <= 0.004) { discard; }
 	float k = 0.0;
 	if (ring < 0.0) {
 		k = 1.0 - smoothstep(0.0, 1.0, r);
@@ -245,15 +259,14 @@ void fragment() {
 		k = exp(-q * q);
 	}
 	k *= fade;
-	if (k < 0.01) {
-		discard;
-	}
+	ke_k *= ke_ad(0.01, k); if (ke_k <= 0.004) { discard; }
 	vec2 dir = r > 0.0001 ? p / r : vec2(0.0);
 	vec2 off = dir * k * power * 0.04 + vec2(-p.y, p.x) * swirl * k * 0.05;
 	vec3 bg = textureLod(scr, SCREEN_UV - off, 0.0).rgb;
-	float lit = step(0.75, k) * glint;
+	float lit = ke_ad(0.75, k) * glint;
 	ALBEDO = mix(bg, vec3(1.0), lit * 0.3);
 	ALPHA = clamp(k * 1.5, 0.0, 1.0) * smoothstep(near * 0.35, near, length(VERTEX));
+	ALPHA *= ke_k;
 }
 """
 
@@ -270,16 +283,17 @@ instance uniform vec4 tint : source_color = vec4(0.8, 0.74, 0.62, 0.7);
 
 FNOISE
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float a = 0.0;
 	vec3 col = tint.rgb;
 	if (kind < 0.5) {
 		float y = UV.y;
-		if (y > grow) {
-			discard;
-		}
-		float m = (1.0 - p.x * p.x) * smoothstep(0.0, 0.12, y) * (1.0 - smoothstep(0.75, 1.0, y));
+		{ hd_k *= (hd_ken((grow) - (y))); }
+		float m = (1.0 - p.x * p.x) * hd_sm(0.0, 0.12, y) * (1.0 - smoothstep(0.75, 1.0, y));
 		float w = wn(vec2(p.x * 3.0 + seed, y * 2.0)) * 0.6;
 		float lv = p.x * 9.0 + w;
 		float stk = 1.0 - smoothstep(0.0, 0.14, abs(fract(lv) - 0.5));
@@ -288,9 +302,7 @@ void fragment() {
 		a = s > 0.45 ? 0.8 : (s > 0.15 ? 0.35 : 0.0);
 	} else if (kind < 1.5) {
 		float r = length(p);
-		if (r > 1.0 || r > grow) {
-			discard;
-		}
+		{ hd_k *= (hd_ken((1.0) - (r))); hd_k *= (hd_ken((grow) - (r))); }
 		float ang = atan(p.y, p.x) / 6.2831853 + 0.5;
 		float w = wn(vec2(r * 3.0 + seed, ang * 4.0)) * 0.5;
 		float lv = ang * 36.0 + w;
@@ -323,6 +335,8 @@ void fragment() {
 	}
 	ALBEDO = col;
 	ALPHA = a * tint.a * fade;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -348,14 +362,18 @@ void vertex() {
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float ang = atan(p.y, p.x);
 	float edge = 0.9 + (wn(vec2(ang * 1.6 + seed, TIME * 2.5)) - 0.5) * 0.12;
-	if (r > edge) {
-		discard;
-	}
+	ke_k *= ke_ad(r, edge); if (ke_k <= 0.004) { discard; }
 	vec2 off = p * (1.0 - r) * 0.07;
 	vec3 bg = textureLod(scr, SCREEN_UV + off, 0.0).rgb;
 	vec3 col = mix(bg, tint.rgb, 0.16);
@@ -375,6 +393,7 @@ void fragment() {
 	}
 	ALBEDO = col;
 	ALPHA = a * fade * tint.a * smoothstep(near * 0.35, near, length(VERTEX));
+	ALPHA *= ke_k;
 }
 """
 
@@ -384,7 +403,7 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 	if _cache.has(key):
 		return _cache[key]
 	var sh = Shader.new()
-	sh.code = code.replace("FNOISE", FNOISE)
+	sh.code = Game.sh(code.replace("FNOISE", FNOISE))
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_cache[key] = m
@@ -718,17 +737,19 @@ static func blade(host: Node, pos: Vector3, bas: Basis, size: float, life: float
 	if dl > 0.0:
 		tw.tween_interval(dl)
 	tw.tween_callback(func(): mi.visible = true)
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(k: float):
-		if not is_instance_valid(mi):
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can):
 			return
 		var s = size * lerpf(0.25, 1.0, minf(1.0, k / maxf(gr, 0.01)))
 		var bb = b0
 		if spin != 0.0:
 			bb = b0.rotated(b0.z, spin * k * life)
-		mi.basis = bb * Basis.from_scale(Vector3(s, s, 1.0))
+		mi_can.basis = bb * Basis.from_scale(Vector3(s, s, 1.0))
 		if vel != Vector3.ZERO:
-			mi.position = p0 + vel * k * life
-		mi.set_instance_shader_parameter("fade", 1.0 - smoothstep(0.6, 1.0, k)), 0.0, 1.0, life)
+			mi_can.position = p0 + vel * k * life
+		mi_can.set_instance_shader_parameter("fade", 1.0 - smoothstep(0.6, 1.0, k)), 0.0, 1.0, life)
 	tw.tween_callback(mi.queue_free)
 	return mi
 
@@ -780,11 +801,13 @@ static func warp(host: Node, p: Vector3, r0: float, r1: float, life: float, o :=
 	if dl > 0.0:
 		tw.tween_interval(dl)
 	tw.tween_callback(func(): mi.visible = true)
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(k: float):
+		var mi_can = VFX.canli(mi_kutu)
 		var kg = minf(1.0, k / gfr)
 		setb.call(lerpf(r0, r1, 1.0 - pow(1.0 - kg, 2.2)))
-		if is_instance_valid(mi):
-			mi.set_instance_shader_parameter("fade", 1.0 - smoothstep(ff, 1.0, k)), 0.0, 1.0, life)
+		if is_instance_valid(mi_can):
+			mi_can.set_instance_shader_parameter("fade", 1.0 - smoothstep(ff, 1.0, k)), 0.0, 1.0, life)
 	tw.tween_callback(mi.queue_free)
 	return mi
 
@@ -1012,13 +1035,15 @@ static func chunks(host: Node, p: Vector3, n: int, speed: float, col: Color, siz
 		var life = randf_range(0.8, 1.3)
 		var gy = Game.jutsu_floor_at(p0).y
 		var tw = mi.create_tween()
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(t: float):
-			if not is_instance_valid(mi):
+			var mi_can = VFX.canli(mi_kutu)
+			if not is_instance_valid(mi_can):
 				return
 			var q = p0 + v * t + Vector3.DOWN * 9.0 * t * t
 			q.y = maxf(q.y, gy + s * 0.3)
-			mi.global_position = q
-			mi.rotation = spin * t, 0.0, life, life)
+			mi_can.global_position = q
+			mi_can.rotation = spin * t, 0.0, life, life)
 		tw.tween_interval(0.6)
 		tw.tween_property(mi, "scale", Vector3.ONE * 0.05, 0.35)
 		tw.tween_callback(mi.queue_free)

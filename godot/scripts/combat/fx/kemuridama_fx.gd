@@ -51,19 +51,22 @@ float vn(vec2 p) {
 	float d = fract(sin(dot(i + vec2(1.0, 1.0), h)) * 43758.5453);
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float a = atan(p.y, p.x);
 	float lump = 0.10 * sin(a * 5.0 + sd * 50.0 + TIME * 0.4) + 0.06 * sin(a * 9.0 - sd * 30.0) + 0.035 * sin(a * 17.0 + sd * 9.0);
 	float edge = 0.82 + lump - erode * (0.4 + 0.8 * vn(p * 3.0 + sd * 20.0));
-	if (r > edge || -VERTEX.z < 0.7) discard;
+	{ hd_k *= (hd_ken((edge) - (r))); hd_k *= (hd_ken((-VERTEX.z) - (0.7))); }
 	vec3 n = vec3(p, sqrt(max(0.0, 1.0 - r * r)));
 	vec3 l = normalize((VIEW_MATRIX * vec4(0.45, 0.85, 0.3, 0.0)).xyz);
 	float d = dot(n, l);
-	vec3 col = d > 0.35 ? vec3(0.93, 0.93, 0.92) : (d > -0.05 ? vec3(0.76, 0.77, 0.80) : vec3(0.57, 0.59, 0.66));
-	if (r > edge - 0.05) col *= 0.86;
+	vec3 col = mix(mix(vec3(0.57, 0.59, 0.66), vec3(0.76, 0.77, 0.80), hd_ken((d) - (-0.05))), vec3(0.93, 0.93, 0.92), hd_ken((d) - (0.35)));
+	col = mix(col, col * (0.86), hd_ken((r) - (edge - 0.05)));
 	ALBEDO = col * light_k;
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -74,7 +77,9 @@ void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
 float tri(float x) { return abs(fract(x) - 0.5) * 2.0; }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float a = atan(p.y, p.x) / 6.283;
@@ -83,8 +88,9 @@ void fragment() {
 	float t3 = tri(a * 5.0 + 0.7);
 	float e = mix(0.25, 0.97, t1 * t1) * (0.78 + 0.22 * t2) * smoothstep(0.0, 0.35, prog);
 	float hole = smoothstep(0.45, 1.0, prog) * e * 0.92;
-	if (r > e || r < hole) discard;
-	ALBEDO = t3 > 0.5 ? vec3(1.0, 0.98, 0.56) : vec3(0.84, 0.81, 0.38);
+	{ hd_k *= (hd_ken((e) - (r))); hd_k *= (hd_ken((r) - (hole))); }
+	ALBEDO = mix(vec3(0.84, 0.81, 0.38), vec3(1.0, 0.98, 0.56), hd_ken((t3) - (0.5)));
+	if (hd_k < 0.5) { discard; }
 }
 """
 

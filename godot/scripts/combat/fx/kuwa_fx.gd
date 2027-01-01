@@ -8,12 +8,14 @@ const Kit = preload("res://scripts/combat/fx/alet_kit.gd")
 const FURROW_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 instance uniform float fade_k = 1.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float e = abs(UV.y * 2.0 - 1.0);
 	float bump = 0.5 + 0.5 * sin(UV.x * 60.0);
 	vec3 c = mix(vec3(0.1, 0.07, 0.05), vec3(0.36, 0.27, 0.18), smoothstep(0.45, 0.95 - bump * 0.1, e));
 	ALBEDO = c;
-	ALPHA = (1.0 - smoothstep(0.92, 1.0, e)) * fade_k;
+	ALPHA = (1.0 - hd_sm(0.92, 1.0, e)) * fade_k;
 }
 """
 
@@ -66,8 +68,10 @@ static func _clods(p: Vector3, n: int, dir: Vector3, up: float, spread: float, s
 	Yk.root().add_child(mi)
 	mi.global_transform = Transform3D.IDENTITY
 	var T = 0.6
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var step = func(t: float) -> void:
-		if not is_instance_valid(mi):
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can):
 			return
 		var sc = 1.0 - smoothstep(0.7 * T, T, t)
 		for i in n:

@@ -18,11 +18,7 @@ static var _cache := {}
 
 # ================================================================== shader parçaları
 const SNOISE := """
-float sk_h(vec2 p) {
-	p = fract(p * vec2(234.71, 517.13));
-	p += dot(p, p + 31.77);
-	return fract(p.x * p.y);
-}
+float sk_h(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float sk_n(vec2 p) {
 	vec2 i = floor(p);
@@ -46,18 +42,40 @@ float sk_f(vec2 p) {
 
 void sk_pal(float p, out vec3 c0, out vec3 c1, out vec3 c2, out vec3 c3, out vec3 c4) {
 	if (p < 0.5) {
-		c0 = vec3(1.0, 0.99, 0.88);
-		c1 = vec3(1.0, 0.9, 0.45);
-		c2 = vec3(1.0, 0.66, 0.2);
-		c3 = vec3(0.95, 0.4, 0.12);
-		c4 = vec3(0.6, 0.18, 0.06);
+		c0 = vec3(1.0, 0.985, 0.80);
+		c1 = vec3(1.0, 0.86, 0.42);
+		c2 = vec3(1.0, 0.522, 0.157);
+		c3 = vec3(0.84, 0.32, 0.15);
+		c4 = vec3(0.584, 0.192, 0.153);
 	} else {
-		c0 = vec3(1.0, 0.98, 0.95);
-		c1 = vec3(1.0, 0.88, 0.78);
-		c2 = vec3(1.0, 0.55, 0.45);
-		c3 = vec3(0.92, 0.27, 0.24);
-		c4 = vec3(0.5, 0.08, 0.09);
+		c0 = vec3(1.0, 0.973, 0.80);
+		c1 = vec3(1.0, 0.74, 0.40);
+		c2 = vec3(0.98, 0.44, 0.17);
+		c3 = vec3(0.74, 0.24, 0.16);
+		c4 = vec3(0.46, 0.13, 0.12);
 	}
+}
+
+vec3 sk_ton(float e, float p) {
+	vec3 c0;
+	vec3 c1;
+	vec3 c2;
+	vec3 c3;
+	vec3 c4;
+	sk_pal(p, c0, c1, c2, c3, c4);
+	vec3 c = mix(c4, c3, smoothstep(0.02, 0.26, e));
+	c = mix(c, c2, smoothstep(0.20, 0.46, e));
+	c = mix(c, c1, smoothstep(0.42, 0.70, e));
+	return mix(c, c0, smoothstep(0.66, 0.95, e));
+}
+
+float sk_h3(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
+float sk_n3(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(sk_h3(i), sk_h3(i + vec3(1, 0, 0)), f.x), mix(sk_h3(i + vec3(0, 1, 0)), sk_h3(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(sk_h3(i + vec3(0, 0, 1)), sk_h3(i + vec3(1, 0, 1)), f.x), mix(sk_h3(i + vec3(0, 1, 1)), sk_h3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 """
 
@@ -79,45 +97,23 @@ SNOISE
 
 void vertex() {
 	lp = VERTEX;
-	float w = sk_n(VERTEX.xz * 2.0 + vec2(seed * 3.0, TIME * 0.9 * swirl));
-	VERTEX *= 1.0 + (w - 0.5) * 0.06 + sin(TIME * 5.0 + seed * 4.0) * 0.015;
+	VERTEX *= 1.0 + (sk_n3(VERTEX * 1.8 + vec3(seed, TIME * 0.9 * swirl, 0.0)) - 0.5) * 0.06 + sin(TIME * 5.0 + seed * 4.0) * 0.015;
 }
 
 void fragment() {
-	float fv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float lon = atan(lp.z, lp.x);
-	float lat = lp.y;
-	float t = TIME * swirl;
-	float tw = lat * 4.2 + sin(lon * 2.0 + t * 2.1 + seed) * 0.8 + sk_f(vec2(lon * 1.1 + t * 1.3, lat * 2.6 + seed)) * 2.4;
-	float band = 0.5 + 0.5 * sin(tw * 2.2 - t * 3.4);
-	float lobe = sk_f(vec2(lon * 1.6 - t * 0.7, lat * 2.0 + seed * 2.0));
-	float e = fv * 0.82 + band * 0.24 * (1.0 - fv * 0.4);
-	if (lobe > 0.6 && fv > 0.35) {
-		e += 0.22;
-	}
-	e *= heat;
-	vec3 c0;
-	vec3 c1;
-	vec3 c2;
-	vec3 c3;
-	vec3 c4;
-	sk_pal(pal, c0, c1, c2, c3, c4);
-	vec3 col = c3;
-	if (e > 0.34) {
-		col = c2;
-	}
-	if (e > 0.56) {
-		col = c1;
-	}
-	if (e > 0.8) {
-		col = c0;
-	}
-	if (fv < 0.16) {
-		col = c4;
-	}
+	// akışkan akkor yüzey: kutuptan kutba burulan kalın akıntılar, dibi koyu, sırtı sarı; ortası göz alan öz
+	float fv = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
+	float a = TIME * swirl * 1.7 + lp.y * 2.4 + seed;
+	vec3 q = vec3(lp.x * cos(a) - lp.z * sin(a), lp.y, lp.x * sin(a) + lp.z * cos(a));
+	float w = sk_n3(q * 1.7 + vec3(seed, -TIME * 0.6, 0.0));
+	float n = sk_n3(vec3(q.x * 2.4, q.y * 4.6, q.z * 2.4) + w * 1.6 + vec3(0.0, TIME * 0.5, seed));
+	float n2 = sk_n3(q * 6.0 + vec3(0.0, TIME * 1.4, seed));
+	float e = pow(fv, 1.25) * 0.62 + smoothstep(0.30, 0.78, n) * 0.36 + (n2 - 0.5) * 0.12;
+	e = e * heat + smoothstep(0.72, 1.0, fv) * 0.12;
+	vec3 col = sk_ton(e, pal);
 	float cam = smoothstep(near * 0.4, near, -VERTEX.z);
-	ALBEDO = pow(col, vec3(2.2)) * 1.5;
-	ALPHA = fade * cam * (fv < 0.16 ? 0.9 : 1.0);
+	ALBEDO = pow(col, vec3(2.2)) * mix(1.15, 1.75, smoothstep(0.5, 1.0, e));
+	ALPHA = fade * cam * smoothstep(0.02, 0.34, fv + (n - 0.5) * 0.12);
 }
 """
 
@@ -138,8 +134,7 @@ void vertex() {
 
 void fragment() {
 	float r = length(UV * 2.0 - 1.0);
-	float rip = 0.85 + 0.15 * sin(r * 18.0 - TIME * 6.0);
-	float a = pow(max(1.0 - r, 0.0), 2.4) * rip * fade;
+	float a = pow(max(1.0 - r, 0.0), 2.4) * 0.8 * fade;
 	ALBEDO = hcol;
 	ALPHA = a * smoothstep(near * 0.4, near, -VERTEX.z);
 }
@@ -194,38 +189,23 @@ instance uniform float near = 3.0;
 
 SNOISE
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float u = UV.x;
 	float v = UV.y * 2.0 - 1.0;
-	if (u < head || u > tail) {
-		discard;
-	}
-	float n = sk_n(vec2(u * 7.0 - TIME * 4.0, seed));
-	float wdt = (1.0 - u * 0.75) * (0.82 + 0.3 * n);
-	float e = (1.0 - abs(v) / max(wdt, 0.05)) * (1.15 - u * 0.75) * heat;
-	if (e < 0.05) {
-		discard;
-	}
-	vec3 c0;
-	vec3 c1;
-	vec3 c2;
-	vec3 c3;
-	vec3 c4;
-	sk_pal(pal, c0, c1, c2, c3, c4);
-	vec3 col = c3;
-	if (e > 0.25) {
-		col = c2;
-	}
-	if (e > 0.5) {
-		col = c1;
-	}
-	if (e > 0.78) {
-		col = c0;
-	}
+	{ hd_k *= (hd_ken((u) - (head))); hd_k *= (hd_ken((tail) - (u))); }
+	float n = sk_n(vec2(u * 6.0 - TIME * 4.0, seed));
+	float n2 = sk_n(vec2(u * 16.0 - TIME * 9.0, v * 2.2 + seed));
+	float wdt = max((1.0 - u * 0.75) * (0.80 + 0.34 * n), 0.05);
+	float g = 1.0 - abs(v) / wdt;
+	float e = (g * 0.95 + (n2 - 0.5) * 0.30) * (1.15 - u * 0.85) * heat;
 	float span = max(tail - head, 0.001);
 	float k = (u - head) / span;
-	ALBEDO = pow(col, vec3(2.2)) * 1.4;
-	ALPHA = fade * (1.0 - smoothstep(0.55, 1.0, k)) * smoothstep(near * 0.4, near, -VERTEX.z);
+	ALBEDO = pow(sk_ton(e, pal), vec3(2.2)) * mix(1.1, 1.7, smoothstep(0.5, 0.95, e));
+	ALPHA = fade * smoothstep(0.0, 0.32, g + (n2 - 0.5) * 0.2) * (1.0 - smoothstep(0.45, 1.0, k)) * smoothstep(near * 0.4, near, -VERTEX.z);
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -259,26 +239,24 @@ void vertex() {
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float u = 1.0 - UV.y;
 	float x = UV.x * 2.0 - 1.0;
 	float lo = rise - 0.75;
-	if (u > rise || u < lo) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((rise) - (u))); hd_k *= (hd_ken((u) - (lo))); }
 	float k = (u - lo) / 0.75;
 	float wdt = 0.55 + 0.45 * sin(k * 3.14159);
 	wdt *= 0.75 + 0.35 * sk_n(vec2(u * 9.0 - TIME * 2.0, seed));
 	float e = 1.0 - abs(x) / max(wdt, 0.05);
-	if (e < 0.0) {
-		discard;
-	}
-	vec3 col = vec3(0.97, 0.97, 0.98);
-	if (x > wdt * 0.35) {
-		col = vec3(0.8, 0.82, 0.86);
-	}
+	float n = sk_n(vec2(u * 14.0 - TIME * 3.0, x * 1.5 + seed));
+	vec3 col = mix(vec3(0.80, 0.80, 0.84), vec3(0.99, 0.985, 0.97), smoothstep(0.1, 0.7, e + (n - 0.5) * 0.4));
+	col = mix(vec3(1.0, 0.80, 0.55), col, smoothstep(0.0, 0.35, u));   // dibi sıcaktan sararır
 	ALBEDO = col;
-	ALPHA = fade * smoothstep(0.0, 0.15, k) * (1.0 - smoothstep(0.75, 1.0, k)) * (e < 0.2 ? 0.75 : 0.95) * smoothstep(near * 0.4, near, -VERTEX.z);
+	ALPHA = fade * smoothstep(0.0, 0.2, k) * (1.0 - smoothstep(0.55, 1.0, k)) * smoothstep(0.0, 0.5, e + (n - 0.5) * 0.3) * 0.88 * smoothstep(near * 0.4, near, -VERTEX.z);
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -294,14 +272,20 @@ instance uniform float heat = 0.0;
 
 SNOISE
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float ke_k = 1.0;
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float ang = atan(p.y, p.x);
 	float rim = grow * (0.82 + 0.18 * sk_f(vec2(ang * 2.2 + seed * 5.0, seed)));
-	if (r > rim) {
-		discard;
-	}
+	ke_k *= ke_ad(r, rim * 1.1); if (ke_k <= 0.004) { discard; }
 	float k = r / max(rim, 0.001);
 	vec2 sp = p * 6.0 + vec2(seed * 3.1, seed * 1.7);
 	float n = sk_f(sp * 0.7);
@@ -314,18 +298,19 @@ void fragment() {
 	vec2 dirv = vec2(cos(ca), sin(ca));
 	float along = dot(fr, dirv);
 	float across = abs(dot(fr, vec2(-dirv.y, dirv.x)));
-	float twig = step(across, 0.025) * step(abs(along), 0.32) * step(0.35, rnd);
-	float fork = step(abs(dot(fr - dirv * 0.12, vec2(-dirv.x + dirv.y, -dirv.y - dirv.x) * 0.7071)), 0.02) * step(abs(along - 0.18), 0.1) * step(0.6, rnd);
+	float twig = ke_ad(across, 0.025) * ke_ad(abs(along), 0.32) * hd_ken((rnd) - (0.35));
+	float fork = hd_ken((0.02) - (abs(dot(fr - dirv * 0.12, vec2(-dirv.x + dirv.y, -dirv.y - dirv.x) * 0.7071)))) * ke_ad(abs(along - 0.18), 0.1) * hd_ken((rnd) - (0.6));
 	col = mix(col, vec3(0.9, 0.88, 0.82), max(twig, fork));
 	// çatlak ağı
 	float cr = sk_f(sp * 0.9 + vec2(7.3, seed));
-	col = mix(col, vec3(0.45, 0.4, 0.34), (1.0 - smoothstep(0.0, 0.025, abs(cr - 0.5))) * 0.8);
+	col = mix(col, vec3(0.45, 0.4, 0.34), (1.0 - hd_sm(0.0, 0.025, abs(cr - 0.5))) * 0.8);
 	// kenar sınırı
-	col = mix(col, vec3(0.42, 0.36, 0.3), smoothstep(0.86, 0.95, k));
+	col = mix(col, vec3(0.52, 0.40, 0.32), smoothstep(0.62, 0.95, k) * 0.7);
 	// sıcakken hafif kızıl parlama
-	col = mix(col, vec3(1.0, 0.55, 0.35), heat * (1.0 - k) * 0.35);
+	col = mix(col, vec3(1.0, 0.52, 0.20), heat * smoothstep(1.0, 0.2, k + (n - 0.5) * 0.5) * 0.75);
 	ALBEDO = pow(col, vec3(2.2));
-	ALPHA = fade * (1.0 - smoothstep(0.95, 1.0, k)) * 0.92;
+	ALPHA = fade * (1.0 - smoothstep(0.55, 1.02, k + (n - 0.5) * 0.35)) * 0.90;
+	ALPHA *= ke_k;
 }
 """
 
@@ -335,7 +320,7 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 	if _cache.has(key):
 		return _cache[key]
 	var sh = Shader.new()
-	sh.code = code.replace("SNOISE", SNOISE)
+	sh.code = Game.sh(code.replace("SNOISE", SNOISE))
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_cache[key] = m
@@ -369,8 +354,8 @@ static func dry_mat() -> ShaderMaterial:
 ## Paletin tek rengi (ışık / hale): 0 çekirdek … 4 kontur
 static func col(pal: float, i: int) -> Color:
 	var tabs = [
-		[Color(1.0, 0.99, 0.88), Color(1.0, 0.9, 0.45), Color(1.0, 0.66, 0.2), Color(0.95, 0.4, 0.12), Color(0.6, 0.18, 0.06)],
-		[Color(1.0, 0.98, 0.95), Color(1.0, 0.88, 0.78), Color(1.0, 0.55, 0.45), Color(0.92, 0.27, 0.24), Color(0.5, 0.08, 0.09)],
+		[Color(1.0, 0.985, 0.80), Color(1.0, 0.86, 0.42), Color(1.0, 0.522, 0.157), Color(0.84, 0.32, 0.15), Color(0.584, 0.192, 0.153)],
+		[Color(1.0, 0.973, 0.80), Color(1.0, 0.74, 0.40), Color(0.98, 0.44, 0.17), Color(0.74, 0.24, 0.16), Color(0.46, 0.13, 0.12)],
 	]
 	var row: Array = tabs[clampi(int(round(pal)), 0, 1)]
 	return row[clampi(i, 0, 4)]
@@ -497,7 +482,7 @@ static func bloom(n: Node3D, r: float, t := 0.25) -> void:
 
 
 ## Küreyi söndürür: büzülür, ısısı düşer, silinir
-static func snuff(n: Node3D, t := 0.25) -> void:
+static func snuff(n, t := 0.25) -> void:
 	if not is_instance_valid(n):
 		return
 	var tw = n.create_tween()
@@ -656,13 +641,15 @@ static func gather(host: Node, to: Vector3, t: float, n := 10, r := 1.3, pal := 
 		var dly = randf() * t * 0.3
 		var tw = mi.create_tween()
 		tw.tween_interval(dly)
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(u: float) -> void:
-			if not is_instance_valid(mi):
+			var mi_can = VFX.canli(mi_kutu)
+			if not is_instance_valid(mi_can):
 				return
 			var a = a0 + u * 4.0
 			var rr = r * (1.0 - u)
-			mi.global_position = to + Vector3(cos(a) * rr, y0 * (1.0 - u), sin(a) * rr)
-			mi.scale = Vector3.ONE * (0.35 + 0.25 * u), 0.0, 1.0, maxf(0.05, t - dly)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			mi_can.global_position = to + Vector3(cos(a) * rr, y0 * (1.0 - u), sin(a) * rr)
+			mi_can.scale = Vector3.ONE * (0.35 + 0.25 * u), 0.0, 1.0, maxf(0.05, t - dly)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_callback(mi.queue_free)
 
 
@@ -889,9 +876,11 @@ static func mummify(host: Node, h: Node3D, dur: float, s := 1.0) -> void:
 		h.set_meta("shaku_dry_until", until)
 		var k1 = clampf(0.45 + 0.2 * s, 0.4, 0.75)
 		var tw = h.create_tween()
+		var m_kutu := [m]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(k: float):
-			if is_instance_valid(m):
-				m.set_skin_tint(DRY_SKIN, k), 0.0, k1, 0.35)
+			var m_can = VFX.canli(m_kutu)
+			if is_instance_valid(m_can):
+				m_can.set_skin_tint(DRY_SKIN, k), 0.0, k1, 0.35)
 		tw.tween_interval(maxf(0.1, dur - 0.35))
 		tw.tween_callback(func():
 			if not is_instance_valid(h) or not is_instance_valid(m):
@@ -899,9 +888,11 @@ static func mummify(host: Node, h: Node3D, dur: float, s := 1.0) -> void:
 			if Time.get_ticks_msec() + 30 < int(h.get_meta("shaku_dry_until", 0)):
 				return
 			var tw2 = h.create_tween()
+			var m_kutu2 := [m]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 			tw2.tween_method(func(k: float):
-				if is_instance_valid(m):
-					m.set_skin_tint(DRY_SKIN, k), k1, 0.0, 1.2))
+				var m_can = VFX.canli(m_kutu2)
+				if is_instance_valid(m_can):
+					m_can.set_skin_tint(DRY_SKIN, k), k1, 0.0, 1.2))
 	# buhar şeritleri: gövdenin farklı yerlerinden, kurbana bağlı (o kaçsa da peşinden tüter)
 	var n = maxi(3, int(dur / 0.22))
 	var tw3 = h.create_tween()
@@ -954,3 +945,132 @@ static func dry_patch(host: Node, p: Vector3, r: float, life: float, wisps := 0)
 		host.get_tree().create_timer(0.2 + dl).timeout.connect(func():
 			wisp(host, q, randf_range(1.0, 1.8), randf_range(1.3, 1.9), 0.18))
 	return mi
+
+
+# ================================================================== karta özgü parçalar
+## Bedenin konturundan çıkan ince beyaz buhar: iki yanda ayaktan başa sıralı şeritler
+static func kontur(host: Node, h: Node3D, sure := 1.0) -> void:
+	if h == null or not is_instance_valid(h):
+		return
+	var bs = ClanJutsu.body_scale(h)
+	var hh = (float(h.get("height")) if h.get("height") != null else 1.8) * 1.0
+	var cam: Camera3D = host.get_viewport().get_camera_3d() if host.is_inside_tree() else null
+	var yn = cam.global_basis.x if cam else Vector3.RIGHT
+	for k in 10:
+		var f = (k / 2 + 0.5) / 5.0
+		var sx = 1.0 if k % 2 == 0 else -1.0
+		var en = lerpf(0.20, 0.42, sin(f * PI)) * bs
+		var p = h.global_position + yn * sx * en + Vector3.UP * hh * f
+		host.get_tree().create_timer(0.03 * k).timeout.connect(func():
+			wisp(host, p, randf_range(0.7, 1.15), sure * randf_range(0.8, 1.15), 0.075))
+
+
+## Uçan kürenin ardında bükülen hava: aralıklarla geride kalan titreme halkaları
+static func hava_izi(pj: PathJutsu, node: Node3D, w: float, dur: float) -> void:
+	var wn = weakref(node)
+	pj.every(dur, 0.07, func(_i, _k):
+		var n = wn.get_ref()
+		if n != null and is_instance_valid(n) and n.is_inside_tree():
+			haze(pj, n.global_position, w, w * 1.15, 0.55))
+
+
+const TAC_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+
+instance uniform float fade = 1.0;
+instance uniform float seed = 0.0;
+instance uniform float near = 6.0;
+
+SNOISE
+
+void vertex() {
+	float s = length(MODEL_MATRIX[0].xyz);
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * s, INV_VIEW_MATRIX[1] * s, INV_VIEW_MATRIX[2] * s, MODEL_MATRIX[3]);
+}
+
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+void fragment() {
+	// güneşin dış halkası: ince ışınlar halkanın üstünde gezinir, uzayıp kısalır
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float an = atan(p.y, p.x);
+	float ic = 0.44;
+	float isin = 0.0;
+	for (int i = 0; i < 9; i++) {
+		float fi = float(i);
+		float ac = fi * 0.698 + sin(TIME * 0.7 + fi * 2.3 + seed) * 0.5 + TIME * 0.35;
+		float df = abs(mod(an - ac + 3.14159, 6.28318) - 3.14159);
+		float uz = ic + 0.22 + 0.26 * (0.5 + 0.5 * sin(TIME * 2.6 + fi * 1.9));
+		float en = mix(0.060, 0.008, clamp((r - ic) / max(uz - ic, 0.01), 0.0, 1.0));
+		isin = max(isin, smoothstep(en, en * 0.2, df * r) * smoothstep(uz, ic + 0.05, r));
+	}
+	float hal = exp(-pow((r - ic) / 0.022, 2.0)) * (0.55 + 0.45 * sk_n(vec2(an * 3.0 + TIME, seed)));
+	float e = max(isin * ke_ad(ic - 0.02, r), hal);
+	ALBEDO = pow(mix(vec3(1.0, 0.50, 0.15), vec3(1.0, 0.95, 0.68), e), vec3(2.2)) * 1.5;
+	ALPHA = e * fade * smoothstep(1.0, 0.85, r) * smoothstep(near * 0.4, near, -VERTEX.z);
+}
+"""
+
+
+## Güneş tacı: r = küre yarıçapı; çocuk olarak eklenir
+static func tac_mi(r: float) -> MeshInstance3D:
+	var mi = gi(_quad(), _mat("tac", TAC_SHADER))
+	mi.set_instance_shader_parameter("seed", randf() * 10.0)
+	mi.scale = Vector3.ONE * r * 5.2
+	return mi
+
+
+const ZAR_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_back, depth_draw_never, shadows_disabled;
+
+instance uniform float seed = 0.0;
+instance uniform float fade = 1.0;
+varying vec3 lp;
+
+SNOISE
+
+void vertex() {
+	lp = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	VERTEX += NORMAL * (sk_n3(lp * 7.0 + vec3(0.0, -TIME * 4.0, seed)) - 0.4) * 0.16;
+}
+
+void fragment() {
+	float fv = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
+	float n = sk_n3(lp * vec3(9.0, 5.0, 9.0) + vec3(0.0, -TIME * 3.0, seed));
+	float e = (1.0 - fv) * 0.55 + smoothstep(0.35, 0.8, n) * 0.5;
+	ALBEDO = pow(sk_ton(e, 0.0), vec3(2.2)) * 1.4;
+	ALPHA = fade * clamp(0.28 + e * 0.75, 0.0, 0.95) * smoothstep(0.0, 0.3, fv + n * 0.2);
+}
+"""
+
+
+## İki kemik arasını saran sıcak film (kaval, ayak): her kare kemiklere oturur
+static func zar(pj: PathJutsu, c: Node3D, a_ad: String, b_ad: String, r: float, dur: float) -> void:
+	var a = pj.bone_attach(c, a_ad)
+	var b = pj.bone_attach(c, b_ad)
+	if a == null or b == null:
+		return
+	var mi = gi(JitonLib.tube_mesh([Vector3(0, -0.5, 0), Vector3(0, -0.2, 0), Vector3(0, 0.2, 0), Vector3(0, 0.5, 0)], [0.80, 0.92, 1.10, 1.0], 8, 0.05), _mat("zar", ZAR_SHADER))
+	mi.set_instance_shader_parameter("seed", randf() * 10.0)
+	put(pj, mi, a.global_position)
+	var kutu := [mi, a, b]
+	pj.every(dur, 1.0 / 60.0, func(_i, k):
+		if not (is_instance_valid(kutu[0]) and is_instance_valid(kutu[1]) and is_instance_valid(kutu[2])):
+			return
+		var p0: Vector3 = kutu[1].global_position
+		var p1: Vector3 = kutu[2].global_position
+		var y = p0 - p1
+		var L = maxf(y.length(), 0.02)
+		y /= L
+		var x = y.cross(Vector3.UP if absf(y.y) < 0.95 else Vector3.RIGHT).normalized()
+		kutu[0].global_transform = Transform3D(Basis(x * r, y * L * 1.12, x.cross(y) * r), (p0 + p1) * 0.5)
+		kutu[0].set_instance_shader_parameter("fade", minf(1.0, minf(k * 8.0, (1.0 - k) * 5.0))), func():
+		for q in kutu:
+			if is_instance_valid(q):
+				q.queue_free())

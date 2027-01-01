@@ -6,6 +6,7 @@ extends Node
 ##   30+: köy muhafızları peşine düşer  •  70+: köy seni doğrudan KAÇAK ilan eder (Orgs.defect)
 ## Kurban dostsa ilişki biter; ölürse kalıcıdır, haber köye yayılır (diğer dostlar küser). Dışarıda puan yavaşça düşer.
 ## Zaten kaçaksan suçların kaçak şöhretini artırır.
+const BijuBag := preload("res://scripts/core/biju_bag.gd")   # canavarla bağ
 
 const KILL := 70
 const KILL_CIV := 50
@@ -55,12 +56,12 @@ static func _village_at(p: Vector3) -> String:
 ## witness_vid: suçu gören taraf köyü belliyse (yolda saldırdığın köy takımı) yabanda da sayılır
 static func commit(points: int, what: String, at: Vector3, witness_vid := "") -> void:
 	var pr = Game.profile
-	if pr.is_empty():
+	if pr.is_empty() or Combat.krizde(Game.player):   # öfke krizinde olan suç değildir: yapan canavar
 		return
 	var vid = witness_vid if witness_vid != "" else _village_at(at)
 	if Orgs.is_rogue():
 		Orgs.flags()["infamy"] = int(Orgs.flags().get("infamy", 0)) + points / 3
-		Hud.msg("Kaçak şöhretin arttı: %s" % what, Color(1, 0.5, 0.45))
+		Hud.msg("Kötü ünün arttı: %s" % what, Color(1, 0.5, 0.45))
 		return
 	if vid == "":
 		return   # tanıksız yaban: kimse görmedi
@@ -78,6 +79,7 @@ static func commit(points: int, what: String, at: Vector3, witness_vid := "") ->
 		fl["crime_heat"] = 0
 		Hud.banner("KAÇAK İLAN EDİLDİN", "Köy konseyi suçların yüzünden seni kaçak ilan etti!", Color(0.9, 0.15, 0.15))
 		Orgs.defect()
+		Orgs.blood_alarm(vid)   # suçu köyün ortasında ilan edildi: ninjalar hemen üstüne gelir
 	elif h >= GUARDS_AT and before < GUARDS_AT:
 		Hud.banner("MUHAFIZLAR PEŞİNDE", "Köyün seni arıyor. Teslim olmazsan kaçak ilan edileceksin.", Color(1, 0.55, 0.3))
 		var c = inst()
@@ -85,21 +87,61 @@ static func commit(points: int, what: String, at: Vector3, witness_vid := "") ->
 			c._send_guards()
 
 
+## Suç işlendi, ama köy ancak gören varsa bilir. Görülmediyse: kurban sağsa anlatır (kaçar / sen uzaklaşırsın), öldüyse dosyası
+## açılır ve kayıp olduğu fark edilince soruşturulur (HaberAgi). kurban: adı, agir 0..1: önemi
+static func isle(points: int, what: String, at: Vector3, vid: String, kurban: String, agir: float, tanikli := false) -> void:
+	if Combat.krizde(Game.player):
+		return
+	if vid == "" or Orgs.is_rogue() or tanikli or LazyFx.g("HaberAgi").tanik(at):
+		commit(points, what, at, vid)
+		return
+	for vc in inst().victims if inst() != null else []:
+		if String(vc.get("ad", "")) == kurban and not vc["dead"]:
+			(vc.get_or_add("gizli", []) as Array).append([points, what])   # hâlâ yaşıyor: sağ kalırsa anlatır
+			return
+	LazyFx.g("HaberAgi").dosya_ac(vid, kurban, points, what, at, agir)
+
+
+## Görülmeden saldırılan kurban sağ kaldı ya da bir tanık yetişti: suç şimdi bilinir
+static func _aciga(vc: Dictionary) -> void:
+	for g in vc.get("gizli", []):
+		commit(int(g[0]), String(g[1]), Game.player.global_position, String(vc["vid"]))
+	vc.erase("gizli")
+
+
+static func _onem(e: Node) -> float:
+	var lv := int(e.get("level")) if e != null and e.get("level") != null else 20
+	return clampf(0.1 + lv * 0.006, 0.15, 0.85)
+
+
 ## Konuşma seçeneği: herkese (Kage gibi özel kişiler hariç) saldırabilirsin
 static func attack_option(v: Node) -> Array:
 	if Game.profile.is_empty() or v == null or not is_instance_valid(v):
 		return []
-	if v.interior or (v.display_override != "" and not v is ClanResident and not v.has_meta("friend_id")):
+	# sokaktaki adlı ninja (dünya kişisi, devriye, hoca) da vurulur: adı yazılı diye dışarıda kalıyor, vuruş içinden geçiyor, ne suç
+	# ne alarm oluşuyordu (2026-12-30 oyuncu: "köyüme ihanet ettim, hepsi yanımdan geçip gidiyor")
+	if v.interior or v.has_meta("no_hunt") or (v.display_override != "" and not v is ClanResident and not v.has_meta("friend_id") and not v.has_meta("jinchuriki_of") and not LazyFx.g("Friends").is_ninja(v)):
 		return []
 	return [{"label": "Saldır!", "cb": func():
-		var c = inst()
-		if c:
-			c.attack(v)}] + LazyFx.g("Kidnap").option(v)
+		if not is_instance_valid(v):
+			return
+		var f: Dictionary = LazyFx.g("Friends").all().get(String(v.get_meta("friend_id", "")), {})
+		var go := func():
+			var c = inst()
+			if c and is_instance_valid(v):
+				c.attack(v)
+		if int(f.get("bond", 0)) > 0:   # dostun: bağ kalıcı kopar, önce sor
+			var nm := String(f["name"])
+			Hud.confirm(nm, LazyFx.g("Lang").t("%s sana güveniyor. Saldırırsan düşmanın olacak ve aranızdaki bağ tamamen kopacak. Emin misin?") % nm, "Evet, saldır", go)
+		else:
+			go.call()}] + LazyFx.g("Kidnap").option(v)
 
 
 ## Oyuncunun vuruşu (yumruk/silah/jutsu) bir köylüye değdi: konuşmadaki "Saldır!" ile aynı suç (eskiden vuruşlar köylünün
 ## içinden geçiyordu, saldırı sayılmıyordu — köyden atılmıyordun)
 static func on_struck(v: Node) -> Node:
+	if Combat.krizde(Game.player):
+		return null   # öfke krizi: köylü düşmana dönmez
 	if v == null or not is_instance_valid(v) or v.is_queued_for_deletion() or v.has_meta("struck"):
 		return null
 	if attack_option(v).is_empty():
@@ -119,7 +161,7 @@ func attack(v: Node, alarm := false) -> Enemy:   # dövüşe dönen kişinin ken
 	# köyün jinchūriki'si (kaçak alarmı, saldırı): sıradan köy ninjası olarak değil, canavarıyla gerçek jinchūriki olarak dövüşür
 	# (2026-12-09 kullanıcı: "kaçakken jinchūriki'lere saldıramıyorsun"; alarm onu canavarsız düşmana çeviriyordu)
 	if v.has_meta("jinchuriki_of"):
-		return TailedBeasts.attack_host(v)
+		return TailedBeasts.attack_host(v, alarm)
 	var at: Vector3 = v.global_position
 	var comps: Array = [] if alarm else _companions(v)   # birlikte gezenler (sohbet eşi, takım lideri / üyeleri) savaşa katılır
 	if not alarm and _village_at(at) != "":
@@ -202,7 +244,7 @@ func attack(v: Node, alarm := false) -> Enemy:   # dövüşe dönen kişinin ken
 		e.set_meta("faction", fv)
 	if fid != "":
 		e.set_meta("slain_fid", fid)   # düşmana dönen dost: öldürünce kim olduğu bilinsin (Mangekyō, ilişki kaydı)
-	victims.append({"node": e, "vid": _village_at(at), "fid": fid, "civ": civ, "dead": false})
+	victims.append({"node": e, "vid": _village_at(at), "fid": fid, "civ": civ, "dead": false, "ad": String(v.display), "agir": _onem(e), "t0": Game.now()})
 	var who = String(v.display)
 	v.queue_free()
 	for cmp in comps:
@@ -217,7 +259,7 @@ func attack(v: Node, alarm := false) -> Enemy:   # dövüşe dönen kişinin ken
 		f["bond"] = -100
 		f["party"] = false
 		LazyFx.g("Friends").log_event(f, "Ona saldırdın")
-	commit(ATTACK, "%s kişisine saldırdın" % who, at)
+	isle(ATTACK, "%s kişisine saldırdın" % who, at, _village_at(at), who, _onem(e), not comps.is_empty())
 
 
 ## Saldırılan kişiyle birlikte gezenler: sohbet eşi, takım lideri, aynı lidere bağlı takım üyeleri (yakındakiler; çocuklar hariç)
@@ -232,7 +274,7 @@ func clear_session() -> void:
 			vc["node"].queue_free()
 	for g in guards:
 		var gn = g.get("node") if g is Dictionary else g
-		if gn is Node and is_instance_valid(gn):
+		if is_instance_valid(gn) and gn is Node:
 			gn.queue_free()
 	victims.clear()
 	guards.clear()
@@ -302,10 +344,11 @@ static func on_eyes_taken(f: Node, what := "eyes") -> void:
 		return
 	var txt: Array = {"eyes": ["Bir köy ninjasının gözlerini çaldın", "Gözlerini çaldın"],
 		"cells": ["Bir köy ninjasının bedeninden Senju hücresi aldın", "Bedeninden Senju hücresi aldın"],
+		"ini": ["Bir köy ninjasının cesedini kaçırdın", "Cesedini yılan inine götürdün"],
 		"body": ["Bir köy ninjasının cesedine kara alıcı sapladın", "Cesedini Pein bedeni yaptın"]}.get(what, ["Bir köy ninjasının gözlerini çaldın", "Gözlerini çaldın"])
 	for vc in c.victims:
 		if vc["node"] == f:
-			commit(EYES, String(txt[0]), f.global_position)
+			isle(EYES, String(txt[0]), f.global_position, String(vc["vid"]), String(vc.get("ad", "")), float(vc.get("agir", 0.3)))
 			if String(vc["fid"]) != "":
 				LazyFx.g("Friends").log_event(LazyFx.g("Friends").all()[vc["fid"]], String(txt[1]))
 			return
@@ -374,20 +417,30 @@ func _process(dt: float) -> void:
 		if Orgs._spotted_by(String(pd["vid"])) > 0 or heard:
 			Orgs.blood_alarm(String(pd["vid"]))
 			_pend.erase(pd)
+			for vc3 in victims:
+				if String(vc3["vid"]) == String(pd["vid"]):
+					_aciga(vc3)
 		elif not alive and age >= 2.0:
 			_pend.erase(pd)
 	for vc in victims.duplicate():
 		var n = vc["node"]
 		if not is_instance_valid(n):
 			victims.erase(vc)
+			if not vc["dead"] and not vc.get("kacirildi", false):
+				_aciga(vc)   # elinden kurtuldu
 			continue
-		if not vc["dead"] and n.is_dead():
+		if vc.has("gizli") and not vc["dead"] and not n.is_dead() and Game.now() - float(vc.get("t0", 0.0)) > 20.0 and n.global_position.distance_to(Game.player.global_position) > 60.0:
+			_aciga(vc)   # kaçtı, olanı anlattı
+		if not vc["dead"] and n.is_dead() and not n.has_meta("bayin"):   # baygın: ölmedi, ayılınca anlatır
 			vc["dead"] = true
+			if vc["civ"]:
+				BijuBag.olay("masum")   # içindeki canavar gördü
 			LazyFx.g("VillageFall").on_kill(String(vc["vid"]))   # Kage'si ölmüş köyde düşen her kişi köyü yok oluşa yaklaştırır
 			var fid = String(vc["fid"])
 			if fid != "" and LazyFx.g("Friends").all().has(fid):
 				var f: Dictionary = LazyFx.g("Friends").all()[fid]
 				f["status"] = "öldü"
+				f["slain_by_player"] = true
 				LazyFx.g("Friends").log_event(f, "Onu sen öldürdün")
 				# haber yalnız ÖLENİN köyüne yayılır (2026-12-05 Discord: Hokage Suna'ya saldırınca Konoha'daki herkes "yeminli düşman" oluyordu:
 				# her tanıdık ölümünde köy farkı gözetmeden bütün dostlar -30). Başka köyden dostlar yalnız ölenin ailesiyse küser;
@@ -411,8 +464,9 @@ func _process(dt: float) -> void:
 						hit += 1
 				if hit > 0:
 					Hud.msg("%s'in ölüm haberi %s'ye yayıldı. Oradaki tanıdıkların senden uzaklaşıyor." % [f["name"], Game.village(fvid).get("name", fvid)], Color(1, 0.5, 0.45), 5.0)
-			commit(KILL_CIV if vc["civ"] else KILL, "Bir köylüyü öldürdün" if vc["civ"] else "Bir köy ninjasını öldürdün", n.global_position)
-	guards = guards.filter(func(g): return is_instance_valid(g) and not g.is_dead())
+			var bilindi: bool = not vc.has("gizli") and not String(vc["vid"]) == ""
+			isle(KILL_CIV if vc["civ"] else KILL, "Bir köylüyü öldürdün" if vc["civ"] else "Bir köy ninjasını öldürdün", n.global_position, String(vc["vid"]), String(vc.get("ad", "")), float(vc.get("agir", 0.3)), bilindi)
+	guards = guards.filter(func(g): return not Combat.out(g))
 	# aranma puanı: köy dışında ve muhafızlar yokken yavaşça düşer
 	decay_t += 0.5
 	if decay_t >= 20.0:

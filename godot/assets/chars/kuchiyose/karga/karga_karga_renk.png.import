@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://fjumtexp0e64"
-path="res://.godot/imported/karga_karga_renk.png-c3824e4cddbad7b4a4eb521488881510.ctex"
+path.bptc="res://.godot/imported/karga_karga_renk.png-c3824e4cddbad7b4a4eb521488881510.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8ed3025f0643808f7036a2712837b875"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/karga/karga_karga_renk.png"
-dest_files=["res://.godot/imported/karga_karga_renk.png-c3824e4cddbad7b4a4eb521488881510.ctex"]
+dest_files=["res://.godot/imported/karga_karga_renk.png-c3824e4cddbad7b4a4eb521488881510.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

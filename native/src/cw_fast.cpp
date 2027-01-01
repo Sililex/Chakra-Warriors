@@ -1,3 +1,4 @@
+#include <limits>
 #include "cw_fast.h"
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/packed_color_array.hpp>
@@ -37,6 +38,77 @@ void CwTerrain::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_patches", "pts"), &CwTerrain::set_patches);
 	ClassDB::bind_method(D_METHOD("height", "x", "z"), &CwTerrain::height);
 	ClassDB::bind_method(D_METHOD("patch_count"), &CwTerrain::patch_count);
+	ClassDB::bind_method(D_METHOD("par_kur", "x0", "z0", "boyut", "res", "n", "gw", "gh", "varlik"), &CwTerrain::par_kur);
+	ClassDB::bind_method(D_METHOD("par_ver", "hucre", "h"), &CwTerrain::par_ver);
+	ClassDB::bind_method(D_METHOD("par_sil", "hucre"), &CwTerrain::par_sil);
+	ClassDB::bind_static_method("CwTerrain", D_METHOD("par_coz", "b", "n", "adet", "ox", "oz"), &CwTerrain::par_coz);
+}
+
+void CwTerrain::par_kur(double x0_, double z0_, double boyut, double res_, int n, int gw, int gh, const PackedByteArray &var) {
+	std::unique_lock<std::shared_mutex> l(pk);
+	px0 = x0_; pz0 = z0_; pb = boyut; pr = res_; pn = n; pgw = gw; pgh = gh;
+	par_var.assign(var.ptr(), var.ptr() + var.size());
+	par.clear();
+	par.resize(par_var.size());
+}
+
+void CwTerrain::par_ver(int c, const PackedFloat32Array &h) {
+	if (c < 0 || c >= (int)par.size() || h.size() != pn * pn) return;
+	std::vector<float> v(h.ptr(), h.ptr() + h.size());
+	std::unique_lock<std::shared_mutex> l(pk);
+	par[c].swap(v);
+}
+
+void CwTerrain::par_sil(int c) {
+	if (c < 0 || c >= (int)par.size()) return;
+	std::vector<float> v;
+	std::unique_lock<std::shared_mutex> l(pk);
+	par[c].swap(v);
+}
+
+Array CwTerrain::par_coz(const PackedByteArray &b, int n, int adet, double ox, double oz) {
+	Array out;
+	int64_t nn = (int64_t)n * n;
+	if (b.size() != nn * 6 + (int64_t)adet * 13) return out;
+	const uint8_t *p = b.ptr();
+	PackedFloat32Array h;
+	h.resize(nn);
+	float *hp = h.ptrw();
+	uint16_t ilk = 0;
+	for (int j = 0; j < n; j++) {
+		uint16_t v = ilk;
+		for (int i = 0; i < n; i++) {
+			int64_t k = (int64_t)j * n + i;
+			uint16_t z = (uint16_t)(p[k] | (p[k + nn] << 8));
+			v = (uint16_t)(v + (uint16_t)((z >> 1) ^ (uint16_t)(-(int)(z & 1))));
+			if (i == 0) ilk = v;
+			hp[k] = (float)(v * 0.02 - 100.0);
+		}
+	}
+	PackedByteArray m;
+	m.resize(nn * 4);
+	uint8_t *mp = m.ptrw();
+	for (int c = 0; c < 4; c++) {
+		const uint8_t *q = p + nn * (2 + c);
+		for (int64_t k = 0; k < nn; k++) mp[k * 4 + c] = (uint8_t)(q[k] * 17);
+	}
+	PackedFloat32Array e;
+	e.resize((int64_t)adet * 7);
+	float *ep = e.ptrw();
+	const uint8_t *q = p + nn * 6;
+	const double ka[6] = { 0.0, ox - 200.0, oz - 200.0, -100.0, 0.0, 0.0 };
+	const double kb[6] = { 1.0, 1.0 / 43.0, 1.0 / 43.0, 1.0 / 50.0, 1.0 / 10000.0, 1.0 / 2000.0 };
+	const int yer[6] = { 0, 1, 3, 2, 4, 5 };   // dosya sırası: model, x, z, y, yön, ölçek -> bellek: model, x, y, z, yön, ölçek, sıva
+	for (int c = 0; c < 6; c++) {
+		const uint8_t *lo = q + (int64_t)adet * 2 * c, *hi = lo + adet;
+		for (int k = 0; k < adet; k++) ep[(int64_t)k * 7 + yer[c]] = (float)(ka[c] + (lo[k] | (hi[k] << 8)) * kb[c]);
+	}
+	const uint8_t *s = q + (int64_t)adet * 12;
+	for (int k = 0; k < adet; k++) ep[(int64_t)k * 7 + 6] = (float)s[k] - 1.0f;
+	out.append(h);
+	out.append(m);
+	out.append(e);
+	return out;
 }
 
 void CwTerrain::setup(const PackedFloat32Array &h, int p_hw, int p_hh, double p_x0, double p_y1, double p_res, const PackedByteArray &bio,
@@ -75,7 +147,23 @@ double CwTerrain::height(double x, double z) const {
 	int i = iz * hw + ix;
 	double tx = clampd(fx - fix, 0.0, 1.0), tz = clampd(fz - fiz, 0.0, 1.0);
 	double h = lerpd(lerpd(heights[i], heights[i + 1], tx), lerpd(heights[i + hw], heights[i + hw + 1], tx), tz);
-	double amp = bb(biome, i, 3, tx, tz);
+	bool kare = false;
+	if (pb > 0.0) {   // ülke karesi: makro harita yerine karenin kendi 4 m'lik yüksekliği (gölgelendiricideki par_height ile aynı)
+		double lx = x - px0, lz = z - pz0;
+		int cx = (int)flo(lx / pb), cz = (int)flo(lz / pb);
+		if (cx >= 0 && cz >= 0 && cx < pgw && cz < pgh && par_var[cz * pgw + cx]) {
+			std::shared_lock<std::shared_mutex> l(pk);
+			const std::vector<float> &d = par[cz * pgw + cx];
+			if (d.empty()) return std::numeric_limits<double>::quiet_NaN();
+			double gx = (lx - cx * pb) / pr, gz = (lz - cz * pb) / pr;
+			int a = std::min(std::max((int)gx, 0), pn - 2), b = std::min(std::max((int)gz, 0), pn - 2);
+			double u = clampd(gx - a, 0.0, 1.0), v = clampd(gz - b, 0.0, 1.0);
+			int j = b * pn + a;
+			h = lerpd(lerpd(d[j], d[j + 1], u), lerpd(d[j + pn], d[j + pn + 1], u), v);
+			kare = true;
+		}
+	}
+	double amp = kare ? 0.0 : bb(biome, i, 3, tx, tz);
 	if (amp > 0.002) {
 		double sr = bb(shape, i, 0, tx, tz);
 		double f = wh_vn(x / 300.0, z / 300.0, 1) * 0.5 + wh_vn(x / 150.0, z / 150.0, 2) * 0.3 + wh_vn(x / 70.0, z / 70.0, 3) * 0.2;

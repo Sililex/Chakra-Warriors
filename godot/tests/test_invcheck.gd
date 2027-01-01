@@ -16,5 +16,5 @@ func _ready() -> void:
 	var t0 = Time.get_ticks_msec()
 	await preload("res://scripts/core/inv_check.gd").run(get_tree(), main.player.global_position)
 	print("IC ms=", Time.get_ticks_msec() - t0)
-	print("IC ", FileAccess.get_file_as_string("user://gorunmez_rapor.txt").right(600))
+	print("IC ", FileAccess.get_file_as_string("user://collision_report.txt").right(600))
 	get_tree().quit()

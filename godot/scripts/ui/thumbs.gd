@@ -26,11 +26,18 @@ static func weapon(id: String) -> Texture2D:
 		return _cache[id]
 	if _holder == null or not Gear.item(id).has("weapon"):
 		return null
+	var sk = Gear.skin_id(id)
+	var mesh: Mesh = CharacterModel.weapon_mesh(sk if sk != "" else Gear.visual_id(id))   # benzersiz eşya: taban modeli; özel silah: kendi modeli
+	# en uzun ekseni çapraz yerleştir
+	return _cek(id, mesh, Basis(Vector3(0, 0, 1), deg_to_rad(-45)) * Basis(Vector3(1, 0, 0), deg_to_rad(-90)) * Basis(Vector3(0, 0, 1), deg_to_rad(20)), 0.82)
+
+
+static func _cek(id: String, mesh: Mesh, durus: Basis, oran: float) -> Texture2D:
 	var vp = SubViewport.new()
 	vp.size = Vector2i(160, 160)
 	vp.own_world_3d = true
 	vp.transparent_bg = true
-	vp.msaa_3d = Viewport.MSAA_4X
+	vp.msaa_3d = Game.kucuk_msaa(Viewport.MSAA_4X)
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var env = WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -44,17 +51,15 @@ static func weapon(id: String) -> Texture2D:
 	sun.light_energy = 1.4
 	vp.add_child(sun)
 	var mi = MeshInstance3D.new()
-	var sk = Gear.skin_id(id)
-	mi.mesh = CharacterModel.weapon_mesh(sk if sk != "" else Gear.visual_id(id))   # benzersiz eşya: taban modeli; özel silah: kendi modeli
+	mi.mesh = mesh
 	vp.add_child(mi)
 	var ab: AABB = mi.mesh.get_aabb() if mi.mesh else AABB(Vector3(-0.1, -0.1, -0.1), Vector3(0.2, 0.2, 0.2))
-	# en uzun ekseni çapraz yerleştir
-	mi.basis = Basis(Vector3(0, 0, 1), deg_to_rad(-45)) * Basis(Vector3(1, 0, 0), deg_to_rad(-90)) * Basis(Vector3(0, 0, 1), deg_to_rad(20))
+	mi.basis = durus
 	mi.position = -(mi.basis * ab.get_center())
 	var ext = ab.size.length()
 	var cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = ext * 0.82
+	cam.size = ext * oran
 	cam.position = Vector3(0, 0, 3)
 	vp.add_child(cam)
 	_holder.add_child(vp)
@@ -68,13 +73,7 @@ static func gear_view(id: String, size := 64, col = null) -> Control:
 	var it = Gear.item(id)
 	var t = weapon(id)
 	if t != null:
-		var tr = TextureRect.new()
-		tr.texture = t
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.custom_minimum_size = Vector2(size, size)
-		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		return tr
+		return _resim(t, size)
 	var kind = SLOT_ICONS.get(it.get("slot", ""), "info")
 	var c: Color = col if col != null else it.get("c1", Color(0.85, 0.85, 0.9))
 	# çok koyu renkler koyu zeminde kaybolmasın
@@ -83,7 +82,19 @@ static func gear_view(id: String, size := 64, col = null) -> Control:
 	return Icons.view(kind, size, c)
 
 
+static func _resim(t: Texture2D, size: int) -> Control:
+	var tr = TextureRect.new()
+	tr.texture = t
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.custom_minimum_size = Vector2(size, size)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr
+
+
 static func item_view(id: String, size := 64) -> Control:
+	if id == "omori" and _holder != null:   # bacak ağırlığı: kendi modeli
+		return _resim(_cache[id] if _cache.has(id) else _cek(id, load("res://scripts/combat/omori.gd").duz_model(), Basis(Vector3.UP, deg_to_rad(-22)) * Basis(Vector3.RIGHT, deg_to_rad(12)), 0.86), size)
 	var it: Dictionary = Data.items.get(id, {})
 	var kind = ITEM_ICONS.get(id, "scroll" if it.get("kind", "") == "scroll" else "chest")
 	return Icons.view(kind, size, UI.CREAM)

@@ -12,10 +12,12 @@ const W := Vector3(0, 2650, 0)
 const COLS := 8
 const ROWS := 5
 const LIFE := 4   # bir öğe kaç kare çizilir
+const DOKUNMA_MS := 2500   # menüde fare / tuş oynadıktan sonra hazırlık bu kadar bekler
 ## Blender efekt modelleri (2026-12-17 Discord: "Rasengan / Gōkakyū / Rasenshuriken'den sonra oyun kasıyor"): kayıt listesi
 ## onlardan önce alınmıştı; ilk atışta malzemeleri derlenip donduruyordu. Bu klasörlerdeki her .glb bir kez kurulup çizdirilir.
 const SCENE_DIRS := ["res://assets/fx_bl"]
-const SCENE_FX_ROOT := "res://assets/chars/bijuu"   # her canavarın fx/ klasörü
+const SCENE_FX_ROOT := "res://assets/chars/bijuu"
+const SU_ISIT := "res://assets/fx_bl/suiton/suiton_isitma.glb"   # her canavarın fx/ klasörü
 
 
 static func scene_list() -> Array:
@@ -25,6 +27,10 @@ static func scene_list() -> Array:
 	if bd:
 		for sub in bd.get_directories():
 			dirs.append("%s/%s/fx" % [SCENE_FX_ROOT, sub])
+	var kd := DirAccess.open("res://assets/fx/kuchiyose")
+	if kd:
+		for sub in kd.get_directories():
+			dirs.append("res://assets/fx/kuchiyose/" + sub)
 	for d in dirs:
 		var da := DirAccess.open(d)
 		if da == null:
@@ -32,8 +38,10 @@ static func scene_list() -> Array:
 		for f in da.get_files():
 			var fn := String(f).trim_suffix(".remap").trim_suffix(".import")   # dışa aktarılmış oyunda dosyalar .import adıyla görünür
 			var p := "%s/%s" % [d, fn]
-			if fn.ends_with(".glb") and not p in out:
+			if (fn.ends_with(".glb") or fn == "isitma.tscn") and not p in out:
 				out.append(p)
+	if ResourceLoader.exists(SU_ISIT):   # Suiton: her su boyasından birer küçük parça (plan/blender/suiton, j_suiton_isitma); 80 tekniğin hepsini yüklemeden
+		out.append(SU_ISIT)
 	out.sort()
 	return out
 
@@ -50,6 +58,13 @@ var _k := 2
 var _t0 := 0
 var _last := 0
 var _mark := ""
+var _atla := 0
+var _yaz_ms := 0
+var _parca: Array = []   # açılmış efekt modelinin sıradaki parçaları (ağaç dışında bekler)
+var _gorulen := {}       # aynı boya + aynı köşe biçimi bir kez çizilir
+var _girdi_ms := 0
+var _yuklenen := ""
+var _yazi: Label
 var _sv: SubViewport
 var _root: Node3D
 
@@ -58,18 +73,33 @@ var _root: Node3D
 static func start(host: Node) -> void:
 	if inst != null or done:
 		return
-	if OS.has_feature("mobile") or OS.has_feature("android") or not FileAccess.file_exists(DATA):
+	if Game.hafif_acilis or OS.has_feature("mobile") or OS.has_feature("android") or not FileAccess.file_exists(DATA):
 		done = true
 		return
 	var mark = "%s|%s|%s|%s|%s" % [FileAccess.get_md5(DATA), str(scene_list()).md5_text(), RenderingServer.get_video_adapter_name(),
-		RenderingServer.get_video_adapter_api_version(), Engine.get_version_info().get("string", "")]
-	if not OS.has_environment("SW_FORCE") and FileAccess.file_exists(MARK) and FileAccess.get_file_as_string(MARK) == mark:
+		RenderingServer.get_video_adapter_api_version(), Engine.get_version_info().get("string", "") + "|boya1|" + _boya_imza() + "|" + FileAccess.get_md5("res://data/build.json") + "|msaa%d" % int(host.get_viewport().msaa_3d)]   # yeni sürüm ya da değişen kenar yumuşatma: boru hatları yeniden derlenir (eskiden yalnız liste değişince: yeni efektler ilk atışta takılıyordu, 2026-12-24)
+	var eski := FileAccess.get_file_as_string(MARK) if FileAccess.file_exists(MARK) else ""
+	if not OS.has_environment("SW_FORCE") and eski == mark:
 		done = true
 		return
 	inst = load("res://scripts/combat/shader_warm.gd").new()
 	inst.name = "ShaderWarm"
 	inst._mark = mark
+	if eski.begins_with(mark + "\n"):   # önceki açılışta yarım kalmış: biten kısım yeniden yapılmaz
+		inst._atla = int(eski.get_slice("\n", 1))
 	host.add_child(inst)
+
+
+## Efekt boyası verisi değişince (yeni su / ateş maddesi) ön derleme yeniden yapılsın: yalnız yol listesi değişmeyebilir
+static func _boya_imza() -> String:
+	var o := ""
+	for f in ["res://data/suiton_madde.json", "res://data/kuchiyose_madde.json"]:
+		if FileAccess.file_exists(f):
+			o += FileAccess.get_md5(f)
+	var sd := DirAccess.open("res://shaders/suiton")
+	if sd:
+		o += str(Array(sd.get_files())).md5_text()
+	return o.md5_text()
 
 
 static func busy() -> bool:
@@ -89,6 +119,8 @@ func _ready() -> void:
 	for sp in scene_list():   # sona eklenir: kuyruk sondan işlenir, efekt modelleri önce ısınır
 		_q.append({"scene": sp})
 	_total = _q.size()
+	_n = clampi(_atla, 0, _total)
+	_q.resize(_total - _n)   # kuyruk sondan işlenir
 	_sv = SubViewport.new()
 	_sv.size = Vector2i(320, 180)
 	_sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -101,7 +133,7 @@ func _ready() -> void:
 	_sv.use_debanding = mv.use_debanding
 	_sv.use_hdr_2d = mv.use_hdr_2d
 	_sv.scaling_3d_mode = mv.scaling_3d_mode
-	_sv.scaling_3d_scale = mv.scaling_3d_scale
+	_sv.scaling_3d_scale = 1.0 if Game.dx11 else mv.scaling_3d_scale
 	_sv.positional_shadow_atlas_size = mv.positional_shadow_atlas_size
 	add_child(_sv)
 	var cam := Camera3D.new()
@@ -115,9 +147,37 @@ func _ready() -> void:
 		_free.append(i)
 	_t0 = Time.get_ticks_msec()
 	_last = Time.get_ticks_usec()
+	_girdi_ms = Time.get_ticks_msec()
+	var kat := CanvasLayer.new()
+	kat.layer = 90
+	add_child(kat)
+	_yazi = Label.new()
+	_yazi.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 18)
+	_yazi.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_yazi.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_yazi.add_theme_font_size_override("font_size", 15)
+	_yazi.modulate = Color(1, 1, 1, 0.6)
+	_yazi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	kat.add_child(_yazi)
+
+
+## Güncellemeden sonraki ilk açılışta menü 2-4 sn'lik donmalarla geziliyordu (80 sn'nin 45'i): oyuncu gezinirken hazırlık bekler
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouse or e is InputEventKey or e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.4):
+		_girdi_ms = Time.get_ticks_msec()
+
+
+func _exit_tree() -> void:
+	for p in _parca:
+		if is_instance_valid(p):
+			p.free()
+	_parca.clear()
 
 
 func _process(_dt: float) -> void:
+	_yazi.visible = not fast and Game.player == null
+	if _yazi.visible:
+		_yazi.text = "%s  %d / %d" % [LazyFx.g("Lang").t("Jutsu efektleri hazırlanıyor"), _n, _total]
 	if not fast and Game.player != null and _live.is_empty():   # oyun akarken derleme yok (takılma oyuna taşınmasın); menüde sürer
 		_last = Time.get_ticks_usec()
 		return
@@ -131,22 +191,41 @@ func _process(_dt: float) -> void:
 				_live[i][0].queue_free()
 			_free.append(_live[i][2])
 			_live.remove_at(i)
-	if _q.is_empty():
+	if _q.is_empty() and _parca.is_empty():
 		if _live.is_empty():
 			_finish()
 		return
+	if not fast and Time.get_ticks_msec() - _girdi_ms < DOKUNMA_MS:
+		return
 	# menüde kare süresine göre kendini ayarlar (derleme çizimde olur: önceki karenin süresi ölçü)
-	if fast:
-		_k = 16
+	if fast:   # yükleme ekranı: kare 0,25 sn'yi aşınca yükü yarıla (sabit 16 yavaş kartta kareyi 10-30 sn'ye çıkarıyor, pencere donmuş görünüyordu)
+		if fdt > 250.0:
+			_k = maxi(1, _k / 2)
+		elif fdt < 120.0:
+			_k = mini(_k + 1, 16)
 	elif fdt > 60.0:
 		_k = 1
 	elif fdt < 25.0:
 		_k = mini(_k + 1, 6)
 	var t0 := Time.get_ticks_usec()
 	var made := 0
-	while made < _k and not _q.is_empty() and not _free.is_empty() and Time.get_ticks_usec() - t0 < 4000:
-		var n = _make(_q.pop_back())
-		_n += 1
+	while made < _k and not (_q.is_empty() and _parca.is_empty()) and not _free.is_empty() and Time.get_ticks_usec() - t0 < 4000:
+		var n = null
+		if not _parca.is_empty():
+			n = _parca.pop_back()
+			if n.has_meta("boya"):
+				load("res://scripts/combat/fx/katon_alev.gd").isit_boya(String(n.get_meta("boya")), n)
+		else:
+			var d: Dictionary = _q.back()
+			if d.has("scene"):
+				if not _sahne_hazir(String(d["scene"])):   # menüde dosya arka planda okunur
+					break
+				_q.pop_back()
+				_n += 1
+				_sahne_ac(String(d["scene"]))
+				continue
+			n = _make(_q.pop_back())
+			_n += 1
 		if n == null:
 			continue
 		var slot: int = _free.pop_back()
@@ -155,6 +234,11 @@ func _process(_dt: float) -> void:
 			(n as Node3D).position = Vector3((slot % COLS - (COLS - 1) * 0.5) * 2.4, (slot / COLS - (ROWS - 1) * 0.5) * 2.4, 0)
 		_live.append([n, LIFE + (4 if n is GPUParticles3D else 0), slot])
 		made += 1
+	if _parca.is_empty() and Time.get_ticks_msec() - _yaz_ms > 1000:   # oyun kapatılırsa sonraki açılış buradan sürer
+		_yaz_ms = Time.get_ticks_msec()
+		var f := FileAccess.open(MARK, FileAccess.WRITE)
+		if f:
+			f.store_string("%s\n%d" % [_mark, _n])
 
 
 func _finish() -> void:
@@ -173,21 +257,72 @@ static var _cmesh: ArrayMesh
 static var _tex: ImageTexture
 
 
+func _sahne_hazir(sp: String) -> bool:
+	if fast or not ResourceLoader.exists(sp):
+		return true
+	if _yuklenen != sp:
+		_yuklenen = sp
+		ResourceLoader.load_threaded_request(sp, "PackedScene", true)
+	return ResourceLoader.load_threaded_get_status(sp) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
+
+
+## Efekt modeli tek tek parçalarına açılır: bir model tek karede 25-106 parça derletip menüyü 4 sn donduruyordu.
+## Aynı boya + aynı köşe biçimindeki kareler (Gōkakyū'nün 106 alev karesi gibi) aynı boru hattını kullanır, bir kez çizilir.
+func _sahne_ac(sp: String) -> void:
+	if not ResourceLoader.exists(sp):
+		return
+	var ps = ResourceLoader.load_threaded_get(sp) if _yuklenen == sp else load(sp)
+	_yuklenen = ""
+	if not ps is PackedScene:
+		return
+	var sn: Node = ps.instantiate()
+	for ap in sn.find_children("*", "AnimationPlayer", true, false):   # şekil (morph) animasyonlu parçalar da o yoldan çizilsin
+		var ls: PackedStringArray = ap.get_animation_list()
+		if not ls.is_empty():
+			ap.play(ls[0])
+			ap.seek(0.5, true)
+	var id := sp.get_file().get_basename() if sp.contains("/fx_bl/") else ""   # Katon / Kuchiyose parçaları oyunda kendi madde boyasıyla çizilir
+	var ayri: Array = []
+	var butun := sn.find_children("*", "MeshInstance3D", true, false).is_empty()
+	for m in sn.find_children("*", "GeometryInstance3D", true, false):
+		if not m is MeshInstance3D or (m as MeshInstance3D).skin != null:   # iskeletli / parçacıklı model bütün hâlinde çizilir
+			butun = true
+			break
+	if butun:
+		var h := Node3D.new()
+		h.add_child(sn)
+		h.scale = Vector3.ONE * 0.05
+		if id != "":
+			h.set_meta("boya", id)
+		_parca.append(h)
+		return
+	for m in sn.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = m
+		if mi.mesh == null:
+			continue
+		var ad := String(mi.name)
+		var k := "%s|%s|%d" % [id, ad.left(ad.rfind("_")) if ad.contains("_") else "", mi.get_blend_shape_count()]
+		for i in mi.mesh.get_surface_count():
+			var mt := mi.get_active_material(i)
+			k += "|%d:%d" % [(mi.mesh as ArrayMesh).surface_get_format(i) if mi.mesh is ArrayMesh else -1, mt.get_instance_id() if mt != null else 0]
+		if _gorulen.has(k):
+			continue
+		_gorulen[k] = true
+		mi.owner = null
+		mi.get_parent().remove_child(mi)
+		mi.transform = Transform3D.IDENTITY
+		var h2 := Node3D.new()
+		h2.add_child(mi)
+		h2.scale = Vector3.ONE * 0.05
+		if id != "":
+			h2.set_meta("boya", id)
+		ayri.append(h2)
+	sn.free()
+	ayri.reverse()
+	_parca.append_array(ayri)
+
+
 func _make(d: Dictionary) -> Node:
-	if d.has("scene"):
-		var ps = load(String(d["scene"])) if ResourceLoader.exists(String(d["scene"])) else null
-		if not ps is PackedScene:
-			return null
-		var sn: Node = ps.instantiate()
-		for ap in sn.find_children("*", "AnimationPlayer", true, false):   # şekil (morph) animasyonlu parçalar da o yoldan çizilsin
-			var ls: PackedStringArray = ap.get_animation_list()
-			if not ls.is_empty():
-				ap.play(ls[0])
-				ap.seek(0.5, true)
-		var holder := Node3D.new()
-		holder.add_child(sn)
-		holder.scale = Vector3.ONE * 0.05
-		return holder
 	var m := material_from(d)
 	if m == null:
 		return null
@@ -270,7 +405,7 @@ static func material_from(d: Dictionary) -> Material:
 			return sm
 		"code":
 			var sh2 := Shader.new()
-			sh2.code = String(d["c"])
+			sh2.code = Game.sh(String(d["c"]))
 			var sm2 := ShaderMaterial.new()
 			sm2.shader = sh2
 			return sm2

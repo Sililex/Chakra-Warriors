@@ -76,16 +76,19 @@ func _ready() -> void:
 	_build_body()
 	home = global_position
 	roam_goal = home
-	global_position.y = Game.ground_height(global_position.x, global_position.z)
+	global_position.y = Game.ayak_yeri(global_position)
 
 
 func take_hit(inf: Dictionary) -> void:
 	if dead:
 		return
+	Combat.note_hit(self, inf)   # kim vurdu: Güç kazancı ve zafer bundan okunur
 	var dmg: float = inf.get("dmg", 5.0) * Combat.element_mult(inf.get("element", ""), element)
 	# zayıf nokta: saldıran bir mühür noktasına yakınsa (tırmanıp vurmak) x3
 	var atk_node = inf.get("attacker")
-	if atk_node is Node3D and is_instance_valid(atk_node):
+	if is_instance_valid(atk_node) and atk_node is Node3D and atk_node.has_meta("porg_uye"):
+		dmg *= 0.3   # örgüt üyeleri zinciri tutar, oyalar; canavarı onlar bitiremez (2026-12-30: "üyeler canavarı tek başına kesiyor")
+	if is_instance_valid(atk_node) and atk_node is Node3D:
 		for w in rig.weak_points:
 			if is_instance_valid(w) and atk_node.global_position.distance_to(w.global_position) < maxf(6.0, height * 0.12):
 				dmg *= 2.0
@@ -150,13 +153,14 @@ func _end_fight() -> void:
 	if cam_set and Game.player and is_instance_valid(Game.player):
 		Game.player.cam_dist = float(Game.player.get_meta("beast_cam", 5.5))
 		if not Game.player.cam_giant:
-			Game.player.cam_range = Vector2(2.2, 14.0)
+			Game.player.cam_range = Player.CAM_RANGE
 	cam_set = false
 
 
 ## Mangekyō ile çağrılmış müttefik canavar: sahibinin düşmanlarına saldırır, süre bitince kaybolur
 var ally_owner: Node3D = null
 var ally_life := 0.0
+var _bound := false   # bir sahibi / taşıyıcısı oldu mu (silinen düğüm null'a eşit sayılır; vahşi canavardan ayırmak için)
 
 
 ## Kuchiyose komutları müttefik canavarda da geçer (J: Saldır -> Koru -> Bekle -> Takip, U: Bijūdama) — Summon.command_of
@@ -182,10 +186,37 @@ func show_cmd() -> void:
 	tw.tween_callback(func(): cmd_label.visible = false)
 
 
-## Saldırılacak hedef: vahşi canavar oyuncuya; müttefik canavar sahibinin komutuna göre (varsayılan: en yakın düşman)
+## Vahşi / kontrolsüz canavar: herkese saldırır (kanon). Oyuncu ayaktaysa öncelik onda, ama dibindeki savaşçı çok daha yakınsa ona döner;
+## oyuncu ölünce onu bırakır (Discord 2026-12-21: ölen oyuncuyu kovalamaya devam ediyor, köy ninjalarına hiç bakmıyordu)
+var _wf: Node3D = null
+var _wf_t := 0.0
+func _wild_foe() -> Node3D:
+	var pl: Node3D = Game.player
+	if not aggro or subdued:
+		return pl   # sakin dolaşma ve mühürleme oyuncunun uzaklığına bakar
+	if Game.now() < _wf_t and (_wf == null or (is_instance_valid(_wf) and not _wf.is_dead())):
+		return _wf
+	_wf_t = Game.now() + 0.6
+	var pd := INF
+	if pl != null and not pl.is_dead() and Combat.hostile(self, pl):
+		pd = global_position.distance_to(pl.global_position)
+	var best: Node3D = null
+	var bd: float = 160.0 + height
+	for f in get_tree().get_nodes_in_group("fighters"):
+		if f == self or f == pl or f.is_dead() or f.get("team") == "dummy" or not Combat.hostile(self, f):
+			continue
+		var d: float = global_position.distance_to(f.global_position)
+		if d < bd:
+			bd = d
+			best = f
+	_wf = best if best != null and bd < pd * 0.6 else (pl if pd < INF else null)
+	return _wf
+
+
+## Saldırılacak hedef: vahşi canavar _wild_foe; müttefik canavar sahibinin komutuna göre (varsayılan: en yakın düşman)
 func _foe() -> Node3D:
 	if ally_owner == null:
-		return Game.player
+		return _wild_foe()
 	var cmd := Summon.command_of(ally_owner) if ally_owner is Player else "saldir"
 	if cmd == "takip":
 		return null   # saldırmaz, sahibinin peşinden gelir
@@ -233,6 +264,16 @@ func make_ally(owner_n: Node3D, life: float) -> void:
 func _physics_process(dt: float) -> void:
 	if dead or Game.paused:
 		return
+	# sahibi / taşıyıcısı sahneden silindi (2026-12-30 Discord: baskın bitince köyde dost Matatabi kaldı, oyuncuyu hedef alıyordu,
+	# ikisi de birbirine vuramıyordu): sahipsiz kalan canavar vahşi canavar gibi davranmaz, dağılır
+	if ally_owner != null or jin_host != null:
+		_bound = true
+	elif _bound:
+		dead = true
+		LazyFx.g("BeastFX").vanish(global_position + Vector3.UP * height * 0.5, height, info["chakra"])
+		Sfx.play("poof", global_position, 0.5)
+		queue_free()   # aggro açıksa _exit_tree dövüş kamerasını ve can çubuğunu geri alır
+		return
 	# büyük form sahibinin chakrasını emer (ikinci form 3/sn, son form 6/sn); biterse eksik forma döner
 	if id == "jubi" and ally_owner != null and phase > 1 and is_instance_valid(ally_owner) and ally_owner.get("chakra") != null:
 		var ch: float = float(ally_owner.get("chakra")) - (phase - 1) * 3.0 * dt
@@ -256,6 +297,8 @@ func _physics_process(dt: float) -> void:
 	if jin_host != null and ally_owner != null:
 		ally_life = minf(ally_life, 8.0) if pl == null else 9999.0   # tam kontrollü dönüşüm: düşman kalmayınca birkaç saniye sonra insan hâline döner
 	if pl == null:
+		if ally_owner == null and aggro:
+			_end_fight()   # çevrede ayakta kimse kalmadı: sakinleşir
 		if ally_owner != null and is_instance_valid(ally_owner):
 			if ally_owner is Player and Summon.command_of(ally_owner) == "bekle" and hold_pos != Vector3.INF:
 				_walk_to(hold_pos, dt, 0.8)   # Bekle: yerinde durur
@@ -289,10 +332,11 @@ func _physics_process(dt: float) -> void:
 			roam_t = randf_range(8.0, 16.0)
 			roam_goal = home + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * height * 1.5
 		_walk_to(roam_goal, dt, 0.35)
-		if dist < maxf(220.0, height * 2.5) and Engine.get_process_frames() % 20 == 0:
+		# sana dokunmayan canavar sana uyanmaz: "uyandı" afişi, düşman bulamayıp sakinleşmeyle saniyede birkaç kez dönüyordu (2026-12-27)
+		if dist < maxf(220.0, height * 2.5) and Engine.get_process_frames() % 20 == 0 and not pl.is_dead() and Combat.hostile(self, pl):
 			_start_fight()
 		return
-	if dist > maxf(900.0, height * 10.0) and ally_owner == null:
+	if dist > maxf(450.0, height * 5.0) and ally_owner == null:   # izini kaybeder (900 m idi: kaçan oyuncuyu bırakmıyordu)
 		_end_fight()
 		return
 	rig.aggro = true
@@ -413,17 +457,18 @@ func _jubi_grow(k: float) -> void:
 ## Dev gövde hedefin dibine girmez (2026-12-08 kullanıcı: "kocaman elleri var, dibimize girip kamerayı bozmasın"): gövde kutularının
 ## hedefe en yakın noktası KEEP_GAP'ten yakınsa canavar geri kayar. Hedef canavarın üstündeyse (tırmanma) dokunulmaz.
 const KEEP_GAP := 7.0
+const KEEP_SPEED := 2.5   # m/sn: 18+ idi, oyuncu ne kadar hızlı koşsa canavar aynı hızla kaçıyordu, sırtına çıkılamıyordu (Discord 2026-12-21)
 func _keep_out(pl: Node3D, to: Vector3, dist: float, dt: float) -> void:
 	if pl == null or atk == "leap" or rig == null:
 		return
 	if pl.global_position.y - Game.ground_height(pl.global_position.x, pl.global_position.z) > 2.5:
 		return
 	var gap := body_gap(pl.global_position + Vector3.UP)
-	if gap >= KEEP_GAP:
+	if gap >= KEEP_GAP or gap < 2.5:   # dibindeki oyuncu tırmanabilsin
 		return
 	var away: Vector3 = -to.normalized() if dist > 0.1 else -face_dir()
-	global_position += away * minf(KEEP_GAP - gap, maxf(18.0, height * 0.4) * dt)
-	global_position.y = Game.ground_height(global_position.x, global_position.z)
+	global_position += away * minf(KEEP_GAP - gap, KEEP_SPEED * dt)
+	global_position.y = Game.ayak_yeri(global_position)
 
 
 ## Gövde çarpışma kutularının bir noktaya en yakın uzaklığı
@@ -443,6 +488,7 @@ func body_gap(p: Vector3) -> float:
 	return best
 
 
+var _ez_t := 0.0
 func _walk_to(p: Vector3, dt: float, mul: float) -> void:
 	var d = p - global_position
 	d.y = 0
@@ -451,15 +497,23 @@ func _walk_to(p: Vector3, dt: float, mul: float) -> void:
 		return
 	var spd = clampf(height * 0.09, 4.0, 14.0) * mul
 	global_position += d.normalized() * spd * dt
-	global_position.y = Game.ground_height(global_position.x, global_position.z)
+	global_position.y = Game.ayak_yeri(global_position)
+	_ez_t -= dt
+	if _ez_t <= 0.0:   # yolundaki binaları ezer (oyuncunun dönüşümüyle aynı kural)
+		_ez_t = 0.2
+		TailedBeasts.ez(self, global_position + d.normalized() * (height * 0.2 + spd * 0.5), height)
 	if not aggro:
 		facing = lerp_angle(facing, atan2(-d.x, -d.z), minf(1.0, dt * 0.8))
 		rig.rotation.y = facing
 	rig.move_speed = move_toward(rig.move_speed, minf(mul, 1.0), dt * 2.0)
 
 
+var _top_t := -1.0
 func _choose(dist: float) -> void:
 	var opts = []
+	if dist > height * 3.5 and ally_owner == null:   # menzil dışı: saldırmaz, koşarak yaklaşır
+		atk_cd = 0.6
+		return
 	if dist < height * 0.8:
 		opts += ["stomp", "combo", "tail", "combo", "elem"]
 	else:
@@ -472,6 +526,8 @@ func _choose(dist: float) -> void:
 		opts += ["ball", "elem"]
 	if phase >= 3:
 		opts += ["minions", "ball"]
+	if Game.now() < _top_t:   # büyük patlama oyuncununki gibi 25 sn'de bir
+		opts = opts.filter(func(o): return o != "ball")
 	_begin(opts.pick_random(), 0.0)
 
 
@@ -541,7 +597,7 @@ func _claw_hit(mul: float) -> void:
 ## Canavarın gücü (power) hasara katılır: eskiden hesaplanıp hiç kullanılmıyordu — Güç 100-180 bijū, aynı güçteki ninjanın
 ## üçte biri kadar vuruyordu (çağrılan bijū zayıf şikâyeti). Ninja jutsusu taban x power; bijū tabanı ninjanınkinin ~2 katı -> x0.55
 func _dmg(base: float) -> float:
-	return base * (1.0 + num * 0.12) * (1.0 + (phase - 1) * 0.25) * maxf(1.0, power * 0.55)
+	return base * (1.0 + num * 0.12) * (1.0 + (phase - 1) * 0.25) * maxf(1.0, power * 0.55) * LazyFx.g("BeastSus").guc(rig)   # Susanoo zırhı giyiyorsa güçlü
 
 
 func _run_attack(_dt: float) -> void:
@@ -595,7 +651,7 @@ func _run_attack(_dt: float) -> void:
 			# sıçrayış yayı: çömelme (0-0.22), uçuş (0.22-0.84), iniş darbesi
 			var u = clampf((k - 0.22) / 0.62, 0.0, 1.0)
 			var p = leap_from.lerp(leap_to, u)
-			p.y = Game.ground_height(p.x, p.z)
+			p.y = Game.ayak_yeri(p)
 			global_position = p
 			if k >= 0.84 and not atk_hit:
 				atk_hit = true
@@ -713,7 +769,7 @@ func _element_attack_old() -> void:
 			var dist = d.length()
 			var tw = create_tween()
 			var end = global_position + d.normalized() * minf(dist + 10.0, height * 2.0)
-			end.y = Game.ground_height(end.x, end.z)
+			end.y = Game.ayak_yeri(end)
 			tw.tween_property(self, "global_position", end, 0.6)
 			tw.tween_callback(func():
 				Combat.hit_zone(self, global_position, face_dir(), height * 0.9, 50.0, height, {"dmg": _dmg(40.0), "knock": 40.0, "launch": 10.0, "kind": "heavy", "element": "futton"})
@@ -804,6 +860,7 @@ func _ball_tick(k: float) -> void:
 			return
 		var from: Vector3 = rig.mouth.global_position if load("res://scripts/actors/beast_bl.gd").fx_has(id, "bijudama_shot") else LazyFx.g("BijudamaFX").muzzle(rig.mouth, height * 0.34 * 0.4)
 		var aim = (pl.global_position + Vector3.UP - from).normalized()
+		_top_t = Game.now() + 25.0
 		TailedBeasts.fire_ball(self, from, aim, height * 0.17, info["chakra"], _dmg(110.0), 75.0, id)
 
 
@@ -821,7 +878,7 @@ func _minions() -> void:
 		e.setup(a)
 		get_tree().current_scene.add_child(e)
 		var p = global_position + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * height * 0.6
-		p.y = Game.ground_height(p.x, p.z)
+		p.y = Game.ayak_yeri(p)
 		e.global_position = p
 		e.home = p
 		LazyFx.g("BeastFX").minion(p + Vector3.UP, info["chakra"])
@@ -839,6 +896,10 @@ func _subdue() -> void:
 	rig.play_action("kneel", 999.0)
 	rig.move_speed = 0.0
 	Hud.banner("%s DİZ ÇÖKTÜ" % display_name.split(" — ")[0].to_upper(), "30 saniye içinde yanına git ve [F] ile mühürle!", Color(1, 0.85, 0.4))
+	if has_meta("hit_by"):   # onu oyuncu devirdiyse: ilk büyük zafer (Güç sıçraması)
+		var yenen = (get_meta("hit_by") as WeakRef).get_ref()
+		if yenen is Player:
+			LazyFx.g("Mastery").zafer(Game.profile, "biju:%s" % id, float(level))
 	seal_item = {"pos": global_position, "radius": height * 0.75, "kind": "beast_seal", "label": "Mühürle: %s" % display_name.split(" — ")[0], "beast": self}
 	Interact.add(seal_item)
 
@@ -886,7 +947,7 @@ func absorbed_into(into: Node3D) -> void:
 	# 1) beden ruha döner: her parçaya kenarı parlayan yarı saydam chakra katmanı
 	var gm := ShaderMaterial.new()
 	var sh := Shader.new()
-	sh.code = """shader_type spatial;
+	sh.code = Game.sh("""shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_back;
 uniform vec4 col : source_color;
 uniform float k = 0.0;
@@ -895,7 +956,7 @@ void fragment() {
 	float flow = 0.5 + 0.5 * sin(TIME * 9.0 + (VERTEX.y + VERTEX.x) * 0.6);
 	ALBEDO = col.rgb * (0.9 + rim * 3.0) * (0.8 + flow * 0.4);
 	ALPHA = clamp(k * (0.55 + rim), 0.0, 1.0);
-}"""
+}""")
 	gm.shader = sh
 	gm.set_shader_parameter("col", col)
 	for mi in rig.find_children("*", "MeshInstance3D", true, false):
@@ -932,7 +993,7 @@ void fragment() {
 	var dst := func() -> Vector3: return (mark.global_position if is_instance_valid(mark) else (pl.global_position + Vector3.UP if is_instance_valid(pl) else global_position))
 	var root = get_tree().current_scene
 	for i in 240:
-		get_tree().create_timer(0.3 + i * 0.014, false).timeout.connect(func():
+		get_tree().create_timer(0.3 + i * 0.014, false).timeout.connect(Combat.if_alive([root], func():
 			if not is_instance_valid(root):
 				return
 			var o := MeshInstance3D.new()
@@ -954,7 +1015,7 @@ void fragment() {
 			var spin = randf_range(2.0, 3.5)
 			var dur = randf_range(0.7, 1.0)
 			var tw2 = o.create_tween()
-			tw2.tween_method(func(t: float):
+			tw2.tween_method(Combat.if_alive([o], func(t: float):
 				if not is_instance_valid(o):
 					return
 				var a0: Vector3 = src.call() if is_instance_valid(rig) else dst.call()
@@ -967,20 +1028,20 @@ void fragment() {
 				var rad = a0.distance_to(b0) * 0.08 * (1.0 - t) + 0.05
 				var ang = ph + t * TAU * spin
 				o.global_position = p + (sd * cos(ang) + up2 * sin(ang)) * rad
-				o.scale = Vector3.ONE * maxf(0.06, 1.0 - t * 0.94), 0.0, 1.0, dur)   # karna vardıkça incelir (mühre akar).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-			tw2.tween_callback(o.queue_free))
+				o.scale = Vector3.ONE * maxf(0.06, 1.0 - t * 0.94)), 0.0, 1.0, dur)   # karna vardıkça incelir (mühre akar).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+			tw2.tween_callback(o.queue_free)))
 	# 3) beden akıntıyla çekilir: döner, uzar, küçülür, karna girer
 	var start: Vector3 = rig.global_position
 	var tw = create_tween()
 	tw.tween_interval(1.0)
-	tw.tween_method(func(t: float):
+	tw.tween_method(Combat.if_alive([rig], func(t: float):
 		if not is_instance_valid(rig):
 			return
 		var d: Vector3 = dst.call()
 		rig.global_position = start.lerp(d - Vector3.UP * height * 0.5 * (1.0 - t) * 0.02, t * t)
 		var s = lerpf(1.0, 0.006, pow(t, 0.7))
 		rig.scale = Vector3(s * (1.0 - t * 0.45), s * (1.0 + t * 0.8), s * (1.0 - t * 0.45))
-		rig.rotation.y += 0.08 + t * 0.35, 0.0, 1.0, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		rig.rotation.y += 0.08 + t * 0.35), 0.0, 1.0, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
 		if Game.world:
 			Game.world.env.add_shake(1.0)

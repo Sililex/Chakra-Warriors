@@ -44,6 +44,7 @@ const TYPES := [
 ]
 
 static var templates: Array = []
+const MainWait := preload("res://scripts/core/main_wait.gd")
 static var _mx := Mutex.new()
 
 
@@ -104,7 +105,7 @@ static func _placer(b):
 static func ensure() -> void:
 	if not templates.is_empty():
 		return
-	_mx.lock()
+	MainWait.lock(_mx)
 	if templates.is_empty():
 		HouseKit.ensure()
 		var out: Array = []

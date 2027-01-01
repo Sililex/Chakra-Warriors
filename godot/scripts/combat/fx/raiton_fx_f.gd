@@ -453,13 +453,15 @@ static func kamui_raikiri(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		var from = c.global_position
 		_streak([RaitonLib.hand_fn(pj, c)], _dark(KAMUI_EDGE, Color(0.02, 0.02, 0.05)), 0.09, 0.34, 0.2, 0.1)
 		var dash = c.create_tween()
+		var c_k := [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 		dash.tween_method(func(x: float):
-			if pj.live(c):
+			var c_g: Node3D = VFX.canli(c_k)
+			if pj.live(c_g):
 				var q = from.lerp(dest, x)
 				q.y = maxf(q.y, Game.jutsu_floor_at(q).y)
-				c.global_position = q
-				if "velocity" in c:
-					c.velocity = Vector3.ZERO, 0.0, 1.0, 0.16)
+				c_g.global_position = q
+				if "velocity" in c_g:
+					c_g.velocity = Vector3.ZERO, 0.0, 1.0, 0.16)
 		pj.after(0.18, func():
 			if not pj.live(c):
 				return
@@ -867,31 +869,39 @@ static func jigokuzuki_ippon_nukite(pj: PathJutsu, c: Node3D, t: Node3D) -> void
 	Sfx.play("chidori", c.global_position, 1.2)
 	# tüm chakra tek noktaya: çevreden ele çekilen kıvılcımlar, parmak ucunda gittikçe sıkışan iğne çakması
 	RaitonLib.converge(RaitonLib.hand_fn(pj, c), 1.2, 0.6, NUKITE, 14, 0.022)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var charge = func(i, k):
-		if not pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not pj.live(c_can):
 			return
-		var hp = pj.hand_pos(c)
+		var hp = pj.hand_pos(c_can)
 		if i % 2 == 0:
 			RaitonLib.light(hp, NUKITE, 2.0 + 4.0 * k, 4.0, 0.1)
 		if i % 4 == 0:
 			RaitonLib.flash(hp, 0.15 + 0.3 * k, RaitonLib.PALE, 0.06, 4.0)
+	var c_kutu2 := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var thrust = func():
-		if not pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu2)
+		var tt_can = VFX.canli(tt_kutu)
+		if not pj.live(c_can):
 			return
-		var dd = pj._jump_at(c, tt, 0.0, 30.0)
-		pj.anim(c, "cross", 2.2)
+		var dd = pj._jump_at(c_can, tt_can, 0.0, 30.0)
+		pj.anim(c_can, "cross", 2.2)
 		var state = {"hit": false}
-		_needle(pj, c, dd, state, 0.35)
+		_needle(pj, c_can, dd, state, 0.35)
+		var c_can_kutu := [c_can]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		var fly = func(_i, _k):
-			if state["hit"] or not pj.live(c):
+			var c_can_can: Node3D = VFX.canli(c_can_kutu)
+			if state["hit"] or not pj.live(c_can_can):
 				return
-			var hs = pj.hit(c, c.global_position + Vector3.UP * 1.2 + dd * 1.0, 1.3, pj.inf(c, "jigokuzuki_ippon_nukite", 4.2, {"knock": 14.0, "kind": "heavy", "element": "raiton", "melee": true, "armor_break": 0.5, "unblockable": true, "hitstop": 0.16, "attacker": c}))
+			var hs = pj.hit(c_can_can, c_can_can.global_position + Vector3.UP * 1.2 + dd * 1.0, 1.3, pj.inf(c_can_can, "jigokuzuki_ippon_nukite", 4.2, {"knock": 14.0, "kind": "heavy", "element": "raiton", "melee": true, "armor_break": 0.5, "unblockable": true, "hitstop": 0.16, "attacker": c_can_can}))
 			if hs.size() > 0:
 				state["hit"] = true
 				var o: Vector3 = hs[0].global_position + Vector3.UP * 1.1
 				_pierce_through(o, dd)
-				if "velocity" in c:
-					c.velocity = Vector3.ZERO
+				if "velocity" in c_can_can:
+					c_can_can.velocity = Vector3.ZERO
 				pj.shake(0.8)
 				Sfx.play("thunder", o, 1.3)
 		pj.every(0.35, 1.0 / 60.0, fly, Callable())
@@ -1133,12 +1143,14 @@ static func senpo_inton_raiha(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var d = pj.fwd(c, t)
 	_two_finger(pj, c, 0.6)
 	var dm = _dark(VIOLET_L, Color(0.13, 0.03, 0.24))
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(0.8, 0.08, func(_i, _k):
-		if not pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not pj.live(c_can):
 			return
-		var o = pj.hand_pos(c)
+		var o = pj.hand_pos(c_can)
 		for i in 2:
-			var b = pj.gp(c.global_position + d.rotated(Vector3.UP, randf_range(-0.6, 0.6)) * randf_range(6.0, 18.0)) + Vector3.UP * randf_range(0.2, 2.0)
+			var b = pj.gp(c_can.global_position + d.rotated(Vector3.UP, randf_range(-0.6, 0.6)) * randf_range(6.0, 18.0)) + Vector3.UP * randf_range(0.2, 2.0)
 			RaitonLib.bolt_m(o, b, dm, 0.13, 0.22, 3, 0.2, 0.05, 5)
 			RaitonLib.bolt(o, b, VIOLET, 0.035, 0.18, 1, 0.22)
 			var gq = b + Vector3(randf_range(-2, 2), -b.y + pj.gp(b).y, randf_range(-2, 2))

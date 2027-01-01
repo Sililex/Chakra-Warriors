@@ -5,21 +5,34 @@ extends RefCounted
 ## paneller, köşeli çizgiler, tek vurgu rengi (shu kırmızısı), seçili öğe kırmızı fırça üstünde beyaz yazı.
 ## Fırça dokuları: tools/make_ui_brush.py -> assets/ui (beyaz + alfa, burada boyanır).
 
-const ACCENT := Color(0.80, 0.16, 0.11)
-const ACCENT_DARK := Color(0.42, 0.07, 0.05)
+const ACCENT := Color(0.96, 0.52, 0.14)
+const ACCENT_DARK := Color(0.46, 0.2, 0.04)
 const GOLD := Color(0.93, 0.81, 0.58)
-const INK := Color(0.05, 0.045, 0.04)
-const PANEL := Color(0.055, 0.05, 0.047, 0.92)
-const GLASS := Color(0.09, 0.085, 0.08, 0.72)
-const LINE := Color(1, 0.95, 0.88, 0.1)
-const TEXT := Color(0.95, 0.93, 0.89)
-const CREAM := Color(1.0, 0.95, 0.86)
-const MUTED := Color(0.64, 0.62, 0.58)
+const INK := Color(0.035, 0.045, 0.07)
+const PANEL := Color(0.055, 0.07, 0.105, 0.94)
+const GLASS := Color(0.08, 0.1, 0.145, 0.72)
+const LINE := Color(0.85, 0.92, 1.0, 0.1)
+const TEXT := Color(0.94, 0.955, 0.98)
+const CREAM := Color(1.0, 0.97, 0.92)
+const MUTED := Color(0.62, 0.67, 0.75)
 const GOOD := Color(0.45, 0.9, 0.55)
 const BAD := Color(1.0, 0.42, 0.38)
 const ELEMENT_COLORS := {"katon": Color(1.0, 0.42, 0.12), "suiton": Color(0.25, 0.6, 1.0), "fuuton": Color(0.5, 0.92, 0.7),
 	"doton": Color(0.78, 0.58, 0.32), "raiton": Color(0.75, 0.8, 1.0), "": Color(0.85, 0.78, 0.6)}
 const ELEMENT_ICONS := {"katon": "flame", "suiton": "drop", "fuuton": "wind", "doton": "rock", "raiton": "bolt", "": "chakra"}
+## Doğası olmayan ya da kendine özgü türü olan teknik, türünün simgesiyle (hepsi aynı chakra sarmalıydı, slotta ayırt edilmiyordu)
+const CAT_ICONS := {"dojutsu": "eye", "bijuu": "claw", "taijutsu": "hand", "genjutsu": "veil", "fuinjutsu": "seal", "kenjutsu": "sword", "bukijutsu": "kunai",
+	"summoning": "scroll", "medical": "heart", "space_time": "hourglass", "kinjutsu": "skull", "senjutsu": "leaf"}
+
+
+static func jutsu_icon(j: Dictionary) -> String:
+	var c := String(j.get("category", ""))
+	var e := String(j.get("element", ""))
+	if c in ["dojutsu", "bijuu"] or not (e != "" and ELEMENT_ICONS.has(e)):
+		return CAT_ICONS.get(c, ELEMENT_ICONS.get(e, "chakra"))
+	return ELEMENT_ICONS[e]
+
+
 ## Nadirlik: sıradan, nadir, ender, destansı, efsanevi
 const RARITY := [Color(0.62, 0.65, 0.7), Color(0.4, 0.85, 0.45), Color(0.35, 0.6, 1.0), Color(0.72, 0.42, 1.0), Color(1.0, 0.72, 0.25)]
 const RARITY_NAMES := ["Sıradan", "Nadir", "Ender", "Destansı", "Efsanevi"]
@@ -45,11 +58,11 @@ static func font(bold := false) -> Font:
 	return _font_bold if bold else _font
 
 
-## Başlık yazısı: ince serifli (referanslardaki menü başlıkları gibi)
+## Başlık yazısı
 static func title_font() -> Font:
 	if _font_title == null:
 		var f = SystemFont.new()
-		f.font_names = PackedStringArray(["Palatino Linotype", "Constantia", "Georgia", "Bahnschrift"])
+		f.font_names = PackedStringArray(["Bahnschrift SemiBold", "Bahnschrift", "Segoe UI Semibold", "Segoe UI", "Arial"])
 		f.font_weight = 600
 		f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 		_font_title = f
@@ -129,7 +142,80 @@ static func seal(ch: String, size := 34.0, inverted := false) -> Control:
 	return p
 
 
-## Başlık altı kısa kırmızı fırça çizgisi
+## Köy simgeleri: alın bandındaki tek kanji
+const KOY_KANJI := {"konoha": "葉", "suna": "砂", "kiri": "霧", "kumo": "雲", "iwa": "岩", "ame": "雨", "kusa": "草", "taki": "滝", "oto": "音",
+	"yu": "湯", "shimo": "霜", "tani": "谷", "nami": "波", "uzushio": "渦", "tetsu": "鉄"}
+
+
+## Çelik çerçeve (alın bandı metali, köşeleri perçinli); ortası boş
+static func plaka(pay := 12.0) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = _t("cerceve")
+	sb.set_texture_margin_all(34)
+	sb.set_content_margin_all(pay)
+	return sb
+
+
+## Ekran başlığı: perçinli çelik alın bandı plakası, solunda oyuncunun köyünün kanjisi; kaçak ninjada plakanın ortası çizik (2026-12-24 kullanıcı:
+## "tasarımını Naruto'ya uydur")
+static func baslik(text: String, size := 25) -> Control:
+	var p := PanelContainer.new()
+	var sb := StyleBoxTexture.new()
+	sb.texture = _t("bant")
+	sb.texture_margin_left = 40; sb.texture_margin_right = 112
+	sb.texture_margin_top = 12; sb.texture_margin_bottom = 12
+	sb.content_margin_left = 40; sb.content_margin_right = 124
+	sb.content_margin_top = 4; sb.content_margin_bottom = 6
+	p.add_theme_stylebox_override("panel", sb)
+	p.custom_minimum_size = Vector2(0, 58)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var h := hbox(10)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(h)
+	var koy := String(Progress.home()) if not Game.profile.is_empty() else "konoha"
+	var k := Label.new()
+	k.text = String(KOY_KANJI.get(koy, "忍"))
+	k.add_theme_font_override("font", seal_font())
+	k.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", title_font())
+	for q in [[k, size + 3], [l, size]]:   # metale kazınmış yazı: koyu lacivert, altında ışık çizgisi
+		q[0].add_theme_font_size_override("font_size", q[1])
+		q[0].add_theme_color_override("font_color", Color(0.085, 0.12, 0.21))
+		q[0].add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0.75))
+		q[0].add_theme_constant_override("shadow_offset_x", 0)
+		q[0].add_theme_constant_override("shadow_offset_y", 1)
+		q[0].vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		q[0].size_flags_vertical = Control.SIZE_FILL
+		h.add_child(q[0])
+	if not Game.profile.is_empty() and Orgs.is_rogue():
+		var c := Control.new()
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.draw.connect(func():
+			var y := c.size.y * 0.5
+			var pts := PackedVector2Array([Vector2(-20, y - 2), Vector2(c.size.x * 0.4, y + 1.5), Vector2(c.size.x + 12, y - 1)])
+			c.draw_polyline(pts, Color(0.2, 0.23, 0.3), 3.5, true)
+			c.draw_polyline(PackedVector2Array([pts[0] + Vector2(0, 2.5), pts[1] + Vector2(0, 2.5), pts[2] + Vector2(0, 2.5)]), Color(1, 1, 1, 0.8), 1.2, true))
+		p.add_child(c)
+	return p
+
+
+## Soluk girdap filigranı (pencerelerin arka planı)
+static func girdap(boy: float, col: Color) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = _t("girdap")
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.size = Vector2(boy, boy)
+	r.modulate = col
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
+## Başlık altı kunai çizgisi
 static func brush_line(w := 120.0, col := ACCENT) -> TextureRect:
 	var r = TextureRect.new()
 	r.texture = _t("brush_line")
@@ -138,6 +224,7 @@ static func brush_line(w := 120.0, col := ACCENT) -> TextureRect:
 	r.custom_minimum_size = Vector2(w, w * 20.0 / 256.0 * 1.6)
 	r.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	r.modulate = col
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
 
@@ -147,8 +234,7 @@ static func _box(bg: Color, border := Color(0, 0, 0, 0), bw := 0, radius := 10, 
 	sb.bg_color = bg
 	sb.border_color = border
 	sb.set_border_width_all(bw)
-	# referans dili köşeli: küçük yarıçaplar keskinleşir; büyük yarıçap (daire rozet, mini harita) korunur
-	sb.set_corner_radius_all(radius if radius >= 30 else mini(radius, 2))
+	sb.set_corner_radius_all(radius if radius >= 30 else mini(radius, 8))
 	sb.set_content_margin_all(margin)
 	sb.skew = Vector2(skew, 0)
 	sb.anti_aliasing = true
@@ -172,10 +258,10 @@ static func theme() -> Theme:
 	t.set_stylebox("panel", "PanelContainer", ink_panel())
 	t.set_stylebox("panel", "Panel", glass())
 	# düğme: koyu mürekkep fırça darbesi; üzerine gelince / seçiliyken kırmızı fırça
-	var bn = brush(Color(0.03, 0.027, 0.025, 0.86))
+	var bn = brush(Color(0.045, 0.065, 0.115, 0.86))
 	var bh = brush(ACCENT)
 	var bp = brush(ACCENT_DARK)
-	var bd = brush(Color(0.05, 0.045, 0.04, 0.45))
+	var bd = brush(Color(0.055, 0.075, 0.125, 0.45))
 	var bf = brush(Color(ACCENT, 0.85))
 	t.set_stylebox("normal", "Button", bn)
 	t.set_stylebox("hover", "Button", bh)
@@ -227,7 +313,7 @@ static func theme() -> Theme:
 	t.set_color("font_color", "CheckBox", TEXT)
 	t.set_color("font_pressed_color", "CheckBox", Color(1, 1, 1))
 	t.set_color("font_hover_color", "CheckBox", Color(1, 1, 1))
-	var tt = _box(Color(0.05, 0.045, 0.04, 0.97), Color(0, 0, 0, 0), 0, 2, 10)
+	var tt = _box(Color(0.055, 0.075, 0.125, 0.97), Color(0, 0, 0, 0), 0, 2, 10)
 	tt.border_width_left = 3
 	tt.border_color = ACCENT
 	t.set_stylebox("panel", "TooltipPanel", tt)
@@ -285,11 +371,11 @@ static func button(text: String, cb: Callable, minw := 260, icon_kind := "") -> 
 	b.add_theme_font_size_override("font_size", 17)
 	b.focus_mode = Control.FOCUS_ALL
 	if minw >= 180:
-		b.add_theme_stylebox_override("normal", brush(Color(0.03, 0.027, 0.025, 0.86), "a"))
+		b.add_theme_stylebox_override("normal", brush(Color(0.045, 0.065, 0.115, 0.86), "a"))
 		b.add_theme_stylebox_override("hover", brush(ACCENT, "a"))
 		b.add_theme_stylebox_override("focus", brush(Color(ACCENT, 0.85), "a"))
 		b.add_theme_stylebox_override("pressed", brush(ACCENT_DARK, "a"))
-		b.add_theme_stylebox_override("disabled", brush(Color(0.05, 0.045, 0.04, 0.45), "a"))
+		b.add_theme_stylebox_override("disabled", brush(Color(0.055, 0.075, 0.125, 0.45), "a"))
 	if icon_kind != "":
 		b.icon = Icons.tex(icon_kind, 40, TEXT)
 		b.expand_icon = false
@@ -377,10 +463,10 @@ static func chip(text: String, on: bool, cb: Callable, minw := 0) -> Button:
 	b.custom_minimum_size = Vector2(minw, 36)
 	b.add_theme_font_override("font", font(true))
 	b.add_theme_font_size_override("font_size", 14)
-	var n = _box(Color(0.03, 0.027, 0.025, 0.55), Color(0, 0, 0, 0), 0, 2, 6)
+	var n = _box(Color(0.045, 0.065, 0.115, 0.55), Color(0, 0, 0, 0), 0, 2, 6)
 	n.content_margin_left = 14; n.content_margin_right = 14
 	var h = n.duplicate()
-	h.bg_color = Color(0.03, 0.027, 0.025, 0.85)
+	h.bg_color = Color(0.045, 0.065, 0.115, 0.85)
 	h.border_width_bottom = 2
 	h.border_color = Color(ACCENT, 0.8)
 	var s = brush(ACCENT, "s", 6)
@@ -419,7 +505,7 @@ static func panel() -> PanelContainer:
 ## Kart: cam panel, isteğe bağlı vurgu rengiyle ince kenar
 static func card(accent := Color(0, 0, 0, 0), radius := 12, margin := 14.0) -> PanelContainer:
 	var p = PanelContainer.new()
-	var sb = _box(Color(0.03, 0.027, 0.025, 0.5), Color(1, 0.95, 0.88, 0.07) if accent.a == 0.0 else Color(accent, 0.7), 1, radius, margin)
+	var sb = _box(Color(0.045, 0.065, 0.115, 0.5), Color(1, 0.95, 0.88, 0.07) if accent.a == 0.0 else Color(accent, 0.7), 1, radius, margin)
 	if accent.a > 0.0:
 		sb.border_width_left = 3
 	p.add_theme_stylebox_override("panel", sb)
@@ -429,7 +515,7 @@ static func card(accent := Color(0, 0, 0, 0), radius := 12, margin := 14.0) -> P
 ## Tuş rozeti
 static func key_badge(k: String, size := 14) -> PanelContainer:
 	var p = PanelContainer.new()
-	var sb = _box(Color(0.02, 0.018, 0.016, 0.75), Color(TEXT, 0.75), 1, 2, 2)
+	var sb = _box(Color(0.04, 0.06, 0.11, 0.75), Color(TEXT, 0.75), 1, 2, 2)
 	sb.content_margin_left = 6; sb.content_margin_right = 6
 	p.add_theme_stylebox_override("panel", sb)
 	var l = label(k, size, TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)

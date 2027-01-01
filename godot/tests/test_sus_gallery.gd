@@ -16,7 +16,7 @@ func _ready() -> void:
 	pl.max_chakra = 9999999
 	Susanoo.config(pr)["mastery"] = 99999.0
 	var v = Game.village("suna")
-	pl.respawn(Game.from_map(Vector2(v["x"], v["y"] + float(v["r"]) + 500)))
+	pl.respawn(Game.TEST_BAHCE if OS.get_environment("TEST_ALANI") != "" else Game.from_map(Vector2(v["x"], v["y"] + float(v["r"]) + 500)))
 	await get_tree().create_timer(2.5).timeout
 	Hud.close_dialog()
 	if OS.get_environment("TOD") != "":

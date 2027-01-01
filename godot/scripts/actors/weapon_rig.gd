@@ -94,25 +94,45 @@ func _process_modification() -> void:
 			th = LEFT_TWO_THUMB[left_thumb_mode]
 			tds = 1.0 if left_thumb_mode != 0 else sgn
 		# hedefler (dinlenme dönüşü * sabit kıvrım) önbellekten: her karede 14 kemik adı / dönüş yeniden kurulmasın (sonuç aynı)
-		var key := [side, sgn, th, tds]
+		# ters tutuş: başparmak kabzanın yanında havada kalmaz, el mührü yumruğundaki gibi parmakların üstüne sarılır; parmaklar görünen
+		# elin gerçek ekleminden döner (kemikler elden kayık durduğu için kıvrım kabzanın içinden geçiyordu)
+		var rv: bool = ov != null and is_instance_valid(ov) and (eklem_mod == 2 or (eklem_mod == 1 and ters and side == "Right"))
+		var key := [side, sgn, th, tds, rv, ters and side == "Right"]
 		var lst = _tg.get(key)
 		if lst == null:
 			lst = []
 			for f in FINGERS:
 				for i in 3:
 					_tg_add(sk, lst, side + f + FINGER_SEG[i], Quaternion(AX, CURL[i] * sgn), 1.0)
-			_tg_add(sk, lst, side + "ThumbProximal", Quaternion.from_euler(th), 1.0)
-			_tg_add(sk, lst, side + "ThumbDistal", Quaternion.from_euler(Vector3(0.5 * tds, 0, 0)), 1.0)
+			if rv and side == "Right":
+				var mf: Array = MuhurC._el(ov, sk, "Inu", "Right")[2]
+				for i in 3:
+					var tb = _fb(sk, side + String(MuhurC.PARMAK[12 + i]))
+					if tb >= 0:
+						lst.append([tb, mf[12 + i], 1.0])
+			else:
+				_tg_add(sk, lst, side + "ThumbProximal", Quaternion.from_euler(th), 1.0)
+				_tg_add(sk, lst, side + "ThumbDistal", Quaternion.from_euler(Vector3(0.5 * tds, 0, 0)), 1.0)
+			if rv:
+				var ek: Dictionary = MuhurC._eklem(ov, sk)
+				for e in lst:
+					if ek.has(e[0]):
+						e.append(ek[e[0]])
 			_tg[key] = lst
 		_tg_apply(sk, lst, w)
 
 
+## Kol yetişmeyince sol elin sap boyunca kayabileceği en çok yol (m)
+static var KAYMA := 0.5
 static var LEFT_TWO_THUMB := [Vector3(-0.3, -0.6, -0.6), Vector3(0.3, 0.6, 0.6), Vector3(-0.3, 0.6, 0.6), Vector3(0.3, -0.6, -0.6)]
 static var left_thumb_mode := 1
 var relax_meta := Vector3(0.6, -0.3, 0.0)   # boş el başparmağı içe kıvrık (dışa kanca gibi çıkmaz)
 var relax_dist := 0.4
 var relax_meta_r := Vector3(-0.6, -0.3, 0.0)   # sağ (silah) eli boşken başparmak içe kıvrık
 var relax_thumb := Vector3.ZERO
+const MuhurC = preload("res://scripts/combat/muhur.gd")
+var ters := false        # sağ el ters tutuşta (ağız serçe parmak tarafında); CharacterModel yazar
+static var eklem_mod := 2   # gerçek eklem yerinden kıvrım: 0 yok, 1 ters tutuş, 2 bütün silahlar (ön izleme)
 var relax_free := true   # boştaki el: animasyonun zikzak başparmağı yerine rahat, hafif kıvrık el
 var ov = null            # PoseOverlay: elde yumruk / mühür / sahne pozu varsa rahat kıvrım uygulanmaz
 ## Boş elin rahat kıvrımı (kemik dinlenme açısından mutlak, radyan): işaretten serçeye doğru artan, doğal yarı açık el.
@@ -163,7 +183,11 @@ func _tg_add(sk: Skeleton3D, lst: Array, bone: String, q: Quaternion, wk: float)
 func _tg_apply(sk: Skeleton3D, lst: Array, w: float) -> void:
 	for e in lst:
 		var bi: int = e[0]
-		sk.set_bone_pose_rotation(bi, sk.get_bone_pose_rotation(bi).slerp(e[1], clampf(w * float(e[2]), 0.0, 1.0)))
+		var k := clampf(w * float(e[2]), 0.0, 1.0)
+		var q: Quaternion = sk.get_bone_pose_rotation(bi).slerp(e[1], k)
+		sk.set_bone_pose_rotation(bi, q)
+		if e.size() > 3:   # gerçek eklem yerinden dönsün
+			sk.set_bone_pose_position(bi, sk.get_bone_pose_position(bi).lerp((e[3][1] as Vector3) - Basis(q) * (e[3][0] as Vector3), k))
 
 
 ## Elde başka bir poz yok mu (yumruk, mühür, sahne / kombo el pozu, iki elle tutuş): yalnız o zaman rahat kıvrım
@@ -221,8 +245,8 @@ func _two_hand_ik(sk: Skeleton3D, w: float) -> void:
 	if tgt.distance_to(sh) > reach:
 		var best := tgt
 		var bd := INF
-		for i in 13:
-			var dz: float = lerpf(-0.3, 0.3, float(i) / 12.0)
+		for i in 21:
+			var dz: float = lerpf(-KAYMA, KAYMA, float(i) / 20.0)
 			var c: Vector3 = tgt + axis * dz
 			var dd: float = maxf(0.0, c.distance_to(sh) - reach) * 4.0 + absf(dz)
 			if dd < bd:

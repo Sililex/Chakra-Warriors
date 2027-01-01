@@ -15,8 +15,20 @@ static var enabled := true     # testte karşılaştırma için kapatılabilir (
 static func ray_clear(n: Node3D, from: Vector3, to: Vector3, wide := false) -> bool:
 	rays += 1
 	var a = Vector3(from.x, from.y + EYE, from.z)
-	var b = Vector3(to.x, Game.ground_height(to.x, to.z) + EYE, to.z)
 	var space = n.get_world_3d().direct_space_state
+	var by: float
+	if n.get("interior") == true:
+		# bina içi (2026-12-25): zemin dışarıdaki arazi değil odanın döşemesi. Arazi yüksekliğine bakınca ışın hep döşemeye
+		# çarpıyor, her yön kapalı sayılıp kişi hedefinin tersine yürüyordu (makamdan çıkan sözcü, zirveye gelen Kage)
+		by = from.y
+		var qz = PhysicsRayQueryParameters3D.create(Vector3(to.x, from.y + 2.0, to.z), Vector3(to.x, from.y - 2.5, to.z), MASK)
+		qz.exclude = [n.get_rid()]
+		var hz: Dictionary = space.intersect_ray(qz)
+		if not hz.is_empty() and hz["normal"].y > 0.7 and hz["position"].y < from.y + 1.9:   # merdiven / basamak
+			by = hz["position"].y
+	else:
+		by = Game.ground_height(to.x, to.z)
+	var b = Vector3(to.x, by + EYE, to.z)
 	var q = PhysicsRayQueryParameters3D.create(a, b, MASK)
 	q.exclude = [n.get_rid()]
 	if not space.intersect_ray(q).is_empty():
@@ -109,10 +121,20 @@ static func reset(n) -> void:
 
 
 ## Adaylardan (Vector3) düz hattı açık ilkini seç; hiçbiri açık değilse null
+## İki nokta arası kuru mu (4 m'de bir bakılır; köprü kuru sayılır)
+static func kuru(a: Vector3, b: Vector3) -> bool:
+	var k := maxi(1, int(Vector2(b.x - a.x, b.z - a.z).length() / 4.0))
+	for i in range(1, k + 1):
+		var q := a.lerp(b, float(i) / k)
+		if Game.islak(q.x, q.z):
+			return false
+	return true
+
+
 static func pick_clear(n: Node3D, cands: Array):
 	if not enabled:
 		return null
 	for q in cands:
-		if ray_clear(n, n.global_position, q):
+		if kuru(n.global_position, q) and ray_clear(n, n.global_position, q):
 			return q
 	return null

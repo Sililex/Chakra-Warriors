@@ -172,21 +172,23 @@ static func kekkai_dome(c: Node3D, r: float, dur: float) -> void:
 	Combat.start_sensing(c, r, dur)
 	var center = c.global_position
 	var sh = Shader.new()
-	sh.code = """shader_type spatial;
+	sh.code = Game.sh("""shader_type spatial;
 render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabled;
 uniform vec4 tint : source_color = vec4(0.55, 0.75, 1.0, 1.0);
 uniform float vis = 1.0;
 varying vec3 lp;
 void vertex() { lp = VERTEX; }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 h = vec2(atan(lp.z, lp.x) * 9.0, lp.y * 14.0);
 	vec2 g = abs(fract(h + vec2(0.5 * floor(h.y), 0.0)) - 0.5);
-	float hexl = 1.0 - smoothstep(0.0, 0.06, min(g.x, g.y));
+	float hexl = 1.0 - hd_sm(0.0, 0.06, min(g.x, g.y));
 	float fr = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
 	float a = (hexl * 0.35 + fr * 0.5 + 0.03) * vis;
 	ALBEDO = tint.rgb;
 	ALPHA = a;
-}"""
+}""")
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	var dome = MeshInstance3D.new()

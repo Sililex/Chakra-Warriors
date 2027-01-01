@@ -25,12 +25,14 @@ void fragment() {
 const RING_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_add;
 instance uniform float prog = 0.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float r = length(UV * 2.0 - 1.0);
 	float m = 0.0;
 	for (int i = 0; i < 3; i++) {
 		float c = prog - float(i) * 0.14;
-		if (c > 0.0) m = max(m, 1.0 - smoothstep(0.0, 0.012, abs(r - c)));
+		if (c > 0.0) m = max(m, 1.0 - hd_sm(0.0, 0.012, abs(r - c)));
 	}
 	ALBEDO = vec3(0.55, 0.9, 0.95);
 	ALPHA = m * (1.0 - prog) * 0.8;
@@ -140,9 +142,11 @@ static func _ring(p: Vector3, size: float, t: float) -> void:
 	mi.extra_cull_margin = size
 	holder.add_child(mi)
 	var tw = holder.create_tween()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(v: float):
-		if is_instance_valid(mi):
-			mi.set_instance_shader_parameter("prog", v), 0.0, 1.0, t)
+		var mi_can = VFX.canli(mi_kutu)
+		if is_instance_valid(mi_can):
+			mi_can.set_instance_shader_parameter("prog", v), 0.0, 1.0, t)
 	tw.tween_callback(holder.queue_free)
 
 

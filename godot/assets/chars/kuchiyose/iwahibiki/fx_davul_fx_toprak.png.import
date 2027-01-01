@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b3ck2okppyxj4"
-path="res://.godot/imported/fx_davul_fx_toprak.png-4da17b31f53c7e46f5ebcea035da372d.ctex"
+path.bptc="res://.godot/imported/fx_davul_fx_toprak.png-4da17b31f53c7e46f5ebcea035da372d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "27d10e35b0f8dacdccbe2461324f48ed"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/iwahibiki/fx_davul_fx_toprak.png"
-dest_files=["res://.godot/imported/fx_davul_fx_toprak.png-4da17b31f53c7e46f5ebcea035da372d.ctex"]
+dest_files=["res://.godot/imported/fx_davul_fx_toprak.png-4da17b31f53c7e46f5ebcea035da372d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

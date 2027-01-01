@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dshun66agfkyp"
-path="res://.godot/imported/fx_zehir_fx_zehir.png-bfbf99b5b44c672f03a5fb71a2e4693a.ctex"
+path.bptc="res://.godot/imported/fx_zehir_fx_zehir.png-bfbf99b5b44c672f03a5fb71a2e4693a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "bda9db24bd2a8f09b56dadf0b6452b7d"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/suru/fx_zehir_fx_zehir.png"
-dest_files=["res://.godot/imported/fx_zehir_fx_zehir.png-bfbf99b5b44c672f03a5fb71a2e4693a.ctex"]
+dest_files=["res://.godot/imported/fx_zehir_fx_zehir.png-bfbf99b5b44c672f03a5fb71a2e4693a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -98,9 +98,11 @@ static func _fold(n: Node3D, to: float) -> void:
 		return
 	n.set_meta("natato_k", to)
 	var tw = e.create_tween()
+	var e_k := [e]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 	tw.tween_method(func(k: float):
-		if is_instance_valid(e):
-			_pose(e, k), from, to, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		var e_g: Node3D = VFX.canli(e_k)
+		if is_instance_valid(e_g):
+			_pose(e_g, k), from, to, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	Sfx.play("clink", n.global_position, 0.62, 0.55)
 
 
@@ -169,10 +171,12 @@ static func _throw(who: Node3D, dmg: float) -> void:
 	var land_b = Basis.looking_at(Vector3.UP + f * 0.15, side)
 	var fly_b = Basis.looking_at(-f, Vector3.UP) * Basis(Vector3.BACK, PI * 0.5)
 	var tw = c.create_tween()
+	var c_k := [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 	tw.tween_method(func(u: float):
-		if is_instance_valid(c):
+		var c_g = VFX.canli(c_k)
+		if is_instance_valid(c_g):
 			var spun = Basis(Vector3.UP, u * TAU * 2.5) * fly_b
-			c.global_transform = Transform3D(spun.slerp(land_b, u * u), from.lerp(at + Vector3.UP * 1.2, u)), 0.0, 1.0, 0.26)
+			c_g.global_transform = Transform3D(spun.slerp(land_b, u * u), from.lerp(at + Vector3.UP * 1.2, u)), 0.0, 1.0, 0.26)
 	tw.tween_callback(func():
 		if not is_instance_valid(who):
 			return
@@ -185,9 +189,13 @@ static func _throw(who: Node3D, dmg: float) -> void:
 				Kit.after(who, 0.05 + k * 0.2, func():
 					_discharge(who, at, dmg)))
 	tw.tween_interval(HOLD)
+	c_k = [c]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+	var who_k := [who]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 	tw.tween_method(func(u: float):
-		if is_instance_valid(c) and is_instance_valid(who):
-			c.global_position = (at + Vector3.UP * 1.2).lerp(Kit.hand(who), u), 0.0, 1.0, 0.2)
+		var c_g = VFX.canli(c_k)
+		var who_g: Node3D = VFX.canli(who_k)
+		if is_instance_valid(c_g) and is_instance_valid(who_g):
+			c_g.global_position = (at + Vector3.UP * 1.2).lerp(Kit.hand(who_g), u), 0.0, 1.0, 0.2)
 	tw.tween_callback(func():
 		if n != null and is_instance_valid(n):
 			n.visible = true

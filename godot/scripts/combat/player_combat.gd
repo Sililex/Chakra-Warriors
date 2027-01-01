@@ -5,7 +5,8 @@ const WeaponStance = preload("res://scripts/combat/weapon_stance.gd")   # silah 
 ## Sol tık: kombo | Sağ tık (basılı): blok | Q: Kawarimi | C (basılı): chakra şarjı | R: kunai
 ## E/orta tık: hedefe kilitlen | Kilitliyken Shift: chakra dash | 1-9: jutsu slotları
 
-const KEYED = preload("res://scripts/combat/keyed_combos.gd")   # elle yapılmış silah komboları (yapay zekâ da kullanır)
+static var KEYED:   # elle yapılmış silah komboları (yapay zekâ da kullanır)
+	get: return LazyFx.g("KeyedCombos")   # gerekince: açılış derlemesini uzatmasın
 const COMBO := [
 	{"anim": "jab", "speed": 1.5, "hit": 0.10, "dur": 0.32, "dmg": 3.6, "reach": 1.3, "lunge": 4.0, "knock": 2.0},
 	{"anim": "cross", "speed": 1.5, "hit": 0.12, "dur": 0.34, "dmg": 4.2, "reach": 1.3, "lunge": 4.0, "knock": 2.0},
@@ -46,6 +47,8 @@ func note_jutsu_dmg(jid: String, dmg: float) -> void:
 	if since > 8.0:
 		return
 	_jdmg[jid] = float(_jdmg.get(jid, 0.0)) + dmg
+	if Combat.yogurulur(Data.jutsu.get(jid, {})):
+		return   # element jutsusu: hasara göre bekleme de yok (CLAUDE.md 26)
 	var want = Combat.dmg_cd(float(_jdmg[jid]), Jutsu._mult(p))
 	var total = maxf(float(cd_max.get(jid, 0.0)), want)
 	if total > float(cd_max.get(jid, 0.0)):
@@ -81,6 +84,24 @@ func _ready() -> void:
 	modes = PlayerModes.new()
 	add_child(modes)
 	modes.setup(self)
+	var tm := Timer.new()   # çubuktaki Blender tekniklerinin modelleri arka planda önceden yüklenir: kısa mühürde ilk atış yükleme donması olmasın (Suiton 150-380 ms)
+	tm.wait_time = 0.25   # tek tek, iş parçacığında: her yoklamada yalnız biten alınır, sıradaki başlatılır (2026-12-21: hepsi birden 174-243 ms kare)
+	tm.autostart = true
+	tm.timeout.connect(_onyukle)
+	add_child(tm)
+
+
+var _onyukle_n := 0
+
+
+func _onyukle() -> void:
+	var KA = load("res://scripts/combat/fx/katon_alev.gd")
+	_onyukle_n += 1
+	if _onyukle_n % 16 == 1:   # çubuk 4 sn'de bir taranır
+		for id in Game.profile.get("slots", []):
+			if id != null and String(id) != "":
+				KA.hazirla(String(id))
+	KA.ilerlet()
 
 
 func busy() -> bool:
@@ -90,7 +111,7 @@ func busy() -> bool:
 func _unhandled_input(e: InputEvent) -> void:
 	if Game.paused or Game.ui_open:
 		return
-	if MissionWork.active():
+	if LazyFx.g("MissionWork").active():
 		return   # görev işi (nesneyi al / taşı / kur) sürerken saldırı ve teknik araya girmez
 	if p.has_meta("gedo_ride"):   # Gedō Mazō'nun kafasında: tuşlar heykeli yönetir (kendi saldırın / tekniğin yok)
 		LazyFx.g("GedoWalker").ride_input(e)
@@ -127,7 +148,67 @@ func _unhandled_input(e: InputEvent) -> void:
 				if String(slots[i]) == "sabaku_fuyu" and p.flight_source() == "sand":
 					p.stop_flight()   # ikinci basış: kum bulutundan in (bekleme süresi / chakra yüzünden reddediliyordu)
 					continue
-				begin_cast(slots[i])
+				if busy() and not (action == "attack" and landed and not air_attack):
+					_slot_bekle = i   # vuruş / atış sürerken basılan tuş yutulmaz: beden boşalınca atılır
+					_slot_bekle_t = Game.now()
+				else:
+					_slot_at(i)
+
+
+var _slot_bekle := -1
+var _slot_bekle_t := 0.0
+
+
+func _slot_at(i: int) -> void:
+	_slot_bekle = -1
+	_cast_slot = i
+	begin_cast(Game.profile["slots"][i])
+
+
+## bekleyen jutsu tuşu: 0.45 sn içinde beden boşalırsa (ya da vuruş değerse) atılır
+func _slot_sira() -> void:
+	if _slot_bekle < 0:
+		return
+	if Game.now() - _slot_bekle_t > 0.45 or p.is_dead():
+		_slot_bekle = -1
+		return
+	if not busy() or (action == "attack" and landed and not air_attack):
+		var sl: Array = Game.profile.get("slots", [])
+		if _slot_bekle < sl.size() and sl[_slot_bekle] != null and String(sl[_slot_bekle]) != "":
+			_slot_at(_slot_bekle)
+		else:
+			_slot_bekle = -1
+
+
+# ------------------------------------------------------------------ yoğurma (CLAUDE.md 26)
+var _cast_slot := -1
+var _yog := 1.0
+var _zor_id := ""
+var _zor_ms := -9999
+var _hakim_yazi := {}
+
+
+## mühürler bitti, tuş hâlâ basılı: chakra yoğrulur, jutsu büyür. true = salınım bekliyor
+func _yogur(dt: float) -> bool:
+	var jd: Dictionary = Data.jutsu.get(cast_jutsu, {})
+	if _seal_fail or _cast_slot < 0 or not Combat.yogurulur(jd) or not Input.is_action_pressed("slot%d" % (_cast_slot + 1)):
+		return false
+	if Combat.jutsu_ustalik(p, cast_jutsu) < 1.0:
+		if t > cast_time + 0.25 and not _hakim_yazi.has(cast_jutsu):   # her teknik için oturumda bir kez
+			_hakim_yazi[cast_jutsu] = true
+			Hud.msg("Bu jutsuya henüz hâkim değilsin: %d kez daha yaparsan tuşu basılı tutup büyütebilirsin." % maxi(1, int(Combat.HAKIM_ATIS[clampi(int(jd.get("tier", 2)), 0, 5)]) - int(Game.profile.get("jcast", {}).get(cast_jutsu, 0))), Color(0.6, 0.85, 1.0), 3.5)
+			return false
+		return t < cast_time + 0.25 and not _hakim_yazi.has(cast_jutsu)
+	var r: float = jutsu_cost(jd) * Combat.YOGURMA_BEDEL * dt
+	if p.chakra < r:
+		return false   # sınır yok: chakra bitince büyüme durur
+	p.chakra -= r
+	_yog += Combat.YOGURMA_HIZ * dt
+	if cast_anim and is_instance_valid(cast_anim):
+		cast_anim.tut = true
+	if aura == null:
+		aura = FX.chakra_aura(p, Color(0.3, 0.62, 1.0), p.model.age_scale if p.model and p.model.get("age_scale") else 1.0)
+	return true
 
 
 # ------------------------------------------------------------------ kilitlenme
@@ -135,9 +216,9 @@ func toggle_lock() -> void:
 	if lock_target:
 		lock_target = null
 		return
-	lock_target = Combat.nearest_enemy(p, 35.0, p.cam_forward(), 0.3)
+	lock_target = Combat.nearest_enemy(p, 35.0, p.cam_forward(), 0.3, false)
 	if lock_target == null:
-		lock_target = Combat.nearest_enemy(p, 20.0)
+		lock_target = Combat.nearest_enemy(p, 20.0, Vector3.ZERO, -1.0, false)
 
 
 func _auto_target(range_ := 7.0) -> Node3D:
@@ -147,18 +228,33 @@ func _auto_target(range_ := 7.0) -> Node3D:
 	var d = p.wish_dir()
 	if d.length() < 0.1:
 		d = p.cam_forward()
-	return Combat.nearest_enemy(p, range_, d, 0.2)
+	return Combat.nearest_enemy(p, range_, d, 0.2, false)
 
 
-func _cast_target() -> Node3D:
+const LOTUS_M := {"omote_renge": 12.0, "ura_renge": 14.0}   # Lotus menzili
+
+func _cast_target(jid := "") -> Node3D:
+	if jid in ["hiraishin_kunai", "hiraishin_no_jutsu"]:   # yere / kunaiye nişan: yandaki kişiye kendiliğinden dönmez
+		return PathJutsu.hira_hedef(p, jid)
 	if lock_target and is_instance_valid(lock_target) and not lock_target.is_dead():
 		return lock_target
-	return Jutsu.soft_target(p)
+	return Jutsu.soft_target(p, true)
 
 
 func face_to(target: Node3D) -> void:
 	var v = target.global_position - p.global_position
 	p.facing = atan2(-v.x, -v.z)
+
+
+## Jutsu atarken yön: hedef varsa ona, yoksa nişangâhın gösterdiği yöne (kamera ışını, yatay)
+func _yuzu_nisana(tgt: Node3D) -> void:
+	if tgt:
+		face_to(tgt)
+		return
+	var d: Vector3 = p.aim_ray()[1]
+	d.y = 0.0
+	if d.length() > 0.05:
+		p.facing = atan2(-d.x, -d.z)
 
 
 # ------------------------------------------------------------------ silah kını
@@ -200,6 +296,8 @@ func _quick_draw() -> void:
 
 
 func _process(_dt: float) -> void:
+	if p and not Game.paused:
+		_slot_sira()
 	if p and p.model and p.model.get("wstance") != null:
 		p.model.wstance = WeaponStance.valid(String(Game.profile.get("wstance", "orta")))
 	# ekipman değişip model yeniden kurulunca kın durumu geri gelsin
@@ -217,11 +315,23 @@ func attack() -> void:
 	_break_henge()
 	if action == "attack":
 		var cc = _combo(step)
-		if t > float(cc["dur"]) * (0.0 if cc.has("keys") else 0.4):   # anahtar animasyonlu kombo: her an tamponlar
+		if t >= float(cc["dur"]) * (0.0 if cc.has("keys") else 0.4):   # anahtar animasyonlu kombo: her an tamponlar
 			buffered = true
+		_bas_n += 1
+		_bas_t = t
 		return
 	if action != "" and action != "guard":
 		return
+	if action == "guard":   # bloktayken vuruş: karşıdaki de bloktaysa tutuş
+		var gt = _auto_target(Combat.TUTUS_R)
+		if gt and Combat.gardda(gt):
+			face_to(gt)
+			if Combat.tutus(p, gt):
+				p.model.overlay.snap("guard", 0.0)
+				p.model.play("push", 0.05, 1.6, true)
+				action = "throw"
+				t = 0.0
+				return
 	if p.wall_n != Vector3.ZERO and action == "":
 		_wall_pounce()
 		return
@@ -233,8 +343,10 @@ func attack() -> void:
 		_air_attack()   # hava kombosu kaldırıldı (kullanıcı 2026-12-05: "yerde devam etsin")
 		return
 	step = step + 1 if combo_reset > 0.0 else 0
-	if step >= COMBO.size():
+	if step > son_adim():
 		step = 0
+	zincir = 0
+	landed = false
 	_start_step()
 
 
@@ -242,11 +354,51 @@ const SWING_SND := {"blade": "swing_blade", "dual": "swing_blade", "sword": "swi
 	"chain": "swing_chain", "sickle": "swing_chain", "claw": "swing_blade", "fan": "swing_fan"}
 
 
+## ZAMANLAMA (kullanıcı 2026-12-24: "skill based, sadece spam değil"; düşmanla aynı: Enemy.zincir): sıradaki vuruş, vuran uzuv korumaya
+## dönerken TEK basışla istenirse temiz zincir (daha hızlı + sert); aynı vuruşta 3+ basış = spam (zayıf, zincir noktasını beklemez)
+const TEMIZ_ONCE := 0.17
+const TEMIZ_HIZ := 1.14
+const TemelBMP := preload("res://scripts/combat/temel_bm.gd")
+const TEMIZ_HASAR := 1.2
+const SPAM_HASAR := 0.7
+var zincir := 0       # bu vuruş: 1 temiz, 0 düz, -1 spam
+var _bas_n := 0
+var _bas_t := -9.0
+var _zipla_ms := -9999
+var onceki_landed := false   # bir önceki vuruş değdi: sıradaki vuruş rakibin peşinden sokulur; zıplama hâlâ havaya kaldırır
+
+
+func son_adim() -> int:
+	return TaiS.son(style_id) if TaiS.has(style_id) else COMBO.size() - 1
+const TaiS := preload("res://scripts/combat/tai_styles.gd")
+
+
+## Spam: vuruşun süresine göre saniyede ~8'den sık basış (yayvan tempoda normal hızda basan oyuncu ceza yemesin)
+func _spam(c: Dictionary) -> bool:
+	var z := 0.0
+	if c.get("keys") is Dictionary and c["keys"].has("chain"):
+		z = float(c["keys"]["chain"]) / float(c.get("key_spd", 1.0))
+	return _bas_n >= maxi(3, ceili(z * 8.0) + 1)
+
+
+func _zincir_olc(c: Dictionary) -> int:
+	if _spam(c):
+		return -1
+	if _bas_n != 1 or not landed or not (c.get("keys") is Dictionary) or not c["keys"].has("chain"):
+		return 0
+	var z := float(c["keys"]["chain"]) / float(c.get("key_spd", 1.0))
+	return 1 if _bas_t >= z - TEMIZ_ONCE else 0
+
+
 func _start_step() -> void:
+	_bas_n = 0
+	if step >= 2 and landed:
+		_dalis_ms = -99999   # yerde kombo bağladı: havadan dalış yeniden tam güçte
 	var c: Dictionary = _combo(step)
 	action = "attack"
 	t = 0.0
 	did_hit = false
+	onceki_landed = landed
 	landed = false
 	extra_done = 0
 	buffered = false
@@ -345,23 +497,64 @@ func _wall_pounce() -> void:
 	p.wall_cd = 0.6
 	p.facing = atan2(-d.x, -d.z) if Vector2(d.x, d.z).length() > 0.05 else p.facing
 	p.model.rotation = Vector3(0, p.facing, 0)
-	action = "attack"
-	air_attack = true
-	t = 0.0
-	did_hit = false
-	step = 4
+	_dalis_basla()
 	p.velocity = d * 21.0 + Vector3.UP * 2.0
 	p.model.play("slash_b", 0.05, 1.5, true)
 	p.model.overlay.set_pose("kick", 1.0)
 	Sfx.play("dash", p.global_position, 1.1, 0.7)
 
 
-func _air_attack() -> void:
+## HAVADAN DALIŞ KURALI (kullanıcı 2026-12-25: "space düz vuruş space düz vuruş yaparak spam atılıyor"): bir dalış = bir darbe (gövdeye değdiyse
+## inişte ayrıca çakmaz), inişte toparlanma var (o an zıplanmaz; basılan vuruş yerdeki kombonun ilk vuruşu olur). Yerde üç vuruş bağlamadan üst üste
+## dalan zayıflar: yere düşürmez, hasarı her seferinde azalır, toparlanması uzar. Düşmanla aynı (Enemy._pounce_at / _pounce_state).
+const DALIS_UNUT := 2500      # ms: bu kadar ara verilince dalış yeniden tam güçte
+const DALIS_ZAYIF := 0.7
+var _dalis_n := 0             # üst üste kaçıncı dalış (0: tam güç)
+var _dalis_ms := -99999
+var _dalis_in := -1.0         # indiği an (t); eksi: havada
+
+
+func _dalis_basla() -> void:
+	_dalis_n = _dalis_n + 1 if Time.get_ticks_msec() - _dalis_ms < DALIS_UNUT else 0
+	_dalis_in = -1.0
 	action = "attack"
 	air_attack = true
+	branch = ""
 	t = 0.0
 	did_hit = false
+	buffered = false
+	_bas_n = 0
+	zincir = -1 if _dalis_n > 0 else 0
 	step = 4
+
+
+func _dalis_info(inf: Dictionary) -> Dictionary:
+	if _dalis_n > 0:
+		inf["dmg"] = float(inf["dmg"]) * pow(DALIS_ZAYIF, _dalis_n - 1)   # ilk %30 _hit_info'daki spam cezası
+		inf["kind"] = "light"
+		inf["knock"] = minf(float(inf.get("knock", 2.0)), 2.0)
+		inf["launch"] = 0.0
+		inf.erase("force_down")
+		inf.erase("hard_down")
+	return inf
+
+
+func _dalis_bitir() -> void:
+	air_attack = false
+	_dalis_in = -1.0
+	_dalis_ms = Time.get_ticks_msec()
+	action = ""
+	zincir = 0
+	p.model.overlay.set_pose("kick", 0.0)
+	if buffered and p.grounded:   # toparlanırken basılan vuruş: yerdeki kombo baştan başlar
+		buffered = false
+		step = 0
+		landed = did_hit
+		_start_step()
+
+
+func _air_attack() -> void:
+	_dalis_basla()
 	var tgt = _auto_target(10.0)
 	if tgt:
 		face_to(tgt)
@@ -387,6 +580,7 @@ func tick_shared(dt: float) -> void:
 	last_hit_t += dt
 	invuln -= dt
 	sub_bars = minf(4.0, sub_bars + dt / 6.0)
+	Projectile.topla(p)
 	for k in tool_cd.keys():   # alet bekleme süreleri
 		tool_cd[k] = maxf(0.0, float(tool_cd[k]) - dt)
 	for k in cooldowns.keys():
@@ -412,6 +606,12 @@ func move_override(dt: float) -> bool:
 			return _do_attack(dt)
 		"cast":
 			return _do_cast(dt)
+		"garasu":   # kuyruk vuruşu: gerilirken / inerken ayak yerde (SunaGarasu sürer)
+			p.velocity.x = move_toward(p.velocity.x, 0, dt * 30); p.velocity.z = move_toward(p.velocity.z, 0, dt * 30)
+			p.velocity.y -= Player.GRAV * dt
+			if t > 0.5:
+				action = ""   # mod kapandıysa takılı kalmasın
+			return true
 		"throw":
 			p.velocity.x *= 0.8; p.velocity.z *= 0.8
 			p.velocity.y -= Player.GRAV * dt
@@ -487,11 +687,11 @@ func _storm_down(dt: float) -> bool:
 				t = 0.11
 			else:
 				down_land = t
+				p.model.seril()
 				FX.dust(p.global_position, 0.6)
 		return true
-	if t > down_land + 0.5 and p.model.current != "getup":
-		p.model.play("getup", 0.1, 1.7, true)
-		invuln = maxf(invuln, 0.9)   # kalkarken dokunulmaz
+	if t > down_land + 0.5:
+		invuln = maxf(invuln, down_land + 1.4 - t)   # kalkarken dokunulmaz
 	if t > down_land + 1.25:
 		action = ""
 		invuln = maxf(invuln, 0.25)
@@ -507,7 +707,7 @@ func take_hit_down() -> void:
 	down_land = -1.0
 	down_tech = false
 	p.velocity = -p.face_dir() * 7.0 + Vector3.UP * 6.0
-	p.model.play("knock", 0.05, 1.2, true)
+	p.model.savrul(-p.face_dir())
 
 
 func _start_tech() -> void:
@@ -529,18 +729,27 @@ func _do_attack(dt: float) -> bool:
 	var c: Dictionary = _combo(step)
 	var tgt = _auto_target(40.0 if chase else 7.0)
 	if air_attack:
+		if _dalis_in >= 0.0:   # indi: toparlanma (isabette kısa, boşa gidince uzun)
+			p.velocity.x = move_toward(p.velocity.x, 0.0, dt * 45.0)
+			p.velocity.z = move_toward(p.velocity.z, 0.0, dt * 45.0)
+			p.velocity.y -= Player.GRAV * dt
+			if t - _dalis_in >= (0.26 if did_hit else 0.4) + 0.14 * minf(_dalis_n, 2.0):
+				_dalis_bitir()
+			return true
 		p.velocity.y -= Player.GRAV * dt * 0.5
 		if not did_hit:
 			var pt = p.global_position + Vector3.UP * 0.6 + p.face_dir() * 0.8
-			if not Combat.hit_sphere(p, pt, 0.9, _hit_info(c)).is_empty():
+			if not Combat.hit_sphere(p, pt, 0.9, _dalis_info(_hit_info(c))).is_empty():
 				did_hit = true
 				_on_hit_fx(pt, c)
-		if p.grounded or t > 0.8:
-			air_attack = false
-			action = ""
+		if p.grounded:
 			p.model.overlay.set_pose("kick", 0.0)
 			FX.impact(p.global_position, Color(0.9, 0.8, 0.6), 0.6)
-			Combat.hit_sphere(p, p.global_position + Vector3.UP * 0.5, 2.2, {"dmg": 8.0 * LazyFx.g("Stats").melee_mult(Game.profile), "knock": 10.0, "launch": 4.0, "kind": "heavy", "melee": true})
+			if not did_hit:   # gövdeye değmediyse inişin çakması vurur (ikisi birden değil)
+				did_hit = not Combat.hit_sphere(p, p.global_position + Vector3.UP * 0.5, 2.2, _dalis_info({"dmg": 8.0 * LazyFx.g("Stats").melee_mult(Game.profile) * (SPAM_HASAR if _dalis_n > 0 else 1.0), "knock": 10.0, "launch": 4.0, "kind": "heavy", "melee": true})).is_empty()
+			_dalis_in = t
+		elif t > 0.8:
+			_dalis_bitir()
 		return true
 	if c.get("kick", false) and not c.has("keys"):
 		# tekme gerçek hareket: diz çekilir, vuruş anında bacak açılır, hemen geri toplanır (eskiden bacak adım boyunca dümdüz asılı kalıyordu)
@@ -557,6 +766,8 @@ func _do_attack(dt: float) -> bool:
 			stand = 0.6
 			near = 0.6
 		var cst: float = Combat.contact_stand(p.model, c.get("keys"), p.radius)
+		if cst >= 0.0 and not did_hit and t >= float(c["hit"]) - 0.04:
+			cst = maxf(0.0, cst - 0.25)   # hızlı zincirde kol önceki pozdan tam açılamadan vuruş anı geliyor: değene kadar gövde sokulur
 		if cst >= 0.0:   # ölçülmüş vuruş: yumruk / ayak tam gövdeye değecek boşluğa kadar sokulur
 			stand = cst
 			near = cst + 0.05
@@ -567,7 +778,9 @@ func _do_attack(dt: float) -> bool:
 			elif dist > 5.0:
 				pass   # uzaktaki hedefe kayarak yaklaşmak yok (savaşta Shift'siz koşu gibi görünüyordu): normal adım
 			elif dist > near and float(c["lunge"]) > 0.0:   # lunge 0: yerinde (Samehada dönüşü kaymasın)
-				lunge = (minf(3.0, maxf(0.0, dist - stand) / maxf(0.05, c["hit"] - t)) if dist - stand < 0.6 else 0.0) if cst >= 0.0 else minf(9.0, maxf(0.0, dist - stand) / maxf(0.05, c["hit"] - t))   # ölçülmüş: yaklaşma adımla (ayak kilidi), sınırlı
+				lunge = (minf(8.0 if onceki_landed else Combat.adim_hizi(dist - stand), maxf(0.0, dist - stand) / maxf(0.05, c["hit"] - t)) if dist - stand < Combat.ADIM_BOSLUK else (minf(8.0, (dist - stand) / maxf(0.05, c["hit"] - t)) if onceki_landed and dist - stand < 2.2 else 0.0)) if cst >= 0.0 else minf(9.0, maxf(0.0, dist - stand) / maxf(0.05, c["hit"] - t))   # ölçülmüş: yaklaşma adımla (ayak kilidi), sınırlı
+			elif cst >= 0.0 and dist < stand - 0.08 and float(c["lunge"]) > 0.0 and t < float(c["hit"]):
+				lunge = maxf(-5.5, (dist - stand) / maxf(0.05, float(c["hit"]) - t))   # uzun vuruşta (tekme) fazla yakın: yarım adım geri açılır, bacak rakibin içinden geçmez
 			else:
 				lunge = 0.0
 		var rv0: Vector3 = p.model.overlay.root_vel if (tgt == null or tgt.global_position.distance_to(p.global_position) - tgt.radius - p.radius > maxf(0.9, stand)) else Vector3.ZERO   # hedefe değince adım durur (içinden geçmesin)
@@ -634,8 +847,7 @@ func _do_attack(dt: float) -> bool:
 			_on_hit_fx(pt, c)
 			landed = true
 			_shave_cd(0.8 if c.get("heavy", false) else 0.3)   # isabetli vuruş jutsu beklemesini kısaltır (düşmanla aynı)
-			var armed_m = String(LazyFx.g("Gear").weapon(Game.profile).get("style", "fist")) != "fist" and bool(Game.profile.get("weapon_drawn", false))
-			LazyFx.g("Mastery").gain(Game.profile, "kenjutsu" if armed_m else "taijutsu", 0.02 * hits.size())
+			LazyFx.g("Mastery").gain(Game.profile, LazyFx.g("Mastery").dovus_dali(Game.profile), 0.02 * hits.size())
 			Aging.train(0.0015 * hits.size())
 			for h in hits:
 				Progress.on_hit_landed(h)
@@ -645,22 +857,30 @@ func _do_attack(dt: float) -> bool:
 				if c.has("spike") and "velocity" in h:   # yere çakma
 					h.velocity = p.face_dir() * 3.0 + Vector3.DOWN * float(c["spike"])
 	# ölçülmüş adım: vuran uzuv korumaya döndüğünde (zincir noktası) sıradaki vuruş başlayabilir; yoksa doğal toparlanma sürer
-	var chain_now: bool = buffered and c.has("keys") and c["keys"] is Dictionary and c["keys"].has("chain") and t >= float(c["keys"]["chain"]) / float(c.get("key_spd", 1.0)) 		and ((branch == "" and step < COMBO.size() - 1) or (branch == "up" and landed) or (branch != "" and branch != "up" and bstep < SM.moves(branch, _branch_armed(), style_id).size() - 1))
+	# isabetten sonra zıplama: vuruş toparlanırken ya da sıradaki vuruş daha kalkarken basılsa da hemen havaya kaldırır
+	if branch == "" and p.grounded and Time.get_ticks_msec() - _zipla_ms < 450 and not _branch_armed() and Combat.storm \
+			and ((onceki_landed and not did_hit and t < float(c["hit"]) - 0.02) or (landed and step < son_adim() and t >= float(c["hit"]) + 0.05)):
+		landed = true
+		_branch_next(c)
+		return true
+	# sıradaki vuruş, bu vuruş değmeden (ya da boşa gitmeden) başlamaz: hızlı tarzlarda ritimle basınca yumruklar sayılmıyordu
+	var chain_now: bool = buffered and did_hit and c.has("keys") and c["keys"] is Dictionary and c["keys"].has("chain") and not _spam(c) and t >= float(c["keys"]["chain"]) / float(c.get("key_spd", 1.0)) 		and ((branch == "" and step < son_adim()) or (branch == "up" and landed) or (branch != "" and branch != "up" and bstep < SM.moves(branch, _branch_armed(), style_id).size() - 1))
 	if t >= c["dur"] or chain_now:
 		p.model.overlay.set_pose("kick", 0.0)
 		combo_reset = 0.5
+		zincir = _zincir_olc(c)
 		if _branch_next(c):
 			pass
-		elif buffered and branch == "" and step < COMBO.size() - 1:
+		elif buffered and branch == "" and step < son_adim():
 			step += 1
 			_start_step()
 		else:
 			if branch != "":
 				branch = ""
-				step = COMBO.size() - 1   # dal bitti: kombo baştan
+				step = son_adim()   # dal bitti: kombo baştan
 			action = ""
 			p.model.overlay.stop_keys()
-			if step >= COMBO.size() - 1:
+			if step >= son_adim():
 				step = -1
 	return true
 
@@ -722,6 +942,10 @@ func _combo(i: int) -> Dictionary:
 		c["dur"] = float(c["dur"]) / (1.0 + cm)
 		c["hit"] = float(c["hit"]) / (1.0 + cm)
 		c["speed"] = float(c.get("speed", 1.0)) * (1.0 + cm)
+		if c.has("key_spd"):   # animasyon da hızlanır: yalnız süre kısalıyordu, hız görünmüyordu (2026-12-27)
+			c["key_spd"] = float(c["key_spd"]) * (1.0 + cm)
+		if c.has("extra_hits"):
+			c["extra_hits"] = (c["extra_hits"] as Array).map(func(x): return float(x) / (1.0 + cm))
 		c["dmg"] = float(c["dmg"]) * (1.0 + cm * 0.5)
 	return c
 
@@ -762,7 +986,13 @@ func _branch_next(_c: Dictionary) -> bool:
 	if not Combat.storm:
 		return false
 	if branch == "":
-		if buffered and landed and step >= 1 and step < COMBO.size() - 1 and p.grounded:
+		if landed and p.grounded and Time.get_ticks_msec() - _zipla_ms < 450 and not _branch_armed():   # isabetten sonra zıplama: havaya kaldır, peşinden çık
+			_zipla_ms = -9999
+			branch = "up"
+			bstep = 0
+			_start_step()
+			return true
+		if buffered and landed and step >= 1 and step < son_adim() and p.grounded:
 			var f = Input.get_axis("back", "forward")
 			if branch_hint != 0.0:
 				f = branch_hint
@@ -861,11 +1091,11 @@ func _combo_base(i: int) -> Dictionary:
 	if KEYED.has(wid):
 		# el yapımı anahtar animasyon (Samehada: videodan; Gunbai/Kunai: kendine anlatılmış tarif): süre/vuruş anı anahtarlardan
 		var kst: Array = KEYED.steps(wid)
-		var ks: Dictionary = kst[clampi(i, 0, 5)] if kst.size() >= 6 else kst[_ci(i)]
+		var ks: Dictionary = kst[clampi(i, 0, kst.size() - 1)] if TaiS.has(wid) else (kst[clampi(i, 0, 5)] if kst.size() >= 6 else kst[_ci(i)])
 		c["keys"] = ks
 		c["anim"] = "idle"
 		c["speed"] = 1.0
-		var ksp = KEYED.speed(wid)
+		var ksp = KEYED.speed(wid) * (TEMIZ_HIZ if zincir > 0 else 1.0) * Buffs.mod("vurus")
 		c["key_spd"] = ksp
 		c["dur"] = float(ks["len"]) / ksp
 		c["hit"] = float(ks["hit"]) / ksp
@@ -892,11 +1122,20 @@ func _combo_base(i: int) -> Dictionary:
 			c["two_off"] = KEYED.two_off(wid)
 			c["keyed_id"] = wid
 			c["keyed_i"] = i
+			if km.has("w"):   # dövüş tarzı: değerler tarzın kendi tablosundan (altılı düzenin sıra değerleri geçmez)
+				c["dmg"] = per_hit * float(km["w"])
+				c["heavy"] = false
+				c["launch"] = 0.0
+				c["fd"] = bool(km.get("fd", false))
+				c["down"] = bool(km.get("down", false))
 			c["lunge"] = float(c["lunge"]) * float(km.get("lunge_mul", 1.0))
 			for mk in ["heavy", "knock", "launch", "stun", "special", "element", "snd", "shot"]:
 				if km.has(mk):
 					c[mk] = km[mk]
 			c["reach"] = float(c["reach"]) + float(km.get("reach_add", 0.0))
+		if ks.has("tk"):   # yayvan tempo: az ama ağır vuruş, boşa savuruşta aynı mesafe
+			c["dmg"] = float(c["dmg"]) * TemelBMP.agirlik(ks)
+			c["lunge"] = float(c["lunge"]) / float(ks["tk"])
 		if wid == "kunai" and i == COMBO.size() - 1:
 			c["knock"] = 9.0   # bitiriş biçmesi rakibi geri savurur
 	return c
@@ -963,11 +1202,13 @@ func _chain_strike(c: Dictionary, tgt: Node3D) -> void:
 				var out = 1.0 - absf(u * 2.0 - 1.0)   # git-gel
 				return center.lerp(center + dir * dist, out)
 	var tw = tip.create_tween()
+	var tip_kutu := [tip]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(u):
-		if is_instance_valid(tip):
+		var tip_can = VFX.canli(tip_kutu)
+		if is_instance_valid(tip_can):
 			var q: Vector3 = pos_at.call(u)
-			tip.look_at_from_position(q, q + (q - center).normalized() + Vector3.UP * 0.01, Vector3.UP)
-			tip.rotate_object_local(Vector3.RIGHT, u * 30.0), 0.0, 1.0, life)
+			tip_can.look_at_from_position(q, q + (q - center).normalized() + Vector3.UP * 0.01, Vector3.UP)
+			tip_can.rotate_object_local(Vector3.RIGHT, u * 30.0), 0.0, 1.0, life)
 	tw.tween_callback(func():
 		tip.queue_free()
 		if is_instance_valid(wn):
@@ -1028,8 +1269,13 @@ func _special_hit(h: Node3D, pt: Vector3, c: Dictionary) -> void:
 
 func _hit_info(c: Dictionary) -> Dictionary:
 	var inf = _special_info(_hit_info_base(c), c)
-	if Combat.storm and branch == "" and not air_attack and step >= 0 and step < COMBO.size() - 1 and float(inf.get("launch", 0.0)) > 5.0:
+	if Combat.storm and branch == "" and not air_attack and step >= 0 and step < son_adim() and float(inf.get("launch", 0.0)) > 5.0:
 		inf["launch"] = 5.0   # kombonun ortasında rakip erişilemeyecek kadar yükselmez (bitiriş vuruşu tam fırlatır)
+	if c.get("fd", false) or c.get("down", false):   # tarzın bitirişi: düz vuruş da olsa yere düşürür
+		inf["force_down"] = true
+		inf["hard_down"] = bool(c.get("down", false))
+	if zincir != 0:
+		inf["dmg"] = float(inf["dmg"]) * (TEMIZ_HASAR if zincir > 0 else SPAM_HASAR)
 	if c.has("branch"):
 		if c.has("float") or c.has("spike"):   # havadaki rakip: her darbede yeniden asılı kalır / yere çakılır; kilit sayacına yazılmaz
 			inf["force_down"] = true
@@ -1065,7 +1311,6 @@ func _on_hit_fx(pt: Vector3, c: Dictionary) -> void:
 			var ang = k * TAU / 3.0
 			LazyFx.g("WindFX").streak(func(q: float) -> Vector3: return pt + Vector3(cos(ang + q * 6.0), sin(ang + q * 6.0), 0).rotated(Vector3.UP, p.facing) * (0.4 + q * 0.7), 0.3, 0.06, Color(0.55, 0.9, 1.0), k * 0.03, 10)
 	if c.get("flash", false):   # baş hizasında sert vuruş: büyük beyaz çarpma flaşı
-		VFX.star(pt, Color(1, 1, 1), 3.2, 0.2)
 		if Game.world:
 			Game.world.env.add_shake(0.6)
 	if c.get("drain", false):   # Samehada chakra emer: hedeften kullanıcıya mavi chakra (miktar _special_hit'te)
@@ -1094,49 +1339,19 @@ func _update_guard() -> void:
 
 
 # ------------------------------------------------------------------ chakra şarjı
-var _chg_fx := 0.0
+var _med: ScenePoser = null   # C meditasyonu: bağdaş (ortak sahne poz sistemi)
+var _med_t := 0.0
+var _med_v := 0.0
+static var _med_soylendi := false   # açıklama her oturumda bir kez
 var _chg_pose := false   # doldurma mühür pozu açık (bitince kapatılır; duvarda "plant" açılmadığı için eski işaret eller takılı bırakıyordu)
 
 
-## Chakra toplama mührü (Kaplan): iki el göğsün önünde YAN YANA birleşik, parmaklar dik yukarı (kullanıcı yakından baktı:
-## sabit kol yönleriyle bir el ötekinden öndeydi, parmaklar eğikti) — iki kemik IK ile iki bilek aynı noktaya çekilir
-func _charge_seal_pose() -> Dictionary:
-	var m = p.model
-	var sk: Skeleton3D = m.skel
-	var fd: Vector3 = p.face_dir()
-	var left = -fd.cross(Vector3.UP).normalized()
-	var age = float(m.age_scale) if m.get("age_scale") else 1.0
-	var bp = func(nm: String) -> Vector3:
-		var bi = sk.find_bone(nm)
-		return sk.global_transform * sk.get_bone_global_pose(bi).origin if bi >= 0 else p.global_position + Vector3.UP * 1.3
-	var chest: Vector3 = bp.call("UpperChest") if sk.find_bone("UpperChest") >= 0 else bp.call("Chest")
-	var c = chest + fd * 0.2 * age + Vector3.DOWN * 0.02 * age
-	var inv = sk.global_basis.orthonormalized().inverse()
-	var arms: Array = []
-	for side in ["Left", "Right"]:
-		var sg = 1.0 if side == "Left" else -1.0
-		var T = c + left * sg * 0.028 * age   # bilekler avuç kalınlığı kadar ayrık: avuçlar birbirine değer
-		var S: Vector3 = bp.call(side + "UpperArm")
-		var Eb: Vector3 = bp.call(side + "LowerArm")
-		var H: Vector3 = bp.call(side + "Hand")
-		var a = maxf(0.05, S.distance_to(Eb))
-		var b = maxf(0.05, Eb.distance_to(H))
-		var v = T - S
-		var d = clampf(v.length(), 0.05, (a + b) * 0.995)
-		var n = v.normalized()
-		var along = (a * a - b * b + d * d) / (2.0 * d)
-		var h = sqrt(maxf(0.0, a * a - along * along))
-		var pole = Vector3.DOWN + left * sg * 0.9 - fd * 0.1   # dirsekler aşağı-dışa (anime mühür duruşu)
-		pole = (pole - n * pole.dot(n)).normalized()
-		var E = S + n * along + pole * h
-		arms.append([side + "UpperArm", inv * (E - S).normalized()])
-		arms.append([side + "LowerArm", inv * (S + n * d - E).normalized()])
-		arms.append([side + "Hand", inv * (Vector3.UP * 0.98 + fd * 0.12).normalized()])   # parmaklar dik
-	return {"arms": arms, "fL": [0.0, 0.0, 1.5, 1.5, 0.1], "fR": [0.0, 0.0, 1.5, 1.5, 0.1], "spine": 3.0, "neck": 8.0, "crouch": 0.15}
 func _update_charge(dt: float) -> void:
 	# yerde ya da ağaca/duvara chakrayla yapışıkken (kanon: ayaklarla chakra tutunması) toplanabilir; duvarda olduğu yerde tutunur
 	var on_wall = p.wall_n != Vector3.ZERO
 	var want = Input.is_action_pressed("charge") and (p.grounded or on_wall) and (action == "" or action == "charge") and not Game.ui_open
+	if want and p._dov:   # dövüşte meditasyon yok
+		want = false
 	if want and modes and modes.cloak and modes.cloak.level == 6:
 		want = false   # tam dönüşümde / canavara binince C canavarın üçüncü tekniği (chakra toplama değil)
 	if want and action == "charge":
@@ -1144,39 +1359,46 @@ func _update_charge(dt: float) -> void:
 	if want:
 		if action != "charge":
 			action = "charge"
-			p.model.play("idle", 0.15)
-			# animedeki chakra toplama (Kaplan/Tora mührü: iki el simetrik birleşir; Koç mührünün asimetrik elleri yandan ayrık duruyordu): eller göğüs önünde birleşik mühürde —
-			# mühür pozu CastAnim'in mühür tablosundan (elle yazılmış kol yönleri elleri birleştirmiyordu), dik ve sağlam duruş
-			var sp: Dictionary = CastAnim._arms_from(CastAnim.SEALS["Tora"])
-			sp["spine"] = 3.0
-			sp["neck"] = 8.0
-			sp["crouch"] = 0.15
-			p.model.overlay.cast_pose = sp
-			p.model.overlay.set_pose("cast", 1.0)
+			p.model.play("idle", 0.25)
+			_med_t = 0.0
+			_med_v = float(LazyFx.g("Mastery").get_v(Game.profile, "chakra"))
+			# C = meditasyon: depoyu DOLDURMAZ (2026-12-30), chakra kontrolünü çalıştırır; dolumu kontrol belirler (Stats.chakra_dolum).
+			# 2026-12-31 kullanıcı: "chakra dolduruyor gibi görünüyor, oyuncu yanlış yönlenebilir" -> aura / halka / toz yok, sakin bağdaş
+			if on_wall:   # duvarda oturulmaz: olduğu yerde el mührü
+				var sp: Dictionary = CastAnim.muhur_poz("Tora")
+				sp["spine"] = 3.0
+				sp["neck"] = 8.0
+				sp["crouch"] = 0.15
+				p.model.overlay.cast_pose = sp
+				p.model.overlay.set_pose("cast", 1.0)
+			else:
+				_med = ScenePoser.new()
+				_med._pose(p, "rest", {"anim": "idle", "sit": "agura", "lift": 0.0})
 			_chg_pose = true
-			p.model.overlay.set_pose("plant", 0.0 if on_wall else 1.0)   # duvarda yere basma pozu yok
-			if aura == null:
-				aura = FX.chakra_aura(p, Color(0.3, 0.62, 1.0), p.model.age_scale if p.model and p.model.get("age_scale") else 1.0)
-			_chg_fx = 0.0
-			Sfx.play("wind", p.global_position, 0.8, 0.6)
-		p.chakra = minf(p.max_chakra, p.chakra + LazyFx.g("Stats").charge_rate(Game.profile) * dt)   # chakra ustalığıyla hızlanır
-		if action == "charge":
-			p.model.overlay.cast_pose = _charge_seal_pose()   # her kare IK: animasyonla oynayan omuzlara rağmen eller tam birleşik
-		# ayak dibinde chakra basıncı: dışa açılan rüzgâr halkası, kalkan toz ve küçük taşlar (anime)
-		_chg_fx -= dt
-		if action == "charge" and _chg_fx <= 0.0 and not on_wall:
-			_chg_fx = 0.45
-			var gp = p.global_position + Vector3.UP * 0.05
-			FX.ring(gp, Color(0.55, 0.8, 1.0), 2.4, 0.45)
-			FX.dust(p.global_position, 0.5)
-			FX.burst(gp, {"amount": 5, "life": 0.6, "tex": FX.tex_smoke, "add": false, "size": 0.12, "radius": 0.9, "vmin": 1.5, "vmax": 3.0,
-				"dir": Vector3.UP, "spread": 25.0, "gravity": Vector3(0, -2.0, 0), "colors": [Color(0.5, 0.45, 0.4, 1), Color(0.5, 0.45, 0.4, 0)]})
+			if not _med_soylendi:
+				_med_soylendi = true
+				Hud.msg("Meditasyon: chakra kontrolün gelişiyor. Kontrol arttıkça chakran kendi kendine daha hızlı dolar.", Color(0.6, 0.95, 1.0), 6.0)
+		if _med != null:
+			_med._apply_poses(dt)
+		_med_t += dt
+		if _med_t >= 2.5:   # ne kazandırdığı görünsün
+			_med_t = 0.0
+			var v := float(LazyFx.g("Mastery").get_v(Game.profile, "chakra"))
+			if v > _med_v:
+				Combat.popup_text(p.global_position + Vector3.UP * 1.5, Lang.t("Chakra kontrolü +%.3f") % (v - _med_v), Color(0.55, 0.85, 0.95))
+			_med_v = v
 	elif action == "charge":
 		action = ""
 	if action != "charge" and (_chg_pose or float(p.model.overlay.targets.get("plant", 0.0)) > 0.0):
 		_chg_pose = false
 		p.model.overlay.set_pose("cast", 0.0)
 		p.model.overlay.set_pose("plant", 0.0)
+		if _med != null:   # bağdaştan kalk
+			_med.st.clear()
+			_med.free()
+			_med = null
+			p.model.overlay.foot_ik = true
+			p.model_lift = 0.0
 	if aura and action != "charge":
 		FX.stop_aura(aura)
 		aura = null
@@ -1273,6 +1495,9 @@ func _set_two_hand(on: bool, dur: float, off := 0.32) -> void:
 func substitute() -> void:
 	if sub_bars < 1.0 or action in ["cast"]:
 		return
+	if Combat.acik(p):
+		Combat.popup_text(p.global_position + Vector3.UP * 2.2, "Dengen bozuk!", Color(1.0, 0.7, 0.45))
+		return
 	if p.chakra < Combat.KAWARIMI_COST:   # chakrası tükenen Kawarimi yapamaz (düşmanla aynı)
 		Combat.popup_text(p.global_position + Vector3.UP * 2.2, "Chakra yetmiyor", Color(0.6, 0.75, 1.0))
 		return
@@ -1336,7 +1561,7 @@ func _spawn_log(at: Vector3) -> void:
 
 
 # ------------------------------------------------------------------ kunai/shuriken/tuzaklar
-## Fırlatılan aletler (kunai, shuriken, senbon, etiketli kunai, makibishi, duman): pazardan BİR KEZ alınır, sonra sınırsız;
+## Fırlatılan aletler (kunai, shuriken, senbon, etiketli kunai, makibishi, duman): SAYILIDIR (Stats.harca), kunai / shuriken / senbon yerden toplanır;
 ## her aletin kendi bekleme süresi var (TOOL_CD sn). Düşmanlar da aynı kurala tabi (Enemy.tool_cd).
 const TOOL_CD := 30.0
 var tool_cd := {}   # alet -> kalan bekleme (sn)
@@ -1386,7 +1611,7 @@ func throw_tool() -> void:
 		return
 	var tool: String = Game.profile.get("throw_sel", "kunai")
 	if not tool_owned(tool):
-		Hud.msg("%s sende yok — pazardan bir kez al, sonra sınırsız." % Data.items.get(tool, {"name": tool})["name"], Color(1, 0.6, 0.5))
+		Hud.msg("%s kalmadı: silahçıdan al ya da attıklarını topla." % Data.items.get(tool, {"name": tool})["name"], Color(1, 0.6, 0.5))
 		return
 	if tool == "nuno_maki" and not load("res://scripts/combat/fx/nuno_maki_fx.gd").has_roll(p):
 		Hud.msg("Sırtında kumaş rulosu yok: Nuno Maki'yi sırt yuvasına tak.", Color(1, 0.75, 0.5))
@@ -1397,7 +1622,7 @@ func throw_tool() -> void:
 	if float(tool_cd.get(tool, 0.0)) > 0.0:
 		Hud.msg("%s hazır değil: %d sn" % [Data.items.get(tool, {"name": tool})["name"], ceili(float(tool_cd[tool]))], Color(1, 0.75, 0.5))
 		return
-	tool_cd[tool] = TOOL_CD / (1.0 + LazyFx.g("Mastery").get_v(Game.profile, "shurikenjutsu") / 50.0)   # shurikenjutsu ustalığı: alet daha çabuk hazır
+	tool_cd[tool] = LazyFx.g("Stats").alet_bekleme(tool) / (1.0 + LazyFx.g("Mastery").get_v(Game.profile, "shurikenjutsu") / 50.0)   # shurikenjutsu ustalığı: alet daha çabuk hazır
 	action = "throw"
 	t = 0.0
 	var tgt = _auto_target(40.0)
@@ -1414,6 +1639,11 @@ func throw_tool() -> void:
 	var n = 3 if tool in ["shuriken", "senbon", "togarashi_dama", "toge_dama"] else 1
 	if LazyFx.g("Stats").has_unlock(Game.profile, "multi_throw") and tool in ["kunai", "shuriken"]:
 		n += 2  # Silah Yağmuru
+	if tool in LazyFx.g("Stats").SERI_ALET:   # atılan her parça sayılır
+		n = mini(n, int(Game.profile["inventory"].get(tool, 0)))
+		LazyFx.g("Stats").harca(tool, n)
+	else:
+		LazyFx.g("Stats").harca(tool)
 	for i in n:
 		var dir = aim.rotated(Vector3.UP, deg_to_rad((i - (n - 1) * 0.5) * 8.0))
 		LazyFx.g("Mastery").gain(Game.profile, "shurikenjutsu", 0.2)   # atış: shurikenjutsu (0.01 idi: aletler 30 sn beklemeli, 1 puan ~2.5 saat)
@@ -1482,7 +1712,25 @@ func _do_chakra_dash(dt: float) -> bool:
 	return true
 
 
+## Açık tekniğin ikinci basışı (kapatma, sonraki aşama, geri çağırma): beklemeye takılmaz
+func _ikinci_basis(jid: String) -> bool:
+	if Buffs.has(jid) or LazyFx.g("Modes").is_on(jid):
+		return true
+	match jid:
+		"jugo_ofke", "jugo_senninka":
+			return Buffs.has("jugo_senninka") and not Buffs.has("jugo_senninka2")
+		"suiton_kakuremino", "suiton_kakuremino_no_jutsu":
+			return p.has_meta("kakuremino")
+		"pein_rikudo":
+			var SP = LazyFx.g("SixPaths")
+			return SP.PATHS.any(func(q): return SP._alive(q) != null)
+		"doton_keijugan_no_jutsu", "sabaku_fuyu":
+			return p.fly_src != ""
+	return false
+
+
 # ------------------------------------------------------------------ jutsu
+var _juin_secti := false   # lanetli mühür biçimi listeden seçildi
 func begin_cast(jid: String) -> void:
 	if LazyFx.g("SpecialSlots").cast(p, jid):   # göz / kuyruklu canavar tekniği (slotta)
 		return
@@ -1505,7 +1753,7 @@ func begin_cast(jid: String) -> void:
 		p.wall_cd = 0.6
 		p.velocity = wn * 6.5 + Vector3.UP * 5.5
 	# Jūken ile tenketsu kapatıldıysa chakra yoğrulamaz: yalnız taijutsu (düşmanla aynı kural)
-	if p.has_status("sealed") and String(j.get("category", "")) != "taijutsu":
+	if p.has_status("sealed") and not LazyFx.g("Stats").is_taijutsu(j):
 		Hud.msg("Chakra noktaların kapalı: şimdilik yalnız taijutsu yapabilirsin.", Color(0.6, 0.8, 1.0))
 		return
 	if Game.now() < float(p.get_meta("fuin_until", 0.0)) and (String(j.get("category", "")) == "summoning" or String(jid).begins_with("kuchiyose")):
@@ -1521,6 +1769,11 @@ func begin_cast(jid: String) -> void:
 		var ek = String(j.get("learn", "")).substr(4)
 		if Progress.EYE_KINDS.has(ek) and not Progress.has_eye(ek):
 			Hud.msg("%s için en az bir gözün %s olmalı." % [String(j["name"]).split(" (")[0], {"rinnegan": "Rinnegan", "ems": "Eternal Mangekyō", "mangekyo": "Mangekyō", "sharingan": "Sharingan", "byakugan": "Byakugan", "tenseigan": "Tenseigan", "jogan": "Jōgan", "ketsuryugan": "Ketsuryūgan"}.get(ek, ek)], Color(1, 0.55, 0.5))
+			return
+	if Eyes.ketsu_gozden(Game.profile, jid) and jid in Game.profile.get("ketsu_goz", []):   # nakil Ketsuryūgan: göz açık olmadan çalışmaz
+		var kg = modes.eyes if modes else null
+		if kg == null or not kg.active:
+			Hud.msg("%s için önce gözlerini aç (V)." % String(j["name"]).split(" (")[0], Color(1, 0.55, 0.5))
 			return
 	# Susanoo teknikleri gerçek Susanoo ile yapılır: Susanoo (yeterli kademede) açılabilmeli
 	if Susanoo.need_tier(jid) > 0:
@@ -1556,13 +1809,24 @@ func begin_cast(jid: String) -> void:
 	if LazyFx.g("CanonRules").dmg_mult(p, jid) < 1.0:
 		Hud.msg("Yakında su yok — suyu kendi chakrandan üretiyorsun: yarı güç.", Color(0.6, 0.8, 1.0))
 	if not LazyFx.g("PathJutsu").gate_ok(p, jid):
-		Hud.msg("%s için en az %d. kapı açık olmalı — Hachimon Tonkō ile kapıları aç." % [String(j["name"]), int(LazyFx.g("PathJutsu").GATE_REQ[jid])], Color(1, 0.6, 0.45))
+		Hud.msg("%s için en az %d. kapı açık olmalı: B ile ya da Hachimon Tonkō ile kapıları aç." % [String(j["name"]), int(LazyFx.g("PathJutsu").GATE_REQ[jid])], Color(1, 0.6, 0.45))
+		return
+	if LOTUS_M.has(jid) and Jutsu._tg(p, _cast_target(jid), float(LOTUS_M[jid])) == null:   # yakında rakip yoksa hiç başlamaz: bedel, bekleme ve ustalık kazancı da yok
+		Hud.msg("%s için yakında bir rakip olmalı." % String(j["name"]), Color(1, 0.75, 0.45))
 		return
 	if need == "kurama_bound" and not TailedBeasts.bound("kurama"):   # kanon: Kyūbi Chakra Modu Kurama'nın chakrasını iç dövüşte çekip alan jinchūriki'nin
 		Hud.msg("%s yalnız Kurama'nın chakrasını zihin dünyasında savaşarak ele geçiren jinchūriki kullanabilir." % String(j["name"]), Color(1, 0.75, 0.3))
 		return
+	if jid == "rikudo_sennin_modo" and not LazyFx.g("Modes").rikudo_ok(jid):
+		Hud.msg("%s: Yalnız On Kuyruk'un jinchūriki'si açabilir." % String(j["name"]), Color(1, 0.75, 0.3))
+		return
 	if need == "rikudo" and not LazyFx.g("Modes").rikudo_ok():   # kanon: Altı Yol gücü (On Kuyruk jinchūriki'si ya da canavarıyla tek olmuş Sennin)
 		Hud.msg("%s için Altı Yol gücü gerekir: On Kuyruk'un jinchūriki'si ol ya da canavarının chakrasını alıp Sennin Modunu öğren." % String(j["name"]), Color(1, 0.75, 0.3))
+		return
+	var MD = LazyFx.g("Modes")
+	var opens_mode: bool = MD.is_mode_jutsu(jid) and not MD.is_on(jid) and not Game.has_meta("sandbox")
+	if opens_mode and MD.lock_reason(jid) != "":   # Güç / öğrenme / dinlenme şartı (Modlar sekmesiyle aynı)
+		Hud.msg("%s: %s" % [MD.name_of(jid), MD.lock_reason(jid)], Color(1, 0.7, 0.45), 3.0)
 		return
 	if need == "jin:any" and TailedBeasts.player_jinchuriki() == "":
 		Hud.msg("%s yalnız bir jinchūriki kullanabilir." % String(j["name"]), Color(1, 0.6, 0.45))
@@ -1618,11 +1882,7 @@ func begin_cast(jid: String) -> void:
 	if jid == "byoen_hoka" and (modes == null or modes.cloak == null or modes.cloak.level < 6):   # kanon: yalnız Matatabi'ye tam dönüşmüşken
 		Hud.msg("%s yalnız İki Kuyruk'a (Matatabi) tam dönüşmüşken atılabilir." % String(j["name"]), Color(0.45, 0.65, 1.0))
 		return
-	if PlayerModes.GATE_NEED.has(jid) and int(modes.gates) < int(PlayerModes.GATE_NEED[jid]) and not Game.has_meta("sandbox"):
-		var gn = int(PlayerModes.GATE_NEED[jid])
-		Hud.msg("%s için %d. kapı%s açık olmalı [B]." % [String(j["name"]), gn, " (Ölüm Kapısı)" if gn == 8 else ""], Color(0.5, 1.0, 0.5))
-		return
-	if cooldowns.get(jid, 0.0) > 0.0:
+	if cooldowns.get(jid, 0.0) > 0.0 and not _ikinci_basis(jid):
 		Hud.msg("%s hazır değil (%.1fsn)" % [j["name"], cooldowns[jid]], Color(0.8, 0.8, 1))
 		return
 	# art arda atış engeli (ortak bekleme + chakra yorgunluğu) kaldırıldı: sınır chakranın kendisi (seviyeyle büyüyen maliyet)
@@ -1641,26 +1901,46 @@ func begin_cast(jid: String) -> void:
 		Hud.msg("Nefesin tükendi! Biraz soluklan (stamina)", Color(1, 0.75, 0.35))
 		return
 	if not tai and p.chakra < cost:
-		Hud.msg("Yeterli chakra yok! [C] ile chakra topla", Color(0.5, 0.8, 1))
-		return
+		if p.hp <= Combat.can_bedeli(p, cost) + 1.0:
+			Hud.msg("Chakran bitti, bedenin bunu kaldırmaz.", Color(1, 0.5, 0.45))
+			return
+		if _zor_id != jid or Time.get_ticks_msec() - _zor_ms > 2500:   # yanlışlıkla candan yakmasın: ikinci basış onaylar
+			_zor_id = jid
+			_zor_ms = Time.get_ticks_msec()
+			Hud.msg("Chakran yetmiyor. Tekrar basarsan canından yakarsın." if p.in_fight() else "Chakran yetmiyor. Kendiliğinden dolmasını bekle ya da tekrar basıp canından yak.", Color(0.5, 0.8, 1), 2.5)
+			return
+		_zor_id = ""
 	# ninjutsu ustalığı: yetersizse teknik yapılamaz; sınırdaysa mühür bozulabilir (yaptıkça gelişme)
 	var mc = "" if Game.has_meta("sandbox") else LazyFx.g("Mastery").cast_check(Game.profile, j)
 	if mc != "" and not mc.begins_with("fail:"):
 		Hud.msg(mc, Color(1, 0.55, 0.45))
 		return
+	if jid == "juin_ni_no_dankai" and not _juin_secti and not LazyFx.g("JuinGorunum").secildi_mi() and not p.has_meta("juin2_until") and not p.has_meta("fuja_until"):   # açmadan önce biçim listesi; bedel seçince ödenir
+		LazyFx.g("JuinGorunum").sec(func():
+			_juin_secti = true
+			_zor_id = jid   # "candan yakarsın" onayı zaten verildi
+			_zor_ms = Time.get_ticks_msec()
+			begin_cast(jid)
+			_juin_secti = false)
+		return
+	if opens_mode and not MD._close_others(jid):   # modlar üst üste binmez
+		return
+	if jid == "orochimaru_no_juinjutsu":
+		LazyFx.g("JuinGorunum").sabitle(p)   # ısırılacak yoldaş mühür işaretleri boyunca yerinde bekler
 	_seal_fail = mc.begins_with("fail:") and randf() < float(mc.substr(5))
 	if tai:
 		p.spend_stamina(cost)
 		LazyFx.g("Mastery").gain(Game.profile, "dayaniklilik", cost / 170.0)   # beden zorladıkça dayanıklılık gelişir (2026-11-22: /500 çok yavaştı)
 	else:
-		p.chakra -= cost
+		Combat.chakra_ode(p, cost)
 	LazyFx.g("ClanMech").pay(jid, j)
-	cooldowns[jid] = Combat.jutsu_cd(j) * Combat.shuri_cd(jid, LazyFx.g("Mastery").get_v(Game.profile, "shurikenjutsu"))
+	cooldowns[jid] = Combat.jutsu_cd(j, p) * Combat.shuri_cd(jid, LazyFx.g("Mastery").get_v(Game.profile, "shurikenjutsu"))
 	if jid in Combat.SHURI_J:   # alet atışı tekniği: attıkça shurikenjutsu gelişir (bekleme kısalır)
 		LazyFx.g("Mastery").gain(Game.profile, "shurikenjutsu", 0.12 * (1.0 + int(j.get("tier", 2)) * 0.3))
 	cd_max[jid] = cooldowns[jid]
 	_jdmg[jid] = 0.0
 	_jcast_t[jid] = Time.get_ticks_msec() / 1000.0
+	_yog = 1.0
 	var tier = int(j.get("tier", 2))
 	if from_combo:
 		branch = ""
@@ -1673,15 +1953,21 @@ func begin_cast(jid: String) -> void:
 	action = "cast"
 	t = 0.0
 	var seals: Array = j.get("seals", [])
-	var tgt = _auto_target(30.0)
-	if tgt:
-		face_to(tgt)
-	else:
-		var f = p.cam_forward()
-		p.facing = atan2(-f.x, -f.z)
+	# yön tek kuraldan (kullanıcı 2026-12-22 "model rastgele dönüyor"): kilitli hedef > nişangâhtaki düşman > nişangâhın yönü;
+	# eskiden atış başında 30 m'lik geniş koninin en yakın düşmanına, mühürde başka hedefe dönüyordu
+	var tgt = _cast_target(jid)
+	_yuzu_nisana(tgt)
 	# mühürler + jutsuya özel hazırlık/salınım koreografisi (CastAnim)
-	cast_anim = CastAnim.play(p, jid, 0.3 if from_combo else -1.0)
+	# kombodan hızlı mühür dev teknikte yalnız rakibin dengesi kırılmışsa
+	var dev: bool = Combat.dev_teknik(j)
+	var hizli: bool = from_combo and (not dev or Combat.acik(tgt))
+	cast_anim = CastAnim.play(p, jid, 0.3 if hizli else -1.0)
 	cast_time = cast_anim.release_t * LazyFx.g("Limbs").seal_mul(p, seals.size())   # tek kolla mühür yavaş (NPC ile aynı)
+	if dev:
+		var ek: float = maxf(0.0, Combat.dev_hazirlik(j) - cast_time) if not hizli else 0.0
+		cast_time += ek
+		cast_anim.release_t += ek
+		Combat.dev_belirti(p, cast_time)
 	Jutsu.jutsu_prep.emit(p, jid, cast_time)
 	if seals.size() > 0:
 		Hud.show_seals(seals)
@@ -1693,11 +1979,23 @@ func _do_cast(dt: float) -> bool:
 		if not p.grounded:
 			p.velocity.y -= Player.GRAV * dt * 0.3
 	# hedef: kilitli hedef, yoksa nişangâhın üstündeki (kırmızı) düşman, yoksa yok (jutsu nişangâhın noktasına gider)
-	var tg = _cast_target()
-	if tg and t < cast_time:
-		face_to(tg)
+	var tg = _cast_target(cast_jutsu)
+	if t < cast_time:
+		_yuzu_nisana(tg)
+	if t >= cast_time and _yogur(dt):
+		return true
 	if t >= cast_time:
 		# salınım anı: koreografi ile eş zamanlı; takip pozu CastAnim'de sürer
+		if cast_anim and is_instance_valid(cast_anim):
+			cast_anim.tut = false
+		if aura and action == "cast":
+			FX.stop_aura(aura)
+			aura = null
+		var jy: Dictionary = Data.jutsu.get(cast_jutsu, {})
+		p.set_meta("yogurma", (_yog if Combat.yogurulur(jy) else 1.0) * Combat.ustalik_boy(p, cast_jutsu))   # yoğrulan chakra x tekniğe hâkimiyet
+		p.set_meta("yogurma_t", Game.now())
+		_yog = 1.0
+		_cast_slot = -1
 		action = ""
 		var jd: Dictionary = Data.jutsu.get(cast_jutsu, {})
 		if _seal_fail:
@@ -1713,12 +2011,19 @@ func _do_cast(dt: float) -> bool:
 			LazyFx.g("Mastery").gain_el(Game.profile, String(jel), 0.3 * (1.0 + int(jd.get("tier", 2)) * 0.35))   # doğa ustalığı: iki doğada ustalaşan birleştirir
 		# tıbbi dal x1.5 (2026-11-30 ölçüm: 11 teknik, hepsi hastane hocasından, chakra bedeli 22-90; atış başına aynı kazançla geride kalıyordu)
 		LazyFx.g("Mastery").gain(Game.profile, br, 0.3 * (1.0 + int(jd.get("tier", 2)) * 0.35) * (1.5 if br == "iryo" else 1.0))   # temel teknikler (Henge) de hissedilir ilerletir: ~20 Henge -> Bunshin
+		if br == "kuchiyose":
+			LazyFx.g("Mastery").gain(Game.profile, "kuchiyose", 7.0)   # her çağrı ~1 ustalık: dev çağrı (80) yaklaşık 50-60 çağrıda (2026-12-22)
 		if br != "ninjutsu" and br != "taijutsu" and br != "kenjutsu":
 			LazyFx.g("Mastery").gain(Game.profile, "ninjutsu", 0.06)   # chakra şekillendirme ortak temel
 		LazyFx.g("Mastery").gain(Game.profile, "chakra", jutsu_cost(jd) / 60.0)   # /360 idi: ninjutsudan ~7 kat yavaştı
 		if not Game.profile.has("jcast"):
 			Game.profile["jcast"] = {}
-		Game.profile["jcast"][cast_jutsu] = int(Game.profile["jcast"].get(cast_jutsu, 0)) + 1   # en çok kullanılan teknik (Epithet lakabı)
+		LazyFx.g("Istatistik").atis(cast_jutsu)
+		Game.profile["jcast"][cast_jutsu] = int(Game.profile["jcast"].get(cast_jutsu, 0)) + 1   # en çok kullanılan teknik (Epithet lakabı) + hâkimiyet (Combat.jutsu_ustalik)
+		if int(Game.profile["jcast"][cast_jutsu]) == int(Combat.HAKIM_ATIS[clampi(int(jd.get("tier", 2)), 0, 5)]) and Combat.yogurulur(jd):
+			Hud.msg("%s tekniğine hâkim oldun: artık tuşu basılı tutarak büyütebilirsin." % String(jd.get("name", "")), Color(0.6, 1.0, 0.7), 4.0)
+		if Combat.dev_teknik(jd):
+			Combat.dev_izle(p, jd)
 		Jutsu.execute(p, cast_jutsu, tg)
 		Progress.on_technique_used(cast_jutsu)
 	return true
@@ -1732,8 +2037,8 @@ const CAST_MOVE_AIR := 200.0
 var _cast_loco := ""
 
 func _cast_move(dt: float) -> bool:
-	if t >= cast_time:
-		return false
+	if t >= cast_time and _yog <= 1.0:
+		return false   # mühür bitti: salınım anı durur; yoğururken (tuş basılı) aynı kurallarla yürünür / koşulur
 	var nin: float = LazyFx.g("Mastery").get_v(Game.profile, "ninjutsu")
 	if nin < CAST_MOVE_WALK:
 		return false
@@ -1762,6 +2067,7 @@ func _cast_move(dt: float) -> bool:
 
 
 # ------------------------------------------------------------------ hasar alma
+const DAYAN_HASAR := 5.0   # tam can barı kadar hasar ~0,7 puan (2026-12-31 oyuncu Furail: 1,2 iken 0,17 idi; tek orta jutsu 0,09 veriyor)
 func take_hit(info: Dictionary) -> void:
 	if invuln > 0.0 or p.hp <= 0.0 or is_instance_valid(Ceremony.cur) or Cheats.on("god"):   # tören sahnesi sürerken kimse vuramaz; hile: ölümsüzlük
 		if modes and modes.eyes and modes.eyes.phasing:
@@ -1773,7 +2079,8 @@ func take_hit(info: Dictionary) -> void:
 	Jutsu.kurama_ido_check(p)   # Kurama: can düşünce Ido uyanabilir
 	if p.has_meta("shintenshin_t"):   # boş bedene darbe: Yamanaka'nın ruhu bedene geri çekilir
 		Combat.popup_text(p.global_position + Vector3.UP * 2.4, "Ruh bedene döndü!", Color(0.8, 0.65, 1))
-		Jutsu.shintenshin_release(p, p.get_meta("shintenshin_t"))
+		var ruh = p.get_meta("shintenshin_t")   # ruhun girdiği kişi bu arada ölüp silinmiş olabilir
+		Jutsu.shintenshin_release(p, ruh if is_instance_valid(ruh) else null)
 	if Combat.storm and action == "knockdown" and down_land >= 0.0 and float(info.get("knock", 2.0)) > 0.5:
 		if down_otg >= 1:
 			return   # yerdeyken yalnız bir ek darbe yer (yerde sonsuz dövülmez)
@@ -1783,6 +2090,11 @@ func take_hit(info: Dictionary) -> void:
 	dmg *= Combat.element_mult(info.get("element", ""), Game.profile.get("elements", [""])[0])
 	dmg *= 1.0 - LazyFx.g("Gear").elem_resist(p, String(info.get("element", "")))   # kıyafet seti element direnci
 	dmg *= LazyFx.g("Elements").on_hit(p, info)  # ıslak/yanık/donma etkileşimleri oyuncuya da işler
+	if action == "guard" and Combat.crushes_guard(info, p):   # dev gövdenin darbesi bloklanmaz (düşmanla aynı)
+		action = ""
+		p.model.overlay.set_pose("guard", 0.0)
+		Combat.popup_text(p.global_position + Vector3.UP * 2.2, "BLOK KIRILDI!", Color(1.0, 0.6, 0.35))
+		Sfx.play("block", p.global_position, 0.7)
 	# silah bloğu önce: düz vuruş + kenjutsu stamina ile tutulur; tutamadığında action boşalır, aşağıdaki yumruk bloğu da işlemez
 	if action == "guard" and atk and is_instance_valid(atk) and p.model != null and p.model.overlay != null and String(p.model.overlay.guard_kind) != "":
 		var to_w = atk.global_position - p.global_position
@@ -1803,6 +2115,7 @@ func take_hit(info: Dictionary) -> void:
 					Sfx.play("clash", p.global_position, 1.25)
 					if atk.has_method("stagger"):
 						atk.stagger(1.0)
+						Combat.denge_ekle(atk, Combat.DENGE_MUKEMMEL)
 					Combat.note_block(p, info)
 					return
 				var wc: float = Combat.weapon_block_cost(info) * (1.0 - gskill * 0.5)
@@ -1838,6 +2151,7 @@ func take_hit(info: Dictionary) -> void:
 				Sfx.play("block", p.global_position, 1.3)
 				if tier < 0 and atk.has_method("stagger"):
 					atk.stagger(1.0)
+					Combat.denge_ekle(atk, Combat.DENGE_MUKEMMEL)
 				Combat.note_block(p, info)
 				return
 			# jutsu bloğu deler: büyük jutsuda hasarın çoğu geçer, bloğu tutmak chakra yer
@@ -1862,7 +2176,10 @@ func take_hit(info: Dictionary) -> void:
 				Sfx.play("block", p.global_position)
 				p.velocity += info.get("dir", Vector3.ZERO) * (3.0 + maxi(0, tier) * 1.5)
 				Combat.note_block(p, info)
+				if p.dostca(info):   # hasar yolda büyümüş olabilir: dostça dövüş yine öldürmez
+					dmg = minf(dmg, maxf(p.hp - 1.0, 0.0))
 				p.hp -= dmg
+				LazyFx.g("Istatistik").yedi(info, dmg)
 				if dmg >= 1.0:
 					Combat.damage_number(p.global_position + Vector3.UP * 2.0, dmg, Color(0.75, 0.8, 1.0))
 				if p.hp <= 0.0:
@@ -1870,7 +2187,11 @@ func take_hit(info: Dictionary) -> void:
 					if not LazyFx.g("ClanMech").try_extra_life():
 						Progress.on_player_died()
 				return
+	if p.dostca(info):   # hasar yolda büyümüş olabilir (ıslak + şimşek...): dostça dövüş yine öldürmez
+		dmg = minf(dmg, maxf(p.hp - 1.0, 0.0))
 	p.hp -= dmg
+	LazyFx.g("Istatistik").yedi(info, dmg)
+	LazyFx.g("Yara").vuruldu(p, info, dmg)
 	Combat.note_jutsu_dmg(atk, info, dmg)
 	if p.hp <= 0.0:
 		# ölüm kontrolü hemen burada: aşağıdaki düz vuruş / hafif darbe dalları erken dönüyordu, ölümcül darbede
@@ -1880,7 +2201,7 @@ func take_hit(info: Dictionary) -> void:
 		if not LazyFx.g("ClanMech").try_extra_life():
 			Progress.on_player_died()
 		return
-	LazyFx.g("Mastery").gain(Game.profile, "dayaniklilik", clampf(dmg / maxf(1.0, p.max_hp), 0.0, 0.5) * 1.2)
+	LazyFx.g("Mastery").gain(Game.profile, "dayaniklilik", clampf(dmg / maxf(1.0, p.max_hp), 0.0, 0.5) * (1.2 if atk is TsuriMaruta else DAYAN_HASAR))
 	LazyFx.g("Limbs").on_hit(p, info, dmg)   # nadir: ağır darbe kol / bacak koparır ya da kırar (NPC ile aynı kural)   # dayak yedikçe dayanıklılık (2026-11-22: 0.4 çok yavaştı)
 	last_hit_t = 0.0
 	# Jashin laneti: çemberdeyken sana gelen acı bağlı hedefe de gelir
@@ -1894,7 +2215,7 @@ func take_hit(info: Dictionary) -> void:
 	p.model.flash(0.8)
 	var hdir: Vector3 = info.get("dir", Vector3.ZERO)
 	var hheavy: bool = info.get("kind", "light") == "heavy" or info.get("launch", 0.0) > 0.0
-	p.model.react(hdir, clampf(dmg / maxf(1.0, p.max_hp) * 7.0, 0.55, 1.0) * (1.3 if hheavy else 1.0), randf() < 0.35, clampf(float(info.get("launch", 0.0)) / 10.0, 0.0, 1.0), 1.0 if hheavy else 0.0)
+	p.model.react(hdir, clampf(dmg / maxf(1.0, p.max_hp) * 7.0, 0.55, 1.0) * (1.3 if hheavy else 1.0), false, clampf(float(info.get("launch", 0.0)) / 10.0, 0.0, 1.0), 1.0 if hheavy else 0.0, info.get("pt", Vector3.INF))
 	if dmg >= 1.0 and not info.get("no_blood", false) and String(info.get("element", "")) not in ["katon", "raiton"]:
 		FX.blood(p.global_position + Vector3.UP * 1.1, hdir, clampf(dmg / maxf(1.0, p.max_hp) * 5.0, 0.3, 1.0))
 	Combat.damage_number(p.global_position + Vector3.UP * 2.0, dmg, Color(1, 0.4, 0.35))
@@ -1919,6 +2240,8 @@ func take_hit(info: Dictionary) -> void:
 	if info.get("melee", false) and not heavy and not Combat.storm and not info.get("combo_break", false):
 		# düz vuruşla stun yok (kullanıcı kuralı): hasar + küçük itme, saldırı/hareket kesilmez
 		p.velocity += dir * float(info.get("knock", 2.0)) * 0.25
+		return
+	if not heavy and Combat.agir_dayanir(p, info):   # ağır tarz: hafif vuruş savuruşunu kesmez (NPC ile aynı)
 		return
 	# kombo kilidi kırıcı: üst üste sersemletilince kısa dokunulmazlık + itme patlaması (düşman kombosunda sonsuz kilit yok)
 	var now = Time.get_ticks_msec()
@@ -1952,7 +2275,10 @@ func take_hit(info: Dictionary) -> void:
 		branch = ""
 		p.model.overlay.stop_keys()
 		p.model.overlay.set_pose("kick", 0.0)
+		if air_attack:
+			_dalis_ms = Time.get_ticks_msec()
 		air_attack = false
+		_dalis_in = -1.0
 	t = 0.0
 	if aura:
 		_update_charge(0)
@@ -1968,7 +2294,7 @@ func take_hit(info: Dictionary) -> void:
 			p.velocity = dir * info.get("knock", 8.0) + Vector3.UP * (info.get("launch", 0.0) + 3.0)
 		else:
 			p.velocity = dir * info.get("knock", 8.0) * 0.4 + Vector3.UP * (info.get("launch", 0.0) * 0.6 + 2.5)
-		p.model.play("knock", 0.05, 1.2, true)
+		p.model.savrul(dir)
 	else:
 		action = "hitstun"
 		hitstun_len = maxf(float(info.get("hitstun", 0.62)), Combat.combo_stun(info.get("attacker"))) if Combat.storm else 0.4
@@ -1976,7 +2302,7 @@ func take_hit(info: Dictionary) -> void:
 		if info.get("combo_break", false):   # düşmanın oturan kombosu: oyuncu da geri savrulur ve sendeler (NPC'yle aynı kural)
 			hitstun_len = maxf(hitstun_len, Combat.COMBO_STUN)
 			p.velocity = dir * float(info.get("knock", 9.0)) * 0.7 + Vector3.UP * 1.5
-		if not p.model.hit_stagger(dir, 1.0 if info.get("kind", "light") == "heavy" else 0.6):   # gerçek sendeleme kaydı (NPC ile aynı)
+		if not p.model.hit_stagger(dir, 1.0 if info.get("kind", "light") == "heavy" else 0.6, info.get("pt", Vector3.INF)):   # gerçek sendeleme kaydı (NPC ile aynı)
 			p.model.play("hit" if randf() < 0.5 else "hit_head", 0.04, 1.4, true)
 	p.model.overlay.set_pose("seal", 0.0)
 	p.model.overlay.set_pose("guard", 0.0)

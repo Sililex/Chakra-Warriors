@@ -11,10 +11,15 @@ const _PUFF := """
 shader_type spatial;
 render_mode unshaded, cull_back, depth_draw_never;
 uniform float a = 0.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float f = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	ALBEDO = mix(vec3(0.72, 0.7, 0.74), vec3(1.0, 0.99, 0.97), step(-0.15, wn.y));
+	ALBEDO = mix(vec3(0.72, 0.7, 0.74), vec3(1.0, 0.99, 0.97), ke_ad(-0.15, wn.y));
 	ALPHA = smoothstep(0.0, 0.85, f) * a;
 }
 """

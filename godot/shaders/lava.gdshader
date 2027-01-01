@@ -18,7 +18,7 @@ uniform bool world_space = false;
 
 varying vec3 p3;
 
-float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float hash(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec3 p) {
 	vec3 i = floor(p), f = fract(p);
 	vec3 u = f * f * (3.0 - 2.0 * f);
@@ -30,17 +30,18 @@ void vertex() {
 	p3 = world_space ? (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz : VERTEX;
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
 	vec3 q = p3 * cell_scale + vec3(0.0, -TIME * flow, TIME * flow * 0.6);
 	float n = vn(q) * 0.6 + vn(q * 2.1 + 3.7) * 0.4;
 	vec3 col = base_col.rgb;
-	if (n > spot_thresh) col = spot_col.rgb;
-	if (n > spot_thresh + 0.13) col = hot_col.rgb;
+	col = mix(col, spot_col.rgb, hd_ken((n) - (spot_thresh)));
+	col = mix(col, hot_col.rgb, hd_ken((n) - (spot_thresh + 0.13)));
 	// kırık kaya kabuğu: köşeli koyu parçalar (ikinci gürültü katmanı keskin kenarlı)
 	float cn = vn(q * 1.7 + vec3(9.1, 2.3, 5.7));
 	if (crust_thresh > 0.0 && cn < crust_thresh) col = crust_col.rgb * (0.85 + 0.3 * vn(q * 6.0));
 	float fres = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	col = mix(col, rim_col.rgb, step(0.62, fres) * 0.85);
-	col = mix(col, line_col.rgb, step(0.88, fres));
+	col = mix(col, rim_col.rgb, hd_ken((fres) - (0.62)) * 0.85);
+	col = mix(col, line_col.rgb, hd_ken((fres) - (0.88)));
 	ALBEDO = col;
 }

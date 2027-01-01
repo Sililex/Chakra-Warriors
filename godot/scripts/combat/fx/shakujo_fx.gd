@@ -17,6 +17,11 @@ render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 instance uniform float fade_k = 1.0;
 instance uniform float seed_k = 0.0;
 uniform vec2 near_d = vec2(0.5, 1.8);
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float x = UV.x;
 	float s = seed_k * 6.283;
@@ -30,7 +35,7 @@ void fragment() {
 	float t4 = fract(x * 17.0 - s * 1.3);
 	float bot = 0.5 * body - (0.1 * t4 + 0.14 * t3) * (0.35 + 0.65 * (1.0 - body));
 	float y = UV.y - 0.5;
-	float m = y >= 0.0 ? step(y, top) : step(-y, bot);
+	float m = y >= 0.0 ? ke_ad(y, top) : ke_ad(-y, bot);
 	// iki ton: dış yüz açık, iç yüz koyu (kaynaktaki gibi düz boya)
 	vec3 col = FRONT_FACING ? vec3(0.74, 0.76, 0.78) : vec3(0.33, 0.34, 0.37);
 	ALBEDO = col;
@@ -42,13 +47,15 @@ void fragment() {
 const FLOW_SH := """shader_type spatial;
 render_mode unshaded, cull_back, depth_draw_never, blend_add;
 instance uniform float fade_k = 1.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float a = UV.x * 6.283;
 	float v = UV.y * 7.0 + TIME * 5.5;
 	float s = sin(v + sin(a * 2.0 + TIME * 3.0) * 1.3) * 0.5 + 0.5;
 	float s2 = sin(v * 2.3 - a * 3.0) * 0.5 + 0.5;
 	float m = smoothstep(0.45, 0.8, s * 0.7 + s2 * 0.3);
-	float ends = smoothstep(0.0, 0.08, UV.y) * (1.0 - smoothstep(0.92, 1.0, UV.y));
+	float ends = hd_sm(0.0, 0.08, UV.y) * (1.0 - hd_sm(0.92, 1.0, UV.y));
 	ALBEDO = mix(vec3(0.2, 0.42, 0.95), vec3(0.72, 0.88, 1.0), m);
 	ALPHA = m * ends * fade_k * 0.85;
 }
@@ -57,6 +64,8 @@ void fragment() {
 const CHIME_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 instance uniform float prog = 0.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float r = length(UV * 2.0 - 1.0);
 	float m = 0.0;
@@ -69,7 +78,7 @@ void fragment() {
 		}
 	}
 	ALBEDO = mix(vec3(1.0, 0.86, 0.45), vec3(0.85, 0.62, 0.2), prog);
-	ALPHA = m * (1.0 - smoothstep(0.55, 1.0, prog)) * (1.0 - smoothstep(0.96, 1.0, r));
+	ALPHA = m * (1.0 - smoothstep(0.55, 1.0, prog)) * (1.0 - hd_sm(0.96, 1.0, r));
 	if (ALPHA < 0.01) discard;
 }
 """
@@ -79,7 +88,7 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 	var k = "mat:" + key
 	if not _c.has(k):
 		var s = Shader.new()
-		s.code = code
+		s.code = Game.sh(code)
 		var m = ShaderMaterial.new()
 		m.shader = s
 		_c[k] = m
@@ -94,9 +103,11 @@ static func _root() -> Node:
 static func _fade(gi: GeometryInstance3D, delay: float, t: float) -> void:
 	var tw = gi.create_tween()
 	tw.tween_interval(delay)
+	var gi_kutu := [gi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(v: float):
-		if is_instance_valid(gi):
-			gi.set_instance_shader_parameter("fade_k", v), 1.0, 0.0, t)
+		var gi_can = VFX.canli(gi_kutu)
+		if is_instance_valid(gi_can):
+			gi_can.set_instance_shader_parameter("fade_k", v), 1.0, 0.0, t)
 	tw.tween_callback(gi.queue_free)
 
 
@@ -266,12 +277,14 @@ static func twister(who: Node3D, start: Vector3, f: Vector3, dmg: float) -> void
 			(st["held"] as Dictionary)[h] = float(st["k"]) + HOLD_TIME / life   # girdaba kapıldı: kısa süre sürüklenir
 	spin.scale = Vector3(0.1, 0.25, 0.1)
 	var tw = base.create_tween()
+	var base_kutu := [base]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(k: float):
-		if not is_instance_valid(base):
+		var base_can = VFX.canli(base_kutu)
+		if not is_instance_valid(base_can):
 			return
 		var q = start + f * dist * k
-		q.y = Game.ground_height(q.x, q.z) + 0.02
-		base.global_position = q
+		q.y = Game.ayak_yeri(q) + 0.02
+		base_can.global_position = q
 		spin.rotation.y = k * TAU * 7.0
 		# kapılanlar girdabın merkezine doğru sürüklenir (duvardan geçirmez); süre dolunca bırakılır
 		var dt_k = (k - float(st["k"])) * life
@@ -313,9 +326,11 @@ static func chime_ring(p: Vector3, r: float) -> void:
 	mi.global_position = p + Vector3.UP * 0.05
 	mi.scale = Vector3.ONE * r
 	var tw = mi.create_tween()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(v: float):
-		if is_instance_valid(mi):
-			mi.set_instance_shader_parameter("prog", v), 0.0, 1.0, 0.55)
+		var mi_can = VFX.canli(mi_kutu)
+		if is_instance_valid(mi_can):
+			mi_can.set_instance_shader_parameter("prog", v), 0.0, 1.0, 0.55)
 	tw.tween_callback(mi.queue_free)
 
 
@@ -354,7 +369,7 @@ static func strike(who: Node3D, i: int, dmg: float) -> void:
 	var w = bool(who.get_meta("shk_wind", false))
 	if i == 5:
 		var gp = p + f * 1.0
-		gp.y = Game.ground_height(gp.x, gp.z) + 0.02
+		gp.y = Game.ayak_yeri(gp) + 0.02
 		if w and _pay(who, TWISTER_COST):
 			twister(who, p + f * 1.8, f, dmg)
 		else:

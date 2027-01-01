@@ -28,6 +28,35 @@ static func get_arrays(m: Mesh, si: int = 0) -> Array:
 	return a.duplicate(true)
 
 
+## Yeni kurulan yüzeyin elde hazır dizilerini modele iliştirir: sonradan okuyan (uzaklık kademesi, sallanan saç) ekran kartını
+## beklemez (okuma başına ~12 ms = kaçan bir kare). gecici: kişi parçaları; uzaklık kademesi okuyunca bırakır (bellekte birikmez).
+static func ilistir(m: ArrayMesh, si: int, a: Array, gecici := false) -> void:
+	_mx.lock()
+	var memo: Array = m.get_meta("_arr", []) if m.has_meta("_arr") else []
+	if memo.size() <= si:
+		memo.resize(si + 1)
+	memo[si] = a
+	m.set_meta("_arr", memo)
+	if gecici:
+		m.set_meta("_arr_gec", true)
+	_mx.unlock()
+
+
+## kopyasız okuma (çağıran değiştirmez); iliştirilmemişse ekran kartından
+static func oku(m: Mesh, si: int) -> Array:
+	_mx.lock()
+	var memo: Array = m.get_meta("_arr", []) if m.has_meta("_arr") else []
+	var a: Array = memo[si] if si < memo.size() and memo[si] is Array else []
+	_mx.unlock()
+	return a if not a.is_empty() else m.surface_get_arrays(si)
+
+
+static func birak(m: Mesh) -> void:
+	if m.has_meta("_arr_gec"):
+		m.remove_meta("_arr_gec")
+		m.remove_meta("_arr")
+
+
 ## SurfaceTool.commit yerine: aynı modeli kurar ve verisini iliştirir
 static func commit(st: SurfaceTool, into: ArrayMesh = null) -> ArrayMesh:
 	var arrs := st.commit_to_arrays()
@@ -47,6 +76,7 @@ static func commit(st: SurfaceTool, into: ArrayMesh = null) -> ArrayMesh:
 ## Diske yalın kayıt (2026-12-12): model dosyası veriyi iki kez taşıyordu (çizilen yüzey + iliştirilmiş ham diziler) -> paketteki
 ## pişmiş saç / kıyafet kayıtları 1.8 GB. Yalnız ham diziler yazılır; yüklemede yüzey o dizilerden kurulur (aynı model).
 static func save_lean(m: ArrayMesh, path: String, flags := ResourceSaver.FLAG_COMPRESS) -> int:
+	birak(m)   # geçici iliştirme dosyaya girmez
 	_mx.lock()
 	var memo: Array = m.get_meta("_arr", []) if m.has_meta("_arr") else []
 	_mx.unlock()

@@ -20,5 +20,5 @@ static func steps() -> Array:
 			if d.is_empty():
 				push_error("Uchiha adımı yok: " + nm)
 				return []
-			_ms.append(d)
+			_ms.append(TemelBM.yay(d, "karsi"))
 	return _ms

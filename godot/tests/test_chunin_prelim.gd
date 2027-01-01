@@ -70,9 +70,7 @@ func _ready() -> void:
 	for t in ChuninExam._field():
 		for r in t:
 			print("CAND %s | %s | w=%s | j=%s" % [r["name"], r["style"], r.get("weapon", ""), r["j"]])
-	var tw: Vector3 = ChuninExam.st["tower"]
-	tw.y = Game.ground_height(tw.x, tw.z)
-	pl.respawn(tw + Vector3(10, 1.0, 0))
+	pl.respawn(ChuninExam.tower_door() + Vector3(0, 1.0, 0))
 	await _wait(3.0)
 	_report("hall")
 	Hud.close_dialog()

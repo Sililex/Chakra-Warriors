@@ -3,7 +3,17 @@ extends Node
 ## Iwahibiki (Kusagakure, Taş Kurbağa Sözleşmesi): üç tekniği sırayla ve uzaklığa göre kullanır. Etki anları glb'deki karelerdir (30 kare/sn).
 
 const DIR := "res://assets/chars/kuchiyose/"
-const GLB := {"iwahibiki": {"path": DIR + "iwahibiki/iwahibiki.glb", "h": 14.0, "shadow": Color(0.34, 0.3, 0.36),
+const GLB := {
+	# Chikushōdō hayvanları (KANON, anime referansından: refs/summons_pain/, plan/blender/kuchiyose/pain4.py + pain3.py): Rinnegan gözü + kara alıcılar; teknikleri summon.gd içindeki kanon mekaniği
+	"rin_rhino": {"path": DIR + "pain_gergedan/pain_gergedan.glb", "h": 5.00, "stand": ["head_top", Vector3.INF], "fx": [], "run": 8.18, "walk": 1.60, "hit_a": 13, "hit_b": 20, "land": 12.0, "arts": [], "rin": true},
+	"rin_ox": {"path": DIR + "pain_okuz/pain_okuz.glb", "h": 6.00, "stand": ["head_top", Vector3.INF], "fx": [], "run": 10.89, "walk": 1.96, "hit_a": 13, "hit_b": 20, "land": 12.0, "arts": [], "rin": true},
+	"rin_panda": {"path": DIR + "pain_panda/pain_panda.glb", "h": 8.36, "stand": ["head_top", Vector3.INF], "fx": [], "run": 5.77, "walk": 1.43, "hit_a": 13, "hit_b": 20, "land": 12.0, "arts": [], "rin": true},
+	"rin_chameleon": {"path": DIR + "pain_bukalemun/pain_bukalemun.glb", "h": 4.52, "stand": ["head_top", Vector3.INF], "fx": [], "run": 4.65, "walk": 0.98, "hit_a": 13, "hit_b": 20, "land": 12.0, "arts": [], "rin": true},
+	"rin_dog": {"path": DIR + "pain_kopek/pain_kopek.glb", "h": 6.20, "stand": ["head_top", Vector3.INF], "fx": [], "run": 14.67, "walk": 2.72, "hit_a": 13, "hit_b": 20, "land": 12.0, "arts": [], "rin": true},
+	"rin_centipede": {"path": DIR + "pain_ciyan/pain_ciyan.glb", "h": 2.90, "stand": ["head_top", Vector3.INF], "fx": [], "run": 3.08, "walk": 1.20, "hit_a": 13, "hit_b": 18, "land": 12.0, "arts": [], "rin": true},
+	"rin_crab": {"path": DIR + "pain_kerevit/pain_kerevit.glb", "h": 2.38, "stand": ["head_top", Vector3.INF], "fx": [], "run": 2.91, "walk": 1.16, "hit_a": 13, "hit_b": 20, "land": 12.0, "arts": [], "rin": true},
+	"rin_bird": {"path": DIR + "pain_kus/pain_kus.glb", "h": 7.35, "stand": ["head_top", Vector3.INF], "fx": [], "run": 5.43, "walk": 2.45, "hit_a": 13, "hit_b": 18, "land": 12.0, "arts": [], "rin": true, "clips": {"idle": "fly", "idle_aggro": "fly", "walk": "fly", "run": "fly"}},
+	"iwahibiki": {"path": DIR + "iwahibiki/iwahibiki.glb", "h": 14.0, "shadow": Color(0.34, 0.3, 0.36),
 	"stand": ["head", Vector3(0.0, 9.98, -10.0)],   # binici: gözlerin arası, kafanın düz tepesi (kanon: çağıran çağrısının başında durur)
 	"fx": ["davul", "tas_yagmuru", "gomul"], "run": 15.33, "walk": 3.98, "hit_a": 19, "hit_b": 25, "land": 13.0,
 	"arts": ["davul", "tas", "gomul"]},
@@ -87,6 +97,14 @@ const GLB := {"iwahibiki": {"path": DIR + "iwahibiki/iwahibiki.glb", "h": 14.0, 
 	"baku": {"path": DIR + "baku/baku.glb", "h": 9.0, "stand": ["saddle", Vector3.INF], "fx": ["yutus", "ruzgar", "ruya", "hucum"],
 	"run": 7.74, "walk": 1.95, "hit_a": 18, "hit_b": 17, "land": 10.0, "reach": 9.5, "za": [12.5, 26.0, 1.2, 8.0], "zb": [11.0, 40.0, 1.1, 14.0], "segs": BAKU_SEGS,
 	"arts": ["baku_yut", "baku_ruzgar", "baku_ruya", "baku_hucum"]},
+	# Sōtō Kaenken (Hōzuki Kalesi bekçi köpeği, KANON: refs/summons_kaenken, _tmp/assets/cagri/betik/kaenken*.py): iki bağımsız baş, iki ağızdan Katon, koku izi, kayayı yarıp geçer
+	"hozuki_hound": {"path": DIR + "kaenken/kaenken.glb", "h": 6.0, "shadow": Color(0.3, 0.2, 0.24), "stand": ["saddle", Vector3.INF], "fx": ["kaen", "kami", "koku", "yarma"],
+	"run": 15.85, "walk": 1.78, "hit_a": 11, "hit_b": 13, "land": 7.0, "rate": 1.9, "reach": 4.5, "za": [7.5, 35.0, 1.1, 8.0], "zb": [7.5, 35.0, 1.1, 8.0], "segs": KAEN_SEGS,
+	"arts": ["kaen_hi", "kaen_kami", "kaen_tsui"]},
+	# Kyōmei no Kōmori (oyunun kendi Otogakure ses yarasası; tasarım refs/summons_komori, _tmp/assets/cagri/betik/komori*.py): havada asılı; ses konisi, yankıyla saklananı bulur, çığlıkla mühür bozar
+	"oto_bat": {"path": DIR + "komori/komori.glb", "h": 2.8, "shadow": Color(0.3, 0.2, 0.36), "stand": ["head_top", Vector3.INF], "fx": ["ses", "eko", "kyomei"],
+	"run": 14.0, "walk": 5.0, "hit_a": 12, "hit_b": 14, "land": 6.0, "reach": 3.0, "za": [3.6, 40.0, 1.0, 4.0], "zb": [4.2, 70.0, 1.1, 9.0],
+	"arts": ["komori_ses", "komori_eko", "komori_kyomei"]},
 	"crow_flock": {"path": DIR + "karga/karga.glb", "h": 0.35, "stand": ["head_top", Vector3.INF], "fx": ["suru", "dagil", "dalis"], "solid": false,
 	"run": 13.0, "walk": 9.0, "hit_a": 9, "hit_b": 9, "land": 8.0, "reach": 0.8, "za": [1.3, 45.0, 1.0, 0.0], "zb": [1.3, 45.0, 1.0, 1.0],
 	"clips": {"summon": "takeoff", "idle": "fly", "idle_aggro": "fly", "walk": "fly"}, "arts": ["karga_suru", "karga_dalis"], "care": ["karga_dagil"]}}
@@ -133,6 +151,9 @@ const KEN_SEGS := [["hips", 0.93, 0.46], ["spine_01", 0.73, 0.40], ["spine_02", 
 const BULL_SEGS := [["hips", 0.88, 0.67], ["spine_01", 1.51, 1.05], ["spine_02", 1.78, 0.77], ["chest", 1.54, 2.43], ["neck_01", 2.21, 0.81], ["neck_02", 1.52, 0.25], ["head", 1.79, 2.38], ["ear_1.R", 0.63, 0.64],
 	["ear_2.R", 0.47, 1.02], ["ear_1.L", 0.65, 0.70], ["ear_2.L", 0.45, 1.02], ["upper_arm.R", 0.94, 1.21], ["forearm.R", 0.57, 1.20], ["upper_arm.L", 0.97, 1.25], ["forearm.L", 0.64, 0.86], ["tail_2", 0.26, 0.39],
 	["tail_3", 0.22, 0.34], ["tail_4", 0.17, 0.48], ["thigh.R", 1.02, 1.53], ["shin.R", 0.59, 1.62], ["thigh.L", 0.97, 1.53], ["shin.L", 0.59, 1.64]]
+const KAEN_SEGS := [["hips", 0.83, 0.56], ["spine_01", 1.14, 0.70], ["spine_02", 1.09, 0.74], ["chest", 1.69, 0.85], ["neck_01_r", 0.81, 1.22], ["neck_02_r", 0.78, 1.20], ["head_r", 1.11, 1.3],
+	["neck_01_l", 0.81, 1.22], ["neck_02_l", 0.78, 1.20], ["head_l", 1.11, 1.3], ["upper_arm.R", 0.74, 0.82], ["forearm.R", 0.44, 1.24], ["upper_arm.L", 0.70, 0.82], ["forearm.L", 0.43, 1.24],
+	["thigh.R", 0.89, 0.97], ["shin.R", 0.48, 1.27], ["thigh.L", 0.88, 0.97], ["shin.L", 0.49, 1.27], ["tail_1", 0.35, 0.75], ["tail_2", 0.42, 0.67]]
 const NEKO_SEGS := [["hips", 0.78, 0.77], ["spine_01", 1.18, 1.24], ["spine_02", 1.42, 0.99], ["chest", 1.70, 1.90], ["neck_01", 1.34, 2.37], ["neck_02", 1.11, 1.00], ["head", 1.48, 1.97], ["ear_1.R", 0.46, 0.71],
 	["ear_2.R", 0.27, 0.82], ["ear_1.L", 0.46, 0.71], ["ear_2.L", 0.28, 0.82], ["upper_arm.R", 0.80, 1.29], ["forearm.R", 0.45, 1.50], ["upper_arm.L", 0.82, 1.39], ["forearm.L", 0.46, 1.50], ["tail_1", 0.39, 1.52],
 	["tail_2", 0.40, 1.52], ["tail_3", 0.42, 1.53], ["tail_4", 0.32, 1.40], ["thigh.R", 0.90, 1.52], ["shin.R", 0.49, 1.92], ["thigh.L", 0.91, 1.53], ["shin.L", 0.49, 1.91], ["tail2_1", 0.38, 1.38],
@@ -162,7 +183,9 @@ const ARTS := {"davul": "Ninpō: Iwadaiko", "tas": "Doton: Iwa Shigure", "gomul"
 	"bull_tsuiga": "Doton: Tsuiga no Jutsu", "bull_isir": "Kamitsuki", "bull_kukre": "Hōkō", "bull_ezme": "Ōkami Tsubushi",
 	"kama_kesik": "Kama Giri", "kama_itachi": "Kamaitachi no Jutsu", "kama_kiri": "Kirikiri Mai",
 	"neko_pati": "Nikukyū Shō", "neko_hikkaki": "Hikkaki", "neko_tobi": "Neko Tobi",
-	"neko_pence": "Nekomata Tsume", "neko_alev": "Nekobi: Aobashira", "neko_goz": "Magen: Neko no Me", "neko_atil": "Neko Ōtobi"}
+	"neko_pence": "Nekomata Tsume", "neko_alev": "Nekobi: Aobashira", "neko_goz": "Magen: Neko no Me", "neko_atil": "Neko Ōtobi",
+	"kaen_hi": "Katon: Sōtō Kaen", "kaen_kami": "Sōtō Kamitsuki", "kaen_tsui": "Nioi Tsuiseki: Totsugeki",
+	"komori_ses": "Chōonpa", "komori_eko": "Hankyō Tanchi", "komori_kyomei": "Kyōmei Zekkyō"}
 ## Teknik menzili [en az, en çok] (modelin kendi boyunda, hedefe yatay uzaklık)
 const RANGE := {"davul": [0.0, 40.0], "tas": [16.0, 48.0], "gomul": [0.0, 1e6], "teppo": [20.0, 62.0], "yag": [14.0, 40.0], "dosu": [0.0, 32.0], "sicra": [18.0, 70.0],
 	"sarma": [8.0, 24.0], "kuyruk": [10.0, 26.0], "yeralti": [0.0, 1e6], "dappi": [0.0, 1e6],
@@ -186,7 +209,9 @@ const RANGE := {"davul": [0.0, 40.0], "tas": [16.0, 48.0], "gomul": [0.0, 1e6], 
 	"bull_tsuiga": [6.0, 60.0], "bull_isir": [0.0, 18.0], "bull_kukre": [4.0, 24.0], "bull_ezme": [0.0, 14.0],
 	"kama_kesik": [0.0, 5.0], "kama_itachi": [0.0, 5.0], "kama_kiri": [1.5, 13.0],
 	"neko_pati": [0.0, 4.0], "neko_hikkaki": [0.0, 3.5], "neko_tobi": [2.0, 12.0],
-	"neko_pence": [0.0, 17.0], "neko_alev": [9.0, 42.0], "neko_goz": [6.0, 32.0], "neko_atil": [10.0, 48.0]}
+	"neko_pence": [0.0, 17.0], "neko_alev": [9.0, 42.0], "neko_goz": [6.0, 32.0], "neko_atil": [10.0, 48.0],
+	"kaen_hi": [4.0, 20.0], "kaen_kami": [0.0, 9.0], "kaen_tsui": [11.0, 1e6],
+	"komori_ses": [0.0, 15.0], "komori_eko": [0.0, 1e6], "komori_kyomei": [0.0, 16.0]}
 ## Binici sırtındayken yapılmayanlar (hayvan toprağa girer ya da dağılır)
 const NO_RIDE := ["gomul", "yeralti", "dappi", "bolunme", "koruma", "suru_yer", "ibu_yut", "pusu", "aoda_koru", "bull_tsuiga"]
 ## Taş yağmuru: levhaların yere saplandığı [kare, x, z] (efekt modelinden ölçüldü; hayvan -Z'ye bakar, 14 m boyda)
@@ -228,7 +253,7 @@ static func build(out: Dictionary, model: String, h: float) -> void:
 		mi.layers = 4   # yerdeki kan / toprak izi hayvanın üstüne yansımasın (izler katman 1-2; diz boyu hayvan boydan boya boyanıyordu)
 		for si in (mi as MeshInstance3D).mesh.get_surface_count():
 			var sm = mi.mesh.surface_get_material(si)
-			if sm is BaseMaterial3D:
+			if sm is BaseMaterial3D and not sm.resource_name.begins_with("M_isik"):   # M_isik: parlayan parça (göz, alın çizgisi) kendi emisyonuyla kalır
 				var bm := ShaderMaterial.new()
 				bm.shader = load("res://shaders/beast.gdshader")
 				bm.set_shader_parameter("clean", true)   # Blender'daki hâliyle: üstüne leke / kenar çizgisi / üçüncü gölge bandı yok
@@ -294,7 +319,30 @@ func _play(clip: String, ev: Array) -> void:
 	ap.seek(0.0, true)
 
 
+## Sarma halkası yılanın önünde kurulur ama gövde yalnız kendi durduğu noktanın yüksekliğindeydi: inişte halka 4-7 m havada,
+## yokuşta toprağın içinde kalıyordu. Sararken gövde, halkanın altındaki zeminin eğimine yatar; bitince doğrulur.
+const COIL_FAR := {"sk_sarma": [16.0, 7.0], "sk_baglama": [2.2, 1.0]}   # klip: [halkanın uzaklığı, yarıçapı]
+func _lay(dt: float) -> void:
+	var n := ap.get_parent() as Node3D
+	var want := Vector3.ZERO
+	if COIL_FAR.has(busy):
+		var d: float = float(COIL_FAR[busy][0]) * _u
+		var r: float = float(COIL_FAR[busy][1]) * _u
+		var f: Vector3 = s.face_dir()
+		var side := f.cross(Vector3.UP)
+		var at: Vector3 = s.global_position + f * d
+		var hr := Game.jutsu_floor_at(at + side * r).y
+		var hl := Game.jutsu_floor_at(at - side * r).y
+		var hc := (Game.jutsu_floor_at(at).y * 2.0 + hr + hl) * 0.25
+		want = Vector3(clampf(atan2(hc - s.global_position.y, d), -0.6, 0.6), 0.0, clampf(atan2(hr - hl, r * 2.0), -0.5, 0.5))
+	elif n.rotation.is_zero_approx():
+		return
+	n.rotation = n.rotation.lerp(want, minf(1.0, dt * 8.0)) if n.rotation.distance_to(want) > 0.002 else want
+
+
 func tick(_dt: float, moving: bool) -> void:
+	if _d.get("fx", []).has("sarma") or _d.get("fx", []).has("baglama"):
+		_lay(_dt)
 	if busy != "":
 		var fr: float = ap.current_animation_position * FPS if ap.current_animation == busy else 1e6
 		while not _ev.is_empty() and fr >= float(_ev[0][0]):
@@ -305,6 +353,10 @@ func tick(_dt: float, moving: bool) -> void:
 			_set_under(false)
 			guard = 1.0
 		else:
+			return
+	if String(s.def.get("model", "")) == "oto_bat":
+		_komori_tepki()
+		if busy != "":
 			return
 	if catch_owner():
 		return
@@ -366,6 +418,10 @@ func hurt() -> void:
 func _info(dmg: float, more: Dictionary) -> Dictionary:
 	var i := {"dmg": dmg, "kind": "heavy", "dir": s.face_dir()}
 	i.merge(more, true)
+	if s.has_meta("cogal"):   # Zōfuku'dan kopan eş: sersemletmez, az savurur
+		i.erase("stun")
+		i["knock"] = float(i.get("knock", 0.0)) * 0.4
+		i["launch"] = float(i.get("launch", 0.0)) * 0.4
 	return i
 
 
@@ -407,6 +463,15 @@ func attack(dmg: float) -> void:
 
 
 ## Teknik seçimi: sıradaki, hedefin uzaklığına uyan teknik; aynısı art arda gelmez. Binici varken dalmaz (çağıranı gömmez)
+## Tekniklerden en az birinin hedefe yetiştiği uzaklık: hepsi menzil dışıyken teknik boşa atılmaz, önce yaklaşılır
+func art_reach() -> float:
+	var r := 0.0
+	for a in _d["arts"]:
+		if RANGE.has(a) and not (a in NO_RIDE and s.mounted):
+			r = maxf(r, float(RANGE[a][1]) * _u)
+	return minf(r, 30.0 + s.height) if r > 0.0 else 30.0 + s.height
+
+
 func pick() -> String:
 	var order: Array = _d["arts"]
 	if "dappi" in _d["fx"] and not s.mounted and s.hp < s.max_hp * 0.6 and s.hp < _shed_hp:
@@ -418,6 +483,8 @@ func pick() -> String:
 			return false
 		if a == "nin_uluma" and is_instance_valid(s.owner_f) and Time.get_ticks_msec() < int(s.owner_f.get_meta("uluma_son", 0)):
 			return false
+		if a == "komori_eko" and _komori_gizli(35.0 * _u) == 0:
+			return false   # yankı yalnız saklanan biri varken (tepki tick'te)
 		if a == "karga_suru" and s.tgt != null and is_instance_valid(s.tgt) and Time.get_ticks_msec() < int(s.tgt.get_meta("karga_son", 0)):
 			return false
 		if s.tgt != null and is_instance_valid(s.tgt):
@@ -915,9 +982,9 @@ func special(dmg: float, force := "") -> bool:
 					if fx != null:
 						fx.global_position = Game.jutsu_floor_at(t.global_position)
 						for q in [10, 16, 22]:
-							get_tree().create_timer(q / FPS).timeout.connect(func():
+							get_tree().create_timer(q / FPS).timeout.connect(Combat.if_alive([t], func():
 								if not s.dead and is_instance_valid(t):
-									Combat.hit_sphere(s, t.global_position + Vector3.UP, 1.5, _info(dmg * 0.7, {"knock": 0.0, "kind": "light", "bleed": 1.0})))], [22, func():
+									Combat.hit_sphere(s, t.global_position + Vector3.UP, 1.5, _info(dmg * 0.7, {"knock": 0.0, "kind": "light", "bleed": 1.0}))))], [22, func():
 				Combat.hit_sphere(s, s.global_position + s.face_dir() * 0.5, 1.2, _info(dmg * 0.6, {"knock": 1.0, "kind": "light"}))]])
 		"karga_dagil":
 			# Karasu Bunshin: darbe yiyen çağıran kargalara dağılır, vuran boşa savurur ve yanılsamaya düşer
@@ -1062,7 +1129,245 @@ func special(dmg: float, force := "") -> bool:
 				Combat.hit_sphere(s, s.global_position + s.face_dir() * 5.0 * _k + Vector3.UP, 6.0 * _k, _info(dmg * 1.5, {"knock": 10.0, "launch": 8.0, "stun": 0.5, "bleed": 3.0, "hitstop": 0.09}))
 				Sfx.play("boom", s.global_position, 0.6)
 				_shake(1.2)]])
+		"kaen_hi":
+			# iki ağızdan ayrı alev seli (20-56, baş içten dışa tarar); düştüğü yerde alev halısı 28-92 yanar (suya düşen buharlaşır)
+			var ev := [[20, func():
+				_fx("kaen")
+				Sfx.play("fire", s.global_position, 0.6)]]
+			for q in [22, 28, 34, 40, 46, 52]:
+				ev.append([q, func(): _kaen_stream(dmg * 0.22, float(q))])
+			for q in [30, 44, 58, 72, 86]:
+				ev.append([q, func(): _kaen_floor(dmg * 0.18, q == 30)])
+			_play("sk_kaen", ev)
+		"kaen_kami":
+			# iki baş ayrı ayrı kapar (sağ 13, sol 18), tuttuğunu iki yana silkeler, 50'de fırlatır
+			var held: Array = []
+			_play("sk_kami", [[2, func(): _slide(4.0 * _k, 12.0)], [9, func(): _fx("kami")], [13, func(): held.append_array(_kaen_bite(1, dmg * 0.7))],
+				[18, func(): held.append_array(_kaen_bite(-1, dmg * 0.7))], [26, func(): _kaen_shake(held, dmg * 0.25)], [38, func(): _kaen_shake(held, dmg * 0.25)],
+				[50, func():
+				for f in held:
+					if is_instance_valid(f) and not f.is_dead():
+						Combat.hit_sphere(s, f.global_position + Vector3.UP, 1.2, _info(dmg * 0.4, {"knock": 16.0, "launch": 6.0, "dir": (s.face_dir() + s.face_dir().cross(Vector3.UP) * (0.6 if randf() < 0.5 else -0.6)).normalized()}))]])
+		"kaen_tsui":
+			# kokudan iz sürer (çağıranın Tenrō damgasını taşıyan kaçak önce), başlar aynı yöne kalkınca dörtnala atılıp kayayı yararak geçer, iki başla kapar
+			var prey := [_kaen_prey()]
+			_play("sk_koku", [[6, func(): _fx("koku")], [48, func():
+				prey[0] = _kaen_prey()
+				if prey[0] != null:
+					s._mark(prey[0], Color(1.0, 0.6, 0.3))
+					var v: Vector3 = (prey[0] as Node3D).global_position - s.global_position
+					s.facing = atan2(-v.x, -v.z)
+				Sfx.play("th_dog", s.global_position, 0.8, 0.8)], [56, func(): call_deferred("_kaen_charge", prey[0], dmg)]])
+		"komori_ses":
+			# Chōonpa: ağzından ileri 40 derecelik koni; ses cepheleri ~23 m/sn ilerler, yolundakini üç dalgayla sarsar, son dalga sersemletir
+			_play("sk_ses", [[14, func():
+				_fx("ses")
+				Sfx.play("roar", s.global_position, 1.6, 0.7)], [17, func(): _komori_dalga(5.5, dmg * 0.3, 0.0)], [21, func(): _komori_dalga(9.5, dmg * 0.3, 0.0)],
+				[26, func(): _komori_dalga(14.0, dmg * 0.4, 1.6)]])
+		"komori_eko":
+			# Hankyō Tanchi: üç tık; yankı 35 m içinde saklananı (örtü, toprak altı, uzun çimen, chakra gizlemesi) çağırana ve takımına gösterir
+			_play("sk_eko", [[12, func():
+				_fx("eko")
+				Sfx.play("click", s.global_position, 1.8, 0.6)
+				_komori_eko(35.0 * _u, 10.0)], [22, func(): Sfx.play("click", s.global_position, 1.8, 0.6)], [32, func():
+				Sfx.play("click", s.global_position, 1.8, 0.6)
+				_komori_eko(35.0 * _u, 10.0)]])
+		"komori_kyomei":
+			# Kyōmei Zekkyō: her yöne çığlık; 16 m içinde mühür dizenin mührü bozulur (teknik çıkmaz, chakra gider), herkes kısa sersemler
+			_play("sk_kyomei", [[17, func():
+				_fx("kyomei")
+				Sfx.play("roar", s.global_position, 1.9, 0.9)
+				_shake(0.5)
+				_komori_kes(16.0 * _u, dmg * 0.5)], [27, func(): _komori_kes(16.0 * _u, 0.0)]])
 	return true
+
+
+## --- Kyōmei no Kōmori: ses konisi, yankı, mühür bozan çığlık (oyuncu ve yapay zekâ aynı; düşman yarasası oyuncuyu da bulur / keser)
+func _komori_dalga(far: float, dmg: float, stun: float) -> void:
+	var inf := {"knock": 2.0, "kind": "light", "hitstop": 0.03}
+	if stun > 0.0:
+		inf["stun"] = stun
+	var o := _org()
+	Combat.hit_zone(s, o, s.face_dir(), far * _u, 40.0, s.global_position.y - o.y + s.height, _info(dmg, inf))
+
+
+## Bakana göre saklı (Combat.hidden_from: örtü, uzun çimen, duman perdesi, chakra gizlemesi) düşman sayısı
+func _komori_gizli(r: float) -> int:
+	var vw: Node = s.owner_f if is_instance_valid(s.owner_f) else s
+	var n := 0
+	for f in get_tree().get_nodes_in_group("fighters"):
+		if is_instance_valid(f) and not f.is_dead() and Combat.hostile(s, f) and f.global_position.distance_to(s.global_position) < r and Combat.hidden_from(vw, f):
+			n += 1
+	return n
+
+
+func _komori_eko(r: float, dur: float) -> void:
+	var at := s.global_position
+	var gizli: Array = []
+	for f in get_tree().get_nodes_in_group("fighters"):
+		if not is_instance_valid(f) or f.is_dead() or f.global_position.distance_to(at) > r:
+			continue
+		if Combat.hostile(s, f):
+			if Combat.stealth_of(f) > 0.0 or Combat.hidden_from(s.owner_f if is_instance_valid(s.owner_f) else s, f):
+				gizli.append(f)
+		elif f == s.owner_f or ("team" in f and f.team == s.team):
+			Combat.start_sensing(f, r, dur)   # yankıyı çağıran ve takımı duyar: algılayıcı ninja kuralıyla saklanan görünür
+	Combat.start_sensing(s, r, dur)
+	for f in gizli:
+		s._mark(f, Color(0.75, 0.5, 1.0))
+		var id: int = f.get_instance_id()
+		get_tree().create_timer(dur).timeout.connect(func():
+			if is_instance_valid(s) and s.markers.has(id):
+				if is_instance_valid(s.markers[id]):
+					s.markers[id].queue_free()
+				s.markers.erase(id))
+	if not gizli.is_empty():
+		Combat.popup_text(at + Vector3.UP * (s.height + 0.6), LazyFx.g("Lang").t("Yankıda %d gizli düşman belirdi") % gizli.size(), Color(0.8, 0.6, 1.0))
+
+
+## Mühür diziyorsa bozar: oyuncuda teknik salınımda "Mühür bozuldu" olur (chakra gider), düşmanda hemen kesilir
+func _komori_cast(f: Node) -> bool:
+	if f is Player:
+		var pc = f.get("combat")
+		if pc != null and String(pc.action) == "cast":
+			pc._seal_fail = true
+			return true
+	elif "state" in f and String(f.state) == "cast" and f.has_method("_break_cast"):
+		f.state = "recover"
+		f.state_t = 0.0
+		f._break_cast()
+		return true
+	return false
+
+
+func _komori_kes(r: float, dmg: float) -> void:
+	var at := s.global_position
+	for f in get_tree().get_nodes_in_group("fighters"):
+		if is_instance_valid(f) and not f.is_dead() and Combat.hostile(s, f) and f.global_position.distance_to(at) <= r:
+			_komori_cast(f)
+	if dmg > 0.0:
+		Combat.hit_sphere(s, at, r, _info(dmg, {"knock": 3.0, "kind": "light", "stun": 0.8, "dir": Vector3.ZERO}))
+
+
+## Tepki: yakında mühür dizen varsa çığlık (9 sn'de bir), saklanan varsa yankı (14 sn'de bir); özel bekleme süresini beklemez
+var _kt := 0.0
+func _komori_tepki() -> void:
+	if busy != "" or s.dead:
+		return
+	var now := Game.now()
+	if now < _kt:
+		return
+	_kt = now + 0.25
+	var dmg := float(s.def.get("dmg", 20.0)) * 0.6
+	if now >= float(s.get_meta("kyomei_son", 0.0)):
+		for f in get_tree().get_nodes_in_group("fighters"):
+			if not is_instance_valid(f) or f.is_dead() or not Combat.hostile(s, f) or f.global_position.distance_to(s.global_position) > 16.0 * _u:
+				continue
+			var dizer: bool = (f is Player and f.get("combat") != null and String(f.combat.action) == "cast") or (not f is Player and "state" in f and String(f.state) == "cast")
+			if dizer:
+				s.set_meta("kyomei_son", now + 9.0)
+				special(dmg, "komori_kyomei")
+				return
+	if now >= float(s.get_meta("eko_son", 0.0)) and _komori_gizli(35.0 * _u) > 0:
+		s.set_meta("eko_son", now + 14.0)
+		special(dmg, "komori_eko")
+
+
+## --- Sōtō Kaenken: ağız noktası (modelden ölçüldü, sk_kaen 20. kare): sağ / sol baş
+func _kaen_mouth(side: float) -> Vector3:
+	var f := s.face_dir()
+	return s.global_position + f * 4.56 * _k + f.cross(Vector3.UP) * side * 1.24 * _k + Vector3.UP * 4.36 * _k
+
+
+## Alev seli: her baş kendi ağzından, o anki tarama açısıyla; sel ~15 m ötede yere iner. Yol boyunca yakar
+func _kaen_stream(dmg: float, fr: float) -> void:
+	var sw := deg_to_rad(float(Array([-6.0, 4.0, 10.0, 2.0])[clampi(int((fr - 20.0) / 12.0), 0, 3)]))
+	for side in [1.0, -1.0]:
+		var from := _kaen_mouth(side)
+		var dir: Vector3 = s.face_dir().rotated(Vector3.UP, -side * sw)
+		var hit: Array = []
+		for k in 6:
+			var t := (k + 1) / 6.0
+			var at: Vector3 = from + dir * 15.0 * _k * t
+			at.y = lerpf(from.y, Game.jutsu_floor_at(at).y + 1.0, t)
+			hit.append_array(Combat.hit_sphere(s, at, (1.0 + 2.0 * t) * _k, _info(dmg, {"knock": 2.0, "kind": "light", "element": "katon", "burn": 3.0, "dir": dir}), hit))
+
+
+## Alev halısı: selin düştüğü yer yakıt bitene dek yanar (efektteki halılarla aynı yerler); suya düşerse buharlaşıp söner
+const KAEN_FLOOR := [[3.0, 14.0, 3.2], [-3.0, 14.0, 3.2], [0.0, 17.5, 2.8], [5.8, 17.5, 2.4], [-5.8, 17.5, 2.4], [0.0, 11.5, 1.8]]
+func _kaen_floor(dmg: float, first: bool) -> void:
+	var f := s.face_dir()
+	var sd := f.cross(Vector3.UP)
+	for e in KAEN_FLOOR:
+		var at: Vector3 = s.global_position + sd * float(e[0]) * _k + f * float(e[1]) * _k
+		at.y = Game.jutsu_floor_at(at).y
+		if first:
+			Elements.scorch(at, float(e[2]) * _k)
+		Combat.hit_sphere(s, at + Vector3.UP, float(e[2]) * _k, _info(dmg, {"knock": 0.0, "kind": "light", "element": "katon", "burn": 4.0}))
+
+
+## Isırık: bir başın ağzının önündekini kapar; yakalananlar silkelenir (bağlı kalır)
+func _kaen_bite(side: float, dmg: float) -> Array:
+	var at := _kaen_mouth(side) + s.face_dir() * 1.5 * _k + Vector3.DOWN * 3.0 * _k   # isirik yere yakin (agiz 5.8 m, hedef boyu ~1.7 m)
+	var got: Array = Combat.hit_sphere(s, at, 2.2 * _k, _info(dmg, {"knock": 0.0, "kind": "heavy", "bleed": 3.0, "hitstop": 0.08}))
+	Sfx.play("bite", at, 0.7)
+	_shake(0.5)
+	for f in got:
+		if is_instance_valid(f) and f.has_method("apply_status"):
+			f.apply_status("bind", 1.3)
+	return got
+
+
+func _kaen_shake(held: Array, dmg: float) -> void:
+	for f in held:
+		if is_instance_valid(f) and not f.is_dead():
+			Combat.hit_sphere(s, f.global_position + Vector3.UP, 1.0, _info(dmg, {"knock": 0.0, "kind": "light", "bleed": 1.0}))
+	if not held.is_empty():
+		Sfx.play("whoosh", s.global_position, 0.6)
+
+
+## Kanon: önce çağıranın Tenrō damgasını vurduğu kaçak; yoksa hedefi; o da yoksa kokusu en yakın düşman (200 m)
+func _kaen_prey() -> Node3D:
+	for f in get_tree().get_nodes_in_group("fighters"):
+		var rc = (f.get_meta("tenro") if f.has_meta("tenro") else null)
+		if rc is Dictionary and rc.get("by") == s.owner_f and is_instance_valid(f) and not f.is_dead() and Combat.hostile(s, f):
+			return f
+	if s.tgt != null and is_instance_valid(s.tgt) and not s.tgt.is_dead():
+		return s.tgt
+	return Combat.nearest_enemy(s, 200.0)
+
+
+## Totsugeki: 6-30 arası dörtnala (en çok 48 m), yolundaki her şeyi yarıp savurur; 30'da iki baş birlikte kapar
+func _kaen_charge(prey, dmg: float) -> void:
+	if s.dead:
+		return
+	var from := s.global_position
+	var dist := 30.0 * _k
+	if prey != null and is_instance_valid(prey):
+		var v: Vector3 = (prey as Node3D).global_position - from
+		v.y = 0.0
+		dist = clampf(v.length() - 3.0 * _k, 0.0, 48.0 * _k)
+		s.facing = atan2(-v.x, -v.z)
+	var hit: Array = []
+	_play("sk_totsu", [[6, func():
+		_fx("yarma")
+		Sfx.play("earth", s.global_position, 0.6)
+		_shake(0.8)
+		var last := [0.0]
+		create_tween().tween_method(func(x: float):
+			if s.dead:
+				return
+			var d: float = (x - float(last[0])) * dist
+			last[0] = x
+			var p: Vector3 = s.global_position + s.face_dir() * d
+			p.y = Game.jutsu_floor_at(p).y
+			s.global_position = p
+			hit.append_array(Combat.hit_sphere(s, p + s.face_dir() * 2.0 * _k + Vector3.UP * 1.5 * _k, 2.6 * _k, _info(dmg * 0.5, {"knock": 14.0, "launch": 5.0, "dir": (s.face_dir() + s.face_dir().cross(Vector3.UP) * (1.0 if randf() < 0.5 else -1.0)).normalized()}), hit)), 0.0, 1.0, 24.0 / FPS)],
+		[30, func():
+		_fx("yarma")
+		for side in [1.0, -1.0]:
+			_kaen_bite(side, dmg * 0.75)
+		_shake(1.0)]])
 
 
 ## Kirikiri Mai: 16-40 arası burgu gibi dönerek ileri atılır, yolundakini biçer; oyuncu çağırdıysa da yapay zekâda da aynı
@@ -1092,9 +1397,9 @@ func _tail_flame(bone: String) -> void:
 		return
 	var sk: Skeleton3D = s.parts["root"].find_children("*", "Skeleton3D", true, false)[0]
 	var b := sk.find_bone(bone)
-	n.create_tween().tween_method(func(_x: float):
+	n.create_tween().tween_method(Combat.if_alive([sk], func(_x: float):
 		if is_instance_valid(sk):
-			n.global_position = sk.global_transform * (sk.get_bone_global_pose(b) * Vector3(0.0, 1.5, 0.0)), 0.0, 1.0, 40.0 / FPS)
+			n.global_position = sk.global_transform * (sk.get_bone_global_pose(b) * Vector3(0.0, 1.5, 0.0))), 0.0, 1.0, 40.0 / FPS)
 
 
 ## Alev direkleri [yana, öne, yarıçap, kare] (efekt modelinden); orta direk hedefin durduğu yere getirilir
@@ -1419,13 +1724,13 @@ func _hold(fx: Node3D, frame: float, sec: float) -> void:
 	if fx == null:
 		return
 	var fa: AnimationPlayer = fx.find_children("*", "AnimationPlayer", true, false)[0]
-	fx.get_tree().create_timer(maxf(0.0, frame / FPS - fa.current_animation_position)).timeout.connect(func():
+	fx.get_tree().create_timer(maxf(0.0, frame / FPS - fa.current_animation_position)).timeout.connect(Combat.if_alive([fa], func():
 		if not is_instance_valid(fa):
 			return
 		fa.pause()
-		fa.get_tree().create_timer(sec).timeout.connect(func():
+		fa.get_tree().create_timer(sec).timeout.connect(Combat.if_alive([fa], func():
 			if is_instance_valid(fa):
-				fa.play()))
+				fa.play()))))
 
 
 func _brood(fx: Node3D, dmg: float) -> void:
@@ -1446,9 +1751,9 @@ func _cocoon(dmg: float) -> void:
 	if fx != null:
 		fx.global_position += (v.global_position - fx.global_transform * Vector3(0.0, 0.0, -5.2)) * Vector3(1, 0, 1)
 	Sfx.play("whoosh", s.global_position, 1.4)
-	get_tree().create_timer(48.0 / FPS).timeout.connect(func():   # koza kapanınca sıkar
+	get_tree().create_timer(48.0 / FPS).timeout.connect(Combat.if_alive([v], func():   # koza kapanınca sıkar
 		if not s.dead and is_instance_valid(v) and not v.is_dead():
-			v.take_hit(_info(dmg * 1.1, {"knock": 0.0, "poison": 3.0, "attacker": s})))
+			v.take_hit(_info(dmg * 1.1, {"knock": 0.0, "poison": 3.0, "attacker": s}))))
 
 
 ## Yenilince ipe dönüşüp dağılır (kanon: Kyodaigumo); dağılma hareketi olmayan hayvan duman olur
@@ -1635,7 +1940,9 @@ func _fx(f: String, from := 0.0) -> Node3D:
 		return null
 	var n: Node3D = ps.instantiate()
 	get_tree().current_scene.add_child(n)
-	n.global_transform = Transform3D(Basis(Vector3.UP, s.facing).scaled(Vector3.ONE * (_u if _d.has("fxd") else _k)), s.global_position + Vector3.UP * 0.05)
+	var tilt := (ap.get_parent() as Node3D).basis.orthonormalized() if f in ["sarma", "baglama"] else Basis()   # sarma efekti gövdeyle aynı eğimde
+	n.global_transform = Transform3D((Basis(Vector3.UP, s.facing) * tilt).scaled(Vector3.ONE * (_u if _d.has("fxd") else _k)), s.global_position + Vector3.UP * 0.05)
+	LazyFx.g("KuchiFX").zemin(n)
 	var fa: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
 	fa.play(f)
 	if from > 0.0:
@@ -1656,7 +1963,7 @@ const FADE := {"dokugiri": [78, 108], "pusu": [88, 109]}
 
 
 static func _fade(n: Node3D, a: float, b: float) -> void:
-	n.get_tree().create_timer(a / FPS).timeout.connect(func():
+	n.get_tree().create_timer(a / FPS).timeout.connect(Combat.if_alive([n], func():
 		if not is_instance_valid(n):
 			return
 		var ms: Array = []
@@ -1671,7 +1978,7 @@ static func _fade(n: Node3D, a: float, b: float) -> void:
 					ms.append([m, m.albedo_color.a])
 		n.create_tween().tween_method(func(x: float):
 			for e in ms:
-				e[0].albedo_color.a = float(e[1]) * x, 1.0, 0.0, (b - a) / FPS))
+				e[0].albedo_color.a = float(e[1]) * x, 1.0, 0.0, (b - a) / FPS)))
 
 
 func solid() -> bool:
@@ -1742,7 +2049,7 @@ func _cover_move(far := 6.5, frames := 22.0) -> void:
 	var o: Node3D = s.owner_f
 	if not is_instance_valid(o):
 		return
-	create_tween().tween_method(func(x: float):
+	create_tween().tween_method(Combat.if_alive([o], func(x: float):
 		if s.dead or not is_instance_valid(o):
 			return
 		var v: Vector3 = o.global_position - s.global_position
@@ -1751,7 +2058,7 @@ func _cover_move(far := 6.5, frames := 22.0) -> void:
 			s.facing = lerp_angle(s.facing, atan2(-v.x, -v.z), 0.25)
 		var to: Vector3 = o.global_position - s.face_dir() * far * _u
 		to.y = Game.jutsu_floor_at(to).y
-		s.global_position = s.global_position.move_toward(to, 0.6 + 0.9 * x), 0.0, 1.0, frames / FPS)
+		s.global_position = s.global_position.move_toward(to, 0.6 + 0.9 * x)), 0.0, 1.0, frames / FPS)
 
 
 func _ward(f: Node3D, dur: float, ad := "Katsuyu Kabai", ne := "Katsuyu üstüne kapandı: darbeler ona iner", arm := 0.0) -> void:
@@ -1858,11 +2165,11 @@ func _swallow(at: Vector3, r: float, dmg: float, hold: float) -> void:
 		s.tree_exiting.connect(func():
 			if is_instance_valid(f):
 				f.visible = true)
-		get_tree().create_timer(hold / FPS).timeout.connect(func():
+		get_tree().create_timer(hold / FPS).timeout.connect(Combat.if_alive([f], func():
 			if is_instance_valid(f) and not f.visible:
 				f.visible = true
 				if is_instance_valid(s) and not s.dead and not f.is_dead():
-					f.take_hit(_info(dmg * 0.6, {"knock": 12.0, "launch": 6.0, "poison": 2.0, "attacker": s})))
+					f.take_hit(_info(dmg * 0.6, {"knock": 12.0, "launch": 6.0, "poison": 2.0, "attacker": s}))))
 
 
 func _mouth_at() -> Vector3:
@@ -1963,9 +2270,9 @@ func _fx_follow(f: String, frames: float) -> void:
 	var fx := _fx(f)
 	if fx == null:
 		return
-	create_tween().tween_method(func(_x: float):
+	create_tween().tween_method(Combat.if_alive([fx], func(_x: float):
 		if is_instance_valid(fx) and not s.dead:
-			fx.global_transform = Transform3D(Basis(Vector3.UP, s.facing).scaled(Vector3.ONE * _k), s.global_position + Vector3.UP * 0.05), 0.0, 1.0, frames / FPS)
+			fx.global_transform = Transform3D(Basis(Vector3.UP, s.facing).scaled(Vector3.ONE * _k), s.global_position + Vector3.UP * 0.05)), 0.0, 1.0, frames / FPS)
 
 
 var _catch_cd := 0
@@ -1987,7 +2294,7 @@ func catch_owner() -> bool:
 			s._mount(o)]])
 	ap.seek(8.0 / FPS, true)
 	_fx_follow("kurtar", 26.0)
-	create_tween().tween_method(func(x: float):
+	create_tween().tween_method(Combat.if_alive([o], func(x: float):
 		if s.dead or s.mounted or not is_instance_valid(o):
 			return
 		var to: Vector3 = o.global_position - Vector3.UP * float(_d.get("back", 6.5)) * _k
@@ -1996,7 +2303,7 @@ func catch_owner() -> bool:
 		v.y = 0.0
 		if v.length() > 2.0:
 			s.facing = atan2(-v.x, -v.z)
-		s.global_position = from.lerp(to, x * x * (3.0 - 2.0 * x)), 0.0, 1.0, 26.0 / FPS)
+		s.global_position = from.lerp(to, x * x * (3.0 - 2.0 * x))), 0.0, 1.0, 26.0 / FPS)
 	return true
 
 
@@ -2011,6 +2318,7 @@ static func spawn_fx(pj, dir: String, f: String, xf: Transform3D) -> Node3D:
 	var n: Node3D = (load(DIR + dir + "/fx_" + f + ".glb") as PackedScene).instantiate()
 	pj.scene_add(n, xf.origin)
 	n.global_transform = xf.translated(Vector3.UP * 0.05)
+	LazyFx.g("KuchiFX").zemin(n)
 	var fa: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
 	fa.play(f)
 	if FADE.has(f):

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdy2qt6eyg55d"
-path="res://.godot/imported/fx_mizuame_fx_agda_golet.png-9b7447404d5fa3136d1a6f1435e6aeb2.ctex"
+path.bptc="res://.godot/imported/fx_mizuame_fx_agda_golet.png-9b7447404d5fa3136d1a6f1435e6aeb2.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d7bb9cf0db01e20e4b1773aef60136f4"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/gamakichi/fx_mizuame_fx_agda_golet.png"
-dest_files=["res://.godot/imported/fx_mizuame_fx_agda_golet.png-9b7447404d5fa3136d1a6f1435e6aeb2.ctex"]
+dest_files=["res://.godot/imported/fx_mizuame_fx_agda_golet.png-9b7447404d5fa3136d1a6f1435e6aeb2.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

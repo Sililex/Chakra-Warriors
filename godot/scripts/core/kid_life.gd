@@ -27,9 +27,25 @@ static func stage(kid: Dictionary) -> String:
 	return "bebek" if a < BABY else ("çocuk" if a < ACADEMY else "akademi")
 
 
-## Akademi öğrencisi gündüz okuldadır (evde yok)
+## Okul saatleri: sabahtan öğleden sonraya (2026-12-27 Discord: okul gün batımına dek sürüyordu, çocuk hiç evde görülmüyordu)
+const OKUL_BAS := 0.3
+const OKUL_SON := 0.56
+
+
+static func saat() -> float:
+	return float(Game.world.env.time_of_day) if Game.world and Game.world.get("env") else 0.4
+
+
+## Akademi öğrencisi ders saatinde okuldadır; öğleden sonra ve gece evde. Kaçağın çocuğu akademi avlusunda beklemez
 static func at_school(kid: Dictionary) -> bool:
-	return stage(kid) == "akademi" and not HomeLife.night()
+	if stage(kid) != "akademi" or saat() < OKUL_BAS or saat() > OKUL_SON:
+		return false
+	return Time.get_unix_time_from_system() >= float(kid.get("izin", 0.0))
+
+
+## Okuldan erken al: o günün dersi bitene kadar evdedir (ders, oyun, sofra)
+static func izin_al(kid: Dictionary) -> void:
+	kid["izin"] = Time.get_unix_time_from_system() + maxf(60.0, (OKUL_SON - saat()) * 1800.0 + 5.0)
 
 
 static func _col(v, def: Color) -> Color:
@@ -83,6 +99,11 @@ static func ensure(kid: Dictionary) -> void:
 	else:
 		lk["face_cut"] = CharacterModel.face_cut_of(fsrc)
 	lk["hair"] = pick.call("hair", 0.6)
+	for eb in [me, ot]:   # iki renkli saç ebeveynden %35 geçer
+		if not lk.has("sac2") and String(eb.get("sac2", "yok")) != "yok" and randf() < 0.35:
+			for s2 in CharacterModel.SAC2_KEYS:
+				if eb.has(s2):
+					lk[s2] = eb[s2]
 	lk["eye"] = pick.call("eye", 0.6)
 	lk["skin"] = _col(me.get("skin"), d["skin"]).lerp(_col(ot.get("skin"), d["skin"]), randf())
 	# saç modeli: kendi cinsiyetindeki ebeveynden (yoksa klanın / köyün çocuk saçı)
@@ -121,6 +142,15 @@ static func look(kid: Dictionary, age: String) -> Dictionary:
 	var cl: Array = kid.get("clans", [])
 	var fem = String(kid.get("gender", "m")) == "f"
 	var lk: Dictionary
+	# kıyafet bir kez seçilir ve çocuğun kaydında durur (yaş dönemi başına): tohumla yeniden üretmek ortak rastgele sayı
+	# kaynağına bağlıydı, aile ağacı her açılışta başka kıyafet gösterebiliyordu
+	var worn: Dictionary = kid.get("worn", {})
+	if worn.has(age):
+		lk = Friends._look_raw({"look": worn[age]})
+		lk.merge(Friends._look_raw(kid), true)
+		lk["age"] = age
+		lk["keep_hair"] = true
+		return lk
 	# 2026-12-09 Discord (23shot): "çocuklarım aile ağacına her bakışta değişiyor" — kıyafet/klan görünüşü zarla seçiliyordu:
 	# çocuğun kimliğine bağlı sabit tohum (aynı çocuk, aynı yaşta hep aynı görünür)
 	seed(hash("kid_" + str(kid.get("id", kid.get("name", ""))) + "_" + str(kid.get("born", "")) + "_" + age))
@@ -132,6 +162,10 @@ static func look(kid: Dictionary, age: String) -> Dictionary:
 	else:
 		lk = ClanWorld.clan_look(String(cl[0]) if not cl.is_empty() else "", "genin", Progress.home(), fem, age)
 	randomize()
+	if int(lk.get("face_id", -1)) < 0:
+		lk["face_id"] = absi(hash("yuz_" + str(kid.get("id", kid.get("name", ""))))) % 64   # yüz de sabit (belirsizse her modelde rastgele seçiliyordu)
+	worn[age] = Friends._ser(lk)
+	kid["worn"] = worn
 	lk.merge(Friends._look_raw(kid), true)
 	lk["age"] = age
 	lk["keep_hair"] = true
@@ -173,7 +207,7 @@ static func power(kid: Dictionary) -> float:
 static func stage_text(kid: Dictionary) -> String:
 	ensure(kid)
 	var s = stage(kid)
-	var t = Lang.t({"bebek": "bebek (beşikte)", "çocuk": "evde, ders verebilirsin", "akademi": "akademi öğrencisi (gündüz okulda)" if not HomeLife.night() else "akademi öğrencisi (evde)"}.get(s, ""))
+	var t = Lang.t({"bebek": "bebek (beşikte)", "çocuk": "evde, ders verebilirsin", "akademi": "akademi öğrencisi (şu an okulda, öğleden sonra evde)" if at_school(kid) else "akademi öğrencisi (evde, ders verebilirsin)"}.get(s, ""))
 	var parts = []
 	for k in LESSONS:
 		if skill(kid, k) > 0.0:
@@ -181,6 +215,49 @@ static func stage_text(kid: Dictionary) -> String:
 	var el = Lang.t(String(Elements.NAMES.get(String(kid.get("element", "")), "")))
 	var fr = Lang.t("evlatlığın") if kid.get("adopted", false) else Lang.t("%s benziyor") % Lang.t(String(kid.get("from", "sana")))
 	return "%s%s%s  •  %s" % [t, (Lang.t("  •  doğası ") + el) if el != "" and s != "bebek" else "", ("  •  " + ", ".join(parts)) if not parts.is_empty() else "", fr]
+
+
+## Çocuğa verilebilecek soyadları: senin klanın / adındaki sözcükler, eşinin klanı / soyadı (2026-12-31 oyuncu: "çocuklarım benim
+## soyadımı taşısın"). Klan ve göz kalıtımı değişmez, yalnız ad
+static func soyadlar(kid: Dictionary) -> Array:
+	var o: Array = []
+	var ekle := func(x: String) -> void:
+		if x != "" and not x in o:
+			o.append(x)
+	var c := String(pr().get("clan", "none"))
+	if not c in ["", "none"]:
+		ekle.call(ClanWorld.clan_name(c))
+	for w in String(pr().get("name", "")).split(" ", false):
+		ekle.call(String(w))
+	for cl in kid.get("clans", []):
+		ekle.call(ClanWorld.clan_name(String(cl)))
+	var sw := String((Friends.all().get(Friends.spouse_id(), {}) as Dictionary).get("name", "")).split(" ", false)
+	if sw.size() >= 2:
+		ekle.call(String(sw[0]))
+	var p := String(kid.get("name", "")).split(" ", false)
+	if p.size() >= 2:
+		ekle.call(String(p[0]))
+	return o
+
+
+## Çocuk kaydı, mezun olduysa dost kaydı ve sahnedeki kişi birlikte değişir (kayıtlar adla eşleşiyor)
+static func soyad_ver(eski: String, sur: String) -> void:
+	var yeni := "%s %s" % [sur, eski.split(" ", false)[-1]]
+	if yeni == eski:
+		return
+	for k in pr().get("children", []):
+		if String(k.get("name", "")) == eski:
+			k["name"] = yeni
+	var fs: Dictionary = Friends.all()
+	for id in fs:
+		if String(fs[id].get("name", "")) == eski and (fs[id].get("child", false) or fs[id].get("adopted", false)):
+			fs[id]["name"] = yeni
+	if Game.is_inside_tree():
+		for n in Game.get_tree().get_nodes_in_group("talkers") + Game.get_tree().get_nodes_in_group("fighters"):
+			if "display_override" in n and String(n.display_override) == eski:
+				n.display_override = yeni
+			if "display" in n and String(n.display) == eski:
+				n.display = yeni
 
 
 ## Doğum kimliği (eski kayıtta yoksa ilk istendiğinde verilir)
@@ -213,7 +290,7 @@ static func note_text() -> String:
 	var o = ""
 	for kid in pr().get("children", []):
 		if at_school(kid):
-			o += "\n\n%s akademide; akşam eve döner." % String(kid["name"]).split(" ")[-1]
+			o += "\n\n%s akademide; öğleden sonra eve döner." % String(kid["name"]).split(" ")[-1]
 	return o
 
 

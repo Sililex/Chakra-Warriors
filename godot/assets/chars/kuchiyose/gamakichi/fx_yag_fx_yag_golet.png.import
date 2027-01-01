@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://donec0g846fkn"
-path="res://.godot/imported/fx_yag_fx_yag_golet.png-0535efa457bba231e395db993dd26af4.ctex"
+path.bptc="res://.godot/imported/fx_yag_fx_yag_golet.png-0535efa457bba231e395db993dd26af4.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e376d973766e1a7e7292844b599d508d"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/gamakichi/fx_yag_fx_yag_golet.png"
-dest_files=["res://.godot/imported/fx_yag_fx_yag_golet.png-0535efa457bba231e395db993dd26af4.ctex"]
+dest_files=["res://.godot/imported/fx_yag_fx_yag_golet.png-0535efa457bba231e395db993dd26af4.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

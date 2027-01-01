@@ -240,11 +240,13 @@ static func shatter(tree: SceneTree, pos: Vector3, s := 1.0, n := 14) -> void:
 		var spin = Vector3(rng.randf_range(-9, 9), rng.randf_range(-9, 9), rng.randf_range(-9, 9))
 		var life = rng.randf_range(0.7, 1.1)
 		var tw = mi.create_tween()
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(t: float):
-			if is_instance_valid(mi):
-				mi.global_position = p0 + v * t + Vector3.DOWN * 9.8 * 0.5 * t * t
-				mi.rotation = spin * t
-				mi.scale = Vector3.ONE * clampf((life - t) / 0.25, 0.0, 1.0), 0.0, life, life)
+			var mi_can = VFX.canli(mi_kutu)
+			if is_instance_valid(mi_can):
+				mi_can.global_position = p0 + v * t + Vector3.DOWN * 9.8 * 0.5 * t * t
+				mi_can.rotation = spin * t
+				mi_can.scale = Vector3.ONE * clampf((life - t) / 0.25, 0.0, 1.0), 0.0, life, life)
 		tw.tween_callback(mi.queue_free)
 	FX.burst(pos + Vector3.UP * s, {"amount": int(30 * s), "life": 0.6, "tex": FX.tex_spark, "add": true, "size": 0.25, "radius": s, "vmin": 3, "vmax": 8,
 		"colors": [Color(1, 1, 1, 1), Color(0.75, 0.92, 1.0, 0.9), Color(0.7, 0.9, 1.0, 0.0)]})

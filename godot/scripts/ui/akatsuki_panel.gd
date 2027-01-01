@@ -243,11 +243,11 @@ static func _tab_hedef(v: VBoxContainer) -> void:
 	if String(d["phase"]) == "biju":
 		g.add_child(UI.label(L().t("Dönemin amacı: dokuz kuyruklu canavarı heykele mühürlemek."), 17, UI.CREAM))
 		if String(d.get("biju_why", "")) == "time":
-			g.add_child(UI.label(L().t("Kasa 1.000.000 Ryō'ya dolmadan bir yıl geçtiği için lider avı başlattı."), 14, UI.MUTED))
+			g.add_child(UI.label(L().t("Kasa 1.000.000 Ryō'ya dolmadan üç yıl geçtiği için lider avı başlattı."), 14, UI.MUTED))
 		if WorldAkatsuki.sealed_n() > 0:
 			g.add_child(UI.label(L().t("Örgüt sen katılmadan önce de çalışıyordu: heykeldeki canavarları önceki üyeler yakaladı."), 14, UI.MUTED))
 	else:
-		g.add_child(UI.label(L().t("Dönemin amacı: ödül avıyla kasayı doldurmak. Kasa 1.000.000 Ryō'ya dolunca (en geç bir yıl içinde) Rinnegan sahibi lider kuyruklu canavar avını başlatır."), 17, UI.CREAM))
+		g.add_child(UI.label(L().t("Dönemin amacı: ödül avıyla kasayı doldurmak. Kasa 1.000.000 Ryō'ya dolunca ya da üç yıl geçince, on yüzüğün onu da sahibini bulduysa Rinnegan sahibi lider kuyruklu canavar avını başlatır."), 17, UI.CREAM))
 	g.add_child(UI.label(L().t("Heykeldeki canavar: %d / 9") % WorldAkatsuki.sealed_n(), 16, UI.ACCENT))
 	v.add_child(UI.header(L().t("TAKIMLARIN AVI"), 20))
 	var t = _box(v)
@@ -288,6 +288,10 @@ static func _tab_lider(v: VBoxContainer) -> void:
 			WorldAkatsuki._news("Akatsuki artık kuyruklu canavarların peşinde.", true)
 		Menus.clear()
 		open("lider"), 320, "flame"))
+	e.add_child(UI.button(L().t("Liderliği bırak"), func():
+		Menus.clear()
+		ExamUI._resume()
+		WorldAkatsuki.birak_dialog(), 240))
 	# takımların avı
 	if biju:
 		col.add_child(UI.header(L().t("TAKIMLARIN AVI"), 20))
@@ -441,9 +445,9 @@ static func _portrait(look: Dictionary, size: Vector2) -> Control:
 	frame.add_child(pv)
 	var sv: SubViewport = pv.get_child(0)
 	frame.ready.connect(func():
-		frame.get_tree().create_timer(1.5, true).timeout.connect(func():
+		frame.get_tree().create_timer(1.5, true).timeout.connect(Combat.if_alive([sv], func():
 			if is_instance_valid(sv):
-				sv.render_target_update_mode = SubViewport.UPDATE_DISABLED))
+				sv.render_target_update_mode = SubViewport.UPDATE_DISABLED)))
 	return frame
 
 

@@ -8,7 +8,7 @@ var vis: MeshInstance3D
 
 
 func _ready() -> void:
-	global_position.y = Game.ground_height(global_position.x, global_position.z)
+	global_position.y = Game.ayak_yeri(global_position)
 	vis = MeshInstance3D.new()
 	var b = MB.new()
 	match item:

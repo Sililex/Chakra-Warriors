@@ -1,0 +1,7188 @@
+{
+"sk_kiri_tz_balik": {
+"yer": "tezgah",
+"fp": [
+-1.93,
+2.07,
+-0.02,
+2.06
+],
+"boy": 2.71,
+"isik": [
+[
+-1.28,
+1.46,
+1.86
+],
+[
+1.28,
+1.61,
+1.86
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+-0.2,
+0.45,
+0,
+"sat"
+]
+],
+"ucgen": [
+2198,
+228
+]
+},
+"sk_kiri_tz_sebze": {
+"yer": "tezgah",
+"fp": [
+-2.08,
+1.63,
+0.0,
+2.2
+],
+"boy": 2.56,
+"isik": [
+[
+1.35,
+1.54,
+2.02
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0.2,
+0.28,
+0,
+"sat"
+]
+],
+"ucgen": [
+3202,
+158
+]
+},
+"sk_kiri_tz_corba": {
+"yer": "tezgah",
+"fp": [
+-1.52,
+1.52,
+0.0,
+2.25
+],
+"boy": 3.2,
+"isik": [
+[
+-1.32,
+1.64,
+1.68
+],
+[
+1.32,
+1.64,
+1.68
+]
+],
+"buhar": [
+[
+-0.5,
+1.1,
+0.62
+],
+[
+0.42,
+1.1,
+0.62
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0.1,
+0.3,
+0,
+"pisir"
+]
+],
+"ucgen": [
+1364,
+248
+]
+},
+"sk_kiri_tz_alet": {
+"yer": "tezgah",
+"fp": [
+-1.95,
+1.73,
+0.0,
+1.88
+],
+"boy": 2.51,
+"isik": [
+[
+1.18,
+1.44,
+1.72
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0,
+0.45,
+0,
+"sat"
+]
+],
+"ucgen": [
+1768,
+72
+]
+},
+"sk_kiri_fici": {
+"yer": "duvar",
+"fp": [
+-1.12,
+1.53,
+-0.02,
+1.36
+],
+"boy": 1.5,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+886,
+468
+]
+},
+"sk_kiri_ag": {
+"yer": "duvar",
+"fp": [
+-1.7,
+1.7,
+-0.07,
+0.87
+],
+"boy": 2.7,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+0.35,
+0.95,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+1254,
+120
+]
+},
+"sk_kiri_ocak": {
+"yer": "duvar",
+"fp": [
+-1.32,
+0.93,
+0.02,
+1.22
+],
+"boy": 3.25,
+"isik": [],
+"buhar": [
+[
+0.42,
+3.3,
+0.42
+],
+[
+-0.38,
+1.45,
+0.62
+]
+],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.35,
+1.75,
+3.142,
+"pisir"
+]
+],
+"ucgen": [
+304,
+92
+]
+},
+"sk_kiri_ortulu_yuk": {
+"yer": "duvar",
+"fp": [
+-1.19,
+1.52,
+-0.01,
+1.11
+],
+"boy": 1.6,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+1.7,
+1.2,
+1.2,
+"supur"
+]
+],
+"ucgen": [
+756,
+12
+]
+},
+"sk_kiri_sancak": {
+"yer": "asma",
+"fp": [
+-0.9,
+0.9,
+0.13,
+0.17
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+116,
+8
+]
+},
+"sk_kiri_ag_asma": {
+"yer": "asma",
+"fp": [
+-1.35,
+1.35,
+0.05,
+0.27
+],
+"boy": 0.04,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+604,
+0
+]
+},
+"sk_kiri_dik_tabela": {
+"yer": "asma",
+"fp": [
+-0.21,
+0.21,
+0.05,
+1.18
+],
+"boy": 0.14,
+"isik": [
+[
+0,
+-0.56,
+1.02
+]
+],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+272,
+28
+]
+},
+"sk_kiri_fener_direk": {
+"yer": "direk",
+"fp": [
+-0.22,
+0.22,
+0.2,
+1.02
+],
+"boy": 3.85,
+"isik": [
+[
+0,
+2.85,
+0.78
+]
+],
+"buhar": [],
+"rol": "direk",
+"mus": false,
+"is": [],
+"ucgen": [
+396,
+12
+]
+},
+"sk_kiri_izgara": {
+"yer": "yol",
+"fp": [
+-0.72,
+0.72,
+0.42,
+0.42
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "izgara",
+"mus": false,
+"is": [],
+"ucgen": [
+168,
+36
+]
+},
+"sk_kiri_kaldirim": {
+"yer": "yol",
+"fp": [
+-1.49,
+1.49,
+0.2,
+0.17
+],
+"boy": 0.18,
+"isik": [],
+"buhar": [],
+"rol": "kaldirim",
+"mus": false,
+"is": [],
+"ucgen": [
+84,
+0
+]
+},
+"sk_kiri_cit": {
+"yer": "yol",
+"fp": [
+-1.3,
+1.3,
+0.05,
+0.05
+],
+"boy": 0.95,
+"isik": [],
+"buhar": [],
+"rol": "cit",
+"mus": false,
+"is": [],
+"ucgen": [
+60,
+24
+]
+},
+"sk_kiri_bank": {
+"yer": "duvar",
+"fp": [
+-0.95,
+1.52,
+-0.16,
+0.71
+],
+"boy": 0.72,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.45,
+0.5,
+0,
+"otur"
+],
+[
+0.4,
+0.5,
+0,
+"otur"
+]
+],
+"ucgen": [
+145,
+85
+]
+},
+"sk_kiri_balik_kurut": {
+"yer": "avlu",
+"fp": [
+-1.68,
+2.28,
+0.69,
+0.55
+],
+"boy": 2.11,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+0.2,
+1.1,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+1490,
+156
+]
+},
+"sk_kiri_kayik_onarim": {
+"yer": "avlu",
+"fp": [
+-2.0,
+2.0,
+0.75,
+1.36
+],
+"boy": 1.25,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+-0.4,
+1.25,
+3.142,
+"cekic"
+]
+],
+"ucgen": [
+456,
+184
+]
+},
+"sk_kiri_su_teknesi": {
+"yer": "avlu",
+"fp": [
+-0.97,
+0.97,
+1.06,
+0.94
+],
+"boy": 1.62,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+0.45,
+1.2,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+238,
+48
+]
+},
+"sk_kiri_ip": {
+"yer": "ip",
+"fp": [
+-0.03,
+1.03,
+0.03,
+0.03
+],
+"boy": 0.01,
+"isik": [],
+"buhar": [],
+"rol": "ip",
+"mus": false,
+"is": [],
+"ucgen": [
+80,
+80
+]
+},
+"sk_kiri_yol_afis": {
+"yer": "ip",
+"fp": [
+-1.55,
+1.55,
+0.03,
+0.03
+],
+"boy": 0.0,
+"isik": [],
+"buhar": [],
+"rol": "afis",
+"mus": false,
+"is": [],
+"ucgen": [
+96,
+12
+]
+},
+"sk_ame_am_corba": {
+"yer": "tezgah",
+"fp": [
+-1.52,
+1.67,
+-0.03,
+2.29
+],
+"boy": 3.58,
+"isik": [
+[
+-0.9,
+1.95,
+1.5
+],
+[
+0.75,
+1.95,
+1.5
+]
+],
+"buhar": [
+[
+-0.6,
+1.25,
+0.55
+],
+[
+0.2,
+1.25,
+0.55
+],
+[
+0.95,
+3.6,
+0.3
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+-0.2,
+0.22,
+0,
+"pisir"
+]
+],
+"ucgen": [
+1030,
+154
+]
+},
+"sk_ame_am_semsiye": {
+"yer": "tezgah",
+"fp": [
+-1.57,
+1.98,
+-0.03,
+2.45
+],
+"boy": 2.83,
+"isik": [
+[
+0,
+2.14,
+1.0
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0.1,
+0.4,
+0,
+"sat"
+]
+],
+"ucgen": [
+756,
+106
+]
+},
+"sk_ame_am_hurda": {
+"yer": "tezgah",
+"fp": [
+-1.91,
+1.8,
+-0.03,
+1.72
+],
+"boy": 2.58,
+"isik": [
+[
+0.9,
+1.79,
+1.3
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0,
+0.4,
+0,
+"sat"
+]
+],
+"ucgen": [
+1858,
+26
+]
+},
+"sk_ame_am_varil": {
+"yer": "duvar",
+"fp": [
+-1.18,
+1.3,
+-0.04,
+1.42
+],
+"boy": 3.2,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+618,
+408
+]
+},
+"sk_ame_am_kazan": {
+"yer": "duvar",
+"fp": [
+-0.89,
+0.98,
+0.05,
+1.18
+],
+"boy": 3.0,
+"isik": [],
+"buhar": [
+[
+0.9,
+2.35,
+0.62
+]
+],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.35,
+1.75,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+438,
+100
+]
+},
+"sk_ame_am_yuk": {
+"yer": "duvar",
+"fp": [
+-1.25,
+1.57,
+-0.03,
+1.05
+],
+"boy": 0.84,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+1.9,
+1.25,
+1.0,
+"supur"
+]
+],
+"ucgen": [
+734,
+84
+]
+},
+"sk_ame_am_siginak": {
+"yer": "duvar",
+"fp": [
+-1.17,
+1.66,
+-0.0,
+1.12
+],
+"boy": 2.38,
+"isik": [
+[
+0,
+1.8,
+0.6
+]
+],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.45,
+0.5,
+0,
+"otur"
+],
+[
+0.4,
+0.5,
+0,
+"otur"
+]
+],
+"ucgen": [
+322,
+38
+]
+},
+"sk_ame_am_sancak": {
+"yer": "asma",
+"fp": [
+-0.8,
+0.8,
+0.13,
+0.17
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+116,
+8
+]
+},
+"sk_ame_am_isikli": {
+"yer": "asma",
+"fp": [
+-0.11,
+0.11,
+0.05,
+0.96
+],
+"boy": 0.03,
+"isik": [
+[
+0,
+-1.1,
+0.8
+]
+],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+36,
+16
+]
+},
+"sk_ame_am_boru": {
+"yer": "asma",
+"fp": [
+-1.62,
+1.62,
+0.09,
+0.39
+],
+"boy": 0.07,
+"isik": [],
+"buhar": [
+[
+0.55,
+0,
+0.4
+]
+],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+270,
+0
+]
+},
+"sk_ame_am_pano": {
+"yer": "asma",
+"fp": [
+-0.42,
+0.62,
+0.06,
+0.26
+],
+"boy": 1.11,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+128,
+0
+]
+},
+"sk_ame_am_direk": {
+"yer": "direk",
+"fp": [
+-0.28,
+0.28,
+1.09,
+1.09
+],
+"boy": 4.18,
+"isik": [
+[
+0,
+3.83,
+-0.8
+],
+[
+0,
+3.83,
+0.8
+]
+],
+"buhar": [],
+"rol": "direk",
+"mus": false,
+"is": [],
+"ucgen": [
+336,
+32
+]
+},
+"sk_ame_am_kapak": {
+"yer": "yol",
+"fp": [
+-0.55,
+0.55,
+0.56,
+0.56
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "izgara",
+"mus": false,
+"is": [],
+"ucgen": [
+196,
+72
+]
+},
+"sk_ame_am_oluk": {
+"yer": "yol",
+"fp": [
+-1.49,
+1.49,
+0.3,
+0.28
+],
+"boy": 0.14,
+"isik": [],
+"buhar": [],
+"rol": "kaldirim",
+"mus": false,
+"is": [],
+"ucgen": [
+156,
+36
+]
+},
+"sk_ame_am_korkuluk": {
+"yer": "yol",
+"fp": [
+-1.3,
+1.3,
+0.05,
+0.05
+],
+"boy": 1.01,
+"isik": [],
+"buhar": [],
+"rol": "cit",
+"mus": false,
+"is": [],
+"ucgen": [
+60,
+0
+]
+},
+"sk_ame_am_boru_onarim": {
+"yer": "avlu",
+"fp": [
+-1.81,
+2.25,
+0.65,
+1.3
+],
+"boy": 1.38,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+-0.3,
+1.0,
+3.142,
+"cekic"
+]
+],
+"ucgen": [
+612,
+84
+]
+},
+"sk_ame_am_semsiye_kurut": {
+"yer": "avlu",
+"fp": [
+-1.62,
+1.77,
+1.0,
+1.02
+],
+"boy": 2.72,
+"isik": [
+[
+0,
+2.09,
+0
+]
+],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+0.2,
+1.5,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+450,
+122
+]
+},
+"sk_ame_am_su_kulesi": {
+"yer": "avlu",
+"fp": [
+-0.87,
+0.87,
+0.88,
+1.3
+],
+"boy": 3.65,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [],
+"ucgen": [
+310,
+100
+]
+},
+"sk_ame_am_ip": {
+"yer": "ip",
+"fp": [
+-0.02,
+1.02,
+0.18,
+0.18
+],
+"boy": 0.01,
+"isik": [],
+"buhar": [],
+"rol": "ip",
+"mus": false,
+"is": [],
+"ucgen": [
+288,
+0
+]
+},
+"sk_ame_am_yol_lamba": {
+"yer": "ip",
+"fp": [
+-0.46,
+0.46,
+0.46,
+0.46
+],
+"boy": 0.0,
+"isik": [
+[
+0,
+-0.49,
+0
+]
+],
+"buhar": [],
+"rol": "afis",
+"mus": false,
+"is": [],
+"ucgen": [
+104,
+16
+]
+},
+"sk_iwa_tz_comlek": {
+"yer": "tezgah",
+"fp": [
+-1.58,
+2.02,
+0.0,
+1.98
+],
+"boy": 2.76,
+"isik": [
+[
+-1.3,
+1.57,
+1.8
+],
+[
+1.3,
+1.57,
+1.8
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+-0.3,
+0.42,
+0,
+"sat"
+]
+],
+"ucgen": [
+3378,
+170
+]
+},
+"sk_iwa_tz_maden": {
+"yer": "tezgah",
+"fp": [
+-1.76,
+1.62,
+0.0,
+1.94
+],
+"boy": 2.61,
+"isik": [
+[
+0,
+1.6,
+1.7
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0,
+0.42,
+0,
+"sat"
+]
+],
+"ucgen": [
+916,
+72
+]
+},
+"sk_iwa_tz_manti": {
+"yer": "tezgah",
+"fp": [
+-1.53,
+1.53,
+0.0,
+2.25
+],
+"boy": 2.81,
+"isik": [
+[
+-1.28,
+1.6,
+1.6
+],
+[
+1.28,
+1.6,
+1.6
+]
+],
+"buhar": [
+[
+-0.6,
+1.38,
+0.72
+],
+[
+0.5,
+1.54,
+0.72
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+-0.1,
+0.25,
+0,
+"pisir"
+]
+],
+"ucgen": [
+1358,
+346
+]
+},
+"sk_iwa_firin": {
+"yer": "duvar",
+"fp": [
+-1.08,
+1.74,
+-0.02,
+2.02
+],
+"boy": 2.1,
+"isik": [],
+"buhar": [
+[
+-0.1,
+2.15,
+1.0
+]
+],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.1,
+1.85,
+3.142,
+"pisir"
+]
+],
+"ucgen": [
+888,
+80
+]
+},
+"sk_iwa_tas_yigin": {
+"yer": "duvar",
+"fp": [
+-1.25,
+1.46,
+-0.04,
+1.2
+],
+"boy": 1.23,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+0.3,
+1.6,
+3.142,
+"cekic"
+]
+],
+"ucgen": [
+106,
+0
+]
+},
+"sk_iwa_odun": {
+"yer": "duvar",
+"fp": [
+-0.99,
+1.77,
+-0.06,
+0.76
+],
+"boy": 1.35,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+1086,
+54
+]
+},
+"sk_iwa_bank": {
+"yer": "duvar",
+"fp": [
+-0.95,
+1.57,
+-0.11,
+0.71
+],
+"boy": 0.7,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.4,
+0.5,
+0,
+"otur"
+],
+[
+0.4,
+0.5,
+0,
+"otur"
+]
+],
+"ucgen": [
+319,
+115
+]
+},
+"sk_iwa_kupler": {
+"yer": "duvar",
+"fp": [
+-1.18,
+1.28,
+-0.03,
+1.5
+],
+"boy": 0.95,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+1152,
+216
+]
+},
+"sk_iwa_sancak": {
+"yer": "asma",
+"fp": [
+-0.8,
+0.8,
+0.13,
+0.17
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+116,
+8
+]
+},
+"sk_iwa_biber": {
+"yer": "asma",
+"fp": [
+-1.2,
+1.2,
+0.06,
+0.29
+],
+"boy": 0.08,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+1550,
+0
+]
+},
+"sk_iwa_oyma": {
+"yer": "asma",
+"fp": [
+-0.08,
+0.08,
+0.05,
+1.12
+],
+"boy": 0.03,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+166,
+76
+]
+},
+"sk_iwa_fener_direk": {
+"yer": "direk",
+"fp": [
+-0.52,
+0.52,
+0.52,
+0.52
+],
+"boy": 2.9,
+"isik": [
+[
+0,
+2.12,
+0
+]
+],
+"buhar": [],
+"rol": "direk",
+"mus": false,
+"is": [],
+"ucgen": [
+116,
+20
+]
+},
+"sk_iwa_kaldirim": {
+"yer": "yol",
+"fp": [
+-1.49,
+1.45,
+0.22,
+0.2
+],
+"boy": 0.23,
+"isik": [],
+"buhar": [],
+"rol": "kaldirim",
+"mus": false,
+"is": [],
+"ucgen": [
+72,
+0
+]
+},
+"sk_iwa_duvarcik": {
+"yer": "yol",
+"fp": [
+-1.27,
+1.29,
+0.2,
+0.19
+],
+"boy": 0.72,
+"isik": [],
+"buhar": [],
+"rol": "cit",
+"mus": false,
+"is": [],
+"ucgen": [
+228,
+0
+]
+},
+"sk_iwa_tasci": {
+"yer": "avlu",
+"fp": [
+-1.35,
+1.19,
+0.95,
+1.08
+],
+"boy": 1.75,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+-0.3,
+1.2,
+3.142,
+"cekic"
+]
+],
+"ucgen": [
+272,
+48
+]
+},
+"sk_iwa_kuyu": {
+"yer": "avlu",
+"fp": [
+-1.15,
+1.25,
+0.8,
+0.8
+],
+"boy": 2.5,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+0.9,
+0.75,
+3.6,
+"onar"
+]
+],
+"ucgen": [
+264,
+84
+]
+},
+"sk_iwa_ip": {
+"yer": "ip",
+"fp": [
+-0.02,
+1.02,
+0.03,
+0.03
+],
+"boy": 0.01,
+"isik": [],
+"buhar": [],
+"rol": "ip",
+"mus": false,
+"is": [],
+"ucgen": [
+120,
+0
+]
+},
+"sk_iwa_yol_afis": {
+"yer": "ip",
+"fp": [
+-1.97,
+1.97,
+0.0,
+-0.0
+],
+"boy": 0.16,
+"isik": [],
+"buhar": [],
+"rol": "afis",
+"mus": false,
+"is": [],
+"ucgen": [
+36,
+36
+]
+},
+"sk_yu_tz_yumurta": {
+"yer": "tezgah",
+"fp": [
+-1.53,
+1.53,
+0.0,
+1.79
+],
+"boy": 2.71,
+"isik": [
+[
+-1.3,
+1.5,
+1.6
+],
+[
+1.3,
+1.5,
+1.6
+]
+],
+"buhar": [
+[
+-0.35,
+0.82,
+0.8
+],
+[
+-0.7,
+0.8,
+0.8
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0.1,
+0.35,
+0,
+"pisir"
+]
+],
+"ucgen": [
+2346,
+102
+]
+},
+"sk_yu_tz_yukata": {
+"yer": "tezgah",
+"fp": [
+-1.58,
+1.58,
+0.0,
+2.02
+],
+"boy": 2.71,
+"isik": [
+[
+1.35,
+1.54,
+1.82
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0,
+0.45,
+0,
+"sat"
+]
+],
+"ucgen": [
+1056,
+112
+]
+},
+"sk_yu_tz_cay": {
+"yer": "tezgah",
+"fp": [
+-1.48,
+1.48,
+0.0,
+2.18
+],
+"boy": 2.71,
+"isik": [
+[
+1.2,
+1.52,
+1.5
+],
+[
+-1.2,
+1.52,
+1.5
+]
+],
+"buhar": [
+[
+-0.6,
+0.96,
+0.55
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+-0.2,
+0.3,
+0,
+"pisir"
+]
+],
+"ucgen": [
+1602,
+90
+]
+},
+"sk_yu_ayak_banyosu": {
+"yer": "duvar",
+"fp": [
+-1.15,
+1.42,
+-0.03,
+1.43
+],
+"boy": 1.05,
+"isik": [],
+"buhar": [
+[
+-0.6,
+0.3,
+1.0
+],
+[
+0.6,
+0.3,
+1.0
+]
+],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.45,
+0.42,
+0,
+"otur"
+],
+[
+0.45,
+0.42,
+0,
+"otur"
+]
+],
+"ucgen": [
+236,
+72
+]
+},
+"sk_yu_kovalar": {
+"yer": "duvar",
+"fp": [
+-1.19,
+1.17,
+-0.09,
+0.5
+],
+"boy": 1.0,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+840,
+0
+]
+},
+"sk_yu_bambu_oluk": {
+"yer": "duvar",
+"fp": [
+-0.75,
+1.27,
+0.0,
+1.11
+],
+"boy": 1.2,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+0.9,
+1.2,
+2.6,
+"supur"
+]
+],
+"ucgen": [
+499,
+87
+]
+},
+"sk_yu_noren": {
+"yer": "asma",
+"fp": [
+-1.3,
+1.3,
+0.05,
+0.21
+],
+"boy": 0.03,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+136,
+24
+]
+},
+"sk_yu_fener_sira": {
+"yer": "asma",
+"fp": [
+-1.25,
+1.25,
+0.05,
+0.45
+],
+"boy": 0.08,
+"isik": [
+[
+-0.9,
+-0.52,
+0.3
+],
+[
+-0.3,
+-0.46,
+0.3
+],
+[
+0.3,
+-0.52,
+0.3
+],
+[
+0.9,
+-0.46,
+0.3
+]
+],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+922,
+48
+]
+},
+"sk_yu_havlu": {
+"yer": "asma",
+"fp": [
+-1.2,
+1.38,
+0.05,
+0.23
+],
+"boy": 0.03,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+88,
+20
+]
+},
+"sk_yu_fener_direk": {
+"yer": "direk",
+"fp": [
+-0.42,
+0.42,
+0.4,
+0.4
+],
+"boy": 2.98,
+"isik": [
+[
+0,
+2.35,
+0.02
+]
+],
+"buhar": [],
+"rol": "direk",
+"mus": false,
+"is": [],
+"ucgen": [
+94,
+20
+]
+},
+"sk_yu_kaldirim": {
+"yer": "yol",
+"fp": [
+-1.5,
+1.54,
+0.23,
+0.23
+],
+"boy": 0.13,
+"isik": [],
+"buhar": [],
+"rol": "kaldirim",
+"mus": false,
+"is": [],
+"ucgen": [
+342,
+190
+]
+},
+"sk_yu_bambu_cit": {
+"yer": "yol",
+"fp": [
+-1.32,
+1.32,
+0.1,
+0.11
+],
+"boy": 1.19,
+"isik": [],
+"buhar": [],
+"rol": "cit",
+"mus": false,
+"is": [],
+"ucgen": [
+230,
+0
+]
+},
+"sk_yu_yukata_kurut": {
+"yer": "avlu",
+"fp": [
+-1.75,
+1.75,
+0.05,
+0.98
+],
+"boy": 2.05,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+0.5,
+1.0,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+518,
+88
+]
+},
+"sk_yu_sicak_havuz": {
+"yer": "avlu",
+"fp": [
+-1.39,
+1.67,
+1.1,
+1.1
+],
+"boy": 0.99,
+"isik": [],
+"buhar": [
+[
+-0.35,
+0.25,
+-0.1
+],
+[
+0.4,
+0.25,
+0.2
+]
+],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+1.35,
+0.2,
+-1.57,
+"onar"
+]
+],
+"ucgen": [
+516,
+324
+]
+},
+"sk_yu_ip": {
+"yer": "ip",
+"fp": [
+-0.02,
+1.02,
+0.02,
+0.02
+],
+"boy": 0.01,
+"isik": [],
+"buhar": [],
+"rol": "ip",
+"mus": false,
+"is": [],
+"ucgen": [
+96,
+0
+]
+},
+"sk_yu_yol_fener": {
+"yer": "ip",
+"fp": [
+-2.59,
+2.59,
+0.2,
+0.2
+],
+"boy": 0.16,
+"isik": [
+[
+-2.4,
+-0.45,
+0
+],
+[
+-1.2,
+-0.49,
+0
+],
+[
+0,
+-0.62,
+0
+],
+[
+1.2,
+-0.49,
+0
+],
+[
+2.4,
+-0.45,
+0
+]
+],
+"buhar": [],
+"rol": "afis",
+"mus": false,
+"is": [],
+"ucgen": [
+1160,
+60
+]
+},
+"sk_kusa_tz_mantar": {
+"yer": "tezgah",
+"fp": [
+-1.53,
+2.06,
+0.0,
+1.75
+],
+"boy": 2.71,
+"isik": [
+[
+-1.28,
+1.55,
+1.55
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0,
+0.4,
+0,
+"sat"
+]
+],
+"ucgen": [
+2044,
+218
+]
+},
+"sk_kusa_tz_sifali": {
+"yer": "tezgah",
+"fp": [
+-1.48,
+1.48,
+0.0,
+1.95
+],
+"boy": 2.66,
+"isik": [
+[
+1.3,
+1.58,
+1.78
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0.1,
+0.4,
+0,
+"sat"
+]
+],
+"ucgen": [
+1710,
+72
+]
+},
+"sk_kusa_tz_cay": {
+"yer": "tezgah",
+"fp": [
+-1.43,
+1.43,
+0.0,
+2.09
+],
+"boy": 2.66,
+"isik": [
+[
+1.2,
+1.54,
+1.42
+]
+],
+"buhar": [
+[
+-0.45,
+0.98,
+0.5
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+-0.1,
+0.3,
+0,
+"pisir"
+]
+],
+"ucgen": [
+1574,
+66
+]
+},
+"sk_kusa_kutuk": {
+"yer": "duvar",
+"fp": [
+-1.23,
+1.7,
+-0.01,
+0.85
+],
+"boy": 1.44,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+0.1,
+1.35,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+1280,
+0
+]
+},
+"sk_kusa_sepetler": {
+"yer": "duvar",
+"fp": [
+-1.18,
+0.98,
+-0.03,
+1.19
+],
+"boy": 1.7,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+1.35,
+1.1,
+0.9,
+"onar"
+]
+],
+"ucgen": [
+686,
+120
+]
+},
+"sk_kusa_saksilar": {
+"yer": "duvar",
+"fp": [
+-1.2,
+1.13,
+0.13,
+1.12
+],
+"boy": 1.33,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+1887,
+491
+]
+},
+"sk_kusa_bank": {
+"yer": "duvar",
+"fp": [
+-0.95,
+1.41,
+-0.24,
+0.68
+],
+"boy": 0.56,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.4,
+0.5,
+0,
+"otur"
+],
+[
+0.4,
+0.5,
+0,
+"otur"
+]
+],
+"ucgen": [
+136,
+12
+]
+},
+"sk_kusa_sancak": {
+"yer": "asma",
+"fp": [
+-0.8,
+0.8,
+0.13,
+0.17
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+116,
+8
+]
+},
+"sk_kusa_ot_dizi": {
+"yer": "asma",
+"fp": [
+-1.2,
+1.2,
+0.05,
+0.25
+],
+"boy": 0.07,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+518,
+0
+]
+},
+"sk_kusa_asma_saksi": {
+"yer": "asma",
+"fp": [
+-0.85,
+0.85,
+0.14,
+0.52
+],
+"boy": 0.6,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+605,
+105
+]
+},
+"sk_kusa_fener_direk": {
+"yer": "direk",
+"fp": [
+-0.34,
+0.34,
+0.09,
+0.96
+],
+"boy": 3.05,
+"isik": [
+[
+0,
+2.48,
+0.6
+]
+],
+"buhar": [],
+"rol": "direk",
+"mus": false,
+"is": [],
+"ucgen": [
+334,
+32
+]
+},
+"sk_kusa_kenar": {
+"yer": "yol",
+"fp": [
+-1.5,
+1.5,
+0.27,
+0.24
+],
+"boy": 0.3,
+"isik": [],
+"buhar": [],
+"rol": "kaldirim",
+"mus": false,
+"is": [],
+"ucgen": [
+144,
+0
+]
+},
+"sk_kusa_cit": {
+"yer": "yol",
+"fp": [
+-1.32,
+1.29,
+0.09,
+0.09
+],
+"boy": 1.0,
+"isik": [],
+"buhar": [],
+"rol": "cit",
+"mus": false,
+"is": [],
+"ucgen": [
+540,
+0
+]
+},
+"sk_kusa_cay_kurut": {
+"yer": "avlu",
+"fp": [
+-1.75,
+1.75,
+0.6,
+1.13
+],
+"boy": 0.74,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+0.3,
+1.1,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+424,
+88
+]
+},
+"sk_kusa_kovan": {
+"yer": "avlu",
+"fp": [
+-1.15,
+1.15,
+0.35,
+0.35
+],
+"boy": 1.08,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+0,
+1.35,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+360,
+192
+]
+},
+"sk_kusa_ip": {
+"yer": "ip",
+"fp": [
+-0.02,
+1.02,
+0.02,
+0.02
+],
+"boy": 0.01,
+"isik": [],
+"buhar": [],
+"rol": "ip",
+"mus": false,
+"is": [],
+"ucgen": [
+96,
+0
+]
+},
+"sk_kusa_yol_cicek": {
+"yer": "ip",
+"fp": [
+-2.07,
+2.07,
+0.18,
+0.18
+],
+"boy": 0.13,
+"isik": [
+[
+-0.25,
+-0.58,
+0
+]
+],
+"buhar": [],
+"rol": "afis",
+"mus": false,
+"is": [],
+"ucgen": [
+934,
+12
+]
+},
+"sk_taki_tz_golbalik": {
+"yer": "tezgah",
+"fp": [
+-1.53,
+1.89,
+0.0,
+2.05
+],
+"boy": 2.71,
+"isik": [
+[
+-1.28,
+1.52,
+1.86
+],
+[
+1.28,
+1.52,
+1.86
+]
+],
+"buhar": [
+[
+-0.5,
+0.9,
+1.05
+],
+[
+0.55,
+0.9,
+1.05
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0,
+0.4,
+0,
+"pisir"
+]
+],
+"ucgen": [
+1424,
+152
+]
+},
+"sk_taki_tz_meyve": {
+"yer": "tezgah",
+"fp": [
+-1.53,
+1.53,
+0.0,
+1.74
+],
+"boy": 2.71,
+"isik": [
+[
+1.3,
+1.5,
+1.55
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0.1,
+0.4,
+0,
+"sat"
+]
+],
+"ucgen": [
+1922,
+26
+]
+},
+"sk_taki_tz_can": {
+"yer": "tezgah",
+"fp": [
+-1.48,
+1.48,
+0.0,
+1.89
+],
+"boy": 2.76,
+"isik": [
+[
+1.25,
+1.74,
+1.72
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0,
+0.45,
+0,
+"sat"
+]
+],
+"ucgen": [
+1336,
+68
+]
+},
+"sk_taki_su_yolu": {
+"yer": "duvar",
+"fp": [
+-1.32,
+1.19,
+-0.03,
+1.11
+],
+"boy": 1.81,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+1.2,
+1.2,
+2.5,
+"onar"
+]
+],
+"ucgen": [
+376,
+36
+]
+},
+"sk_taki_kano": {
+"yer": "duvar",
+"fp": [
+-1.5,
+1.88,
+0.05,
+0.58
+],
+"boy": 1.96,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.2,
+1.35,
+3.142,
+"cekic"
+]
+],
+"ucgen": [
+162,
+96
+]
+},
+"sk_taki_tuzaklar": {
+"yer": "duvar",
+"fp": [
+-1.03,
+1.3,
+-0.1,
+0.7
+],
+"boy": 1.23,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+826,
+100
+]
+},
+"sk_taki_bank": {
+"yer": "duvar",
+"fp": [
+-0.95,
+1.6,
+-0.14,
+0.7
+],
+"boy": 0.67,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.4,
+0.5,
+0,
+"otur"
+],
+[
+0.4,
+0.5,
+0,
+"otur"
+]
+],
+"ucgen": [
+149,
+85
+]
+},
+"sk_taki_sancak": {
+"yer": "asma",
+"fp": [
+-0.8,
+0.8,
+0.13,
+0.17
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+116,
+8
+]
+},
+"sk_taki_can_dizi": {
+"yer": "asma",
+"fp": [
+-1.2,
+1.2,
+0.05,
+0.31
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+420,
+0
+]
+},
+"sk_taki_sarmasik": {
+"yer": "asma",
+"fp": [
+-1.1,
+1.11,
+0.15,
+0.5
+],
+"boy": 0.61,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+481,
+99
+]
+},
+"sk_taki_fener_direk": {
+"yer": "direk",
+"fp": [
+-0.32,
+0.33,
+0.21,
+0.94
+],
+"boy": 3.07,
+"isik": [
+[
+0,
+2.36,
+0.72
+]
+],
+"buhar": [],
+"rol": "direk",
+"mus": false,
+"is": [],
+"ucgen": [
+332,
+12
+]
+},
+"sk_taki_kaldirim": {
+"yer": "yol",
+"fp": [
+-1.49,
+1.48,
+0.2,
+0.2
+],
+"boy": 0.19,
+"isik": [],
+"buhar": [],
+"rol": "kaldirim",
+"mus": false,
+"is": [],
+"ucgen": [
+108,
+0
+]
+},
+"sk_taki_cit": {
+"yer": "yol",
+"fp": [
+-1.25,
+1.25,
+0.06,
+0.06
+],
+"boy": 0.85,
+"isik": [],
+"buhar": [],
+"rol": "cit",
+"mus": false,
+"is": [],
+"ucgen": [
+136,
+0
+]
+},
+"sk_taki_su_carki": {
+"yer": "avlu",
+"fp": [
+-0.5,
+1.54,
+1.05,
+1.05
+],
+"boy": 1.9,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+1.15,
+1.0,
+2.6,
+"onar"
+]
+],
+"ucgen": [
+532,
+158
+]
+},
+"sk_taki_halat": {
+"yer": "avlu",
+"fp": [
+-1.66,
+1.66,
+1.02,
+0.39
+],
+"boy": 1.07,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+-0.5,
+0.95,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+820,
+40
+]
+},
+"sk_taki_ip": {
+"yer": "ip",
+"fp": [
+-0.03,
+1.03,
+0.03,
+0.03
+],
+"boy": 0.01,
+"isik": [],
+"buhar": [],
+"rol": "ip",
+"mus": false,
+"is": [],
+"ucgen": [
+120,
+0
+]
+},
+"sk_taki_yol_can": {
+"yer": "ip",
+"fp": [
+-1.99,
+1.97,
+0.21,
+0.21
+],
+"boy": 0.2,
+"isik": [
+[
+0,
+-0.72,
+0
+]
+],
+"buhar": [],
+"rol": "afis",
+"mus": false,
+"is": [],
+"ucgen": [
+792,
+12
+]
+},
+"sk_oto_tz_calgi": {
+"yer": "tezgah",
+"fp": [
+-1.58,
+2.15,
+0.0,
+2.06
+],
+"boy": 2.76,
+"isik": [
+[
+-1.32,
+1.53,
+1.86
+],
+[
+1.0,
+1.68,
+1.86
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0.1,
+0.45,
+0,
+"sat"
+]
+],
+"ucgen": [
+2188,
+256
+]
+},
+"sk_oto_tz_ilac": {
+"yer": "tezgah",
+"fp": [
+-1.48,
+1.48,
+0.0,
+1.79
+],
+"boy": 2.76,
+"isik": [
+[
+1.25,
+1.56,
+1.6
+],
+[
+-1.25,
+1.56,
+1.6
+]
+],
+"buhar": [
+[
+0.85,
+1.11,
+1.1
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+-0.1,
+0.42,
+0,
+"sat"
+]
+],
+"ucgen": [
+2510,
+62
+]
+},
+"sk_oto_tz_sis": {
+"yer": "tezgah",
+"fp": [
+-1.43,
+1.43,
+0.0,
+2.17
+],
+"boy": 2.56,
+"isik": [
+[
+-1.2,
+1.52,
+1.66
+],
+[
+1.2,
+1.52,
+1.66
+]
+],
+"buhar": [
+[
+-0.4,
+0.95,
+1.05
+],
+[
+0.5,
+0.95,
+1.05
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0,
+0.3,
+0,
+"pisir"
+]
+],
+"ucgen": [
+1276,
+92
+]
+},
+"sk_oto_buyuk_davul": {
+"yer": "duvar",
+"fp": [
+-0.85,
+1.22,
+-0.04,
+1.03
+],
+"boy": 1.65,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+1.35,
+0.75,
+-0.6,
+"cekic"
+]
+],
+"ucgen": [
+332,
+172
+]
+},
+"sk_oto_kafes": {
+"yer": "duvar",
+"fp": [
+-1.17,
+1.19,
+-0.08,
+0.85
+],
+"boy": 1.44,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+288,
+0
+]
+},
+"sk_oto_kavanoz": {
+"yer": "duvar",
+"fp": [
+-1.14,
+1.23,
+-0.08,
+1.22
+],
+"boy": 1.1,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+1.35,
+1.0,
+0.8,
+"supur"
+]
+],
+"ucgen": [
+684,
+216
+]
+},
+"sk_oto_bank": {
+"yer": "duvar",
+"fp": [
+-0.95,
+1.39,
+-0.06,
+0.7
+],
+"boy": 0.92,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.4,
+0.5,
+0,
+"otur"
+],
+[
+0.4,
+0.5,
+0,
+"otur"
+]
+],
+"ucgen": [
+104,
+12
+]
+},
+"sk_oto_sancak": {
+"yer": "asma",
+"fp": [
+-0.75,
+0.75,
+0.13,
+0.17
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+116,
+8
+]
+},
+"sk_oto_can_dizi": {
+"yer": "asma",
+"fp": [
+-1.25,
+1.25,
+0.05,
+0.28
+],
+"boy": 0.05,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+550,
+0
+]
+},
+"sk_oto_boru_calgi": {
+"yer": "asma",
+"fp": [
+-0.9,
+0.9,
+0.06,
+0.33
+],
+"boy": 0.13,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+154,
+12
+]
+},
+"sk_oto_fener_direk": {
+"yer": "direk",
+"fp": [
+-0.21,
+0.21,
+0.19,
+0.96
+],
+"boy": 3.6,
+"isik": [
+[
+0,
+2.82,
+0.74
+]
+],
+"buhar": [],
+"rol": "direk",
+"mus": false,
+"is": [],
+"ucgen": [
+346,
+12
+]
+},
+"sk_oto_kaldirim": {
+"yer": "yol",
+"fp": [
+-1.49,
+1.49,
+0.16,
+0.16
+],
+"boy": 0.2,
+"isik": [],
+"buhar": [],
+"rol": "kaldirim",
+"mus": false,
+"is": [],
+"ucgen": [
+48,
+0
+]
+},
+"sk_oto_zincir_cit": {
+"yer": "yol",
+"fp": [
+-1.33,
+1.33,
+0.13,
+0.13
+],
+"boy": 0.98,
+"isik": [],
+"buhar": [],
+"rol": "cit",
+"mus": false,
+"is": [],
+"ucgen": [
+156,
+0
+]
+},
+"sk_oto_can_kulesi": {
+"yer": "avlu",
+"fp": [
+-1.25,
+1.25,
+0.7,
+0.7
+],
+"boy": 2.8,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [],
+"ucgen": [
+246,
+140
+]
+},
+"sk_oto_davulcu": {
+"yer": "avlu",
+"fp": [
+-1.95,
+1.77,
+0.45,
+0.53
+],
+"boy": 1.6,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+-0.2,
+1.05,
+3.142,
+"cekic"
+]
+],
+"ucgen": [
+850,
+392
+]
+},
+"sk_oto_ip": {
+"yer": "ip",
+"fp": [
+-0.02,
+1.02,
+0.03,
+0.03
+],
+"boy": 0.01,
+"isik": [],
+"buhar": [],
+"rol": "ip",
+"mus": false,
+"is": [],
+"ucgen": [
+96,
+0
+]
+},
+"sk_oto_yol_can": {
+"yer": "ip",
+"fp": [
+-1.8,
+1.76,
+0.1,
+0.1
+],
+"boy": 0.15,
+"isik": [],
+"buhar": [],
+"rol": "afis",
+"mus": false,
+"is": [],
+"ucgen": [
+528,
+0
+]
+},
+"sk_shimo_tz_kurk": {
+"yer": "tezgah",
+"fp": [
+-1.58,
+1.81,
+0.0,
+1.98
+],
+"boy": 2.91,
+"isik": [
+[
+-1.32,
+1.5,
+1.78
+],
+[
+1.32,
+1.5,
+1.78
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0.1,
+0.42,
+0,
+"sat"
+]
+],
+"ucgen": [
+1449,
+95
+]
+},
+"sk_shimo_tz_kazan": {
+"yer": "tezgah",
+"fp": [
+-1.53,
+1.53,
+0.0,
+2.26
+],
+"boy": 2.78,
+"isik": [
+[
+-1.26,
+1.51,
+1.8
+],
+[
+1.26,
+1.51,
+1.8
+]
+],
+"buhar": [
+[
+-0.55,
+1.11,
+0.75
+],
+[
+0.55,
+1.11,
+0.75
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+-0.1,
+0.28,
+0,
+"pisir"
+]
+],
+"ucgen": [
+1236,
+254
+]
+},
+"sk_shimo_tz_fume": {
+"yer": "tezgah",
+"fp": [
+-1.48,
+1.48,
+0.0,
+1.84
+],
+"boy": 2.86,
+"isik": [
+[
+1.28,
+1.5,
+1.65
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0,
+0.45,
+0,
+"sat"
+]
+],
+"ucgen": [
+1472,
+44
+]
+},
+"sk_shimo_ates_varil": {
+"yer": "duvar",
+"fp": [
+-1.25,
+1.25,
+-0.22,
+1.23
+],
+"boy": 0.98,
+"isik": [
+[
+0,
+1.1,
+0.85
+]
+],
+"buhar": [
+[
+0,
+0.99,
+0.85
+]
+],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.75,
+1.15,
+2.2,
+"onar"
+],
+[
+0.8,
+1.2,
+-2.3,
+"onar"
+]
+],
+"ucgen": [
+272,
+112
+]
+},
+"sk_shimo_odun": {
+"yer": "duvar",
+"fp": [
+-1.02,
+1.77,
+-0.06,
+0.84
+],
+"boy": 1.25,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+1070,
+120
+]
+},
+"sk_shimo_kizak": {
+"yer": "duvar",
+"fp": [
+-1.22,
+1.72,
+-0.22,
+0.98
+],
+"boy": 0.9,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+1.55,
+1.2,
+1.1,
+"supur"
+]
+],
+"ucgen": [
+496,
+190
+]
+},
+"sk_shimo_kar_yigin": {
+"yer": "duvar",
+"fp": [
+-1.31,
+1.53,
+0.2,
+1.27
+],
+"boy": 1.57,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+272,
+150
+]
+},
+"sk_shimo_bank": {
+"yer": "duvar",
+"fp": [
+-0.95,
+1.74,
+-0.15,
+0.71
+],
+"boy": 0.51,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.4,
+0.5,
+0,
+"otur"
+],
+[
+0.4,
+0.5,
+0,
+"otur"
+]
+],
+"ucgen": [
+224,
+112
+]
+},
+"sk_shimo_sancak": {
+"yer": "asma",
+"fp": [
+-0.8,
+0.8,
+0.13,
+0.17
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+116,
+8
+]
+},
+"sk_shimo_post_asma": {
+"yer": "asma",
+"fp": [
+-1.25,
+1.25,
+0.05,
+0.2
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+175,
+39
+]
+},
+"sk_shimo_sarkit": {
+"yer": "asma",
+"fp": [
+-1.24,
+1.24,
+0.03,
+0.35
+],
+"boy": 0.18,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+670,
+276
+]
+},
+"sk_shimo_fener_direk": {
+"yer": "direk",
+"fp": [
+-0.36,
+0.36,
+0.3,
+0.91
+],
+"boy": 2.81,
+"isik": [
+[
+0,
+2.15,
+0.68
+]
+],
+"buhar": [],
+"rol": "direk",
+"mus": false,
+"is": [],
+"ucgen": [
+476,
+132
+]
+},
+"sk_shimo_kaldirim": {
+"yer": "yol",
+"fp": [
+-1.49,
+1.49,
+0.2,
+0.17
+],
+"boy": 0.27,
+"isik": [],
+"buhar": [],
+"rol": "kaldirim",
+"mus": false,
+"is": [],
+"ucgen": [
+120,
+0
+]
+},
+"sk_shimo_cit": {
+"yer": "yol",
+"fp": [
+-1.35,
+1.35,
+0.17,
+0.17
+],
+"boy": 1.06,
+"isik": [],
+"buhar": [],
+"rol": "cit",
+"mus": false,
+"is": [],
+"ucgen": [
+484,
+176
+]
+},
+"sk_shimo_post_sehpa": {
+"yer": "avlu",
+"fp": [
+-1.8,
+1.8,
+0.05,
+1.03
+],
+"boy": 1.9,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+0.2,
+1.05,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+474,
+66
+]
+},
+"sk_shimo_fume_kulube": {
+"yer": "avlu",
+"fp": [
+-0.95,
+0.95,
+0.85,
+0.85
+],
+"boy": 2.55,
+"isik": [],
+"buhar": [
+[
+0.4,
+2.6,
+-0.2
+],
+[
+0,
+1.5,
+0.7
+]
+],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+1.25,
+0.9,
+2.5,
+"pisir"
+]
+],
+"ucgen": [
+209,
+32
+]
+},
+"sk_shimo_ip": {
+"yer": "ip",
+"fp": [
+-0.02,
+1.02,
+0.03,
+0.03
+],
+"boy": 0.01,
+"isik": [],
+"buhar": [],
+"rol": "ip",
+"mus": false,
+"is": [],
+"ucgen": [
+96,
+0
+]
+},
+"sk_shimo_yol_fener": {
+"yer": "ip",
+"fp": [
+-2.18,
+2.18,
+0.18,
+0.18
+],
+"boy": 0.08,
+"isik": [
+[
+-2.0,
+-0.42,
+0
+],
+[
+0,
+-0.5,
+0
+],
+[
+2.0,
+-0.42,
+0
+]
+],
+"buhar": [],
+"rol": "afis",
+"mus": false,
+"is": [],
+"ucgen": [
+704,
+44
+]
+},
+"sk_tani_tz_kilim": {
+"yer": "tezgah",
+"fp": [
+-1.58,
+1.58,
+0.0,
+2.05
+],
+"boy": 2.76,
+"isik": [
+[
+-1.32,
+1.54,
+1.86
+],
+[
+1.32,
+1.54,
+1.86
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0.1,
+0.45,
+0,
+"sat"
+]
+],
+"ucgen": [
+1020,
+120
+]
+},
+"sk_tani_tz_tahil": {
+"yer": "tezgah",
+"fp": [
+-1.53,
+1.53,
+0.0,
+1.79
+],
+"boy": 2.71,
+"isik": [
+[
+1.28,
+1.5,
+1.6
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+-0.1,
+0.4,
+0,
+"sat"
+]
+],
+"ucgen": [
+2368,
+206
+]
+},
+"sk_tani_tz_gozleme": {
+"yer": "tezgah",
+"fp": [
+-1.43,
+1.43,
+0.0,
+2.03
+],
+"boy": 2.66,
+"isik": [
+[
+-1.2,
+1.52,
+1.66
+],
+[
+1.2,
+1.52,
+1.66
+]
+],
+"buhar": [
+[
+-0.45,
+0.9,
+0.85
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0,
+0.3,
+0,
+"pisir"
+]
+],
+"ucgen": [
+1216,
+148
+]
+},
+"sk_tani_comlekci": {
+"yer": "duvar",
+"fp": [
+-1.28,
+1.62,
+-0.08,
+1.27
+],
+"boy": 1.61,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.15,
+1.5,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+2652,
+128
+]
+},
+"sk_tani_yuk_cikrik": {
+"yer": "duvar",
+"fp": [
+-0.6,
+0.75,
+0.1,
+1.35
+],
+"boy": 2.96,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-1.0,
+1.1,
+2.6,
+"onar"
+]
+],
+"ucgen": [
+566,
+40
+]
+},
+"sk_tani_kupler": {
+"yer": "duvar",
+"fp": [
+-1.11,
+1.54,
+-0.04,
+1.22
+],
+"boy": 1.8,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+890,
+220
+]
+},
+"sk_tani_bank": {
+"yer": "duvar",
+"fp": [
+-0.95,
+1.55,
+-0.14,
+0.72
+],
+"boy": 0.68,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.4,
+0.5,
+0,
+"otur"
+],
+[
+0.4,
+0.5,
+0,
+"otur"
+]
+],
+"ucgen": [
+333,
+91
+]
+},
+"sk_tani_sancak": {
+"yer": "asma",
+"fp": [
+-0.77,
+0.77,
+0.13,
+0.17
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+116,
+8
+]
+},
+"sk_tani_kilim_asma": {
+"yer": "asma",
+"fp": [
+-1.25,
+1.25,
+0.05,
+0.25
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+70,
+36
+]
+},
+"sk_tani_misir": {
+"yer": "asma",
+"fp": [
+-1.2,
+1.2,
+0.06,
+0.29
+],
+"boy": 0.08,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+1610,
+0
+]
+},
+"sk_tani_fener_direk": {
+"yer": "direk",
+"fp": [
+-0.3,
+0.33,
+0.34,
+1.0
+],
+"boy": 3.04,
+"isik": [
+[
+0,
+2.34,
+0.78
+]
+],
+"buhar": [],
+"rol": "direk",
+"mus": false,
+"is": [],
+"ucgen": [
+382,
+12
+]
+},
+"sk_tani_kaldirim": {
+"yer": "yol",
+"fp": [
+-1.49,
+1.48,
+0.21,
+0.23
+],
+"boy": 0.23,
+"isik": [],
+"buhar": [],
+"rol": "kaldirim",
+"mus": false,
+"is": [],
+"ucgen": [
+120,
+0
+]
+},
+"sk_tani_halat_cit": {
+"yer": "yol",
+"fp": [
+-1.26,
+1.28,
+0.08,
+0.08
+],
+"boy": 0.95,
+"isik": [],
+"buhar": [],
+"rol": "cit",
+"mus": false,
+"is": [],
+"ucgen": [
+268,
+0
+]
+},
+"sk_tani_elek": {
+"yer": "avlu",
+"fp": [
+-1.64,
+2.0,
+0.79,
+0.9
+],
+"boy": 1.77,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+-0.4,
+1.05,
+3.142,
+"onar"
+],
+[
+1.4,
+0.9,
+2.4,
+"supur"
+]
+],
+"ucgen": [
+246,
+142
+]
+},
+"sk_tani_tezgah_dokuma": {
+"yer": "avlu",
+"fp": [
+-1.47,
+1.64,
+0.12,
+0.68
+],
+"boy": 2.0,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+0,
+1.15,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+554,
+52
+]
+},
+"sk_tani_ip": {
+"yer": "ip",
+"fp": [
+-0.03,
+1.03,
+0.03,
+0.03
+],
+"boy": 0.01,
+"isik": [],
+"buhar": [],
+"rol": "ip",
+"mus": false,
+"is": [],
+"ucgen": [
+120,
+0
+]
+},
+"sk_tani_yol_ucurtma": {
+"yer": "ip",
+"fp": [
+-2.14,
+2.14,
+0.21,
+0.21
+],
+"boy": 0.06,
+"isik": [
+[
+0,
+-0.62,
+0
+]
+],
+"buhar": [],
+"rol": "afis",
+"mus": false,
+"is": [],
+"ucgen": [
+288,
+60
+]
+},
+"sk_suna_tz_sandik": {
+"yer": "tezgah",
+"fp": [
+-2.07,
+2.11,
+0.04,
+2.5
+],
+"boy": 3.01,
+"isik": [
+[
+-1.46,
+1.52,
+2.3
+],
+[
+1.46,
+1.52,
+2.3
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+-0.1,
+0.55,
+0,
+"sat"
+]
+],
+"ucgen": [
+2242,
+132
+]
+},
+"sk_suna_tz_meyve": {
+"yer": "tezgah",
+"fp": [
+-1.84,
+2.01,
+0.04,
+2.51
+],
+"boy": 3.01,
+"isik": [
+[
+0,
+1.52,
+2.3
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0.1,
+0.5,
+0,
+"sat"
+]
+],
+"ucgen": [
+3089,
+144
+]
+},
+"sk_suna_tz_ocak": {
+"yer": "tezgah",
+"fp": [
+-1.68,
+2.03,
+0.04,
+2.51
+],
+"boy": 3.01,
+"isik": [
+[
+-1.45,
+1.5,
+2.3
+],
+[
+0,
+1.5,
+2.3
+],
+[
+1.45,
+1.5,
+2.3
+]
+],
+"buhar": [
+[
+-0.6,
+1.1,
+0.85
+],
+[
+0.45,
+1.1,
+0.85
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+-0.1,
+0.38,
+0,
+"pisir"
+]
+],
+"ucgen": [
+1704,
+308
+]
+},
+"sk_suna_kupler": {
+"yer": "duvar",
+"fp": [
+-1.47,
+1.51,
+-0.09,
+1.22
+],
+"boy": 0.92,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+1090,
+149
+]
+},
+"sk_suna_sandiklar": {
+"yer": "duvar",
+"fp": [
+-1.47,
+1.52,
+-0.1,
+1.19
+],
+"boy": 1.1,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+1.35,
+1.15,
+0.9,
+"supur"
+]
+],
+"ucgen": [
+324,
+45
+]
+},
+"sk_suna_kapi_kanat": {
+"yer": "duvar",
+"fp": [
+-1.37,
+1.36,
+0.09,
+0.89
+],
+"boy": 2.71,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+187,
+33
+]
+},
+"sk_suna_cay_kosesi": {
+"yer": "duvar",
+"fp": [
+-1.63,
+1.72,
+-0.18,
+1.31
+],
+"boy": 0.66,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.75,
+0.5,
+0.35,
+"otur"
+],
+[
+0.75,
+0.5,
+-0.35,
+"otur"
+]
+],
+"ucgen": [
+417,
+36
+]
+},
+"sk_suna_hali": {
+"yer": "duvar",
+"fp": [
+-1.54,
+1.65,
+-0.01,
+1.39
+],
+"boy": 1.52,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+0.2,
+1.35,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+221,
+72
+]
+},
+"sk_suna_ot_tas": {
+"yer": "duvar",
+"fp": [
+-1.36,
+1.4,
+0.27,
+0.97
+],
+"boy": 0.58,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+154,
+41
+]
+},
+"sk_suna_sancak": {
+"yer": "asma",
+"fp": [
+-0.73,
+0.73,
+0.13,
+0.17
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+116,
+8
+]
+},
+"sk_suna_hatil": {
+"yer": "asma",
+"fp": [
+-1.3,
+1.28,
+0.06,
+0.63
+],
+"boy": 0.08,
+"isik": [
+[
+0,
+-0.7,
+0.42
+]
+],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+332,
+16
+]
+},
+"sk_suna_balkon": {
+"yer": "asma",
+"fp": [
+-1.05,
+1.05,
+0.06,
+0.95
+],
+"boy": -0.31,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+350,
+20
+]
+},
+"sk_suna_fener_direk": {
+"yer": "direk",
+"fp": [
+-0.29,
+0.53,
+0.26,
+0.94
+],
+"boy": 3.0,
+"isik": [
+[
+0,
+2.3,
+0.72
+]
+],
+"buhar": [],
+"rol": "direk",
+"mus": false,
+"is": [],
+"ucgen": [
+385,
+12
+]
+},
+"sk_suna_kum_kenar": {
+"yer": "yol",
+"fp": [
+-1.51,
+1.31,
+0.7,
+0.5
+],
+"boy": 0.37,
+"isik": [],
+"buhar": [],
+"rol": "kaldirim",
+"mus": false,
+"is": [],
+"ucgen": [
+119,
+9
+]
+},
+"sk_suna_yol_tas": {
+"yer": "yol",
+"fp": [
+-0.46,
+0.49,
+0.25,
+0.5
+],
+"boy": 0.28,
+"isik": [],
+"buhar": [],
+"rol": "izgara",
+"mus": false,
+"is": [],
+"ucgen": [
+102,
+0
+]
+},
+"sk_suna_kerpic": {
+"yer": "yol",
+"fp": [
+-1.27,
+1.29,
+0.16,
+0.16
+],
+"boy": 0.88,
+"isik": [],
+"buhar": [],
+"rol": "cit",
+"mus": false,
+"is": [],
+"ucgen": [
+252,
+0
+]
+},
+"sk_suna_tandir": {
+"yer": "avlu",
+"fp": [
+-1.5,
+1.73,
+0.62,
+0.65
+],
+"boy": 1.0,
+"isik": [],
+"buhar": [
+[
+0,
+1.1,
+0
+]
+],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+-0.1,
+1.3,
+3.142,
+"pisir"
+]
+],
+"ucgen": [
+396,
+96
+]
+},
+"sk_suna_yuk": {
+"yer": "avlu",
+"fp": [
+-1.66,
+1.52,
+0.7,
+0.74
+],
+"boy": 1.31,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+1.4,
+0.8,
+2.6,
+"onar"
+]
+],
+"ucgen": [
+354,
+40
+]
+},
+"sk_suna_ip": {
+"yer": "ip",
+"fp": [
+-0.02,
+1.02,
+0.02,
+0.02
+],
+"boy": 0.01,
+"isik": [],
+"buhar": [],
+"rol": "ip",
+"mus": false,
+"is": [],
+"ucgen": [
+96,
+0
+]
+},
+"sk_suna_yol_bez": {
+"yer": "ip",
+"fp": [
+-2.16,
+2.16,
+0.21,
+0.21
+],
+"boy": 0.06,
+"isik": [
+[
+0,
+-0.62,
+0
+]
+],
+"buhar": [],
+"rol": "afis",
+"mus": false,
+"is": [],
+"ucgen": [
+328,
+28
+]
+},
+"sk_nami_tz_istiridye": {
+"yer": "tezgah",
+"fp": [
+-1.58,
+1.96,
+0.0,
+2.03
+],
+"boy": 2.76,
+"isik": [
+[
+1.32,
+1.52,
+1.84
+],
+[
+-1.32,
+1.52,
+1.84
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+-0.1,
+0.42,
+0,
+"sat"
+]
+],
+"ucgen": [
+3438,
+120
+]
+},
+"sk_nami_tz_ahtapot": {
+"yer": "tezgah",
+"fp": [
+-1.43,
+1.43,
+0.0,
+2.18
+],
+"boy": 3.14,
+"isik": [
+[
+-1.2,
+1.5,
+1.66
+],
+[
+1.2,
+1.5,
+1.66
+]
+],
+"buhar": [
+[
+-0.6,
+1.0,
+0.95
+],
+[
+-0.1,
+1.0,
+0.95
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0,
+0.3,
+0,
+"pisir"
+]
+],
+"ucgen": [
+2234,
+144
+]
+},
+"sk_nami_tz_ganimet": {
+"yer": "tezgah",
+"fp": [
+-1.48,
+1.76,
+0.0,
+1.91
+],
+"boy": 2.71,
+"isik": [
+[
+1.24,
+1.5,
+1.72
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0.1,
+0.42,
+0,
+"sat"
+]
+],
+"ucgen": [
+2538,
+26
+]
+},
+"sk_nami_sepetler": {
+"yer": "duvar",
+"fp": [
+-1.2,
+1.3,
+-0.17,
+0.81
+],
+"boy": 0.96,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+1.4,
+1.1,
+0.9,
+"onar"
+]
+],
+"ucgen": [
+1254,
+0
+]
+},
+"sk_nami_yosun": {
+"yer": "duvar",
+"fp": [
+-1.27,
+1.74,
+-0.13,
+0.63
+],
+"boy": 1.22,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+272,
+48
+]
+},
+"sk_nami_bank": {
+"yer": "duvar",
+"fp": [
+-0.95,
+1.55,
+-0.16,
+0.7
+],
+"boy": 0.9,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.4,
+0.5,
+0,
+"otur"
+],
+[
+0.4,
+0.5,
+0,
+"otur"
+]
+],
+"ucgen": [
+331,
+91
+]
+},
+"sk_nami_kurek": {
+"yer": "duvar",
+"fp": [
+-0.93,
+1.43,
+-0.04,
+0.76
+],
+"boy": 2.0,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+190,
+92
+]
+},
+"sk_nami_sancak": {
+"yer": "asma",
+"fp": [
+-0.8,
+0.8,
+0.13,
+0.17
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+116,
+8
+]
+},
+"sk_nami_samandira": {
+"yer": "asma",
+"fp": [
+-1.2,
+1.2,
+0.05,
+0.35
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+1504,
+0
+]
+},
+"sk_nami_balik_ip": {
+"yer": "asma",
+"fp": [
+-1.15,
+1.15,
+0.05,
+0.26
+],
+"boy": 0.26,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+1048,
+0
+]
+},
+"sk_nami_fener_direk": {
+"yer": "direk",
+"fp": [
+-0.22,
+0.22,
+0.14,
+0.9
+],
+"boy": 2.88,
+"isik": [
+[
+0,
+2.36,
+0.68
+]
+],
+"buhar": [],
+"rol": "direk",
+"mus": false,
+"is": [],
+"ucgen": [
+572,
+12
+]
+},
+"sk_nami_kaldirim": {
+"yer": "yol",
+"fp": [
+-1.49,
+1.48,
+0.38,
+0.38
+],
+"boy": 0.12,
+"isik": [],
+"buhar": [],
+"rol": "kaldirim",
+"mus": false,
+"is": [],
+"ucgen": [
+120,
+0
+]
+},
+"sk_nami_cit": {
+"yer": "yol",
+"fp": [
+-1.3,
+1.3,
+0.1,
+0.09
+],
+"boy": 1.0,
+"isik": [],
+"buhar": [],
+"rol": "cit",
+"mus": false,
+"is": [],
+"ucgen": [
+214,
+0
+]
+},
+"sk_nami_kayik_yapim": {
+"yer": "avlu",
+"fp": [
+-2.03,
+2.04,
+0.64,
+1.26
+],
+"boy": 1.06,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+-0.5,
+1.35,
+3.142,
+"cekic"
+],
+[
+1.0,
+1.35,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+498,
+88
+]
+},
+"sk_nami_ag_sehpa": {
+"yer": "avlu",
+"fp": [
+-1.6,
+1.6,
+0.07,
+1.35
+],
+"boy": 2.0,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+0.3,
+1.05,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+2010,
+12
+]
+},
+"sk_nami_ip": {
+"yer": "ip",
+"fp": [
+-0.02,
+1.02,
+0.03,
+0.03
+],
+"boy": 0.01,
+"isik": [],
+"buhar": [],
+"rol": "ip",
+"mus": false,
+"is": [],
+"ucgen": [
+120,
+0
+]
+},
+"sk_nami_yol_flama": {
+"yer": "ip",
+"fp": [
+-2.07,
+2.07,
+0.11,
+0.11
+],
+"boy": 0.16,
+"isik": [],
+"buhar": [],
+"rol": "afis",
+"mus": false,
+"is": [],
+"ucgen": [
+1004,
+20
+]
+},
+"sk_tetsu_tz_kilic": {
+"yer": "tezgah",
+"fp": [
+-1.58,
+1.58,
+0.0,
+2.0
+],
+"boy": 2.81,
+"isik": [
+[
+-1.32,
+1.54,
+1.8
+],
+[
+1.32,
+1.54,
+1.8
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0,
+0.42,
+0,
+"sat"
+]
+],
+"ucgen": [
+1582,
+50
+]
+},
+"sk_tetsu_tz_zirh": {
+"yer": "tezgah",
+"fp": [
+-1.58,
+1.58,
+0.0,
+2.03
+],
+"boy": 2.81,
+"isik": [
+[
+0,
+1.58,
+1.84
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+-0.2,
+0.42,
+0,
+"sat"
+]
+],
+"ucgen": [
+1536,
+140
+]
+},
+"sk_tetsu_tz_eriste": {
+"yer": "tezgah",
+"fp": [
+-1.48,
+1.48,
+0.0,
+2.17
+],
+"boy": 2.76,
+"isik": [
+[
+-1.24,
+1.5,
+1.72
+],
+[
+1.24,
+1.5,
+1.72
+]
+],
+"buhar": [
+[
+-0.55,
+1.11,
+0.7
+],
+[
+0.5,
+1.11,
+0.7
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0.1,
+0.28,
+0,
+"pisir"
+]
+],
+"ucgen": [
+1170,
+218
+]
+},
+"sk_tetsu_ocak": {
+"yer": "duvar",
+"fp": [
+-1.25,
+1.6,
+0.02,
+1.39
+],
+"boy": 2.92,
+"isik": [
+[
+-0.75,
+1.1,
+0.75
+]
+],
+"buhar": [
+[
+-0.75,
+3.0,
+0.2
+]
+],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.2,
+1.75,
+3.142,
+"cekic"
+]
+],
+"ucgen": [
+322,
+72
+]
+},
+"sk_tetsu_mangal": {
+"yer": "duvar",
+"fp": [
+-0.44,
+0.44,
+-0.39,
+1.31
+],
+"boy": 0.92,
+"isik": [
+[
+0,
+1.2,
+0.85
+]
+],
+"buhar": [
+[
+0,
+1.05,
+0.85
+]
+],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.85,
+1.0,
+1.9,
+"onar"
+],
+[
+0.85,
+1.0,
+-1.9,
+"onar"
+]
+],
+"ucgen": [
+106,
+76
+]
+},
+"sk_tetsu_komur": {
+"yer": "duvar",
+"fp": [
+-1.15,
+1.7,
+-0.07,
+1.13
+],
+"boy": 1.11,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+1.45,
+1.1,
+1.0,
+"supur"
+]
+],
+"ucgen": [
+516,
+84
+]
+},
+"sk_tetsu_kilic_raf": {
+"yer": "duvar",
+"fp": [
+-0.8,
+1.48,
+-0.03,
+0.54
+],
+"boy": 2.75,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+630,
+48
+]
+},
+"sk_tetsu_bank": {
+"yer": "duvar",
+"fp": [
+-0.97,
+0.97,
+-0.24,
+0.72
+],
+"boy": 0.5,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.4,
+0.5,
+0,
+"otur"
+],
+[
+0.4,
+0.5,
+0,
+"otur"
+]
+],
+"ucgen": [
+60,
+12
+]
+},
+"sk_tetsu_sancak": {
+"yer": "asma",
+"fp": [
+-0.75,
+0.75,
+0.13,
+0.17
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+116,
+8
+]
+},
+"sk_tetsu_kalkan": {
+"yer": "asma",
+"fp": [
+-0.87,
+0.87,
+0.04,
+0.17
+],
+"boy": 0.07,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+298,
+74
+]
+},
+"sk_tetsu_zincir_fener": {
+"yer": "asma",
+"fp": [
+-1.0,
+1.0,
+0.06,
+0.73
+],
+"boy": 0.13,
+"isik": [
+[
+-0.75,
+-0.47,
+0.55
+],
+[
+0,
+-0.57,
+0.55
+],
+[
+0.75,
+-0.47,
+0.55
+]
+],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+246,
+36
+]
+},
+"sk_tetsu_fener_direk": {
+"yer": "direk",
+"fp": [
+-0.4,
+0.4,
+0.4,
+0.4
+],
+"boy": 3.27,
+"isik": [
+[
+0,
+2.72,
+0
+]
+],
+"buhar": [],
+"rol": "direk",
+"mus": false,
+"is": [],
+"ucgen": [
+114,
+22
+]
+},
+"sk_tetsu_kaldirim": {
+"yer": "yol",
+"fp": [
+-1.49,
+1.48,
+0.18,
+0.18
+],
+"boy": 0.2,
+"isik": [],
+"buhar": [],
+"rol": "kaldirim",
+"mus": false,
+"is": [],
+"ucgen": [
+84,
+0
+]
+},
+"sk_tetsu_cit": {
+"yer": "yol",
+"fp": [
+-1.3,
+1.3,
+0.1,
+0.1
+],
+"boy": 1.17,
+"isik": [],
+"buhar": [],
+"rol": "cit",
+"mus": false,
+"is": [],
+"ucgen": [
+180,
+24
+]
+},
+"sk_tetsu_talim": {
+"yer": "avlu",
+"fp": [
+-1.4,
+1.55,
+0.65,
+0.76
+],
+"boy": 1.92,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+0.9,
+1.1,
+3.6,
+"cekic"
+]
+],
+"ucgen": [
+296,
+76
+]
+},
+"sk_tetsu_orskilic": {
+"yer": "avlu",
+"fp": [
+-1.7,
+1.97,
+0.38,
+0.38
+],
+"boy": 1.36,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+-0.2,
+1.1,
+3.142,
+"cekic"
+],
+[
+1.35,
+0.8,
+2.7,
+"onar"
+]
+],
+"ucgen": [
+476,
+72
+]
+},
+"sk_tetsu_ip": {
+"yer": "ip",
+"fp": [
+-0.02,
+1.02,
+0.02,
+0.02
+],
+"boy": 0.01,
+"isik": [],
+"buhar": [],
+"rol": "ip",
+"mus": false,
+"is": [],
+"ucgen": [
+96,
+0
+]
+},
+"sk_tetsu_yol_flama": {
+"yer": "ip",
+"fp": [
+-2.0,
+2.0,
+0.2,
+0.2
+],
+"boy": 0.06,
+"isik": [
+[
+0,
+-0.55,
+0
+]
+],
+"buhar": [],
+"rol": "afis",
+"mus": false,
+"is": [],
+"ucgen": [
+128,
+28
+]
+},
+"sk_uzushio_tz_hurda": {
+"yer": "tezgah",
+"fp": [
+-2.01,
+1.53,
+0.0,
+1.86
+],
+"boy": 2.56,
+"isik": [
+[
+1.2,
+1.4,
+1.68
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0.1,
+0.42,
+0,
+"sat"
+]
+],
+"ucgen": [
+1214,
+56
+]
+},
+"sk_uzushio_tz_ocak": {
+"yer": "tezgah",
+"fp": [
+-1.33,
+1.33,
+0.0,
+2.02
+],
+"boy": 2.51,
+"isik": [
+[
+-1.1,
+1.42,
+1.48
+]
+],
+"buhar": [
+[
+-0.2,
+0.97,
+0.9
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0,
+0.4,
+0,
+"pisir"
+]
+],
+"ucgen": [
+850,
+130
+]
+},
+"sk_uzushio_adak": {
+"yer": "duvar",
+"fp": [
+-1.38,
+1.29,
+-0.1,
+0.9
+],
+"boy": 1.17,
+"isik": [
+[
+0,
+0.5,
+0.75
+]
+],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+648,
+48
+]
+},
+"sk_uzushio_maskeler": {
+"yer": "duvar",
+"fp": [
+-1.2,
+1.29,
+-0.12,
+0.98
+],
+"boy": 1.79,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+634,
+48
+]
+},
+"sk_uzushio_moloz": {
+"yer": "duvar",
+"fp": [
+-1.3,
+1.4,
+-0.1,
+1.32
+],
+"boy": 0.81,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+164,
+0
+]
+},
+"sk_uzushio_bank": {
+"yer": "duvar",
+"fp": [
+-0.85,
+1.29,
+-0.2,
+0.69
+],
+"boy": 0.71,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.35,
+0.5,
+0,
+"otur"
+]
+],
+"ucgen": [
+88,
+12
+]
+},
+"sk_uzushio_coken": {
+"yer": "duvar",
+"fp": [
+-1.15,
+1.2,
+-0.05,
+1.39
+],
+"boy": 2.1,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+92,
+16
+]
+},
+"sk_uzushio_yirtik": {
+"yer": "asma",
+"fp": [
+-0.85,
+0.85,
+0.05,
+0.26
+],
+"boy": 0.16,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+314,
+16
+]
+},
+"sk_uzushio_sarmasik": {
+"yer": "asma",
+"fp": [
+-1.07,
+1.01,
+-0.0,
+0.12
+],
+"boy": 0.19,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+204,
+2
+]
+},
+"sk_uzushio_fener_direk": {
+"yer": "direk",
+"fp": [
+-0.39,
+0.48,
+0.33,
+0.77
+],
+"boy": 2.71,
+"isik": [
+[
+0.3,
+2.08,
+0.58
+]
+],
+"buhar": [],
+"rol": "direk",
+"mus": false,
+"is": [],
+"ucgen": [
+362,
+12
+]
+},
+"sk_uzushio_kirik_kaldirim": {
+"yer": "yol",
+"fp": [
+-0.88,
+1.56,
+0.4,
+0.29
+],
+"boy": 0.31,
+"isik": [],
+"buhar": [],
+"rol": "kaldirim",
+"mus": false,
+"is": [],
+"ucgen": [
+54,
+0
+]
+},
+"sk_uzushio_cit": {
+"yer": "yol",
+"fp": [
+-1.26,
+1.45,
+0.3,
+0.2
+],
+"boy": 0.96,
+"isik": [],
+"buhar": [],
+"rol": "cit",
+"mus": false,
+"is": [],
+"ucgen": [
+72,
+0
+]
+},
+"sk_uzushio_kuyu": {
+"yer": "avlu",
+"fp": [
+-0.96,
+1.33,
+0.95,
+1.18
+],
+"boy": 1.9,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+0.9,
+0.7,
+3.7,
+"onar"
+]
+],
+"ucgen": [
+556,
+236
+]
+},
+"sk_uzushio_kamp": {
+"yer": "avlu",
+"fp": [
+-1.25,
+1.25,
+0.75,
+0.75
+],
+"boy": 0.52,
+"isik": [
+[
+0,
+0.8,
+0
+]
+],
+"buhar": [
+[
+0,
+0.55,
+0
+]
+],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+-1.0,
+0.3,
+1.4,
+"otur"
+],
+[
+1.0,
+-0.2,
+-1.8,
+"otur"
+]
+],
+"ucgen": [
+276,
+28
+]
+},
+"sk_uzushio_ip": {
+"yer": "ip",
+"fp": [
+-0.02,
+1.02,
+0.02,
+0.02
+],
+"boy": 0.01,
+"isik": [],
+"buhar": [],
+"rol": "ip",
+"mus": false,
+"is": [],
+"ucgen": [
+96,
+0
+]
+},
+"sk_uzushio_yol_dilek": {
+"yer": "ip",
+"fp": [
+-1.99,
+1.99,
+0.0,
+-0.0
+],
+"boy": 0.3,
+"isik": [],
+"buhar": [],
+"rol": "afis",
+"mus": false,
+"is": [],
+"ucgen": [
+66,
+44
+]
+},
+"sk_kumo_tz_uzgul": {
+"yer": "tezgah",
+"fp": [
+-1.53,
+1.53,
+0.0,
+1.99
+],
+"boy": 2.76,
+"isik": [
+[
+-1.28,
+1.67,
+1.8
+],
+[
+1.28,
+1.67,
+1.8
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0,
+0.45,
+0,
+"sat"
+]
+],
+"ucgen": [
+1096,
+116
+]
+},
+"sk_kumo_tz_bakir": {
+"yer": "tezgah",
+"fp": [
+-1.53,
+1.53,
+0.0,
+1.82
+],
+"boy": 2.76,
+"isik": [
+[
+1.28,
+1.54,
+1.62
+],
+[
+-1.28,
+1.54,
+1.62
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0.1,
+0.42,
+0,
+"cekic"
+]
+],
+"ucgen": [
+1422,
+38
+]
+},
+"sk_kumo_tz_pilav": {
+"yer": "tezgah",
+"fp": [
+-1.48,
+1.48,
+0.0,
+2.19
+],
+"boy": 2.71,
+"isik": [
+[
+-1.24,
+1.6,
+1.7
+],
+[
+1.24,
+1.6,
+1.7
+]
+],
+"buhar": [
+[
+-0.6,
+1.4,
+0.8
+],
+[
+0.55,
+1.13,
+0.8
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+-0.1,
+0.3,
+0,
+"pisir"
+]
+],
+"ucgen": [
+1118,
+268
+]
+},
+"sk_kumo_saksilik": {
+"yer": "duvar",
+"fp": [
+-1.23,
+0.81,
+-0.02,
+0.97
+],
+"boy": 0.87,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+1.3,
+1.0,
+1.0,
+"onar"
+]
+],
+"ucgen": [
+594,
+116
+]
+},
+"sk_kumo_tup": {
+"yer": "duvar",
+"fp": [
+-1.12,
+1.56,
+-0.11,
+0.79
+],
+"boy": 1.34,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+236,
+148
+]
+},
+"sk_kumo_bank": {
+"yer": "duvar",
+"fp": [
+-0.95,
+0.95,
+-0.15,
+0.69
+],
+"boy": 0.91,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.4,
+0.5,
+0,
+"otur"
+],
+[
+0.4,
+0.5,
+0,
+"otur"
+]
+],
+"ucgen": [
+88,
+24
+]
+},
+"sk_kumo_alet": {
+"yer": "duvar",
+"fp": [
+-0.8,
+1.93,
+-0.08,
+0.8
+],
+"boy": 1.62,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.2,
+1.2,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+264,
+16
+]
+},
+"sk_kumo_sancak": {
+"yer": "asma",
+"fp": [
+-0.77,
+0.77,
+0.13,
+0.17
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+116,
+8
+]
+},
+"sk_kumo_gul_dizi": {
+"yer": "asma",
+"fp": [
+-1.15,
+1.15,
+0.05,
+0.46
+],
+"boy": 0.34,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+188,
+20
+]
+},
+"sk_kumo_torba": {
+"yer": "asma",
+"fp": [
+-0.04,
+1.58,
+0.07,
+0.87
+],
+"boy": 0.47,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+178,
+0
+]
+},
+"sk_kumo_anten": {
+"yer": "asma",
+"fp": [
+-0.35,
+0.35,
+0.0,
+0.66
+],
+"boy": 1.4,
+"isik": [
+[
+0.0,
+-0.55,
+0.5
+]
+],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+266,
+12
+]
+},
+"sk_kumo_fener_direk": {
+"yer": "direk",
+"fp": [
+-0.26,
+0.26,
+0.17,
+0.9
+],
+"boy": 3.36,
+"isik": [
+[
+0,
+2.3,
+0.68
+]
+],
+"buhar": [],
+"rol": "direk",
+"mus": false,
+"is": [],
+"ucgen": [
+354,
+16
+]
+},
+"sk_kumo_kaldirim": {
+"yer": "yol",
+"fp": [
+-1.49,
+1.49,
+0.17,
+0.17
+],
+"boy": 0.16,
+"isik": [],
+"buhar": [],
+"rol": "kaldirim",
+"mus": false,
+"is": [],
+"ucgen": [
+36,
+0
+]
+},
+"sk_kumo_korkuluk": {
+"yer": "yol",
+"fp": [
+-1.35,
+1.35,
+0.04,
+0.04
+],
+"boy": 1.05,
+"isik": [],
+"buhar": [],
+"rol": "cit",
+"mus": false,
+"is": [],
+"ucgen": [
+84,
+0
+]
+},
+"sk_kumo_ucurtma_yap": {
+"yer": "avlu",
+"fp": [
+-1.0,
+2.83,
+0.47,
+0.47
+],
+"boy": 2.47,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+-0.2,
+1.1,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+228,
+16
+]
+},
+"sk_kumo_su_deposu": {
+"yer": "avlu",
+"fp": [
+-0.68,
+0.68,
+0.7,
+1.04
+],
+"boy": 2.45,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [],
+"ucgen": [
+344,
+136
+]
+},
+"sk_kumo_ip": {
+"yer": "ip",
+"fp": [
+-0.02,
+1.02,
+0.02,
+0.02
+],
+"boy": 0.01,
+"isik": [],
+"buhar": [],
+"rol": "ip",
+"mus": false,
+"is": [],
+"ucgen": [
+96,
+0
+]
+},
+"sk_kumo_yol_gul": {
+"yer": "ip",
+"fp": [
+-2.12,
+2.1,
+0.21,
+0.21
+],
+"boy": 0.13,
+"isik": [
+[
+0,
+-0.47,
+0
+]
+],
+"buhar": [],
+"rol": "afis",
+"mus": false,
+"is": [],
+"ucgen": [
+424,
+36
+]
+},
+"sk_konoha_tz_ramen": {
+"yer": "tezgah",
+"fp": [
+-1.64,
+1.64,
+0.0,
+2.28
+],
+"boy": 2.81,
+"isik": [
+[
+-1.45,
+1.64,
+1.86
+],
+[
+1.45,
+1.64,
+1.86
+]
+],
+"buhar": [
+[
+-0.6,
+1.14,
+0.72
+],
+[
+0.1,
+1.14,
+0.72
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+-0.1,
+0.3,
+0,
+"pisir"
+]
+],
+"ucgen": [
+1606,
+294
+]
+},
+"sk_konoha_tz_cicek": {
+"yer": "tezgah",
+"fp": [
+-1.85,
+1.9,
+0.0,
+1.99
+],
+"boy": 2.76,
+"isik": [
+[
+1.28,
+1.56,
+1.8
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0.1,
+0.4,
+0,
+"sat"
+]
+],
+"ucgen": [
+3344,
+92
+]
+},
+"sk_konoha_tz_parsomen": {
+"yer": "tezgah",
+"fp": [
+-1.48,
+1.48,
+0.0,
+1.93
+],
+"boy": 2.71,
+"isik": [
+[
+-1.24,
+1.52,
+1.74
+],
+[
+1.24,
+1.52,
+1.74
+]
+],
+"buhar": [],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0,
+0.42,
+0,
+"sat"
+]
+],
+"ucgen": [
+1208,
+84
+]
+},
+"sk_konoha_tz_dango": {
+"yer": "tezgah",
+"fp": [
+-1.43,
+1.43,
+0.0,
+2.18
+],
+"boy": 2.66,
+"isik": [
+[
+-1.18,
+1.52,
+1.66
+],
+[
+1.18,
+1.52,
+1.66
+]
+],
+"buhar": [
+[
+-0.5,
+1.05,
+1.12
+]
+],
+"rol": "tezgah",
+"mus": true,
+"is": [
+[
+0.1,
+0.35,
+0,
+"pisir"
+]
+],
+"ucgen": [
+1626,
+80
+]
+},
+"sk_konoha_cicekler": {
+"yer": "duvar",
+"fp": [
+-1.09,
+1.24,
+-0.09,
+0.73
+],
+"boy": 0.76,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+781,
+109
+]
+},
+"sk_konoha_fici_sandik": {
+"yer": "duvar",
+"fp": [
+-1.12,
+1.37,
+-0.04,
+0.74
+],
+"boy": 1.6,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [],
+"ucgen": [
+452,
+136
+]
+},
+"sk_konoha_bank": {
+"yer": "duvar",
+"fp": [
+-0.95,
+1.53,
+-0.16,
+0.7
+],
+"boy": 0.64,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.4,
+0.5,
+0,
+"otur"
+],
+[
+0.4,
+0.5,
+0,
+"otur"
+]
+],
+"ucgen": [
+331,
+71
+]
+},
+"sk_konoha_levha": {
+"yer": "duvar",
+"fp": [
+-1.2,
+1.2,
+-0.05,
+0.65
+],
+"boy": 2.15,
+"isik": [],
+"buhar": [],
+"rol": "duvar",
+"mus": false,
+"is": [
+[
+-0.3,
+1.2,
+3.142,
+"onar"
+]
+],
+"ucgen": [
+394,
+4
+]
+},
+"sk_konoha_sancak": {
+"yer": "asma",
+"fp": [
+-0.75,
+0.75,
+0.13,
+0.17
+],
+"boy": 0.06,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+116,
+8
+]
+},
+"sk_konoha_fener_sira": {
+"yer": "asma",
+"fp": [
+-1.3,
+1.3,
+0.05,
+0.46
+],
+"boy": 0.09,
+"isik": [
+[
+-1.0,
+-0.47,
+0.3
+],
+[
+-0.5,
+-0.47,
+0.3
+],
+[
+0.0,
+-0.47,
+0.3
+],
+[
+0.5,
+-0.47,
+0.3
+],
+[
+1.0,
+-0.47,
+0.3
+]
+],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+1146,
+60
+]
+},
+"sk_konoha_noren": {
+"yer": "asma",
+"fp": [
+-1.2,
+1.2,
+0.05,
+0.22
+],
+"boy": 0.03,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+92,
+16
+]
+},
+"sk_konoha_fener_direk": {
+"yer": "direk",
+"fp": [
+-0.47,
+0.45,
+0.14,
+0.9
+],
+"boy": 2.95,
+"isik": [
+[
+0,
+2.27,
+0.68
+]
+],
+"buhar": [],
+"rol": "direk",
+"mus": false,
+"is": [],
+"ucgen": [
+594,
+12
+]
+},
+"sk_konoha_yalak_bahce": {
+"yer": "avlu",
+"fp": [
+-1.08,
+1.12,
+0.81,
+0.91
+],
+"boy": 1.1,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+0.9,
+0.9,
+3.5,
+"supur"
+]
+],
+"ucgen": [
+932,
+56
+]
+},
+"sk_konoha_masa": {
+"yer": "avlu",
+"fp": [
+-1.2,
+1.2,
+0.55,
+0.55
+],
+"boy": 0.9,
+"isik": [],
+"buhar": [],
+"rol": "avlu",
+"mus": false,
+"is": [
+[
+-0.85,
+0.5,
+1.2,
+"otur"
+],
+[
+0.85,
+-0.5,
+-1.9,
+"otur"
+]
+],
+"ucgen": [
+278,
+36
+]
+},
+"sk_konoha_ip": {
+"yer": "ip",
+"fp": [
+-0.02,
+1.02,
+0.02,
+0.02
+],
+"boy": 0.01,
+"isik": [],
+"buhar": [],
+"rol": "ip",
+"mus": false,
+"is": [],
+"ucgen": [
+96,
+0
+]
+},
+"sk_konoha_yol_fener": {
+"yer": "ip",
+"fp": [
+-2.59,
+2.59,
+0.19,
+0.19
+],
+"boy": 0.14,
+"isik": [
+[
+-2.4,
+-0.38,
+0
+],
+[
+-1.6,
+-0.45,
+0
+],
+[
+-0.8,
+-0.5,
+0
+],
+[
+0,
+-0.51,
+0
+],
+[
+0.8,
+-0.5,
+0
+],
+[
+1.6,
+-0.45,
+0
+],
+[
+2.4,
+-0.38,
+0
+]
+],
+"buhar": [],
+"rol": "afis",
+"mus": false,
+"is": [],
+"ucgen": [
+1624,
+84
+]
+},
+"sk_konoha_yol_bayrak": {
+"yer": "ip",
+"fp": [
+-5.22,
+5.22,
+0.02,
+0.02
+],
+"boy": 0.48,
+"isik": [],
+"buhar": [],
+"rol": "afis",
+"mus": false,
+"is": [],
+"ucgen": [
+1008,
+24
+]
+},
+"sk_konoha_yol_fener_uzun": {
+"yer": "ip",
+"fp": [
+-4.37,
+4.37,
+0.18,
+0.18
+],
+"boy": 0.42,
+"isik": [
+[
+-4.2,
+-0.16,
+0
+],
+[
+-2.8,
+-0.39,
+0
+],
+[
+-1.4,
+-0.53,
+0
+],
+[
+0,
+-0.58,
+0
+],
+[
+1.4,
+-0.53,
+0
+],
+[
+2.8,
+-0.39,
+0
+],
+[
+4.2,
+-0.16,
+0
+]
+],
+"buhar": [],
+"rol": "afis",
+"mus": false,
+"is": [],
+"ucgen": [
+1624,
+84
+]
+},
+"sk_konoha_kaldirim": {
+"yer": "yol",
+"fp": [
+-1.49,
+1.49,
+1.41,
+0.12
+],
+"boy": 0.12,
+"isik": [],
+"buhar": [],
+"rol": "kaldirim",
+"mus": false,
+"is": [],
+"ucgen": [
+120,
+0
+]
+},
+"sk_konoha_araba_kervan": {
+"yer": "araba",
+"fp": [
+-1.24,
+1.26,
+4.56,
+2.26
+],
+"boy": 2.65,
+"isik": [
+[
+1.02,
+1.4,
+-1.72
+]
+],
+"buhar": [],
+"rol": "araba",
+"mus": false,
+"is": [],
+"ucgen": [
+2574,
+240
+]
+},
+"sk_konoha_araba_tuccar": {
+"yer": "araba",
+"fp": [
+-1.24,
+1.24,
+4.56,
+1.7
+],
+"boy": 2.24,
+"isik": [
+[
+-1.04,
+1.38,
+-1.72
+]
+],
+"buhar": [],
+"rol": "araba",
+"mus": false,
+"is": [],
+"ucgen": [
+2898,
+240
+]
+},
+"sk_konoha_araba_teker": {
+"yer": "asma",
+"fp": [
+-0.17,
+0.17,
+0.72,
+0.72
+],
+"boy": 0.72,
+"isik": [],
+"buhar": [],
+"rol": "asma",
+"mus": false,
+"is": [],
+"ucgen": [
+524,
+160
+]
+}
+}

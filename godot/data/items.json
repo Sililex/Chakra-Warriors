@@ -233,6 +233,40 @@
   "kind": "throw",
   "desc": "Kuyruklu chakra pelerini veren kapsül. Chakran ne kadar doluysa o kadar kuyruk açılır; kuyruklar darbeleri savuşturur. Süreli; sersemlersen söner. Tek kullanımlık."
  },
+ "omori": {"name": "Omori", "price": 300, "kind": "wear", "desc": "Bacak ağırlığı: inciklere bağlanan, 根性 (azim) yazılı ağır levhalar; her kıyafetin üstüne takılır. Takılıyken yavaşlarsın ama koştukça dayanıklılığın ve hızın gelişir. Çıkarıp yere bırakınca beden birden hafifler, çok hızlanırsın."},
+ "kamp_takimi": {
+  "name": "Kamp Takımı",
+  "price": 180,
+  "kind": "use",
+  "desc": "Bez, ip, çakmaktaşı, bıçak. Köy dışında kamp kurar: ateş yak, avlan, balık tut, pişir, geceyi geçir. Tekrar tekrar kullanılır."
+ },
+ "odun": {
+  "name": "Kuru Dal",
+  "price": 0,
+  "kind": "quest",
+  "desc": "Kamp ateşi için. Üç dal bir ateş."
+ },
+ "cig_et": {
+  "name": "Çiğ Et",
+  "price": 0,
+  "kind": "quest",
+  "sell": 9,
+  "desc": "Kamp ateşinde pişir."
+ },
+ "cig_balik": {
+  "name": "Çiğ Balık",
+  "price": 0,
+  "kind": "quest",
+  "sell": 7,
+  "desc": "Kamp ateşinde pişir."
+ },
+ "izgara": {
+  "name": "Yaban Izgarası",
+  "price": 0,
+  "kind": "use",
+  "sell": 14,
+  "desc": "Kendi pişirdiğin yemek. Canının beşte birini verir, karnını doyurur."
+ },
  "salve": {
   "name": "Şifalı Merhem",
   "price": 35,
@@ -307,20 +341,6 @@
   "jutsu": "kekkai_hojin",
   "desc": "B — Dört kişilik ekibin kurduğu, içeri ve dışarı geçişi engelleyen kutu bariyer."
  },
- "scroll_kekkaifu_gansoko": {
-  "name": "Parşömen: Kekkaifu: Gansōkō",
-  "price": 800,
-  "kind": "scroll",
-  "jutsu": "kekkaifu_gansoko",
-  "desc": "B — Gözü veya hassas bölgeyi el değmesine karşı koruyan tılsım bariyeri."
- },
- "scroll_kekkai_tengai_hojin": {
-  "name": "Parşömen: Kekkai: Tengai Hōjin",
-  "price": 800,
-  "kind": "scroll",
-  "jutsu": "kekkai_tengai_hojin",
-  "desc": "B — Geniş kubbe bariyer; içeri giren her şeyi kullanıcıya bildirir."
- },
  "scroll_bubitorappu": {
   "name": "Parşömen: Būbītorappu",
   "price": 400,
@@ -370,33 +390,12 @@
   "jutsu": "kumo_ryu_uragiri",
   "desc": "C — Kılıcı ters tutarak yapılan aldatıcı kesik."
  },
- "scroll_sensa_kaibyo": {
-  "name": "Parşömen: Sensa Kaibyō",
-  "price": 400,
-  "kind": "scroll",
-  "jutsu": "sensa_kaibyo",
-  "desc": "C — Kumdan yapılmış kedi şeklinde gözcü."
- },
  "scroll_karasu_bunshin_no_jutsu": {
   "name": "Parşömen: Karasu Bunshin no Jutsu",
   "price": 400,
   "kind": "scroll",
   "jutsu": "karasu_bunshin_no_jutsu",
   "desc": "C — Karga sürüsüne dağılan klon; genjutsu ile birleşir."
- },
- "scroll_zekka_konzetsu_no_in": {
-  "name": "Parşömen: Zekka Konzetsu no In",
-  "price": 800,
-  "kind": "scroll",
-  "jutsu": "zekka_konzetsu_no_in",
-  "desc": "B — Gizli bilgi konuşulmaya çalışıldığında bedeni felç eden mühür."
- },
- "scroll_fukoku_hoin": {
-  "name": "Parşömen: Fūkoku Hōin",
-  "price": 800,
-  "kind": "scroll",
-  "jutsu": "fukoku_hoin",
-  "desc": "B — Hedefi mühürleyen çevreleyici büyü."
  },
  "scroll_mateki_genbu_sokyoku": {
   "name": "Parşömen: Mateki: Genbu Sōkyoku",
@@ -446,13 +445,6 @@
   "kind": "scroll",
   "jutsu": "doton_shinju_zanshu_no_jutsu",
   "desc": "D — Yer altından hedefi yakalayıp boynuna kadar toprağa gömer."
- },
- "scroll_doton_doryukatsu": {
-  "name": "Parşömen: Doton: Doryūkatsu",
-  "price": 800,
-  "kind": "scroll",
-  "jutsu": "doton_doryukatsu",
-  "desc": "B — Toprağı ikiye ayırıp yol açar."
  },
  "scroll_doton_doryo_dango": {
   "name": "Parşömen: Doton: Doryō Dango",
@@ -517,13 +509,6 @@
   "jutsu": "doton_dochu_eigyo_no_jutsu",
   "desc": "C — Yer altında balık gibi süzülme."
  },
- "scroll_funyu_no_jutsu": {
-  "name": "Parşömen: Fūnyū no Jutsu",
-  "price": 200,
-  "kind": "scroll",
-  "jutsu": "funyu_no_jutsu",
-  "desc": "D — Nesneleri parşömene mühürleyip taşıma."
- },
  "scroll_zankukyokuha": {
   "name": "Parşömen: Zankūkyokuha",
   "price": 400,
@@ -531,33 +516,12 @@
   "jutsu": "zankukyokuha",
   "desc": "C — Daha güçlü hava basıncı dalgası."
  },
- "scroll_tanuki_neiri_no_jutsu": {
-  "name": "Parşömen: Tanuki Neiri no Jutsu",
-  "price": 800,
-  "kind": "scroll",
-  "jutsu": "tanuki_neiri_no_jutsu",
-  "desc": "B — Uyuyormuş gibi yapıp canavarı açığa çıkarır."
- },
  "scroll_katon_goryuka_no_jutsu": {
   "name": "Parşömen: Katon: Gōryūka no Jutsu",
   "price": 800,
   "kind": "scroll",
   "jutsu": "katon_goryuka_no_jutsu",
   "desc": "B — Gökten düşen çoklu ejder başlı alev mermileri."
- },
- "scroll_gofu_kekkai": {
-  "name": "Parşömen: Gofū Kekkai",
-  "price": 400,
-  "kind": "scroll",
-  "jutsu": "gofu_kekkai",
-  "desc": "C — Beş etiketle bir girişi tamamen kapatan bariyer."
- },
- "scroll_genjutsu_tsushin": {
-  "name": "Parşömen: Genjutsu Tsūshin",
-  "price": 400,
-  "kind": "scroll",
-  "jutsu": "genjutsu_tsushin",
-  "desc": "C — Genjutsu aracılığıyla uzaktan konuşma."
  },
  "scroll_daikamaitachi_no_jutsu": {
   "name": "Parşömen: Daikamaitachi no Jutsu",
@@ -579,20 +543,6 @@
   "kind": "scroll",
   "jutsu": "kirigakure_no_jutsu",
   "desc": "D — Kalın sis bulutu yaratır; görüş sıfırlanır."
- },
- "scroll_uchi_naru_sakura": {
-  "name": "Parşömen: Uchi Naru Sakura",
-  "price": 400,
-  "kind": "scroll",
-  "jutsu": "uchi_naru_sakura",
-  "desc": "C — İç sesle genjutsuyu bozma."
- },
- "scroll_hiruma": {
-  "name": "Parşömen: Hiruma",
-  "price": 800,
-  "kind": "scroll",
-  "jutsu": "hiruma",
-  "desc": "B — Yapışkan sıvıyla hedefin hareketini yavaşlatma."
  },
  "scroll_raisen": {
   "name": "Parşömen: Raisen",
@@ -650,40 +600,12 @@
   "jutsu": "sanzengarasu_no_jutsu",
   "desc": "C — Karga sürüsü yanıltma ve gözetleme."
  },
- "scroll_fuinjutsu_koshi_tandan": {
-  "name": "Parşömen: Fūinjutsu: Koshi Tandan",
-  "price": 800,
-  "kind": "scroll",
-  "jutsu": "fuinjutsu_koshi_tandan",
-  "desc": "B — Çizimle hedefi mühürleyen teknik."
- },
- "scroll_jigo_jubaku_no_in": {
-  "name": "Parşömen: Jigō Jubaku no In",
-  "price": 800,
-  "kind": "scroll",
-  "jutsu": "jigo_jubaku_no_in",
-  "desc": "B — Gizli bilgi taşıyanın bedenini kilitler."
- },
  "scroll_jouro_senbon": {
   "name": "Parşömen: Jouro Senbon",
   "price": 400,
   "kind": "scroll",
   "jutsu": "jouro_senbon",
   "desc": "C — Gökten senbon iğne yağmuru."
- },
- "scroll_kanchi_no_jutsu": {
-  "name": "Parşömen: Kanchi no Jutsu",
-  "price": 400,
-  "kind": "scroll",
-  "jutsu": "kanchi_no_jutsu",
-  "desc": "C — Çevredeki çakraları hisseder."
- },
- "scroll_kanchi_suikyu": {
-  "name": "Parşömen: Kanchi Suikyū",
-  "price": 400,
-  "kind": "scroll",
-  "jutsu": "kanchi_suikyu",
-  "desc": "C — Su küresi ile uzaktaki bölgeyi izler."
  },
  "scroll_kamaitachi_no_jutsu": {
   "name": "Parşömen: Kamaitachi no Jutsu",
@@ -698,13 +620,6 @@
   "kind": "scroll",
   "jutsu": "isshi_tojin",
   "desc": "B — Işıklı iplerle ağ bariyeri."
- },
- "scroll_narikawari_no_jutsu": {
-  "name": "Parşömen: Narikawari no Jutsu",
-  "price": 400,
-  "kind": "scroll",
-  "jutsu": "narikawari_no_jutsu",
-  "desc": "C — Ayrı bedenle darbe yerine ikameyi koyma."
  },
  "scroll_kusanagi_no_tsurugi_chidorigatana": {
   "name": "Parşömen: Kusanagi no Tsurugi: Chidorigatana",
@@ -726,20 +641,6 @@
   "kind": "scroll",
   "jutsu": "toton_jutsu",
   "desc": "B — Görünmez olup gizlice ilerleme."
- },
- "scroll_kaeru_kaeru_no_jutsu": {
-  "name": "Parşömen: Kaeru Kaeru no Jutsu",
-  "price": 400,
-  "kind": "scroll",
-  "jutsu": "kaeru_kaeru_no_jutsu",
-  "desc": "C — Hedefi kurbağaya dönüştürür."
- },
- "scroll_kaifu_no_jutsu": {
-  "name": "Parşömen: Kaifū no Jutsu",
-  "price": 200,
-  "kind": "scroll",
-  "jutsu": "kaifu_no_jutsu",
-  "desc": "D — Parşömene mühürlenmiş silahları açığa çıkarır."
  },
  "scroll_mizu_bunshin_no_jutsu": {
   "name": "Parşömen: Mizu Bunshin no Jutsu",
@@ -839,13 +740,6 @@
   "jutsu": "futon_kazekiri_no_jutsu",
   "desc": "C — Kesici rüzgâr dalgası."
  },
- "scroll_nezumi_kedama": {
-  "name": "Parşömen: Nezumi Kedama",
-  "price": 800,
-  "kind": "scroll",
-  "jutsu": "nezumi_kedama",
-  "desc": "B — Ağızdan ardışık küçük mavi alev topları."
- },
  "scroll_tenkyu": {
   "name": "Parşömen: Tenkyū",
   "price": 800,
@@ -895,13 +789,6 @@
   "jutsu": "suiton_takitsubo_no_jutsu",
   "desc": "C — Yerden su fışkırtıp hedefleri süpürür."
  },
- "scroll_kaija_hoin": {
-  "name": "Parşömen: Kaija Hōin",
-  "price": 800,
-  "kind": "scroll",
-  "jutsu": "kaija_hoin",
-  "desc": "B — Lanetli mührü açığa çıkarma."
- },
  "scroll_tenchu": {
   "name": "Parşömen: Tenchū",
   "price": 800,
@@ -944,26 +831,12 @@
   "jutsu": "shikomishindan",
   "desc": "C — Bilekteki düzenekle zehirli iğne atışı."
  },
- "scroll_fuinjutsu_kai": {
-  "name": "Parşömen: Fūinjutsu: Kai",
-  "price": 400,
-  "kind": "scroll",
-  "jutsu": "fuinjutsu_kai",
-  "desc": "C — Mühürlü nesne ya da tekniği serbest bırakır."
- },
  "scroll_juha_sho": {
   "name": "Parşömen: Jūha Shō",
   "price": 400,
   "kind": "scroll",
   "jutsu": "juha_sho",
   "desc": "C — Avuçla hızla dönerek rüzgâr hortumu yaratır."
- },
- "scroll_bubble_clone_technique": {
-  "name": "Parşömen: Bubble Clone Technique",
-  "price": 400,
-  "kind": "scroll",
-  "jutsu": "bubble_clone_technique",
-  "desc": "C — Köpükten klon; dokununca patlar."
  },
  "scroll_komu_kekkaijutsu": {
   "name": "Parşömen: Kōmu Kekkaijutsu",
@@ -1048,13 +921,6 @@
   "kind": "scroll",
   "jutsu": "raigeki",
   "desc": "C — Şimşekli darbe."
- },
- "scroll_sosai_no_ne": {
-  "name": "Parşömen: Sōsai no Ne",
-  "price": 400,
-  "kind": "scroll",
-  "jutsu": "sosai_no_ne",
-  "desc": "C — Sesle ses tabanlı tekniği iptal etme."
  },
  "scroll_fujinheki": {
   "name": "Parşömen: Fūjinheki",
@@ -1170,5 +1036,33 @@
   "price": 0,
   "kind": "clan",
   "desc": "Hōzuki klanına özgü. [O] ile seç, [Y] ile iç: bedenindeki su dolar (+60). Tükenmez, 30 sn bekleme."
+ },
+ "scroll_nezumi_kedama": {
+  "name": "Parşömen: Nezumi Kedama",
+  "price": 800,
+  "kind": "scroll",
+  "jutsu": "nezumi_kedama",
+  "desc": "B — Ağızdan ardışık küçük mavi alev topları."
+ },
+ "scroll_hiruma": {
+  "name": "Parşömen: Hiruma",
+  "price": 800,
+  "kind": "scroll",
+  "jutsu": "hiruma",
+  "desc": "B — Yapışkan sıvıyla hedefin hareketini yavaşlatma."
+ },
+ "scroll_kaeru_kaeru_no_jutsu": {
+  "name": "Parşömen: Kaeru Kaeru no Jutsu",
+  "price": 400,
+  "kind": "scroll",
+  "jutsu": "kaeru_kaeru_no_jutsu",
+  "desc": "C — Hedefi kurbağaya dönüştürür."
+ },
+ "scroll_bubble_clone_technique": {
+  "name": "Parşömen: Bubble Clone Technique",
+  "price": 400,
+  "kind": "scroll",
+  "jutsu": "bubble_clone_technique",
+  "desc": "C — Köpükten klon; dokununca patlar."
  }
 }

@@ -37,11 +37,16 @@ uniform vec4 line_col : source_color = vec4(0.1, 0.12, 0.3, 1.0);
 uniform float core_w = 0.35;
 uniform float line_w = 0.0;
 uniform float fade = 1.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float v = abs(UV.y - 0.5) * 2.0;
-	float inner = 1.0 - step(core_w, v);
+	float inner = 1.0 - ke_ad(core_w, v);
 	vec3 c = mix(edge_col.rgb, core_col.rgb, inner);
-	float ln = step(1.0 - line_w, v) * step(0.001, line_w);
+	float ln = ke_ad(1.0 - line_w, v) * ke_ad(0.001, line_w);
 	c = mix(c, line_col.rgb, ln);
 	float a = mix(edge_col.a, core_col.a, inner);
 	a = mix(a, line_col.a, ln);
@@ -63,6 +68,11 @@ varying vec3 lp;
 void vertex() {
 	lp = VERTEX;
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	vec3 n = normalize(lp);
@@ -70,10 +80,10 @@ void fragment() {
 	float lon = atan(n.z, n.x);
 	float b1 = sin(lon * 3.0 + lat * 6.0 - TIME * spin);
 	float b2 = sin(lon * 5.0 - lat * 4.0 + TIME * spin * 1.4);
-	float swirl = step(0.55, b1 * 0.6 + b2 * 0.4);
+	float swirl = ke_ad(0.55, b1 * 0.6 + b2 * 0.4);
 	vec3 c = mix(core_col.rgb, mid_col.rgb, smoothstep(0.15, 0.6, fr));
 	c = mix(c, vec3(1.0), swirl * (1.0 - fr) * 0.8);
-	c = mix(c, rim_col.rgb, step(0.82, fr));
+	c = mix(c, rim_col.rgb, ke_ad(0.82, fr));
 	float near = smoothstep(0.4, 1.4, -VERTEX.z);
 	ALBEDO = c;
 	ALPHA = clamp((0.78 + 0.22 * swirl) * fade * near, 0.0, 1.0);
@@ -92,14 +102,19 @@ varying vec3 wp;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	vec3 ld = normalize((VIEW_MATRIX * vec4(0.3, 0.9, 0.3, 0.0)).xyz);
 	float lit = dot(NORMAL, ld);
-	vec3 c = mix(deep_col.rgb, body_col.rgb, step(0.0, lit));
+	vec3 c = mix(deep_col.rgb, body_col.rgb, ke_ad(0.0, lit));
 	float sh = sin(wp.x * 3.1 + wp.y * 4.3 - TIME * flow) * sin(wp.z * 3.7 - wp.y * 2.2 + TIME * flow * 0.7);
-	c = mix(c, vec3(1.0, 0.86, 0.86), step(0.8, sh) * step(0.15, lit));
-	c = mix(c, edge_col.rgb, step(0.66, fr));
+	c = mix(c, vec3(1.0, 0.86, 0.86), ke_ad(0.8, sh) * ke_ad(0.15, lit));
+	c = mix(c, edge_col.rgb, ke_ad(0.66, fr));
 	float near = smoothstep(0.5, 1.6, -VERTEX.z);
 	ALBEDO = c;
 	ALPHA = clamp(body_col.a * fade * near * (0.8 + 0.2 * fr), 0.0, 1.0);
@@ -128,10 +143,7 @@ render_mode unshaded, cull_back, depth_draw_opaque, blend_mix;
 uniform float heat = 0.0;
 uniform float fade = 1.0;
 varying vec3 lp;
-vec3 h3(vec3 p) {
-	p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
-	return fract(sin(p) * 43758.5453);
-}
+vec3 h3(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; uint krm_i = (krm_h ^ 2654435769u) * 2246822519u; krm_i ^= krm_i >> 15u; uint krm_j = (krm_i ^ 1640531527u) * 3266489917u; krm_j ^= krm_j >> 14u; return vec3(float(krm_h >> 8u) / 16777216.0, float(krm_i >> 8u) / 16777216.0, float(krm_j >> 8u) / 16777216.0); }
 vec2 vor(vec3 x) {
 	vec3 i = floor(x);
 	vec3 f = fract(x);
@@ -152,11 +164,18 @@ vec2 vor(vec3 x) {
 void vertex() {
 	lp = VERTEX;
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec3 n = normalize(lp);
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	vec2 v = vor(n * 3.2 + vec3(0.0, TIME * 0.05, 0.0));
-	float border = 1.0 - smoothstep(0.05, 0.14, v.y - v.x);
+	float border = 1.0 - hd_sm(0.05, 0.14, v.y - v.x);
 	vec3 cell = mix(vec3(0.5, 0.22, 0.58), vec3(0.76, 0.46, 0.82), smoothstep(0.0, 0.7, v.x));
 	float speck = step(0.86, fract(sin(dot(floor(n * 26.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453));
 	cell = mix(cell, vec3(0.33, 0.12, 0.45), speck * 0.6);
@@ -164,9 +183,9 @@ void fragment() {
 	vec2 v2 = vor(n * 1.6 + vec3(3.1));
 	float crack = 1.0 - smoothstep(0.0, 0.02 + 0.05 * heat, v2.y - v2.x);
 	c = mix(c, vec3(1.0, 0.42, 0.14), crack * smoothstep(0.15, 0.6, heat));
-	float core = 1.0 - step(heat * 0.55 - 0.12, fr);
+	float core = 1.0 - ke_ad(heat * 0.55 - 0.12, fr);
 	c = mix(c, vec3(1.0, 0.86, 0.45), core * smoothstep(0.55, 0.9, heat));
-	c = mix(c, vec3(0.1, 0.02, 0.12), step(0.86, fr));
+	c = mix(c, vec3(0.1, 0.02, 0.12), ke_ad(0.86, fr));
 	float near = smoothstep(0.4, 1.4, -VERTEX.z);
 	ALBEDO = c;
 	ALPHA = clamp(0.96 * fade * near, 0.0, 1.0);
@@ -181,29 +200,36 @@ uniform vec4 ink : source_color = vec4(0.12, 0.08, 0.02, 1.0);
 uniform float fade = 1.0;
 uniform float seed = 0.0;
 uniform float spin = 0.4;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float a = atan(p.y, p.x) + spin * TIME;
-	float ring1 = 1.0 - smoothstep(0.0, 0.035, abs(r - 0.86));
-	float ring2 = 1.0 - smoothstep(0.0, 0.025, abs(r - 0.34));
+	float ring1 = 1.0 - hd_sm(0.0, 0.035, abs(r - 0.86));
+	float ring2 = 1.0 - hd_sm(0.0, 0.025, abs(r - 0.34));
 	float sec = a / 6.2831853 * 14.0 + seed;
 	float fs = fract(sec);
 	float band = r * 7.0;
 	float fb = fract(band);
 	float h = fract(sin(floor(sec) * 12.9898 + floor(band) * 78.233 + seed) * 43758.5453);
-	float glyph = step(0.42, r) * step(r, 0.78) * step(0.18, fs) * step(fs, 0.82) * step(0.25, fb) * step(fb, 0.75) * step(0.35, h);
-	float hollow = step(0.32, fs) * step(fs, 0.68) * step(0.4, fb) * step(fb, 0.6) * step(0.7, h);
+	float glyph = ke_ad(0.42, r) * ke_ad(r, 0.78) * ke_ad(0.18, fs) * ke_ad(fs, 0.82) * ke_ad(0.25, fb) * ke_ad(fb, 0.75) * ke_ad(0.35, h);
+	float hollow = ke_ad(0.32, fs) * ke_ad(fs, 0.68) * ke_ad(0.4, fb) * ke_ad(fb, 0.6) * ke_ad(0.7, h);
 	glyph *= 1.0 - hollow;
-	float prong = (1.0 - smoothstep(0.0, 0.05, abs(sin(a * 1.5)) * r)) * step(r, 0.3);
+	float prong = (1.0 - hd_sm(0.0, 0.05, abs(sin(a * 1.5)) * r)) * ke_ad(r, 0.3);
 	float lines = max(max(ring1, ring2), max(glyph, prong));
-	float rim = (1.0 - smoothstep(0.0, 0.06, abs(r - 0.92))) * 0.9;
+	float rim = (1.0 - hd_sm(0.0, 0.06, abs(r - 0.92))) * 0.9;
 	float halo = (1.0 - smoothstep(0.2, 1.0, r)) * 0.16;
 	vec3 c = mix(glow.rgb, vec3(1.0, 1.0, 0.92), lines * 0.5);
 	c = mix(c, ink.rgb, rim * (1.0 - lines));
 	float near = smoothstep(0.5, 1.6, -VERTEX.z);
 	ALBEDO = c;
-	ALPHA = clamp((max(lines * 0.95, rim * 0.6) + halo) * fade * near * step(r, 1.0), 0.0, 1.0);
+	ALPHA = clamp((max(lines * 0.95, rim * 0.6) + halo) * fade * near * ke_ad(r, 1.0), 0.0, 1.0);
 }
 """
 
@@ -216,11 +242,13 @@ uniform float inner = 0.7;
 uniform float fade = 1.0;
 uniform float broken = 0.0;
 uniform float seed = 0.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float a = atan(p.y, p.x);
-	float bnd = smoothstep(inner, inner + 0.06, r) * (1.0 - smoothstep(0.93, 1.0, r));
+	float bnd = smoothstep(inner, inner + 0.06, r) * (1.0 - hd_sm(0.93, 1.0, r));
 	float gap = step(broken, fract(sin(floor((a + 3.15) * 9.0) * 7.31 + seed) * 437.58));
 	float near = smoothstep(0.5, 1.6, -VERTEX.z);
 	ALBEDO = mix(col_a.rgb, col_b.rgb, smoothstep(inner, 1.0, r));
@@ -237,15 +265,20 @@ uniform float fade = 1.0;
 uniform float seed = 0.0;
 uniform float gloss = 1.0;
 uniform float wave = 0.8;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float a = atan(p.y, p.x);
 	float edge = 0.82 + 0.1 * sin(a * 5.0 + seed) + 0.06 * sin(a * 11.0 - seed * 2.0 + TIME * wave);
-	float inside = 1.0 - step(edge, r);
-	float rb = step(edge - 0.07, r) * inside;
+	float inside = 1.0 - ke_ad(edge, r);
+	float rb = ke_ad(edge - 0.07, r) * inside;
 	vec3 c = mix(col.rgb, rim.rgb, rb);
-	float hl = step(0.93, sin(p.x * 6.0 + seed) * sin(p.y * 5.0 - seed)) * gloss * (1.0 - rb);
+	float hl = ke_ad(0.93, sin(p.x * 6.0 + seed) * sin(p.y * 5.0 - seed)) * gloss * (1.0 - rb);
 	c = mix(c, vec3(1.0, 0.82, 0.82), hl * 0.6);
 	ALBEDO = c;
 	ALPHA = clamp(inside * col.a * fade, 0.0, 1.0);
@@ -266,13 +299,18 @@ void vertex() {
 	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0), vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0), vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float n = sin(UV.x * 9.0 + sd * 3.0 + TIME * 0.7) * sin(UV.y * 7.0 - sd + TIME * 0.5) + 0.5 * sin((UV.x + UV.y) * 17.0 + sd * 5.0);
 	float speck = step(0.9, fract(sin(dot(floor(UV * 34.0), vec2(12.9898, 78.233)) + sd) * 43758.5453));
 	float body = (1.0 - smoothstep(0.3, 1.0, r)) * (0.45 + 0.25 * n);
-	vec3 c = mix(col_dark.rgb, col_lite.rgb, step(0.15, n));
+	vec3 c = mix(col_dark.rgb, col_lite.rgb, ke_ad(0.15, n));
 	c = mix(c, vec3(0.9, 0.1, 0.14), speck);
 	float near = smoothstep(1.2, 3.5, -VERTEX.z);
 	ALBEDO = c;
@@ -288,14 +326,21 @@ varying vec3 lp;
 void vertex() {
 	lp = VERTEX;
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float l1 = abs(sin(lp.x * 23.0 + sin(lp.y * 9.0) * 1.7 + lp.z * 11.0));
 	float l2 = abs(sin(lp.y * 19.0 + sin(lp.z * 13.0) * 1.3 - lp.x * 7.0));
-	float vein = (1.0 - smoothstep(0.0, 0.09, l1)) + (1.0 - smoothstep(0.0, 0.07, l2));
+	float vein = (1.0 - hd_sm(0.0, 0.09, l1)) + (1.0 - hd_sm(0.0, 0.07, l2));
 	float pulse = 0.6 + 0.4 * sin(TIME * 7.0 - lp.y * 4.0);
 	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	ALBEDO = mix(vec3(0.45, 0.0, 0.04), vec3(0.95, 0.06, 0.1), pulse);
-	ALPHA = clamp((min(vein, 1.0) * 0.85 * pulse + step(0.72, fr) * 0.45) * amt, 0.0, 1.0);
+	ALPHA = clamp((min(vein, 1.0) * 0.85 * pulse + ke_ad(0.72, fr) * 0.45) * amt, 0.0, 1.0);
 }
 """
 
@@ -338,27 +383,27 @@ static func _sh(key: String) -> Shader:
 	var s = Shader.new()
 	match key:
 		"sweep":
-			s.code = SWEEP_SH
+			s.code = Game.sh(SWEEP_SH)
 		"sweep_add":
-			s.code = SWEEP_SH.replace("blend_mix", "blend_add")
+			s.code = Game.sh(SWEEP_SH.replace("blend_mix", "blend_add"))
 		"orb":
-			s.code = ORB_SH
+			s.code = Game.sh(ORB_SH)
 		"blood":
-			s.code = BLOOD_SH
+			s.code = Game.sh(BLOOD_SH)
 		"hull":
-			s.code = HULL_SH
+			s.code = Game.sh(HULL_SH)
 		"bloat":
-			s.code = BLOAT_SH
+			s.code = Game.sh(BLOAT_SH)
 		"seal":
-			s.code = SEAL_SH
+			s.code = Game.sh(SEAL_SH)
 		"ring":
-			s.code = RING_SH
+			s.code = Game.sh(RING_SH)
 		"pool":
-			s.code = POOL_SH
+			s.code = Game.sh(POOL_SH)
 		"mist":
-			s.code = MIST_SH
+			s.code = Game.sh(MIST_SH)
 		"vein":
-			s.code = VEIN_SH
+			s.code = Game.sh(VEIN_SH)
 	_shs[key] = s
 	return s
 
@@ -851,9 +896,11 @@ static func gekko_mikazukigiri(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			"cols": [Color(0.95, 0.97, 1.0, 0.8), Color(MOON_EDGE.r, MOON_EDGE.g, MOON_EDGE.b, 0.0)]})
 		var all = [cres] + ghosts
 		var tw = cres.create_tween()
+		var cres_kutu := [cres]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(k: float):
-			if is_instance_valid(cres):
-				cres.global_position = from + d * 14.0 * k
+			var cres_can = VFX.canli(cres_kutu)
+			if is_instance_valid(cres_can):
+				cres_can.global_position = from + d * 14.0 * k
 			for g in ghosts.size():
 				if is_instance_valid(ghosts[g]):
 					ghosts[g].global_position = from + d * 14.0 * maxf(0.0, k - 0.07 * (g + 1)), 0.0, 1.0, 0.45)
@@ -1022,14 +1069,16 @@ static func gekko_tsuki_no_wa(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		"grav": Vector3.ZERO, "cols": [Color(0.95, 0.97, 1.0, 0.85), Color(MOON_EDGE.r, MOON_EDGE.g, MOON_EDGE.b, 0.0)]})
 	var hits = {}
 	Sfx.play("whoosh", start, 1.4)
+	var ring_kutu := [ring]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(1.2, 1.0 / 30.0, func(_i, k):
+		var ring_can = VFX.canli(ring_kutu)
 		var cc = cw.get_ref()
-		if not is_instance_valid(ring):
+		if not is_instance_valid(ring_can):
 			return
 		var back_to: Vector3 = pj.hand_pos(cc) if cc != null and is_instance_valid(cc) else start
 		var p: Vector3 = start.lerp(end, sin(k * PI)) if k < 0.5 else end.lerp(back_to, (k - 0.5) * 2.0)
-		ring.global_position = p
-		ring.rotate_y(0.8)
+		ring_can.global_position = p
+		ring_can.rotate_y(0.8)
 		if cc == null or not pj.live(cc):
 			return
 		var leg = 0 if k < 0.5 else 1
@@ -1044,10 +1093,11 @@ static func gekko_tsuki_no_wa(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			if nd.length() > 0.01:
 				_arc(e.global_position + Vector3.UP * 1.0, nd.normalized(), nd.normalized().cross(Vector3.UP), 0.6, -1.2, 1.2, 0.12, _moon_mat(), 0.05, 0.0, 0.18, {"n": 8})
 			e.take_hit(pj.inf(cc, id, 0.9, {"knock": 3.0, "kind": "heavy", "bleed": 2.0, "hitstop": 0.05})), func():
-		if is_instance_valid(ring):
-			_motes(ring.global_position, {"n": 14, "life": 0.35, "size": 0.12, "r": 0.3, "vmin": 1.0, "vmax": 2.5, "add": true,
+		var ring_can = VFX.canli(ring_kutu)
+		if is_instance_valid(ring_can):
+			_motes(ring_can.global_position, {"n": 14, "life": 0.35, "size": 0.12, "r": 0.3, "vmin": 1.0, "vmax": 2.5, "add": true,
 				"cols": [Color(0.95, 0.97, 1.0, 0.9), Color(MOON_EDGE.r, MOON_EDGE.g, MOON_EDGE.b, 0.0)]})
-			ring.queue_free())
+			ring_can.queue_free())
 
 
 ## Ay ışığıyla dolan dik yarık: koyu zemin yarığı, içinde soluk mavi parıltı
@@ -1090,7 +1140,9 @@ static func gekko_kagetsuki_otoshi(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		moon["n"] = mc
 		_kill(mc, 1.2)
 		_light(at + Vector3.UP * 3.0, MOON, 2.0, 7.0, 0.5))
+	var em_kutu := [em]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(0.6, 1.0 / 60.0, func(_i, k):
+		var em_can = VFX.canli(em_kutu)
 		var cc = cw.get_ref()
 		if cc == null or not pj.live(cc):
 			return
@@ -1098,8 +1150,8 @@ static func gekko_kagetsuki_otoshi(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		cc.global_position = p0.lerp(top, k / 0.6) if k < 0.6 else top.lerp(at - d * 1.2, (k - 0.6) / 0.4)
 		if cc is CharacterBody3D:
 			cc.velocity = Vector3.ZERO
-		if is_instance_valid(em):
-			em.global_position = cc.global_position + Vector3.UP * 1.0, func():
+		if is_instance_valid(em_can):
+			em_can.global_position = cc.global_position + Vector3.UP * 1.0, func():
 		var mc = moon["n"]
 		if mc != null and is_instance_valid(mc):   # hilal kılıçla birlikte yere iner, saplanıp söner
 			var dt = mc.create_tween()
@@ -1409,15 +1461,19 @@ static func ketsueki_henge_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void
 	if m and is_instance_valid(m) and m.get("overlay") != null:   # gerçek kemikler şişer
 		var bones = {"UpperChest": 1.35, "Chest": 1.3, "LeftUpperArm": 1.45, "RightUpperArm": 1.45, "LeftUpperLeg": 1.35, "RightUpperLeg": 1.35, "Neck": 1.3}
 		var tw0 = m.create_tween()
+		var m_kutu := [m]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw0.tween_method(func(u: float):
-			if is_instance_valid(m):
+			var m_can = VFX.canli(m_kutu)
+			if is_instance_valid(m_can):
 				for bn in bones:
-					m.overlay.bulk[bn] = lerpf(1.0, float(bones[bn]), u), 0.0, 1.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+					m_can.overlay.bulk[bn] = lerpf(1.0, float(bones[bn]), u), 0.0, 1.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw0.tween_interval(DUR)
+		var m_kutu2 := [m]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw0.tween_method(func(u: float):
-			if is_instance_valid(m):
+			var m_can = VFX.canli(m_kutu2)
+			if is_instance_valid(m_can):
 				for bn in bones:
-					m.overlay.bulk[bn] = lerpf(float(bones[bn]), 1.0, u), 0.0, 1.0, 0.4)
+					m_can.overlay.bulk[bn] = lerpf(float(bones[bn]), 1.0, u), 0.0, 1.0, 0.4)
 		tw0.tween_callback(func():
 			if is_instance_valid(m):
 				for bn in bones:
@@ -1540,10 +1596,12 @@ static func bakujin_no_jutsu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		var m = x.get("model")
 		if m and is_instance_valid(m) and m.get("overlay") != null:   # kara madde: beden şişer
 			var tw0 = m.create_tween()
+			var m_kutu := [m]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 			tw0.tween_method(func(u: float):
-				if is_instance_valid(m):
+				var m_can = VFX.canli(m_kutu)
+				if is_instance_valid(m_can):
 					for bn in ["UpperChest", "Chest", "Spine", "LeftUpperArm", "RightUpperArm", "LeftUpperLeg", "RightUpperLeg"]:
-						m.overlay.bulk[bn] = lerpf(1.0, 1.9, u), 0.0, 1.0, 0.7)
+						m_can.overlay.bulk[bn] = lerpf(1.0, 1.9, u), 0.0, 1.0, 0.7)
 			tw0.tween_callback(func():
 				if is_instance_valid(m):
 					for bn in ["UpperChest", "Chest", "Spine", "LeftUpperArm", "RightUpperArm", "LeftUpperLeg", "RightUpperLeg"]:
@@ -1950,7 +2008,7 @@ static func _flash_hop(who: Node3D, p: Vector3, tgt: Node3D, ground := true) -> 
 	_afterimage(a)
 	var to = p
 	if ground:
-		to.y = Game.ground_height(to.x, to.z)
+		to.y = Game.ayak_yeri(to)
 	who.global_position = to
 	if who is CharacterBody3D:
 		who.velocity = Vector3.ZERO

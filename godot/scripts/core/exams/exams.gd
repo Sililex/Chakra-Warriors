@@ -129,8 +129,7 @@ func spawn_teammates(at: Vector3, n := 2, level := 8) -> Array:
 		get_tree().current_scene.add_child(e)
 		if e.nameplate:
 			e.nameplate.modulate = Color(0.55, 1.0, 0.6)
-		var q = at + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
-		q.y = Game.ground_height(q.x, q.z)
+		var q = _mate_spot(at, Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)))
 		e.global_position = q
 		e.home = q
 		out.append(e)
@@ -147,6 +146,15 @@ func _mate_genin(i: int) -> bool:
 	return int(f.get("rank", 0)) <= 0 and String(f.get("status", "")) == ""
 
 
+## Arkadaşın duracağı yer: açık havada kaya / ağaç / yapı içine düşmez (kaya dibinde başlayınca arkadaş kayanın içinde doğuyordu)
+func _mate_spot(at: Vector3, off: Vector3) -> Vector3:
+	var q := at + off
+	q.y = Game.ground_height(q.x, q.z)
+	if (Interiors.inst and Interiors.inst.inside != "") or absf(at.y - Game.ground_height(at.x, at.z)) > 4.0:
+		return q
+	return Missions.open_ground(q, 4.0)
+
+
 ## Takım arkadaşlarını oyuncunun yanında tut
 func follow_player(team: Array) -> void:
 	if Game.player == null:
@@ -158,10 +166,12 @@ func follow_player(team: Array) -> void:
 			continue
 		var off = Vector3(cos(i * 2.4) * 3.5, 0, sin(i * 2.4) * 3.5)
 		e.home = pp + off
-		if e.global_position.distance_to(pp) > 40.0:
-			var q = pp + off
-			q.y = Game.ground_height(q.x, q.z)
+		if LazyFx.g("Friends").geride(e, pp) or (e.target == null and (e.global_position.distance_to(pp) > 40.0 or absf(e.global_position.y - pp.y) > 15.0 and Game.player.is_on_floor())):
+			var q: Vector3 = Game.jutsu_floor_at(pp + off + Vector3.UP * 0.5)
+			if absf(q.y - pp.y) > 4.0:   # köprüde / sütun kenarında yan nokta boşluk: arkadaş dibe değil yanına gelir
+				q = pp + Vector3.UP * 0.2
 			e.global_position = q
+			e.velocity = Vector3.ZERO
 		elif e.target == null:
 			e.wander_to = pp + off
 
@@ -205,6 +215,9 @@ func make_arena(center: Vector3, r := 34.0, stands := true) -> Node3D:
 
 ## Tribünlere oturmuş seyirciler (sayı kadar köylü)
 func spawn_audience(center: Vector3, r: float, n := 26, tiered := false) -> void:
+	if tiered:   # tribünün kalanını hafif köylüler doldurur (aşağıdaki gerçek köylüler aralarında oturur)
+		var kv: String = String(ChuninExam.host) if String(ChuninExam.host) != "" else "konoha"
+		nodes.append(load("res://scripts/world/tribun.gd").kur(get_tree().current_scene, center, r + 1.0, 82.0, kv))
 	for i in n:
 		var a = TAU * i / n + randf_range(-0.05, 0.05)
 		var vg = Villager.new()
@@ -217,9 +230,22 @@ func spawn_audience(center: Vector3, r: float, n := 26, tiered := false) -> void
 			var t = i % 5
 			q = center + Vector3(sin(a), 0, cos(a)) * (LazyFx.g("Stadium").R_FIELD + 2.2 + t * 2.4)
 			q.y = Game.ground_height(center.x, center.z) + 9.85 + t * 1.6
+			if Game.konoha_bl != null and center.distance_to(ChuninExam.stadium_pos("konoha")) < 5.0:   # Konoha arenası: tribün basamakları modelin ölçüsünden
+				# kapı ve loca yanında basamak yok: altında basamak bulunana dek tribün boyunca kayar
+				var uz: PhysicsDirectSpaceState3D = Game.player.get_world_3d().direct_space_state
+				for k in 40:
+					q = center + Vector3(sin(a), 0, cos(a)) * (38.5 + t * 1.45)
+					q.y = Game.ground_height(center.x, center.z) + 11.05 + t * 0.8
+					var alt := uz.intersect_ray(PhysicsRayQueryParameters3D.create(q + Vector3.UP * 1.5, q - Vector3.UP * 0.8, 1))
+					if not alt.is_empty() and absf(float(alt["position"].y) - q.y) < 0.6:
+						q.y = float(alt["position"].y) + 0.03
+						break
+					a += 0.06
 		vg.global_position = q
 		vg.home = q
-		vg.facing = atan2(sin(a), cos(a))
+		vg.facing = a   # sahaya dönük
+		if vg.model:
+			vg.model.rotation.y = a   # oturan köylü gövdesini kendisi çevirmez (tribünün bir yanı sahaya sırtını dönüyordu)
 		nodes.append(vg)
 
 
@@ -396,8 +422,8 @@ func academy_targets() -> void:
 		await get_tree().create_timer(0.4).timeout
 	# kanon (akademi atış dersi): hedefler yalnız kunai/shuriken atışıyla düşer; alet çantasına alıştırma kunaileri
 	var inv: Dictionary = p()["inventory"]
-	inv["kunai"] = 1   # sınırsız aletler: sahip olmak yeter
-	inv["shuriken"] = 1
+	inv["kunai"] = maxi(20, int(inv.get("kunai", 0)))   # akademi alıştırma aletini verir
+	inv["shuriken"] = maxi(20, int(inv.get("shuriken", 0)))
 	cur = "academy_targets"
 	data["t"] = 90.0   # atış bekleme süresi yüzünden 60 sn yetmiyordu
 	data["broken"] = 0
@@ -572,23 +598,28 @@ func _bell_end() -> void:
 	cur = "bell_twist"
 	var got = data.get("got", false)
 	var left_mate = data.get("bound") != null and not data.get("freed", false)
+	var gecti: bool = not left_mate and (got or float(data.get("together", 0.0)) >= 40.0)
+	var ekip: Array = []
 	for e in data.get("team", []):
 		if is_instance_valid(e):
 			e.set_physics_process(true)
+			if gecti and not e.is_dead():   # geçtiniz: takım silinmez, bant törenine seninle gelir (törenin sonunda ayrılırlar)
+				ekip.append(e)
+				nodes.erase(e)
 	_clear_nodes()
 	Missions.has_marker = false
 	Sfx.play("levelup", null, 1.6, 0.6)
 	if got and not left_mate:
-		_bell_result(true, "scroll")
+		_bell_result(true, "scroll", ekip)
 	elif got and left_mate:
 		_bell_result(false, "abandon")
 	elif not left_mate and float(data.get("together", 0.0)) >= 40.0:
-		_bell_result(true, "team")   # parşömen alınamadı ama takım birlikte savaştı ve kimse geride kalmadı
+		_bell_result(true, "team", ekip)   # parşömen alınamadı ama takım birlikte savaştı ve kimse geride kalmadı
 	else:
 		_bell_result(false, "time")
 
 
-func _bell_result(passed: bool, why: String) -> void:
+func _bell_result(passed: bool, why: String, ekip := []) -> void:
 	cur = ""
 	var hi = Progress.home_info()
 	if passed:
@@ -601,7 +632,7 @@ func _bell_result(passed: bool, why: String) -> void:
 		# mezuniyet töreni: hocan alın koruyucunu uzatır, alnına bağlarsın, takımla hatıra fotoğrafı
 		var g_cb = func(): Progress.promote(1)
 		var d_cb = func(): Hud.dialog(LazyFx.g("GeninSquad").sensei_name(), t + "\n\nArtık %s'nin bir Genin'isin! Görevleri bundan sonra ben alacağım; takım olarak çıkacağız." % String(Game.village(Progress.home()).get("name", "Köy")), [])
-		Ceremony.start("genin", {"grant": g_cb, "done": d_cb})
+		Ceremony.start("genin", {"grant": g_cb, "done": d_cb, "ekip": ekip})
 		exam_finished.emit("bell", true)
 	else:
 		var why_t = {"abandon": "Parşömeni aldın ama arkadaşını bağlı bıraktın. Görevi tamamlamak için arkadaşını terk eden bir ninjayı takımımda istemem.",
@@ -669,7 +700,6 @@ func jonin_done(m: Dictionary, ok: bool) -> void:
 		# terfi töreni: Kage ve kefil iki jōnin; yelek takıldığı an jōnin olursun
 		var g_cb = func():
 			Progress.promote(3)
-			LazyFx.g("Gear").grant(p(), "set_jonin")
 		var d_cb = func():
 			LazyFx.g("Journal").add("Jōnin oldun. Artık başkalarının hayatı senin kararlarına bağlı.", "milestone")
 			# oy sayısına göre (tek tavsiyeyle de terfi var; "oybirliği" yalnız iki oyda doğru)

@@ -4,7 +4,7 @@ class_name Aging
 ## Güce ya da ölüme etkisi YOK (yalnız görünüş).
 
 const YEAR := 2400.0   # sn / yıl (oyunda 2 gün): 450'de karakter günde ~2.7 yaş büyüyordu (kullanıcı: çok hızlı yaşlanıyor)
-const AGE_RATE := 0.5   # oyun saatinin yaş saatine oranı
+const YIL_DK := [40, 60, 80]   # oyuncunun yaratırken seçtiği yaşlanma hızı: 1 yaş kaç dakika (profile "yil_dk"; eski kayıt 80)
 const RANK_START := [8.0, 12.0, 16.0, 22.0, 26.0]   # yaşı bilinmeyen eski kayıt
 const GREY := Color(0.7, 0.7, 0.72)
 const WHITE := Color(0.94, 0.94, 0.95)
@@ -17,7 +17,11 @@ static func clock() -> float:
 	return float(Game.profile.get("clock", 0.0))
 
 
-## Yaş saati: doğum anları (born_t) ve yaşlar bununla ölçülür (dünya saatinden yavaş, bkz. AGE_RATE)
+## Yaş saati: doğum anları (born_t) ve yaşlar bununla ölçülür (dünya saatinden yavaş, bkz. age_rate)
+static func age_rate() -> float:
+	return clampf(YEAR / 60.0 / maxf(1.0, float(Game.profile.get("yil_dk", 80))), 0.0, 1.0)
+
+
 static func aclock() -> float:
 	return clock() - float(Game.profile.get("age_lag", 0.0))
 
@@ -40,6 +44,10 @@ static func _h(seed_s: String, salt: int) -> float:
 
 # ---------------------------------------------------------------------- görünüş (CharacterModel.setup çağırır)
 ## look "years" varsa: evre, ağaran saç (kişiye göre 40-58 arası başlar), solan ten, çizgi ve yaşlılık oranları
+static func agar(c: Color, k: float) -> Color:
+	return c.lerp(GREY, clampf(k * 1.5, 0.0, 1.0)).lerp(WHITE, clampf((k - 0.55) / 0.45, 0.0, 1.0))
+
+
 static func apply_look(look: Dictionary) -> void:
 	if not look.has("years") or look.get("aged", false):
 		return
@@ -54,7 +62,8 @@ static func apply_look(look: Dictionary) -> void:
 		var onset = 40.0 + _h(sd, 1) * 18.0
 		var k = clampf((y - onset) / 18.0, 0.0, 1.0)
 		var c: Color = look["hair0"]
-		c = c.lerp(GREY, clampf(k * 1.5, 0.0, 1.0)).lerp(WHITE, clampf((k - 0.55) / 0.45, 0.0, 1.0))
+		c = agar(c, k)
+		look["ak"] = k
 		look["hair"] = c
 	var old = smoothstep(55.0, 84.0, y)
 	look["old"] = old
@@ -89,7 +98,7 @@ static func player_years() -> float:
 ## Ailenin doğum anını senin kaymanla aynı miktarda kaydırır
 static func _kin_shift(shift: float) -> void:
 	for f in LazyFx.g("Friends").all().values():
-		if f is Dictionary and String(f.get("kin", "")) in ["baba", "anne", "kardeş"] and f.has("born_t"):
+		if f is Dictionary and String(f.get("kin", "")) in ["baba", "anne", "kardeş", "bakıcı"] and f.has("born_t"):
 			f["born_t"] = float(f["born_t"]) - shift
 
 
@@ -182,7 +191,7 @@ static func tick(dt: float) -> void:
 	# 2026-12-16 Discord: Güç 100'e varınca karakter 50-60 yaşında oluyordu -> yaşlanma yarı hızda (yıl ~80 dk). Sabit YEAR ve
 	# dünya saati değişmez (bekleme süreleri, mevsimler aynı; mevcut kayıtlarda herkesin yaşı olduğu gibi kalır): yaş saati
 	# (aclock) dünya saatinin gerisinde kalır. Zaman atlamaları (mühür bekleyişi, Sonsuz Tsukuyomi uykusu) yaşa tam yansır.
-	pr["age_lag"] = float(pr.get("age_lag", 0.0)) + dt * (1.0 - AGE_RATE)
+	pr["age_lag"] = float(pr.get("age_lag", 0.0)) + dt * (1.0 - age_rate())
 	var b = body()
 	b["mus"] = maxf(0.0, float(b["mus"]) - dt * 0.000017)   # çalışmazsan günde ~0,02 erir
 	_chk -= dt
@@ -226,11 +235,14 @@ static func person_years(p: Dictionary) -> float:
 		if p.get("child", false) or p.get("pupil", false):
 			set_years(p, clampf(12.0 + r * 3.0, 12.0, maxf(12.0, me - 15.0)) if p.get("child", false) else 12.0 + r * 3.0)
 			return years(p)
+		if kin == "bakıcı":   # nine / dede ya da teyze / amca
+			set_years(p, me + (50.0 if String(p.get("care", "")) in ["nine", "dede"] else 22.0) + r * 9.0)
+			return years(p)
 		if kin in ["baba", "anne"]:
 			set_years(p, me + 23.0 + r * 9.0)
 			return years(p)
 		if kin == "kardeş":
-			set_years(p, maxf(6.0, me + (2.0 + r * 3.0) * (1.0 if p.get("elder", false) else -1.0)))
+			set_years(p, maxf(6.0, me + (9.0 + r * 3.0 if p.get("guard", false) else (2.0 + r * 3.0) * (1.0 if p.get("elder", false) else -1.0))))
 			return years(p)
 		if String(p.get("romance", "")) in ["sevgili", "eş"] or p.has("squad_key") and String(p.get("squad_key", "")) != "sensei":
 			set_years(p, maxf(12.0, me - 2.0 + r * 4.0))

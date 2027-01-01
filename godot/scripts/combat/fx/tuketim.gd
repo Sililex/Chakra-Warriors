@@ -18,6 +18,8 @@ static func gate(p: Node3D, id: String, cd: float, single := false, hold := 0.0,
 		return false
 	if cd > 0.0:
 		c.tool_cd[id] = cd
+	if not single:
+		LazyFx.g("Stats").harca(id)
 	if single:
 		var inv: Dictionary = Game.profile["inventory"]
 		inv[id] = int(inv.get(id, 0)) - 1

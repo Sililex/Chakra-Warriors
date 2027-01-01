@@ -5,55 +5,12 @@ extends RefCounted
 ## 3) Kaplan mührü: yere saplı her iğne kalkar, bölgedeki düşmanlara yönelip onları dikiş gibi çiviler (bağ + ağır darbe, savunmayı deler).
 ## Elde Amagasa varsa şemsiye açılır: kaburgalardaki iğneler de katılır (daha çok iğne, daha geniş alan).
 ## Zayıflık: yağmur boyunca atan yerinde durur; sersemler / düşerse ya da ölürse iğneler yönetilemez, yere düşüp kalır.
-## Görünen her şey bu dosyada: kendi iğne şekli + kendi gölgelendiricisi (ortak efekt yok). Oyuncu ve NPC aynı kod.
+## Oyuncu ve NPC aynı kod.
 
 const ID := "shiranui_senbon_shigure"
-const NEEDLE_C := Color(0.86, 0.89, 0.94)
-
-const SH := """shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_opaque;
-varying float along;
-void vertex() {
-	along = -VERTEX.z;   // 0 kuyruk, 1 uç (uç -Z'de)
-}
-void fragment() {
-	vec3 base = COLOR.rgb;
-	ALBEDO = mix(base * 0.7, base * 1.6, smoothstep(0.0, 1.0, along));   // kuyruk koyu çelik, uç parlak
-}
-"""
-
-static var _mesh: Mesh = null
-static var _mat: ShaderMaterial = null
-
-
-static func _needle_mesh() -> Mesh:
-	if _mesh == null:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var L := 0.85
-		var w := 0.022
-		# dört yüzlü ince gövde (0 .. -L), en uçta sivri
-		var ring := [Vector3(w, 0, 0), Vector3(0, w, 0), Vector3(-w, 0, 0), Vector3(0, -w, 0)]
-		var tip := Vector3(0, 0, -L - 0.07)
-		for k in 4:
-			var a: Vector3 = ring[k]
-			var b: Vector3 = ring[(k + 1) % 4]
-			var a2 := a + Vector3(0, 0, -L)
-			var b2 := b + Vector3(0, 0, -L)
-			for v in [a, b, b2, a, b2, a2, a2, b2, tip]:
-				st.set_color(Color(1, 1, 1))
-				st.add_vertex(v)
-		_mesh = st.commit()
-	return _mesh
-
-
-static func _material() -> ShaderMaterial:
-	if _mat == null:
-		var sh := Shader.new()
-		sh.code = SH
-		_mat = ShaderMaterial.new()
-		_mat.shader = sh
-	return _mat
+const V = preload("res://scripts/combat/fx/shiranui_v2.gd")   # senbonun kendisi: keskin tek uç, ince çelik gövde
+const I = preload("res://scripts/combat/fx/lib/inton_lib.gd")
+const Y = preload("res://scripts/combat/fx/yang_v2.gd")
 
 
 static func has_umbrella(c: Node3D) -> bool:
@@ -104,24 +61,37 @@ class Rain extends Node3D:
 		var n := n_rain
 		mm = MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = load("res://scripts/combat/fx/shiranui_fx_s.gd")._needle_mesh()
+		mm.mesh = V.igne_mesh()
 		mm.instance_count = n
 		mmi = MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.material_override = load("res://scripts/combat/fx/shiranui_fx_s.gd")._material()
+		mmi.material_override = V.mat()
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mmi)
 		var sky := at + Vector3.UP * 7.5
+		var el: Array = [pj.hand_pos(c, true), pj.hand_pos(c, false)]
+		for q in 2:   # iki avuçtan yükselen metal şerit: tepede birbirinden ayrılıp dağılır
+			var a0: Vector3 = el[q]
+			var yn := (at - a0).cross(Vector3.UP).normalized() * (1.0 if q == 0 else -1.0)
+			for w in 3:
+				I.serit(pj, 1.0, 0.16 - 0.04 * w, V.PAL, func(u: float) -> Array:
+					var k1 := 1.0 - pow(1.0 - minf(1.0, u * 1.5), 2.0)
+					var k0 := clampf(u * 1.7 - 0.7, 0.0, 1.0)
+					var o := []
+					for i in 20:
+						var s := lerpf(k0, k1, i / 19.0)
+						var p := a0.lerp(sky + yn * (1.0 + 1.3 * w), s) + Vector3.UP * sin(s * PI) * 1.6
+						p += yn * sin(s * 7.0 + w * 2.0 + u * 3.0) * 0.28 * s
+						o.append(p)
+					return o if k1 - k0 > 0.03 else [])
 		for i in n:
-			pos.append(hand)
+			pos.append(el[i % 2])
 			# avuçtan göğe: önce ilk 70'i görünür yükselir, gerisi tepede belirir (avuç dolusu atış ardı ardına)
 			var top := sky + Vector3(randf_range(-radius, radius) * 0.5, randf_range(-1.5, 2.0), randf_range(-radius, radius) * 0.5)
 			vel.append(top)
 			stt.append(0)
 			due.append(randf_range(0.0, 0.45) if i < 70 else randf_range(0.5, 0.7))
 			tgt.append(null)
-			mm.set_instance_color(i, load("res://scripts/combat/fx/shiranui_fx_s.gd").NEEDLE_C.darkened(randf_range(0.0, 0.25)))
 			mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), hand))
 
 	func _caster_ok() -> bool:
@@ -153,10 +123,10 @@ class Rain extends Node3D:
 				2:   # tepede asılı: yavaş döner, sonra dalga dalga düşer
 					if t >= 0.75 + float(i % 6) * 0.3:
 						stt[i] = 3
-						var land := at + Vector3(randf_range(-radius, radius), 0, randf_range(-radius, radius))
-						if land.distance_to(at) > radius:
-							land = at + (land - at).normalized() * radius * randf()
-						land.y = Game.ground_height(land.x, land.z)
+						var ks := i % 6                          # kademe: her dalga bir öncekinin dışındaki kuşağa iner
+						var la := randf() * TAU
+						var land := at + Vector3(cos(la), 0, sin(la)) * radius * sqrt((float(ks) + randf()) / 6.0)
+						land.y = Game.ayak_yeri(land)
 						vel[i] = land
 					_put(i, p, Vector3(sin(t * 3.0 + i), -1.0, cos(t * 3.0 + i)))
 				3:   # düşüş: hedefe doğru hızlanarak, hafif eğik
@@ -165,7 +135,9 @@ class Rain extends Node3D:
 					var step := 26.0 * dt
 					var to := land2 - p
 					if to.length() <= step:
-						p = land2 + Vector3.UP * 0.55   # yarısı toprakta, yarısı çimenin üstünde görünür
+						p = land2 + Vector3.UP * 0.36   # uç toprakta, gövde çimenin üstünde
+						if i % 9 == 0:
+							Y._toz(pj, land2 + Vector3.UP * 0.06, 0.26, 0.35, Vector3.UP * 0.12, Y.YER, 0.5)
 						stt[i] = 4
 						vel[i] = (to.normalized() + Vector3(randf_range(-0.35, 0.35), 0, randf_range(-0.35, 0.35))).normalized()
 					else:
@@ -241,6 +213,7 @@ class Rain extends Node3D:
 				if cc == null or x == null or not is_instance_valid(me) or not me.pj.live(x):
 					return
 				me.pj.st(x, "bind", 2.2)
+				V.civile(me.pj, x, x.global_position + Vector3.UP * 2.6, 9, 2.0, 0.08)   # dikiş: iğneler ayağın çevresine çakılır, gölgeleri birleşir
 				x.take_hit(me.pj.inf(cc, load("res://scripts/combat/fx/shiranui_fx_s.gd").ID, 1.6, {"knock": 0.0, "kind": "heavy", "bleed": 3.0, "hitstop": 0.12, "pierce_guard": true}))
 				Combat.popup_text(x.global_position + Vector3.UP * 2.4, "Kagenui", Color(0.85, 0.9, 1.0))
 				Sfx.play("throw_kunai", x.global_position, 0.9))
@@ -248,7 +221,7 @@ class Rain extends Node3D:
 	func _put(i: int, p: Vector3, dir: Vector3) -> void:
 		var z := dir.normalized() if dir.length() > 0.001 else Vector3.DOWN
 		var up := Vector3.UP if absf(z.y) < 0.98 else Vector3.RIGHT
-		mm.set_instance_transform(i, Transform3D(Basis.looking_at(z, up), p))
+		mm.set_instance_transform(i, Transform3D(Basis.looking_at(z, up).scaled(Vector3.ONE * 1.35), p))
 
 	func _hide(i: int) -> void:
 		mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), pos[i]))

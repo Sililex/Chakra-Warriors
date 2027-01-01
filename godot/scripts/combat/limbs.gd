@@ -23,7 +23,102 @@ const PLAYER_CD = 1800.0
 const SEVER = {"kaze_no_yaiba": 0.22, "raiton_chidori": 0.1, "chidori_eiso": 0.12, "raiton_nagashi": 0.04, "raikiri": 0.1,
 	"raikiri_issen": 0.12, "rasengan": 0.05, "zankuha": 0.05, "fuma_kaiten_yaiba": 0.08, "chakura_to_maichimonji": 0.08, "kamui_raikiri": 0.12}
 
+## Organ yarası (2026-12-30 oyuncu önerisi yap2.png): hayati yere gelen ağır darbe. Kalp: can %20 az, hız %12 düşük · beyin: ustalık yavaş,
+## mühür %35 ağır · mide: çabuk acıkırsın. Hastanede ameliyatla, tıbbi ustayla ya da bir saatlik oyunla iyileşir; Senju hücresi yarıya
+## indirir. Byakugan hayati noktayı görür: Jūken / silah bu yerleri çok daha sık bulur. Oyuncu ve NPC aynı kural.
+const ORGANS = ["heart", "brain", "stomach"]
+const ORGAN_AD = {"heart": "kalp", "brain": "beyin", "stomach": "mide"}
+const ORGAN_T := 3600.0
+
 static var _now_cache = 0.0
+
+
+static func organ_p(p: Dictionary, o: String) -> bool:
+	return Aging.clock() < float(((p.get("limbs", {}) as Dictionary).get(o, {}) as Dictionary).get("c", 0.0))
+
+
+static func organ(a, o: String) -> bool:
+	var d: Dictionary = data(a)
+	return not d.is_empty() and Aging.clock() < float((d.get(o, {}) as Dictionary).get("c", 0.0))
+
+
+static func _byakugan(atk) -> bool:
+	if atk is Player:
+		return atk.combat != null and atk.combat.modes != null and atk.combat.modes.eyes != null and atk.combat.modes.eyes.active and Progress.has_eye("byakugan")
+	return int((atk.get_meta("eyes", {}) as Dictionary).get("kind", 0)) == 2
+
+
+## Ağır darbe hayati yere geldi mi (true: bu vuruşun olayı oldu)
+static func _organ_vur(a, atk, info: Dictionary, big: float, low: float) -> bool:
+	var by := _byakugan(atk)
+	if big < (0.05 if by else 0.1) or low > 0.6:
+		return false
+	if a is Player and Time.get_unix_time_from_system() - float(Game.profile.get("organ_evt", 0.0)) < PLAYER_CD or a is Enemy and a.has_meta("organ_evt"):
+		return false
+	var melee: bool = info.get("melee", false)
+	var p := 0.012 + (0.03 if by and melee else 0.0) + (0.012 if String(info.get("kind", "")) == "heavy" else 0.0)
+	if a is Player:
+		p *= 0.6
+	if randf() >= p:
+		return false
+	var w: Dictionary = LazyFx.g("Gear").weapon_of(atk)
+	if melee and String(w.get("style", "fist")) in CUT and low < 0.12 and a is Enemy and not a is Boss and not a.has_meta("teammate") and not a.has_meta("kage_of") and randf() < 0.4:
+		Combat.popup_text((a as Node3D).global_position + Vector3.UP * 2.4, LazyFx.g("Lang").t("BOYNU KESİLDİ!"), Color(1.0, 0.25, 0.2))
+		var inf := info.duplicate()
+		inf["olumcul"] = true   # baş yarası: bayılma yok
+		a.hp = 0.0
+		a.die(inf)
+		return true
+	organ_yarala(a, ORGANS.pick_random())
+	return true
+
+
+## Hücre yenilenmesi (Sōzō Saisei, kanon: Tsunade delinen organını, kopan uzvunu hücre bölünmesiyle yeniden yapar): kırık, kopuk,
+## protez ve organ yarasının hepsi biter. Oyuncu ve NPC aynı. Dönüş: iyileşen yara sayısı
+static func yenile(a) -> int:
+	var d: Dictionary = data(a)
+	var n := d.size()
+	if n == 0:
+		return 0
+	var kalp := organ(a, "heart")
+	d.clear()
+	if a is Player:
+		a.max_hp = LazyFx.g("Stats").max_hp(Game.profile)
+	elif kalp:
+		a.max_hp /= 0.8
+	if a.has_meta("world_person"):
+		(WorldPeople.get_p(String(a.get_meta("world_person"))) as Dictionary).erase("limbs")
+	apply(a)
+	return n
+
+
+static func organ_yarala(a, o: String) -> void:
+	var L = LazyFx.g("Lang")
+	if not (a is Player) and not a.has_meta("limbs"):
+		a.set_meta("limbs", {})
+	var sure := ORGAN_T * (0.5 if a is Player and Eyes.has_senju_dna(Game.profile) else 1.0)
+	data(a)[o] = {"s": "yara", "t": 0.0, "c": Aging.clock() + sure}
+	Sfx.play("hurt", (a as Node3D).global_position, 0.75)
+	if a is Player:
+		Game.profile["organ_evt"] = Time.get_unix_time_from_system()
+		a.max_hp = LazyFx.g("Stats").max_hp(Game.profile)
+		a.hp = minf(a.hp, a.max_hp)
+		Hud.banner(L.t({"heart": "KALBİN YARALANDI", "brain": "BAŞINDAN YARALANDIN", "stomach": "MİDEN YARALANDI"}[o]),
+			L.t({"heart": "Canın %20 az, daha yavaşsın. Hastanede ameliyat olabilirsin.", "brain": "Mühürlerin yavaş, öğrendiklerin aklında zor kalıyor. Hastanede ameliyat olabilirsin.",
+			"stomach": "Çabuk acıkıyorsun, yemek seni daha az tok tutuyor. Hastanede ameliyat olabilirsin."}[o]), Color(0.95, 0.25, 0.2))
+		return
+	a.set_meta("organ_evt", true)
+	Combat.popup_text((a as Node3D).global_position + Vector3.UP * 2.4, L.t({"heart": "KALBİ YARALANDI!", "brain": "BAŞINDAN YARALANDI!", "stomach": "MİDESİ YARALANDI!"}[o]), Color(1.0, 0.35, 0.3))
+	if o == "heart":
+		a.max_hp *= 0.8
+		a.hp = minf(a.hp, a.max_hp)
+		if a.get("arch") is Dictionary:
+			a.arch = (a.arch as Dictionary).duplicate()
+			a.arch["speed"] = float(a.arch.get("speed", 6.0)) * 0.88
+	if a.has_meta("world_person"):
+		var rec: Dictionary = WorldPeople.get_p(String(a.get_meta("world_person")))
+		if not rec.is_empty():
+			(rec.get_or_add("limbs", {}) as Dictionary)[o] = (data(a)[o] as Dictionary).duplicate()
 
 
 static func data(a) -> Dictionary:
@@ -78,7 +173,7 @@ static func no_two_hand_p(p: Dictionary) -> bool:
 static func seal_mul(a, n_seals: int) -> float:
 	if n_seals <= 0:
 		return 1.0
-	return 1.0 + arm_bad(a) * 0.6
+	return (1.0 + arm_bad(a) * 0.6) * (1.35 if organ(a, "brain") else 1.0)
 
 
 static func melee_mul(a) -> float:
@@ -94,7 +189,7 @@ static func melee_mul_p(p: Dictionary) -> float:
 
 
 static func speed_mul(a) -> float:
-	return 1.0 - leg_bad(a) * 0.42
+	return (1.0 - leg_bad(a) * 0.42) * (0.88 if organ(a, "heart") else 1.0)
 
 
 static func no_sprint(a) -> bool:
@@ -137,6 +232,8 @@ static func on_hit(a, info: Dictionary, dmg: float) -> void:
 	var mh = maxf(1.0, float(a.get("max_hp")))
 	var big = dmg / mh
 	var low = float(a.get("hp")) / mh
+	if _organ_vur(a, atk, info, big, low):
+		return
 	var jid = ""
 	if not info.get("melee", false) and atk.has_meta("jid"):
 		jid = String(atk.get_meta("jid"))
@@ -221,6 +318,7 @@ static func hurt(a, part: String, kind: String, info = {}) -> void:
 		var t1: String
 		var t2: String
 		if kind == "lost":
+			LazyFx.g("HaberAgi").soylenti("uzuv", false)
 			t1 = {"arm_l": "SOL KOLUNU KAYBETTİN", "arm_r": "SAĞ KOLUNU KAYBETTİN", "leg_l": "SOL BACAĞINI KAYBETTİN", "leg_r": "SAĞ BACAĞINI KAYBETTİN"}[part]
 			t2 = "Tek kolla mühür yavaş, iki elli silah tutamazsın, yumrukların zayıf." if arm else "Topallıyorsun: yavaşsın, depar yok, zıplaman kısa."
 			t2 += " Hastanede protez (Gishu) taktırabilir, büyük tıbbi ninjaya yeniletebilir ya da Senju hücresiyle yeniden büyütebilirsin."
@@ -387,6 +485,13 @@ static func tick(a, dt: float) -> void:
 		return
 	for k in d.keys():
 		var e: Dictionary = d[k]
+		if String(e.get("s", "")) == "yara":
+			if Aging.clock() >= float(e.get("c", 0.0)):
+				d.erase(k)
+				if a is Player:
+					a.max_hp = LazyFx.g("Stats").max_hp(Game.profile)
+					Hud.msg(LazyFx.g("Lang").t("Yaran kapandı: %s.") % LazyFx.g("Lang").t(ORGAN_AD[k]), Color(0.7, 1.0, 0.7), 3.0)
+			continue
 		if String(e.get("s", "")) == "broken":
 			e["t"] = float(e.get("t", 0.0)) - dt
 			if float(e["t"]) <= 0.0:
@@ -404,7 +509,13 @@ static func load_npc(e) -> void:
 	var lb: Dictionary = rec.get("limbs", {})
 	if lb.is_empty():
 		return
+	for o in ORGANS:
+		if lb.has(o) and Aging.clock() >= float((lb[o] as Dictionary).get("c", 0.0)):
+			lb.erase(o)   # iyileşmiş
 	e.set_meta("limbs", lb.duplicate(true))
+	if organ(e, "heart"):
+		e.max_hp *= 0.8
+		e.hp = minf(e.hp, e.max_hp)
 	if leg_bad(e) > 0.0 and e.get("arch") is Dictionary:
 		e.arch = (e.arch as Dictionary).duplicate()
 		e.arch["speed"] = float(e.arch.get("speed", 6.0)) * speed_mul(e)
@@ -431,6 +542,10 @@ static func hospital_options(vid: String) -> Array:
 				d.erase(k)
 		apply(Game.player)
 		Hud.msg("Kırık sarıldı ve kaynatıldı.", Color(0.7, 1.0, 0.7), 3.0)
+	for o in ORGANS:
+		if d.has(o):
+			var kendi: bool = float(LazyFx.g("Mastery").get_v(Game.profile, "iryo")) >= 60.0
+			out.append({"label": LazyFx.g("Lang").t("Ameliyat: %s (%s)") % [LazyFx.g("Lang").t(ORGAN_AD[o]), LazyFx.g("Lang").t("kendin") if kendi else "3000 Ryō"], "cb": func(): _organ_iyi(String(o), 0 if kendi else 3000)})
 	for k in lost:
 		var s = String(d[k].get("s", ""))
 		if s == "lost":
@@ -442,6 +557,19 @@ static func hospital_options(vid: String) -> Array:
 		if Eyes.has_senju_dna(Game.profile) or int(Game.profile.get("flags", {}).get("senju_jar", 0)) > 0:
 			out.append({"label": "Hashirama hücreli kol / bacak: %s (2500 Ryō)" % _short(k), "tip": "Senju hücresinden büyütülen uzuv: eskisi gibi, protez kusuru yok.", "cb": func(): _fix(k, "", 2500, true)})
 	return out
+
+
+static func _organ_iyi(o: String, price: int) -> void:
+	if int(Game.profile.get("ryo", 0)) < price:
+		Hud.msg("Yeterli Ryō yok.", Color(1, 0.5, 0.4))
+		return
+	if price > 0:
+		Progress.add_ryo(-price)
+	(Game.profile.get("limbs", {}) as Dictionary).erase(o)
+	if Game.player != null:
+		Game.player.max_hp = LazyFx.g("Stats").max_hp(Game.profile)
+	Hud.banner("TEDAVİ", LazyFx.g("Lang").t("Ameliyat başarılı: %s eskisi gibi.") % LazyFx.g("Lang").t(ORGAN_AD[o]), Color(0.6, 1.0, 0.7))
+	Game.save_soon()
 
 
 static func _short(k: String) -> String:
@@ -468,4 +596,4 @@ static func _fix(k: String, to: String, price: int, cells = false) -> void:
 	var line = {"prost": "Gishu protez takıldı: %s yeniden iş görüyor.", "puppet": "Kugutsu protezi takıldı: %s, içinde gizli senbon yuvasıyla.", "": "%s yeniden büyüdü, eskisi gibi."}[to] % what
 	Hud.banner("TEDAVİ", line, Color(0.6, 1.0, 0.7))
 	LazyFx.g("Journal").add(line)
-	Game.save_game()
+	Game.save_soon()

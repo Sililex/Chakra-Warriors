@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cm4u0ua18gm5f"
-path="res://.godot/imported/fx_dosu_fx_kesik.png-69cf0285a3eb6561d602b06a706dcd89.ctex"
+path.bptc="res://.godot/imported/fx_dosu_fx_kesik.png-69cf0285a3eb6561d602b06a706dcd89.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e74618300e9454f2ae1eb0c7959c65a3"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/gamabunta/fx_dosu_fx_kesik.png"
-dest_files=["res://.godot/imported/fx_dosu_fx_kesik.png-69cf0285a3eb6561d602b06a706dcd89.ctex"]
+dest_files=["res://.godot/imported/fx_dosu_fx_kesik.png-69cf0285a3eb6561d602b06a706dcd89.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

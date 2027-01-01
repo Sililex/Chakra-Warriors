@@ -1,7 +1,7 @@
 extends RefCounted
 ## F8: siyah leke teşhisi (oyuncu raporu). Ekrandaki som siyah kare blokları sayar; sonra ekran efektlerini ve nesne
 ## türlerini tek tek kapatıp yeniden sayar -> lekeyi hangi efekt büyütüyor / hangi nesne üretiyor belli olur.
-## Lekenin altına düşen nesneler (yol, tür, malzeme) de listelenir. Çıktı: Masaüstü/ShinobiYolu_teshis/<zaman>/ (rapor.txt + görüntüler).
+## Lekenin altına düşen nesneler (yol, tür, malzeme) de listelenir. Çıktı: Masaüstü/ChakraWarriors_diagnostics/<zaman>/ (rapor.txt + görüntüler).
 
 
 ## Görüntüde som siyah blokları bulur (4 piksel adım, 7x7 blok). Döner: [{c: Vector2 merkez, s: Vector2 boyut, n: hücre}], en büyük önce
@@ -80,9 +80,9 @@ static func run(main: Node) -> void:
 		return
 	var env: Environment = wenv.get("env")
 	var stamp = Time.get_datetime_string_from_system().replace(":", ".").replace("T", "_")
-	var dir = OS.get_system_dir(OS.SYSTEM_DIR_DESKTOP).path_join("ShinobiYolu_teshis").path_join(stamp)
+	var dir = OS.get_system_dir(OS.SYSTEM_DIR_DESKTOP).path_join("ChakraWarriors_diagnostics").path_join(stamp)
 	if DirAccess.make_dir_recursive_absolute(dir) != OK:
-		dir = ProjectSettings.globalize_path("user://teshis").path_join(stamp)
+		dir = ProjectSettings.globalize_path("user://diagnostics").path_join(stamp)
 		DirAccess.make_dir_recursive_absolute(dir)
 	var was_paused = tree.paused
 	tree.paused = true   # sahne dursun: bütün denemeler aynı kareye baksın
@@ -235,4 +235,4 @@ static func run(main: Node) -> void:
 		f.close()
 	Hud.visible = hud_vis
 	tree.paused = was_paused
-	Hud.msg("Leke teşhisi bitti: %d leke. Masaüstündeki ShinobiYolu_teshis klasörünü gönder." % base.size(), Color(1, 0.8, 0.4) if base.size() > 0 else Color(0.6, 1, 0.6), 8.0)
+	Hud.msg("Leke teşhisi bitti: %d leke. Masaüstündeki ChakraWarriors_diagnostics klasörünü gönder." % base.size(), Color(1, 0.8, 0.4) if base.size() > 0 else Color(0.6, 1, 0.6), 8.0)

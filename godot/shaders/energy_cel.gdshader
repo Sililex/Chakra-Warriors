@@ -12,7 +12,7 @@ uniform float flow = 0.0;
 uniform float bright = 1.6;
 uniform float alpha = 1.0;
 
-float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float hash(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec3 p) {
 	vec3 i = floor(p), f = fract(p);
 	vec3 u = f * f * (3.0 - 2.0 * f);
@@ -28,7 +28,9 @@ void vertex() {
 	VERTEX += NORMAL * w;
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float fres = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	vec3 p = lpos * noise_scale;
 	float a = TIME * swirl;
@@ -37,11 +39,12 @@ void fragment() {
 	float n = vn(p) * 0.65 + vn(p * 2.7 + TIME * 1.3) * 0.35;
 	float v = fres * 0.85 + (n - 0.5) * 0.6;
 	// sert silüet: gürültüyle aşınan kenar (yumuşak bulanık kenar yok) + koyu kontur bandı
-	if (fres + (n - 0.5) * 0.35 > 0.96 || alpha < 0.05) discard;
+	{ hd_k *= (hd_ken((0.96) - (fres + (n - 0.5) * 0.35))); hd_k *= (hd_ken((alpha) - (0.05))); }
 	vec3 col;
 	if (v < 0.3) col = core.rgb;
 	else if (v < 0.58) col = mid.rgb;
 	else if (v < 0.86) col = edge.rgb;
 	else col = edge.rgb * 0.45;
 	ALBEDO = col * bright;
+	if (hd_k < 0.5) { discard; }
 }

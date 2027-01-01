@@ -10,7 +10,7 @@ const EYE_KIND := {"uchiha": 1, "hyuga": 2, "chinoike": 3, "otsutsuki": 2}
 const MAIN_EL := {"uchiha": "katon", "sarutobi": "katon", "hatake": "raiton", "senju": "doton", "uzumaki": "suiton", "yuki": "suiton",
 	"hozuki": "suiton", "hoshigaki": "suiton", "terumi": "suiton", "karatachi": "suiton", "kaguya": "", "fuma": "fuuton", "kazahana": "fuuton",
 	"sabaku": "fuuton", "yotsuki": "raiton", "ikazuchi": "raiton", "kako": "doton", "iwao": "doton", "kamizuru": "doton",
-	"iburi": "katon", "shimura": "fuuton", "tsuchigumo": "doton", "jugo": "doton", "funato": "suiton", "suien": "suiton", "tenro": "katon", "kaminarimon": "raiton", "otsutsuki": "", "namikaze": "fuuton", "yuhi": "", "gekko": "fuuton", "mitarashi": "katon", "shiranui": "katon", "momochi": "suiton", "kurosuki": "raiton", "hagoromo": "fuuton"}
+	"iburi": "katon", "shimura": "fuuton", "tsuchigumo": "doton", "jugo": "doton", "funato": "suiton", "suien": "suiton", "kazetsuna": "fuuton", "yuzen": "suiton", "amadoku": "suiton", "hibiki": "fuuton", "kosetsu": "suiton", "tenro": "katon", "kaminarimon": "raiton", "otsutsuki": "", "namikaze": "fuuton", "yuhi": "", "gekko": "fuuton", "mitarashi": "katon", "shiranui": "katon", "momochi": "suiton", "kurosuki": "raiton", "hagoromo": "fuuton"}
 const GIVEN_M := ["Raito", "Shun", "Haruki", "Daichi", "Kenta", "Riku", "Takumi", "Isamu", "Souta", "Jun", "Asahi", "Kiyoshi", "Tomoya", "Ryūsei", "Gaku",
 	"Hayao", "Kōki", "Masaru", "Seiji", "Tatsuo", "Yūto", "Akihiro", "Benjirō", "Fumio", "Akio", "Akira", "Arata", "Atsushi", "Ayumu",
 	"Chikara", "Daigo", "Daisuke", "Eiji", "Eisuke", "Fumiya", "Genki", "Gorō", "Hajime", "Hakuto", "Haruma", "Heiji", "Hideaki", "Hideki",
@@ -56,7 +56,7 @@ const NAMES := {"uchiha": "Uchiha", "hyuga": "Hyūga", "nara": "Nara", "akimichi
 	"hatake": "Hatake", "chinoike": "Chinoike", "hoshigaki": "Hoshigaki", "kurama": "Kurama", "fuma": "Fūma", "kamizuru": "Kamizuru",
 	"sabaku": "Sabaku", "shirogane": "Shirogane", "hoki": "Hōki", "kazahana": "Kazahana", "terumi": "Terumi", "karatachi": "Karatachi",
 	"yotsuki": "Yotsuki", "ikazuchi": "Ikazuchi", "kako": "Kako", "bakuha": "Bakuha", "iwao": "Iwao",
-	"iburi": "Iburi", "shimura": "Shimura", "tsuchigumo": "Tsuchigumo", "jugo": "Jūgo", "funato": "Funato", "suien": "Suien", "tenro": "Tenrō", "kaminarimon": "Kaminarimon", "otsutsuki": "Ōtsutsuki", "namikaze": "Namikaze", "yuhi": "Yūhi", "gekko": "Gekkō", "mitarashi": "Mitarashi", "shiranui": "Shiranui", "momochi": "Momochi", "kurosuki": "Kurosuki", "hagoromo": "Hagoromo"}
+	"iburi": "Iburi", "shimura": "Shimura", "tsuchigumo": "Tsuchigumo", "jugo": "Jūgo", "funato": "Funato", "suien": "Suien", "kazetsuna": "Kazetsuna", "yuzen": "Yūzen", "amadoku": "Amadoku", "hibiki": "Hibiki", "kosetsu": "Kōsetsu", "tenro": "Tenrō", "kaminarimon": "Kaminarimon", "otsutsuki": "Ōtsutsuki", "namikaze": "Namikaze", "yuhi": "Yūhi", "gekko": "Gekkō", "mitarashi": "Mitarashi", "shiranui": "Shiranui", "momochi": "Momochi", "kurosuki": "Kurosuki", "hagoromo": "Hagoromo"}
 ## Klan görünümü: saç rengi/stili, üst, özel işaretler (anime arketipleri; kanon karakter kopyası değil)
 const LOOK := {
 	"uchiha": {"hair": [Color(0.05, 0.05, 0.08)], "hs": ["diken", "dağınık", "uzun", "kakul", "atkuyruğu"], "top": Color(0.12, 0.14, 0.24), "top_style": "yakali"},
@@ -102,6 +102,11 @@ const LOOK := {
 	"tsuchigumo": {"hair": [Color(0.4, 0.25, 0.45), Color(0.12, 0.1, 0.12)], "hs": ["uzun", "orgu"], "top": Color(0.3, 0.22, 0.35)},
 	"jugo": {"hair": [Color(0.95, 0.55, 0.2)], "hs": ["diken", "dağınık"], "top": Color(0.85, 0.85, 0.8), "size": 1.15},
 	"suien": {"hair": [Color(0.07, 0.09, 0.09), Color(0.1, 0.16, 0.14)], "hs": ["dağınık", "kısa"], "top": Color(0.12, 0.3, 0.24), "top_style": "yakali"},
+	"kazetsuna": {"hair": [Color(0.14, 0.14, 0.15), Color(0.3, 0.24, 0.16), Color(0.4, 0.42, 0.36)], "hs": ["dağınık", "geriye", "atkuyruğu"], "top": Color(0.32, 0.36, 0.26), "top_style": "yakali"},
+	"yuzen": {"hair": [Color(0.2, 0.16, 0.15), Color(0.46, 0.27, 0.18), Color(0.7, 0.62, 0.55)], "hs": ["topuz", "kısa", "uzun"], "top": Color(0.5, 0.24, 0.2), "top_style": "yakali"},
+	"amadoku": {"hair": [Color(0.16, 0.13, 0.2), Color(0.36, 0.3, 0.26), Color(0.62, 0.6, 0.58)], "hs": ["uzun", "kısa", "dağınık"], "top": Color(0.3, 0.2, 0.36), "top_style": "yakali_uzun"},
+	"hibiki": {"hair": [Color(0.32, 0.18, 0.12), Color(0.12, 0.11, 0.13), Color(0.6, 0.42, 0.26)], "hs": ["geriye", "atkuyruğu", "kısa"], "top": Color(0.42, 0.24, 0.16), "top_style": "tek_kol"},
+	"kosetsu": {"hair": [Color(0.78, 0.8, 0.84), Color(0.3, 0.33, 0.4), Color(0.52, 0.45, 0.4)], "hs": ["kısa", "atkuyruğu", "orgu"], "top": Color(0.62, 0.68, 0.74), "top_style": "yakali"},
 	"funato": {"hair": [Color(0.15, 0.3, 0.45), Color(0.85, 0.85, 0.8)], "hs": ["dağınık", "kısa"], "top": Color(0.2, 0.35, 0.5), "top_style": "tek_kol"},
 	"tenro": {"hair": [Color(0.14, 0.12, 0.1), Color(0.3, 0.24, 0.18)], "hs": ["atkuyruğu", "kısa"], "top": Color(0.36, 0.38, 0.3), "top_style": "yakali"},
 	"otsutsuki": {"hair": [Color(0.95, 0.95, 0.97)], "hs": ["uzun", "geriye"], "top": Color(0.95, 0.94, 0.9), "top_style": "kimono"},
@@ -142,13 +147,18 @@ const LORE := {
 	"tsuchigumo": ["İpeğim çelikten sağlam. Ağıma takılan kurtulamaz.", "Atalarımızın yasak tekniği bir köyü siler. Mühürlü dursun."],
 	"jugo": ["Doğa enerjisi damarlarımda kaynıyor. Öfkelenirsem... uzak dur.", "Lanet mühürlerin kaynağı bizim kanımızdır."],
 	"suien": ["Şelalenin yeşil suyu yüz yılda bir kahraman doğurur. Bedelini de alır.", "Su akar, yolunu bulur; ben de öyle."],
+	"kazetsuna": ["Vadide yürürken yere değil, havaya bak. Tel ince olur.", "Rüzgârı duyuyorsan geçebilirsin. Sustuysa biz oradayız."],
+	"yuzen": ["Suyun en iyisi sıcak olanıdır. Kimine şifa, kimine yanık.", "Köyümüz savaşı unuttu derler. Biz yalnızca suyu ılık tutuyoruz."],
+	"amadoku": ["Beş damla. İlk dördünü hissetmezsin bile.", "Yağmur herkesi ıslatır. Bizim yağmurumuz biraz daha uzun kalır."],
+	"hibiki": ["Kulağını kapatman işe yaramaz. Ses kemikten de geçer.", "Her şeyin bir titreşimi var. Seninkini buldum bile."],
+	"kosetsu": ["Kar sessiz yağar. Duyduğunda çoktan diz boyu olmuştur.", "Acele eden buzda düşer. Biz bekleriz."],
 	"funato": ["Deniz bizi doğurdu, deniz bizi korur. Dalgayı ben çağırırım.", "Zincirli kancam en hızlı gemiyi bile durdurur."],
 	"tenro": ["Göğsündeki damga benden uzaklaşırsan seni içeriden yakar.", "Masumiyetin beni ilgilendirmez; köyün suçlu dediyse zindan senindir."],
 	"otsutsuki": ["Biz bu dünyaya ait değiliz. Chakranın kendisi bizden doğdu.", "Kül kemiklerim dokunduğunu toza çevirir."],
 	"kaminarimon": ["Şimşeği bir raya koyarsan kunai ses hızını aşar.", "Kara şimşek ailemizin sırrı. Görmeden çarpar."],
 }
 ## Konoha'da klan bölgeleri (köy merkezine göre harita ofseti, yarıçap)
-const KONOHA_DISTRICT := {"uchiha": [Vector2(-1020, -640), 95.0], "hyuga": [Vector2(-1050, 250), 45.0]}
+const KONOHA_DISTRICT := {"uchiha": [Vector2(510, -70), 170.0], "hyuga": [Vector2(-430, -330), 60.0]}
 
 ## Efsanevi ninjalar: Bingo Kitabı'na oyuncu seviyesi yettikçe eklenir. Hepsi özgün; imza teknikleri sıradan düşmanlarda yoktur.
 const LEGENDS := [
@@ -241,6 +251,8 @@ static func clan_jutsu_ids(clan: String, line := "") -> Array:
 static func clan_name(c: String) -> String:
 	if c.begins_with("fam_"):
 		return LazyFx.g("ClanFolk").fam_name(c)   # köyün sıradan ailesi
+	if c == "own_klan":
+		return String((Game.profile.get("own_clan", {}) as Dictionary).get("name", "Klan"))   # oyuncunun kurduğu klan
 	return NAMES.get(c, String(Data.clans.get(c, {}).get("name", c.capitalize())))
 
 
@@ -296,11 +308,15 @@ static func clan_look(c: String, arch: String, vid: String, female := false, age
 	lk["age"] = age
 	if L.has("hair"):
 		lk["hair"] = (L["hair"] as Array).pick_random()
+	CharacterModel.sac2_rastgele(lk, 0.0 if not L.is_empty() else (0.14 if arch == "rogue" else 0.07))   # klanlının saçı soyundan: boyalı saç klansızda, kaçakta daha sık
 	if L.has("hs"):
 		lk["hair_style"] = (L["hs"] as Array).pick_random()
 	for k in ["top_style", "mask", "face_mark", "skin"]:
 		if L.has(k):
 			lk[k] = L[k]
+	if c == "own_klan" and arch != "rogue":   # kurulan klan kendi rengini giyer
+		lk["top"] = LazyFx.g("ClanLead").color()
+		lk["top2"] = (lk["top"] as Color).darkened(0.15)
 	if c == "hoshigaki":
 		lk["skin"] = (HOSHIGAKI_SKINS as Array).pick_random()   # Kisame gibi mavi ya da soluk gri-mavi ten
 	if L.has("top") and arch != "rogue":
@@ -415,7 +431,7 @@ func decorate_bingo(e: Dictionary) -> void:
 		return
 	var by_v := {"konoha": ["uchiha", "hyuga", "nara", "akimichi", "aburame", "inuzuka", "uzumaki", "sarutobi", "iburi", "shimura", "tsuchigumo", "namikaze", "yuhi", "gekko", "mitarashi", "shiranui"],
 		"kiri": ["kaguya", "yuki", "hozuki", "hoshigaki", "terumi", "karatachi", "funato", "momochi", "kurosuki", "hagoromo"], "suna": ["sabaku", "shirogane"],
-		"kumo": ["chinoike", "yotsuki"], "iwa": ["kamizuru", "jugo"], "taki": ["suien"]}
+		"kumo": ["chinoike", "yotsuki"], "iwa": ["kamizuru", "jugo"], "taki": ["suien"], "tani": ["kazetsuna"], "yu": ["yuzen"], "ame": ["amadoku"], "oto": ["hibiki"], "shimo": ["kosetsu"]}
 	var lst: Array = by_v.get(String(e["village"]), [])
 	if lst.is_empty():
 		return
@@ -595,7 +611,7 @@ func _life() -> Node:
 	var sc := get_tree().current_scene
 	_life_n = sc.get_node_or_null("Actors/VillageLife") if sc else null
 	if _life_n == null and sc:
-		_life_n = sc.find_child("VillageLife", true, false)
+		_life_n = Game.find_named(sc, "VillageLife")
 	return _life_n
 
 
@@ -614,6 +630,8 @@ func _clans_of(vid: String) -> Array:
 	var CF = LazyFx.g("ClanFolk")
 	if CF.POP.has(vid):   # büyük köy: gerçek nüfus kaydındaki klanlar + aileler (dağılan / tükenen yok)
 		return CF.clans(vid).filter(func(c): return CF.members(vid, c).size() > 0 and not CF.dispersed(vid, c))
+	if LazyFx.g("ClanLead").own_in(vid) and CF.members(vid, "own_klan").size() > 0:
+		out.append("own_klan")
 	for c in CF.fam_map(vid):   # klanı az / olmayan köyün aileleri
 		if CF.members(vid, c).size() > 0 and not CF.dispersed(vid, c):
 			out.append(c)
@@ -732,6 +750,9 @@ func _resident_plan(g: Dictionary, i: int) -> Dictionary:
 		arch = "kid" if y < 12.0 else (["civ", "genin", "chunin", "jonin"][int(fp["r"])])
 		var lk2 := clan_look(c, arch, g["vid"], female, age)
 		lk2["years"] = y
+		var tid: String = LazyFx.g("Friends").folk_friend([g["vid"], c, fp["id"]])   # tanıdığınsa tanıştığın yüzüyle
+		if tid != "":
+			lk2 = LazyFx.g("Friends").look_of(LazyFx.g("Friends").all()[tid])
 		return {"female": female, "age": age, "look": lk2, "folk": String(fp["id"])}
 	var lk := clan_look(c, arch, g["vid"], female, age)
 	var fid = LazyFx.g("Friends").at_site(LazyFx.g("Friends").site_key(g["spots"][i]))
@@ -769,6 +790,10 @@ func _make_resident(g: Dictionary, i: int, plan := {}) -> void:
 	var skey = LazyFx.g("Friends").site_key(g["spots"][i])
 	r.set_meta("site_key", skey)
 	var fid = LazyFx.g("Friends").at_site(skey)
+	if r.has_meta("clan_folk"):   # etkinlikte / başka yerde tanıştığın üye: burada da o
+		var tid: String = LazyFx.g("Friends").folk_friend(r.get_meta("clan_folk"))
+		if tid != "" and not LazyFx.g("Friends")._on_stage(tid):
+			fid = tid
 	if fid != "" and String(LazyFx.g("Friends").all()[fid].get("clan", "")) == c:
 		var f: Dictionary = LazyFx.g("Friends").all()[fid]
 		r.given = String(f["name"])
@@ -777,8 +802,13 @@ func _make_resident(g: Dictionary, i: int, plan := {}) -> void:
 		r.eye_kind = int(ek[0])
 		r.eye_lvl = int(ek[1])
 		r.set_meta("friend_id", fid)
+		if f.has("cf"):   # nüfustaki kendisi (yuvaya düşen rastgele üye değil)
+			r.set_meta("clan_folk", (f["cf"] as Array).duplicate())
+			LazyFx.g("ClanFolk").on_stage(String(f["cf"][2]), r)
 	var kind := int(EYE_KIND.get(c, 0))
-	if kind == 2:
+	if r.has_meta("friend_id"):
+		pass   # tanıdığın: gözü kaydındaki gibi (rastgele göz üstüne yazılıyordu)
+	elif kind == 2:
 		r.eye_kind = 2
 		r.eye_lvl = 1
 	elif kind == 1 and age in ["adult", "young"] and randf() < 0.45:
@@ -807,6 +837,10 @@ func _make_resident(g: Dictionary, i: int, plan := {}) -> void:
 		var CFh = LazyFx.g("ClanFolk")
 		var fph: Dictionary = CFh.rec(vid, c).get("m", {}).get(String(cf[2]), {})
 		var door = CFh.house_pos(vid, c, int(fph.get("h", 0))) if not fph.is_empty() else null
+		# klanın evleri köyün her yanına dağılmışsa sakin yine mahallede görünür: kendi evi uzaktaysa mahalledeki klan evinin önünde
+		# (2026-12-30 oyuncu: "Senju mahallesinde hiç Senju yok"; sakinler 265-480 m uzaktaki evlerinin önünde doğuyordu)
+		if door != null and Vector2(door.x - at.x, door.z - at.z).length() > 60.0:
+			door = at
 		if door != null:
 			r.set_meta("home_door", door)
 			at = (door as Vector3) + Vector3(randf_range(-2.5, 2.5), 0, randf_range(-2.5, 2.5))
@@ -850,6 +884,8 @@ func _tick_residents() -> void:
 				_free_group(g)
 	if here.is_empty():
 		return
+	if here["id"] != "konoha" and Game.KURULU.has(String(here["id"])) and not LazyFx.g("Graveyard").village_ready(String(here["id"])):
+		return   # köy hâlâ kuruluyor: evler belli değilken doğanlar merkezde üst üste yığılıyordu (Suna)
 	if not _groups.has(String(here["id"])):
 		_gb_v = here   # klan yerleri karelere yayılarak hesaplanır (_process); bitince sakinler sıraya girer
 		return
@@ -866,8 +902,22 @@ func _tick_residents() -> void:
 		var spot: Vector3 = g["spots"][0]
 		if Vector2(p.x - spot.x, p.z - spot.z).length() < 280.0:
 			# gece sokakta çok az kişi (nöbetten dönen, geç kalan); gündüz mahalle dolu
-			for i in (maxi(1, int(g["spots"].size() / 4)) if night else g["spots"].size()):
+			for i in (mini(2, g["spots"].size()) if night and g["spots"].size() < 8 else maxi(1, int(g["spots"].size() / 4)) if night else g["spots"].size()):
 				_queue.append([g, i])
+	_sirala(p)
+
+
+## Oyuncunun bulunduğu mahalle önce dolsun: sıra klan listesine göre gidince Konoha'da uzaktaki klanlar doğarken girilen mahalle boş
+## kalıyordu (2026-12-30 oyuncu: "klan mahallesinde hiç üye yok"). Önce her mahalleden ilk üç kişi, sonra kalanlar; hazırlanan bozulmaz
+func _sirala(p: Vector3) -> void:
+	if _queue.size() < 2:
+		return
+	var bas: Array = [_queue.pop_front()] if (_queue[0] as Array).size() >= 3 else []
+	var puan := func(q: Array) -> float:
+		var y: Vector3 = q[0]["spots"][0]
+		return Vector2(p.x - y.x, p.z - y.z).length() + int(q[1]) * 0.01 + (400.0 if int(q[1]) >= 3 and Vector2(p.x - y.x, p.z - y.z).length() > 90.0 else 0.0)
+	_queue.sort_custom(func(x, y): return puan.call(x) < puan.call(y))
+	_queue = bas + _queue
 
 
 ## Bir sakinin (mevcut) listesi — test / diğer sistemler için
@@ -881,6 +931,17 @@ func residents(vid: String) -> Array:
 
 
 var _spawn_cd := 0.0
+
+
+## klan sakinleri hâlâ doğuyor mu (yükleme ekranı kısa süre bekler)
+func kuruluyor() -> bool:
+	if not _queue.is_empty() or not _gb_v.is_empty():
+		return true
+	for vid in _groups:
+		for g in _groups[vid]:
+			if int(g.get("pending", 0)) > 0:
+				return true
+	return false
 
 
 func _process(dt: float) -> void:
@@ -911,10 +972,10 @@ func _process(dt: float) -> void:
 			var __c3 := Time.get_ticks_usec()  # HPROF
 			_make_resident(q[0], q[1], q[2])
 			if Time.get_ticks_usec() - __c3 > 15000: print("HC _make_resident(q[0], q[1], q[2 %.0f" % ((Time.get_ticks_usec() - __c3) / 1000.0))  # HPROF
-			_spawn_cd = 0.22   # sakinler art arda karelerde değil aralıklı girer: peş peşe ağır kareler gözle görülür takılma yapıyordu
+			_spawn_cd = 0.0 if BuildSites.boost else 0.22   # sakinler art arda karelerde değil aralıklı girer: peş peşe ağır kareler gözle görülür takılma yapıyordu
 	_res_t -= dt
 	if _res_t <= 0.0:
-		_res_t = 1.5
+		_res_t = 0.1 if BuildSites.boost else 1.5   # yükleme ekranında: yakındaki bütün mahalleler oyun başlamadan dolsun
 		var __c4 := Time.get_ticks_usec()  # HPROF
 		_tick_residents()
 		if Time.get_ticks_usec() - __c4 > 15000: print("HC _tick_residents() %.0f" % ((Time.get_ticks_usec() - __c4) / 1000.0))  # HPROF

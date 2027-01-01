@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ci6pbq8ei06fk"
-path="res://.godot/imported/manda_manda_renk.png-c2578a726f97d26c6dbfb46e4f294e47.ctex"
+path.bptc="res://.godot/imported/manda_manda_renk.png-c2578a726f97d26c6dbfb46e4f294e47.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f8d4d9bc4ea49671eecd5ea1c3304480"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/manda/manda_manda_renk.png"
-dest_files=["res://.godot/imported/manda_manda_renk.png-c2578a726f97d26c6dbfb46e4f294e47.ctex"]
+dest_files=["res://.godot/imported/manda_manda_renk.png-c2578a726f97d26c6dbfb46e4f294e47.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

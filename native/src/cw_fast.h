@@ -1,4 +1,6 @@
 #pragma once
+#include <shared_mutex>
+#include <mutex>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
@@ -21,6 +23,12 @@ class CwTerrain : public RefCounted {
 	int hw = 0, hh = 0;
 	double x0 = 0.0, y1 = 0.0, res = 4.0, detail_max = 26.0;
 	std::vector<Patch> patches;
+	// ülke kareleri (scripts/world/parsel.gd): yalnız yüklü olanların yüksekliği bellekte; yüklü değilse height() NAN döner
+	std::vector<std::vector<float>> par;
+	std::vector<uint8_t> par_var;
+	double px0 = 0.0, pz0 = 0.0, pb = 0.0, pr = 4.0;
+	int pn = 0, pgw = 0, pgh = 0;
+	mutable std::shared_mutex pk;
 	inline double bb(const std::vector<uint8_t> &b, int i, int ch, double tx, double tz) const;
 protected:
 	static void _bind_methods();
@@ -29,6 +37,11 @@ public:
 			const PackedByteArray &shp, double dmax);
 	void set_patches(const Array &pts);
 	double height(double x, double z) const;
+	void par_kur(double x0_, double z0_, double boyut, double res_, int n, int gw, int gh, const PackedByteArray &var);
+	void par_ver(int hucre, const PackedFloat32Array &h);
+	void par_sil(int hucre);
+	// kare paketi (plan/parsel.py paket): [yükseklik float32 n*n, maske RGBA8, eşya float32 7'li]
+	static Array par_coz(const PackedByteArray &b, int n, int adet, double ox, double oz);
 	int patch_count() const { return (int)patches.size(); }
 };
 

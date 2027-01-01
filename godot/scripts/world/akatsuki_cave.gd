@@ -8,16 +8,13 @@ extends RefCounted
 ##         parmaklar yukarı), parmak uçlarında yüzük kanjisi yeşil yanar; üyeler parmak uçlarında fener gölgesi olarak durur.
 ## Dış kısım oyuncu yaklaşınca kurulur (WorldAkatsuki.tick → sync), uzaklaşınca kalkar. Çarpışma görünen kayaların kendisinden.
 
-const W := 110.0
 const D := 130.0
-const H := 66.0
-const SINK := 45.0            # heykelin yere gömülü kısmı
 const STATUE_D := 96.0
-const ROCK := Color(0.33, 0.28, 0.32)
-const ROCK_D := Color(0.19, 0.16, 0.2)
 const EXT_ROCK := Color(0.52, 0.37, 0.34)
 const RED := Color(0.7, 0.1, 0.1)
 const TAG_R := 130.0          # dört dış etiketin kapıya uzaklığı
+## dört etiketin kapıya göre dünya konumu (x doğu, z güney): kuzeydoğu 500 m, güneybatı 800 m, kuzeybatı 650 m (yayla ormanı), güneydoğu 700 m (karşı ova)
+const TAGS := [Vector3(354.0, 0.0, -354.0), Vector3(-566.0, 0.0, 566.0), Vector3(-460.0, 0.0, -460.0), Vector3(495.0, 0.0, 495.0)]
 const TAG_WINDOW := 480.0     # dört etiket bu süre (sn) içinde sökülmeli
 
 static var ext: Node3D
@@ -42,9 +39,26 @@ static func sync() -> void:
 	var dist = Game.player.global_position.distance_to(at) if on else 1e9
 	if is_instance_valid(ext) and (not on or dist > 2600.0 or ext_at.distance_to(at) > 1.0 or ext_founded != founded):
 		drop()
-	if on and not is_instance_valid(ext) and dist < 2000.0:
+	if on and not is_instance_valid(ext) and dist < 2400.0 and (_hazir(founded) or dist < 260.0):
 		ext_founded = founded
 		_exterior(at)
+
+
+## Dış modeller (duvar oyuğu + kamp) arka planda yüklenir; kurulum ancak hepsi bellekteyken (ışınlanıp dibine gelindiyse beklemez)
+static var _dis := {}   # yol -> null (yükleniyor) / kaynak
+static func _hazir(founded: bool) -> bool:
+	var tamam := true
+	for p in [BM_KAPI] + ([AKA_DIR + "akatsuki_camp.glb"] if founded else []):
+		if _dis.get(p) != null or not ResourceLoader.exists(p):
+			continue
+		if not _dis.has(p):
+			_dis[p] = null
+			ResourceLoader.load_threaded_request(p)
+		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
+			_dis[p] = ResourceLoader.load_threaded_get(p)
+		elif ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			tamam = false
+	return tamam
 
 
 static func drop() -> void:
@@ -65,7 +79,7 @@ static func drop() -> void:
 ## Kapının önü (dünya): torii'nin altı
 static func gate_pos() -> Vector3:
 	var base: Vector3 = ext_at if ext_at != Vector3.ZERO else WorldAkatsuki.cave_pos()   # dış kurulmadan (uzaktan ışınlanma) da doğru yer
-	var p = base + Vector3(0, 0, 20.0)
+	var p = base + Basis(Vector3.UP, WorldAkatsuki.cave_yaw()) * Vector3(0, 0, 19.0)   # kanyonda kapı nehre bakar
 	p.y = Game.ground_height(p.x, p.z)
 	return p
 
@@ -83,7 +97,10 @@ static func _exterior(at: Vector3) -> void:
 	var b = Builder.new(Game.world, at.x, -at.z, at.y, "AkatsukiMagara")
 	b.landscape = false
 	ext = b.root
-	var g = func(x: float, n: float) -> float: return Game.ground_height(at.x + x, at.z - n) - at.y
+	b.don = WorldAkatsuki.cave_yaw()
+	var g = func(x: float, n: float) -> float:
+		var q: Vector3 = b.w(Vector3(x, 0.0, n))
+		return Game.ground_height(q.x, q.z) - at.y
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 7707
 	# kaya kütlesi: önde alçalan, arkada yükselen iki sıra sarp kaya (ağız n = 0'da, güneye bakar)
@@ -104,6 +121,7 @@ static func _exterior(at: Vector3) -> void:
 		b.box(Vector3(0, g0 + 9.0, 12.0), Vector3(22.0, 20.0, 1.0), Color(0.03, 0.03, 0.04), 0.0, false)
 		b.interact(Vector3(0, g0 + 1.0, 2.0), 6.0, "enter", "[F] Mağaraya gir", {"room": "akatsuki_cave", "out": b.w(Vector3(0, g0 + 0.5, -6.0))})
 		b.finish()
+		_bl_ext(b, g, false, Vector3.INF)
 		return
 	b.boulder(Vector3(0, g0 + 9.0, 9.0), Vector3(24.0, 22.0, 13.0), EXT_ROCK.lightened(0.05), 5, true, 0.0)
 	_tag(b, Vector3(0, g0 + 9.5, 2.2), 1.0)
@@ -118,19 +136,22 @@ static func _exterior(at: Vector3) -> void:
 	b.box(Vector3(0, gt + 10.6, -20.0), Vector3(16.5, 0.8, 0.9), RED, 0.0, false)
 	b.box(Vector3(0, gt + 12.2, -20.0), Vector3(1.6, 2.2, 0.5), Color(0.16, 0.14, 0.15), 0.0, false)
 	b.interact(Vector3(0, g0 + 1.0, -1.5), 6.0, "aka_gate", "[F] Mühürlü kaya")
-	# Gofū Kekkai'nin dört dış etiketi: çevredeki kayaların üstünde
+	# Gofū Kekkai'nin dört dış etiketi: kanondaki gibi geniş alana dağılır (manga 263: biri girişin 500 m kuzeydoğusunda, biri 800 m
+	# güneybatısında; diğer ikisi yaylanın ormanında ve karşı ovada). Her biri bir kayanın üstünde; yer dünyaya göre (kapının dönüşünden bağımsız)
 	for k in 4:
-		var a = PI + (k + 0.5) * PI / 4.0   # ağzın önündeki yarım çember
-		var x = cos(a) * TAG_R
-		var n = sin(a) * TAG_R - 20.0
+		var wo: Vector3 = TAGS[k]
+		var lv: Vector3 = Basis(Vector3.UP, -b.don) * wo
+		var x = lv.x
+		var n = -lv.z
 		var gy: float = g.call(x, n)
 		b.boulder(Vector3(x, gy + 2.2, n), Vector3(7.0, 6.5, 6.0), EXT_ROCK.darkened(0.1), k + 9, true, k * 50.0)
 		_tag(b, Vector3(x, gy + 3.0, n - 3.2), 0.42)
 		b.interact(Vector3(x, gy + 0.8, n - 4.6), 8.5, "aka_tag", "[F] Etiketi sök (禁)", {"idx": k})
 	# nöbet kampı (2026-12-08 Discord): torii'nin yanında küçük ateş; ava çıkmamış 1-2 üye dışarıda nöbet tutar / ateş başında oturur
-	var fire_l := Vector3(15.0, 0.0, -30.0)
+	var fire_l := Vector3(18.0, 0.0, -12.0)   # kıyıda, torii'nin yanı (nehir 23 m önde)
 	fire_l.y = g.call(fire_l.x, fire_l.z)
 	var fb = MB.new()
+	fb.dok = true
 	LazyFx.g("CampKit").campfire(fb, Transform3D.IDENTITY)
 	for k in 3:   # ateş çevresinde kütük oturaklar
 		var a = TAU * k / 3.0 + 0.6
@@ -140,8 +161,9 @@ static func _exterior(at: Vector3) -> void:
 	b.root.add_child(fmi)
 	var fire_w: Vector3 = b.w(fire_l)
 	fmi.global_position = fire_w
-	LazyFx.g("CampKit").fire_fx(b.root, fire_w)
 	b.finish()
+	_bl_ext(b, g, true, fire_w)
+	LazyFx.g("CampKit").fire_fx(b.root, fire_w)   # kapı modeli yerleşince eski parçalar siliniyor: ateş önce kurulunca alevleri de gidiyordu
 	_guards(b, g, fire_w)
 
 
@@ -290,7 +312,7 @@ class CopyWatch extends Node:
 	var tag_at := Vector3.ZERO
 	var foe: Enemy
 	func _process(_dt: float) -> void:
-		if not is_instance_valid(foe) or foe.dead or foe.hp <= 0.0 or foe.is_queued_for_deletion():
+		if Combat.out(foe) or foe.hp <= 0.0 or foe.is_queued_for_deletion():
 			AkatsukiCave._copy_down(k)
 			queue_free()
 			return
@@ -315,155 +337,139 @@ static func _mat(col: Color, alpha := 1.0) -> StandardMaterial3D:
 	return m
 
 
-## Gentōshin (fener gölgesi): pelerinli koyu siluet; liderin gözleri Rinnegan
-static func _shade(parent: Node3D, at: Vector3, face: Vector3, idx: int, lead: bool, seed: int) -> Node3D:
-	var n = Node3D.new()
+## Gentōshin no Jutsu (fener gölgesi, kanon): üyeler uzaktan, yüzüklerinin parmağında belirir. Kişinin KENDİ modeli (saçı, boyu, pelerini):
+## bedeni koyu ve saydam, kenarı gökkuşağı gibi kayar, görüntü kesik kesik titrer; yalnız gözleri net parlar (refs/akatsuki/Magic_Lantern_Body_Technique).
+const GOLGE_SH := """
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_back, depth_draw_always, shadows_disabled;
+uniform float acik = 1.0;
+uniform float faz = 0.0;
+varying vec3 wp;
+float rs(float x) { uint krm_h = floatBitsToUint(x) * 1597334677u; krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float ser = floor(wp.y * 16.0);
+	float an = floor(TIME * 14.0 + faz);
+	float kes = step(0.86, rs(ser + an * 3.1)) * (rs(ser * 2.3 + an) - 0.5) * (0.22 + 1.6 * (1.0 - acik));
+	wp += INV_VIEW_MATRIX[0].xyz * kes;
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(wp, 1.0);
+}
+void fragment() {
+	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	vec3 gok = 0.5 + 0.5 * cos(6.2831853 * (fr * 1.1 + wp.y * 0.55 + wp.x * 0.35 + TIME * 0.22 + faz + vec3(0.0, 0.33, 0.67)));
+	float cizgi = 0.82 + 0.18 * step(0.5, fract(wp.y * 26.0 - TIME * 2.0));
+	float ken = smoothstep(0.50, 0.98, fr);
+	ALBEDO = mix(vec3(0.030, 0.034, 0.055) + gok * 0.07, gok * 1.2, ken) * cizgi;
+	float gel = step(rs(floor(wp.y * 22.0) + faz * 7.0), acik * 1.02);
+	ALPHA = (0.74 + 0.22 * ken) * gel * (0.93 + 0.07 * sin(TIME * 23.0 + faz * 5.0));
+}
+"""
+## Parmak ucundaki yüzük ışığı: yeşil parlayan disk (üstünde yüzüğün kanjisi)
+const YUZUK_SH := """
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
+uniform float guc = 1.0;
+void fragment() {
+	float r = length(UV * 2.0 - 1.0);
+	float oz = smoothstep(0.60, 0.50, r);
+	float hale = exp(-max(r - 0.5, 0.0) * 6.0) * (1.0 - smoothstep(0.80, 1.0, r));
+	float nef = 0.94 + 0.06 * sin(TIME * 2.6);
+	ALBEDO = mix(vec3(0.12, 0.95, 0.28), vec3(0.80, 1.0, 0.78), oz * (1.0 - 0.45 * smoothstep(0.1, 0.55, r))) * nef;
+	ALPHA = clamp(max(oz * 0.96, hale * 0.75) * guc, 0.0, 1.0);
+}
+"""
+const GOLGE_BOY := 1.5   # yansıtma bedenden biraz iri: 45 m öteden, parmak ucunda da seçilsin
+static var _golge_s: Shader
+static var _yuzuk_s: Shader
+
+
+## Üyenin gölgesi: kendi görünüşü, parmak ucunda ayakta; belirirken satır satır oluşur
+static func _shade(parent: Node3D, at: Vector3, idx: int, p: Dictionary) -> Node3D:
+	if _golge_s == null:
+		_golge_s = Shader.new()
+		_golge_s.code = Game.sh(GOLGE_SH)
+	var n := Node3D.new()
 	parent.add_child(n)
 	n.global_position = at
-	n.rotation.y = atan2(face.x, face.z)
-	var mb = MB.new()
-	LazyFx.g("Loft").tube(mb, [Vector3(0, 0, 0), Vector3(0, 0.75, 0), Vector3(0, 1.38, 0), Vector3(0, 1.56, 0), Vector3(0, 1.66, 0)],
-		[Vector2(0.44, 0.34), Vector2(0.38, 0.3), Vector2(0.3, 0.24), Vector2(0.27, 0.23), Vector2(0.29, 0.25)], Color(1, 1, 1), 10, 3, true, false)
-	mb.add("sphere", Vector3(0, 1.7, 0), Vector3(0.3, 0.33, 0.31), Color(1, 1, 1), Vector3.ZERO, 8)
-	var r = RandomNumberGenerator.new()
-	r.seed = seed
-	var spikes = r.randi_range(0, 9)   # saç: kimi düz, kimi diken diken (kişiye göre sabit)
-	for k in spikes:
-		var a = TAU * k / maxf(1.0, spikes) + r.randf() * 0.4
-		var d = Vector3(cos(a) * 0.8, 0.75 + r.randf() * 0.5, sin(a) * 0.8).normalized()
-		LazyFx.g("Loft").tube(mb, [Vector3(0, 1.74, 0) + d * 0.08, Vector3(0, 1.74, 0) + d * (0.3 + r.randf() * 0.14)], [0.085, 0.01], Color(1, 1, 1), 5, 1, false, true)
-	if spikes < 3:
-		LazyFx.g("Loft").tube(mb, [Vector3(0, 1.84, 0.02), Vector3(0, 1.5, -0.17), Vector3(0, 1.0 + r.randf() * 0.3, -0.2)], [Vector2(0.17, 0.1), Vector2(0.16, 0.06), Vector2(0.05, 0.03)], Color(1, 1, 1), 6, 2, true, true)
-	var mi = MeshInstance3D.new()
-	mi.mesh = mb.build(null)
-	var m = _mat(Color(0.035, 0.03, 0.06), 0.9)
-	mi.material_override = m
-	n.add_child(mi)
-	var eb = MB.new()
-	for s in [-1.0, 1.0]:
-		if lead:
-			eb.add("sphere", Vector3(s * 0.065, 1.72, 0.145), Vector3(0.075, 0.05, 0.02), Color(0.78, 0.72, 0.92), Vector3.ZERO, 8)
-		else:
-			eb.add("sphere", Vector3(s * 0.06, 1.72, 0.145), Vector3(0.05, 0.022, 0.02), Color(0.92, 0.92, 0.95), Vector3.ZERO, 6)
-	var ei = MeshInstance3D.new()
-	ei.mesh = eb.build(null)
-	var em = _mat(Color(1, 1, 1))
-	em.vertex_color_use_as_albedo = true
-	ei.material_override = em
-	n.add_child(ei)
-	if lead:   # Rinnegan halkaları
-		var rb = MB.new()
-		for s in [-1.0, 1.0]:
-			for q in 2:
-				rb.add("torus", Vector3(s * 0.065, 1.72, 0.157), Vector3(0.018 + q * 0.016, 0.012 + q * 0.011, 0.004), Color(1, 1, 1), Vector3(90, 0, 0), 8)
-		var ri = MeshInstance3D.new()
-		ri.mesh = rb.build(null)
-		ri.material_override = _mat(Color(0.2, 0.14, 0.35))
-		n.add_child(ri)
-	# gölge titrer (uzaktan yansıtılan görüntü)
-	var tw = Game.safe_loops(n.create_tween())
-	tw.tween_property(m, "albedo_color:a", 0.72, 0.5 + r.randf() * 0.6)
-	tw.tween_property(m, "albedo_color:a", 0.92, 0.4 + r.randf() * 0.5)
 	n.set_meta("slot", idx)
+	var cm := CharacterModel.new()
+	n.add_child(cm)
+	cm.setup((WorldPeople.arch_of(p) as Dictionary)["look"])
+	cm.scale *= GOLGE_BOY
+	cm.rotation.y = PI   # yüzü girişe (+z) dönük (modelin önü -z)
+	cm.play("idle", 0.1, 0.55)
+	var m := ShaderMaterial.new()
+	m.shader = _golge_s
+	m.set_shader_parameter("faz", float(idx) * 1.7)
+	m.set_shader_parameter("acik", 0.0)
+	for g in cm.find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).material_override = m
+		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# silinirken örtü malzemesi önce kaldırılır: yoksa çizici ölen malzemeyi arayıp gölge başına 16 hata satırı yazıyordu
+	n.tree_exiting.connect(func():
+		for g in cm.find_children("*", "GeometryInstance3D", true, false):
+			(g as GeometryInstance3D).material_override = null)
+	# gözler: Rinnegan mor halkalı, Sharingan kızıl, diğerleri soluk ak
+	var ek := int((p.get("eye", [0, 0]) as Array)[0])
+	var gz := MB.new()
+	for s in [-1.0, 1.0]:
+		var c := Vector3(s * 0.052, 0.0, 0.0)
+		gz.add("sphere", c, Vector3(0.062, 0.030, 0.02), Color(0.80, 0.74, 0.96) if ek == 6 else (Color(0.95, 0.16, 0.14) if ek in [1, 4, 5] else Color(0.90, 0.93, 1.0)), Vector3.ZERO, 8)
+		if ek == 6:
+			for q in 2:
+				gz.add("torus", c + Vector3(0, 0, 0.011), Vector3(0.016 + q * 0.014, 0.008 + q * 0.007, 0.004), Color(0.24, 0.16, 0.42), Vector3(90, 0, 0), 10)
+	var gm := MeshInstance3D.new()
+	gm.mesh = gz.build(null)
+	var em := _mat(Color(1, 1, 1))
+	em.vertex_color_use_as_albedo = true
+	gm.material_override = em
+	cm.add_child(gm)
+	var bas := cm._bp("Head")
+	gm.position = Vector3(bas.x, bas.y + 0.085, bas.z - 0.135)
+	gm.rotation.y = PI
+	var tw := n.create_tween()
+	tw.tween_method(func(v: float): m.set_shader_parameter("acik", v), 0.0, 1.0, 0.9)
+	Sfx.play("poof", at, 0.35)
 	return n
 
 
-## Interiors._build("akatsuki_cave") çağırır
+## Interiors._build("akatsuki_cave") çağırır. Salon Blender'dan (plan/blender/akatsuki/magara.py -> ak_ic.glb: kaya, zemin, mangal, mühür
+## yeri, pano, sancak ve çarpışma); burada yalnız ışık, ateş, etkileşim ve heykel. Loş ama okunur: yol, oyuncu ve heykel her saatte görünür
+## (ortam ışığı environment.gd, kapalı mağara dalı: günün saatinden bağımsız).
 static func interior(I: Interiors) -> void:
-	var rng = I.rng
 	shades = []
 	dragons = null
-	# ---- kabuk: zemin, duvarlar, tavan (çarpışmalı); üstü kaya yumrularıyla kaplı
-	I.bx(0, -3.0, D * 0.5, W + 8.0, 6.0, D + 8.0, Color(0.2, 0.18, 0.2), true)
-	for i in 90:
-		I.bx(rng.randf_range(-W * 0.46, W * 0.46), 0.004, rng.randf_range(2.0, D - 2.0), rng.randf_range(3.0, 9.0), 0.008, rng.randf_range(3.0, 9.0),
-			Color(0.2, 0.18, 0.2).lightened(rng.randf_range(-0.04, 0.05)), false, Vector3(0, rng.randf_range(0, 90), 0))
-	I.bx(-W * 0.5 - 1.0, H * 0.5, D * 0.5, 2.0, H, D + 4.0, ROCK, true)
-	I.bx(W * 0.5 + 1.0, H * 0.5, D * 0.5, 2.0, H, D + 4.0, ROCK, true)
-	I.bx(0, H * 0.5, D + 1.0, W + 4.0, H, 2.0, ROCK, true)
-	I.bx(0, H * 0.5, -1.2, W + 4.0, H, 2.0, ROCK, true)
-	I.bx(0, H + 1.0, D * 0.5, W + 4.0, 2.0, D + 4.0, ROCK_D, true)
-	for i in 260:   # yan duvarlar
-		var side = -1.0 if i % 2 == 0 else 1.0
-		var s = rng.randf_range(7.0, 14.0)
-		I.sp(side * (W * 0.5 + s * 0.5 - rng.randf_range(1.5, 4.5)), rng.randf_range(0.5, H), rng.randf_range(0.0, D), Vector3(s, s * rng.randf_range(0.8, 1.5), s), ROCK.darkened(rng.randf() * 0.35), 7)
-	for i in 150:   # arka ve ön duvar
-		var s2 = rng.randf_range(7.0, 14.0)
-		var back = i % 3 != 0
-		I.sp(rng.randf_range(-W * 0.5, W * 0.5), rng.randf_range(0.5 if back else 9.0, H), (D + s2 * 0.5 - rng.randf_range(1.5, 4.0)) if back else (-s2 * 0.5 + rng.randf_range(1.0, 2.5)),
-			Vector3.ONE * s2, ROCK.darkened(rng.randf() * 0.35), 7)
-	for i in 110:   # tavan kubbesi + sarkıtlar
-		I.sp(rng.randf_range(-W * 0.5, W * 0.5), H - rng.randf_range(0.0, 3.0), rng.randf_range(0.0, D), Vector3(rng.randf_range(9.0, 18.0), 6.0, rng.randf_range(9.0, 18.0)), ROCK_D.darkened(rng.randf() * 0.25), 7)
-	for i in 70:
-		var tx = rng.randf_range(-W * 0.46, W * 0.46)
-		var tz = rng.randf_range(6.0, D - 4.0)
-		var tl = rng.randf_range(4.0, 13.0)
-		I.sp(tx, H - 1.5 - tl * 0.5, tz, Vector3(rng.randf_range(1.2, 2.6), tl, rng.randf_range(1.2, 2.6)), ROCK.darkened(0.2), 5)
-	for i in 46:   # yerde kaya döküntüsü (heykelin önü ve giriş yolu açık)
-		var rx = rng.randf_range(-W * 0.46, W * 0.46)
-		var rz = rng.randf_range(8.0, D - 4.0)
-		if absf(rx) < 20.0 and rz < STATUE_D - 6.0:
-			continue
-		var rs = rng.randf_range(2.0, 5.5)
-		I.sp(rx, rs * 0.2, rz, Vector3(rs, rs * 0.8, rs), ROCK.darkened(rng.randf() * 0.3), 6)
-		var cs = CollisionShape3D.new()
-		var sh = SphereShape3D.new()
-		sh.radius = rs * 0.42
-		cs.shape = sh
-		cs.position = I.L(rx, rs * 0.2, rz)
-		I.body.add_child(cs)
-	# ---- giriş: kaya kapının iç yüzü
-	I.sp(0, 9.0, -5.0, Vector3(24.0, 22.0, 13.0), Color(0.3, 0.24, 0.24), 10)
-	I.act(0, 3.2, 3.0, "exit", "[F] Dışarı çık")
-	# ---- örgüt yok: heykel yok; Rinnegan sahibi Gedō Mazō'yu yerden çağırabilir
-	if not WorldAkatsuki.exists():
-		statue = null
+	statue = null
+	var ic: Node3D = (load("res://assets/world_bl/akatsuki2/ak_ic.glb") as PackedScene).instantiate()
+	I.room.add_child(ic)
+	ic.global_position = I.origin
+	for m in ic.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED   # dışarının güneşi tek yüzlü kayadan sızmasın
+	for q in MANGAL:
+		I._cave_fire(q[0], 1.85, q[1], 1.15)
+		I.lamp(q[0], 3.3, q[1], Color(1.0, 0.60, 0.30), 6.0, 30.0, q[1] < 40.0)
+	I.lamp(2.0, 45.0, 57.0, Color(0.70, 0.78, 1.0), 8.0, 90.0, false)      # tavandaki yarıktan giren ay ışığı
+	I.lamp(0, 24.0, 58.0, Color(0.82, 0.74, 0.96), 8.5, 70.0, false)       # heykelin yüzü
+	I.lamp(0, 46.0, 112.0, Color(0.45, 0.54, 1.0), 4.5, 50.0, false)       # kütüklerin arkasından vuran ışık: siluet ayrılsın
+	I.lamp(0, 5.0, 5.0, Color(0.95, 0.85, 0.72), 1.6, 26.0, false)
+	I.act(0, 3.0, 3.0, "exit", "[F] Dışarı çık")
+	if not WorldAkatsuki.exists():   # örgüt yok: heykel yerin altında; Rinnegan sahibi onu çağırabilir
 		I.act(0, STATUE_D - 30.0, 8.0, "gedo_summon", "[F] Gedō Mazō'yu çağır (Rinnegan)")
-		for i in 30:   # heykelin çıkacağı yerde çatlak kaya halkası
-			var a0 = TAU * i / 30.0
-			var r0 = 19.0 + rng.randf_range(-2.0, 3.0)
-			var s0 = rng.randf_range(3.0, 6.5)
-			I.sp(cos(a0) * r0, s0 * 0.15, STATUE_D + sin(a0) * r0 * 0.8, Vector3(s0, s0 * rng.randf_range(0.6, 1.2), s0), ROCK_D.lightened(rng.randf() * 0.1), 6)
-		I.lamp(0, 30.0, STATUE_D - 34.0, Color(0.5, 0.45, 0.7), 1.6, 95.0)
-		I.lamp(0, 5.0, 6.0, Color(0.95, 0.85, 0.7), 1.1, 30.0)
 		return
-	# ---- Gedō Mazō: beline kadar gömülü, yüzü girişe dönük; tören pozu
 	_statue(I, false)
-	# ---- ışık: loş mor salon, heykelin önünde soluk tepe ışığı, girişte gün ışığı sızıntısı
-	I.lamp(0, 30.0, STATUE_D - 34.0, Color(0.62, 0.55, 0.85), 2.6, 95.0)
-	I.lamp(-34.0, 12.0, 40.0, Color(0.5, 0.42, 0.7), 1.3, 60.0)
-	I.lamp(34.0, 12.0, 40.0, Color(0.5, 0.42, 0.7), 1.3, 60.0)
-	I.lamp(0, 5.0, 6.0, Color(0.95, 0.85, 0.7), 1.1, 30.0)
-	# ---- parmak uçları: yüzük kanjileri + üyelerin gölgeleri (kurulumdan bir kare sonra: pivotlar yerleşsin)
-	_dress.call_deferred(I)
+	_dress.call_deferred(I)   # yüzük ışıkları + üyelerin gölgeleri
 
 
-## Heykel (rise: çağırma anında yerden yükselir)
+const MANGAL := [[-13.0, 14.0], [13.0, 14.0], [-17.0, 31.0], [17.0, 31.0], [-23.0, 50.0], [23.0, 50.0], [-26.0, 70.0], [26.0, 70.0]]
+
+
+## Heykel (rise: çağırma anında yerden yükselir). Çarpışması modelin kendi gövdesinden.
 static func _statue(I: Interiors, rise: bool) -> void:
-	var rng = I.rng
-	var sealed = WorldAkatsuki.mazo_n()   # açık gözler: yalnız mühürü bitmiş (mühürde olan henüz heykelde değil)
-	var g = GedoMazo.spawn(I.room, I.L(0, -SINK, STATUE_D), PI, clampi(sealed, 0, 9))
+	var g = load("res://scripts/actors/gedo_magara.gd").kur(I.room, I.origin, clampi(WorldAkatsuki.mazo_n(), 0, 9))   # açık gözler: yalnız mühürü bitmiş
 	statue = g
-	g.set_pose("ritual", 0.0)
-	for l in g.legs:
-		(l["hip"] as Node3D).visible = false
-	# heykelin gövdesi katı (görünen gövde kadar): üst üste silindirler
-	for k in 3:
-		var cs2 = CollisionShape3D.new()
-		var cy2 = CylinderShape3D.new()
-		cy2.radius = [15.0, 17.0, 13.0][k]
-		cy2.height = 12.0
-		cs2.shape = cy2
-		cs2.position = I.L(0, 6.0 + k * 12.0, STATUE_D + 1.0)
-		I.body.add_child(cs2)
-	for i in 30:   # heykelin yerden çıktığı yerde kırık kaya halkası
-		var a = TAU * i / 30.0
-		var rr = 19.0 + rng.randf_range(-2.0, 3.0)
-		var s3 = rng.randf_range(3.0, 6.5)
-		I.sp(cos(a) * rr, s3 * 0.15, STATUE_D + sin(a) * rr * 0.8, Vector3(s3, s3 * rng.randf_range(0.6, 1.2), s3), ROCK_D.lightened(rng.randf() * 0.1), 6)
-	if rise:   # çağırma: heykel yerin altından yükselir
+	if rise:
 		var g0p: Vector3 = g.position
-		g.position = g0p - Vector3(0, 46.0, 0)
+		g.position = g0p - Vector3(0, 64.0, 0)
 		var tw = g.create_tween()
 		tw.tween_property(g, "position", g0p, 6.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
@@ -489,81 +495,92 @@ static func summon(I: Interiors) -> void:
 	WorldAkatsuki.found_by_player()
 	_statue(I, true)
 	# heykel yükselip yerine oturunca: parmak uçlarındaki yüzükler, lider panosu
-	I.get_tree().create_timer(6.3).timeout.connect(func():
+	I.get_tree().create_timer(6.3).timeout.connect(Combat.if_alive([I], func():
 		if is_instance_valid(I) and I.inside == "akatsuki_cave":
 			_dress(I)
 			WorldAkatsuki.inside_built(I)
-			Hud.banner(LazyFx.g("Lang").t("AKATSUKI"), LazyFx.g("Lang").t("Gedō Mazō uyandı. Kızıl bulutlar artık senin: heykelden üye aday et, kasayı doldur, sonra kuyruklu canavarları topla."), Color(0.85, 0.15, 0.18)))
+			Hud.banner(LazyFx.g("Lang").t("AKATSUKI"), LazyFx.g("Lang").t("Gedō Mazō uyandı. Kızıl bulutlar artık senin: heykelden üye aday et, kasayı doldur, sonra kuyruklu canavarları topla."), Color(0.85, 0.15, 0.18))))
 
 
+## Yüzükler + üyeler: sahipli her yüzüğün parmağında yeşil kanji yanar. Oyuncu örgüttense yaşayan bütün üyeler sırayla kendi parmağında
+## belirir; dışarıdan gelene yalnız lider görünür (tören sürerken hepsi).
 static func _dress(I: Interiors) -> void:
 	await I.get_tree().process_frame
 	if not is_instance_valid(statue) or not is_instance_valid(I.room):
 		return
-	var tips = statue.finger_tips()
+	var st: GedoMazo = statue
+	var tips = st.finger_tips()
 	var sl: Array = WorldAkatsuki.D()["slots"]
 	var sealing = not WorldAkatsuki.sealing().is_empty()
 	var font = SystemFont.new()
-	font.font_names = PackedStringArray(["Yu Gothic UI", "Yu Gothic", "Meiryo", "MS Gothic", "Noto Sans CJK JP", "Microsoft YaHei"])
-	font.font_weight = 800
-	var gm = MB.new()
-	var any = false
+	font.font_names = PackedStringArray(["Yu Mincho", "MS Mincho", "Yu Gothic UI", "Yu Gothic", "Meiryo", "MS Gothic", "Noto Serif CJK JP", "Noto Sans CJK JP", "Microsoft YaHei"])
+	font.font_weight = 900
+	if _yuzuk_s == null:
+		_yuzuk_s = Shader.new()
+		_yuzuk_s.code = Game.sh(YUZUK_SH)
+	var el := [0, 0]
 	for i in mini(10, tips.size()):
-		var id = String(sl[i]) if i < sl.size() else ""
-		if id == "":
+		if i >= sl.size() or String(sl[i]) == "":
 			continue   # sahipsiz yüzük: parmak karanlık
-		any = true
-		var tp: Vector3 = tips[RING_FINGER[i]]
-		gm.add("sphere", tp + Vector3(0, 0.2, 0), Vector3(1.15, 0.7, 1.15), Color(0.35, 1.0, 0.45), Vector3.ZERO, 10)
+		var tp: Vector3 = tips[RING_FINGER[i]] + Vector3(0, -0.9, 1.15)
+		var qm := QuadMesh.new()
+		qm.size = Vector2(4.6, 4.6)
+		var q := MeshInstance3D.new()
+		q.mesh = qm
+		var mt := ShaderMaterial.new()
+		mt.shader = _yuzuk_s
+		q.material_override = mt
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		I.room.add_child(q)
+		q.global_position = tp
 		var lb = Label3D.new()
 		lb.text = WorldAkatsuki.KANJI[i]
 		lb.font = font
-		lb.font_size = 96
-		lb.pixel_size = 0.95 / 96.0
-		lb.modulate = Color(0.75, 1.0, 0.78)
-		lb.outline_size = 8
-		lb.outline_modulate = Color(0.05, 0.4, 0.12)
+		lb.font_size = 128
+		lb.pixel_size = 1.55 / 128.0
+		lb.modulate = Color(0.02, 0.16, 0.05)
+		lb.outline_size = 0
 		lb.shaded = false
-		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lb.no_depth_test = false
+		lb.render_priority = 2
 		I.room.add_child(lb)
-		lb.global_position = tp + Vector3(0, -0.5, 0.75)
-		# üye: tören sürerken herkes, yoksa yalnız lider gölgesi (oyuncunun parmağı boş: oyuncu yerde durur)
-		if id != "player" and (sealing or i == 0):
-			var p = WorldPeople.get_p(id)
-			if not p.is_empty():
-				shades.append(_shade(I.room, tp + Vector3(0, 0.55, 0), Vector3(0, 0, 1), i, i == 0, hash(id)))
-	if any:
-		var gi = MeshInstance3D.new()
-		gi.mesh = gm.build(null)
-		var m = _mat(Color(1, 1, 1), 0.55)
-		m.vertex_color_use_as_albedo = true
-		gi.material_override = m
-		I.room.add_child(gi)
-		for s in [-1.0, 1.0]:
-			var l = OmniLight3D.new()
-			l.light_color = Color(0.3, 1.0, 0.45)
-			l.light_energy = 2.2
-			l.omni_range = 26.0
-			I.room.add_child(l)
-			l.global_position = (tips[2] if s < 0 else tips[7]) + Vector3(0, 3.0, 4.0)
+		lb.global_position = tp + Vector3(0, 0, 0.06)
+		el[0 if RING_FINGER[i] < 5 else 1] += 1
+	for s in 2:
+		if el[s] > 0:
+			I.lamp(14.2 if s == 0 else -14.2, 26.0, 71.0, Color(0.32, 1.0, 0.45), 1.2 + 0.45 * el[s], 27.0, false)
 	if sealing:
 		seal_fx(I)
 	WorldAkatsuki.inside_built(I)
+	if sealing or WorldAkatsuki.player_in():
+		_uyeler(I)
+	elif sl.size() > 0:
+		_uyeler(I, true)
+
+
+## Üyeleri sırayla parmaklarına çağırır (model kurulumu tek kareye yığılmasın); zaten görünen bir daha çağrılmaz
+static func _uyeler(I: Interiors, yalniz_lider := false) -> void:
+	var st: GedoMazo = statue
+	var sl: Array = (WorldAkatsuki.D()["slots"] as Array).duplicate()
+	for i in (1 if yalniz_lider else mini(10, sl.size())):
+		var id := String(sl[i])
+		if id == "" or id == "player" or shades.any(func(s): return is_instance_valid(s) and int(s.get_meta("slot", -1)) == i):
+			continue
+		var p = WorldPeople.get_p(id)
+		if p.is_empty() or not WorldPeople.alive(p):
+			continue
+		await I.get_tree().create_timer(0.35).timeout
+		if not is_instance_valid(I) or I.inside != "akatsuki_cave" or not is_instance_valid(I.room) or statue != st or not is_instance_valid(st):
+			return
+		if shades.any(func(s): return is_instance_valid(s) and int(s.get_meta("slot", -1)) == i):
+			continue
+		shades.append(_shade(I.room, (st.finger_tips()[RING_FINGER[i]] as Vector3) + Vector3(0, 0.45, 0), i, p))
 
 
 ## Tören başlarken eksik üyelerin gölgeleri de parmak uçlarına gelir, ejderler çıkar
 static func gather(I: Interiors) -> void:
 	if not is_instance_valid(statue) or not is_instance_valid(I.room):
 		return
-	var tips = statue.finger_tips()
-	var sl: Array = WorldAkatsuki.D()["slots"]
-	var have = shades.filter(func(s): return is_instance_valid(s)).map(func(s): return int(s.get_meta("slot", -1)))
-	for i in mini(10, sl.size()):
-		var id = String(sl[i])
-		if id == "" or id == "player" or i in have or WorldPeople.get_p(id).is_empty():
-			continue
-		shades.append(_shade(I.room, (tips[RING_FINGER[i]] as Vector3) + Vector3(0, 0.55, 0), Vector3(0, 0, 1), i, i == 0, hash(id)))
+	_uyeler(I)
 	seal_fx(I)
 
 
@@ -577,61 +594,90 @@ static func seal_fx(I: Interiors) -> void:
 	if is_instance_valid(dragons) or not is_instance_valid(statue):
 		return
 	statue.open_mouth(1.0)
-	dragons = Node3D.new()
+	if _ejder_s == null:
+		_ejder_s = Shader.new()
+		_ejder_s.code = Game.sh(EJDER_SH)
+		_kure_s = Shader.new()
+		_kure_s.code = Game.sh(KURE_SH)
+	dragons = (load("res://assets/world_bl/akatsuki2/ak_ejder.glb") as PackedScene).instantiate()
 	I.room.add_child(dragons)
-	var from = statue.mouth_pos()
-	var to = I.L(0, 2.0, STATUE_D - 44.0)
-	var mb = MB.new()
-	var lite = MB.new()
-	for k in 9:
-		var a = TAU * k / 9.0
-		var side = Vector3(cos(a), sin(a) * 0.55, 0.0)
-		var pts = []
-		var rad = []
-		var cols = []
-		for i in 31:
-			var t = i / 30.0
-			var c = from.lerp(to, t) + Vector3(0, sin(t * PI) * 12.0, 0)
-			var spread = pow(sin(t * PI), 0.7) * (24.0 + 7.0 * sin(k * 1.7)) + 0.4
-			var wob = sin(t * PI) * 3.2   # yılan gibi kıvrılır
-			pts.append(c + side * spread + Vector3(sin(t * 13.0 + k * 1.3) * wob, cos(t * 11.0 + k * 2.1) * wob, 0))
-			rad.append(lerpf(0.55, 1.15, sin(t * PI)) * (1.0 if i < 29 else 0.6))
-			cols.append(Color(0.05, 0.22, 0.85).lerp(Color(0.35, 0.7, 1.0), 0.5 + 0.5 * sin(i * 1.9 + k)))   # açık-koyu chakra dalgaları
-		LazyFx.g("Loft").tube(mb, pts, rad, cols, 8, 2, true, true)
-		# ejder başı: uzun çene + iki boynuz (uç tutsağa bakar)
-		var hd: Vector3 = (pts[30] - pts[28]).normalized()
-		var hp: Vector3 = pts[30]
-		LazyFx.g("Loft").tube(mb, [hp - hd * 0.5, hp + hd * 1.6, hp + hd * 4.2], [Vector2(2.5, 2.0), Vector2(2.2, 1.5), Vector2(0.7, 0.5)], Color(0.1, 0.32, 0.95), 8, 2, true, true)
-		var upv = (Vector3.UP - hd * hd.y).normalized()
-		for s in [-1.0, 1.0]:
-			var sv = hd.cross(Vector3.UP).normalized() * s
-			LazyFx.g("Loft").tube(mb, [hp + upv * 1.3 + sv * 1.0, hp - hd * 3.2 + upv * 3.6 + sv * 1.7], [0.5, 0.05], Color(0.1, 0.32, 0.95), 5, 1, false, true)
-			lite.add("sphere", hp + hd * 2.0 + upv * 1.0 + sv * 1.15, Vector3(0.7, 0.42, 0.7), Color(0.92, 0.98, 1.0), Vector3.ZERO, 6)
-	lite.add("sphere", to, Vector3(7.0, 5.0, 7.0), Color(0.85, 0.95, 1.0), Vector3.ZERO, 12)
-	var mi = MeshInstance3D.new()
-	mi.mesh = mb.build(null)
-	var m = _mat(Color(1, 1, 1), 0.82)
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	mi.material_override = m
-	dragons.add_child(mi)
-	var li = MeshInstance3D.new()
-	li.mesh = lite.build(null)
-	var lm = _mat(Color(1, 1, 1), 0.8)
-	lm.vertex_color_use_as_albedo = true
-	li.material_override = lm
-	dragons.add_child(li)
-	var l = OmniLight3D.new()
+	dragons.global_position = I.origin
+	var m := ShaderMaterial.new()
+	m.shader = _ejder_s
+	var km := ShaderMaterial.new()
+	km.shader = _kure_s
+	var ej: MeshInstance3D = dragons.find_child("ejder", true, false)
+	var ku: MeshInstance3D = dragons.find_child("kure", true, false)
+	ej.material_override = m
+	ku.material_override = km
+	for g in [ej, ku]:
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dragons.move_child(ku.get_parent() if ku.get_parent() != dragons else ku, 1)   # AkaExtract tutsak görünsün diye 1. çocuğu gizler
+	var l := OmniLight3D.new()
 	l.light_color = Color(0.4, 0.65, 1.0)
-	l.light_energy = 4.0
-	l.omni_range = 80.0
+	l.light_energy = 0.0
+	l.omni_range = 70.0
 	dragons.add_child(l)
-	l.global_position = from.lerp(to, 0.5) + Vector3(0, 6.0, 0)
-	var tw = Game.safe_loops(dragons.create_tween())
-	tw.tween_property(l, "light_energy", 5.5, 0.35)
-	tw.parallel().tween_property(m, "albedo_color:a", 0.9, 0.35)
-	tw.tween_property(l, "light_energy", 3.2, 0.45)
-	tw.parallel().tween_property(m, "albedo_color:a", 0.72, 0.45)
+	l.position = Vector3(0, 13.0, -58.0)
+	var tw := dragons.create_tween()   # ejderler ağızdan sırayla süzülür, uçları tutsağa varınca chakra küresi kapanır
+	tw.tween_method(func(v: float): m.set_shader_parameter("ilerle", v), 0.0, 1.12, 2.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(l, "light_energy", 6.0, 2.0)
+	tw.tween_method(func(v: float): km.set_shader_parameter("guc", v), 0.0, 1.0, 0.6)
+	Sfx.play("roar", statue.mouth_pos(), 0.5, 0.75)
+
+
+static var _ejder_s: Shader
+static var _kure_s: Shader
+## Dokuz ejder (model: plan/blender/akatsuki/ejder.py): chakradan beden — saydam lacivert, kenarı ve damarları ışır, pul pul akar, gözleri ak
+const EJDER_SH := """
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_back, depth_draw_always, shadows_disabled;
+uniform float ilerle = 0.0;
+void vertex() {
+	float t = 1.0 - UV.y;
+	float faz = COLOR.g * 19.0;
+	float z = smoothstep(0.03, 0.35, t) * (1.0 - smoothstep(0.80, 0.95, t));
+	VERTEX += vec3(sin(TIME * 1.7 + t * 11.0 + faz), cos(TIME * 1.4 + t * 9.0 + faz) * 0.8, sin(TIME * 1.2 + t * 8.0 + faz)) * 0.75 * z;
+}
+void fragment() {
+	float t = 1.0 - UV.y;
+	float uc = ilerle - COLOR.g * 0.10;
+	if (t > uc) { discard; }
+	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	vec2 q = vec2(UV.x * 5.0, t * 95.0 - TIME * 2.0);
+	q.x += 0.5 * mod(floor(q.y), 2.0);
+	vec2 f = fract(q) - vec2(0.5, 0.0);
+	float pul = smoothstep(0.62, 0.50, length(vec2(f.x, f.y * 0.9)));
+	float pk = smoothstep(0.10, 0.0, abs(length(vec2(f.x, f.y * 0.9)) - 0.52)) * step(t, 0.92);
+	float akis = pow(0.5 + 0.5 * sin(t * 42.0 - TIME * 9.0 + COLOR.g * 30.0), 4.0);
+	vec3 c = mix(vec3(0.02, 0.07, 0.42), vec3(0.06, 0.28, 0.95), 0.35 + 0.45 * pul);
+	c = mix(c, vec3(0.30, 0.68, 1.0), pk * 0.55 + COLOR.b * 0.25);
+	c += vec3(0.18, 0.45, 0.95) * akis * 0.55;
+	c = mix(c, vec3(0.72, 0.92, 1.35), smoothstep(0.52, 0.98, fr));
+	c = mix(c, vec3(1.25, 1.35, 1.5), smoothstep(0.7, 1.0, COLOR.r) + 0.4 * smoothstep(0.05, 0.2, COLOR.r) * step(COLOR.r, 0.5));
+	c += vec3(0.7, 0.9, 1.2) * smoothstep(0.07, 0.0, uc - t) * step(uc, 1.0);
+	ALBEDO = c;
+	ALPHA = clamp(0.80 + 0.20 * fr + COLOR.r, 0.0, 1.0) * smoothstep(0.0, 0.03, t);
+}
+"""
+## Tutsağı saran chakra: içi saydam (tutsak görünür), kabuğunda dönen dalgalar
+const KURE_SH := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_back, depth_draw_never, shadows_disabled;
+uniform float guc = 0.0;
+varying vec3 yp;
+void vertex() {
+	yp = VERTEX;
+	VERTEX *= 0.6 + 0.4 * guc + 0.03 * sin(TIME * 6.0);
+}
+void fragment() {
+	float fr = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float d = sin(yp.x * 3.1 + TIME * 3.0 + sin(yp.y * 2.7 - TIME * 2.2) * 1.8) * sin(yp.z * 2.9 - TIME * 2.6 + sin(yp.x * 2.2) * 1.4);
+	float dal = smoothstep(0.12, 0.0, abs(d - 0.25));
+	ALBEDO = vec3(0.35, 0.65, 1.0) * (pow(fr, 2.2) * 1.5 + dal * 0.55 + 0.10);
+	ALPHA = guc;
+}
+"""
 
 
 static func seal_fx_off() -> void:
@@ -640,6 +686,77 @@ static func seal_fx_off() -> void:
 	dragons = null
 	if is_instance_valid(statue):
 		statue.open_mouth(0.0)
-	for s in shades:
-		if is_instance_valid(s) and int(s.get_meta("slot", 0)) != 0:
-			s.queue_free()
+	if not WorldAkatsuki.player_in():   # dışarıdan gelen: tören bitince yalnız lider kalır
+		for s in shades:
+			if is_instance_valid(s) and int(s.get_meta("slot", 0)) != 0:
+				s.queue_free()
+
+
+## YENİ DÜNYA (2026-12-16): dış görünüş Blender modellerinden (akatsuki_seal_door: kızıl kaya yamacı + 禁 mühürlü dev kaya,
+## akatsuki_camp: nöbet kampı). Yordamsal kaya / torii / kamp çizimi ve çarpışması kalkar; etkileşim noktaları (kapı, dört
+## dış etiket) aynı yerde. Dış etiketler: Blender granit kaya + üstünde 禁 kâğıdı. OLD_AKA=1: eski görünüş.
+const AKA_DIR := "res://assets/world_bl/villages/akatsuki/"
+const BM_KAPI := "res://assets/world_bl/landmarks/bm_kapi.glb"
+static func _bl_ext(b: Builder, g: Callable, founded: bool, fire_w: Vector3) -> void:
+	if OS.get_environment("OLD_AKA") != "" or not ResourceLoader.exists(BM_KAPI):
+		return
+	for n in b.root.find_children("*", "", true, false):
+		if n is MeshInstance3D or n is MultiMeshInstance3D or (n is CollisionObject3D and not n is Area3D):
+			n.get_parent().remove_child(n)
+			n.queue_free()
+	# 2026-12-20: kapı Beş Mühür Kanyonu'nun duvar oyuğu (bm_kapi: oyuklu duvar modülü + mühürlü kaya + torii + tünel); dağı kanyon
+	var door: Node3D = (load(BM_KAPI) as PackedScene).instantiate()
+	b.root.add_child(door)
+	var at := ext_at
+	door.global_transform = Transform3D(Basis(Vector3.UP, b.don), Vector3(at.x, at.y + float(g.call(0.0, 4.0)) - 0.3, at.z))
+	var boulder := door.find_child("seal_boulder*", true, false)
+	if boulder != null and not founded:
+		boulder.queue_free()   # örgüt kurulmamış: ağız açık
+	for ap in door.find_children("*", "AnimationPlayer", true, false):
+		for an in ap.get_animation_list():
+			if an.to_lower().contains("loop"):
+				ap.get_animation(an).loop_mode = Animation.LOOP_LINEAR
+				ap.play(an)
+				break
+	if founded and fire_w != Vector3.INF and ResourceLoader.exists(AKA_DIR + "akatsuki_camp.glb"):
+		var camp: Node3D = (load(AKA_DIR + "akatsuki_camp.glb") as PackedScene).instantiate()
+		b.root.add_child(camp)
+		load("res://scripts/world/villages_bl.gd").vcol_fix(camp)
+		camp.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.8 + b.don), fire_w)
+		for ap in camp.find_children("*", "AnimationPlayer", true, false):
+			for an in ap.get_animation_list():
+				if an.to_lower().contains("loop"):
+					ap.get_animation(an).loop_mode = Animation.LOOP_LINEAR
+					ap.play(an)
+					break
+	if founded:
+		var FB = load("res://scripts/world/flora_bl.gd")
+		for it in Interact.items:
+			if String(it.get("kind", "")) != "aka_tag":
+				continue
+			var p: Vector3 = it["pos"]
+			var ms: Array = FB.meshes("flora_granit_A")
+			var rock_at := p + Basis(Vector3.UP, b.don) * Vector3(0, 0, -4.6)
+			rock_at.y = Game.ground_height(rock_at.x, rock_at.z) - 0.4
+			if not ms.is_empty():
+				var mi := MeshInstance3D.new()
+				mi.mesh = ms[0]
+				b.root.add_child(mi)
+				mi.global_position = rock_at
+				var sb := StaticBody3D.new()
+				var cs := CollisionShape3D.new()
+				cs.shape = (ms[0] as ArrayMesh).create_convex_shape(true, true)
+				sb.add_child(cs)
+				b.root.add_child(sb)
+				sb.global_position = rock_at
+			var lb := Label3D.new()
+			lb.text = "禁"
+			lb.font_size = 160
+			lb.pixel_size = 0.012
+			lb.modulate = Color(0.75, 0.1, 0.08)
+			lb.outline_modulate = Color(0.95, 0.92, 0.84)
+			lb.outline_size = 60
+			lb.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+			b.root.add_child(lb)
+			lb.global_position = p + Basis(Vector3.UP, b.don) * Vector3(0, 2.0, -1.4)
+			lb.rotation.y = b.don

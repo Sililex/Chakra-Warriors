@@ -43,6 +43,9 @@ static func _fallback(a: Dictionary) -> void:
 	var g: Callable = a.get("grant", Callable())
 	if g.is_valid():
 		g.call()
+	for m in a.get("ekip", []):
+		if is_instance_valid(m):
+			m.queue_free()
 	var d: Callable = a.get("done", Callable())
 	if d.is_valid():
 		d.call()
@@ -56,7 +59,7 @@ static func calm() -> bool:
 	if pl.get("scene_hold") or not pl.grounded or (pl.combat and pl.combat.action != ""):
 		return false
 	for f in pl.get_tree().get_nodes_in_group("fighters"):
-		if f is Enemy and is_instance_valid(f) and not f.is_dead() and f.target == pl and f.global_position.distance_to(pl.global_position) < 45.0:
+		if is_instance_valid(f) and f is Enemy and not f.is_dead() and f.target == pl and f.global_position.distance_to(pl.global_position) < 45.0:
 			return false
 	return true
 
@@ -64,9 +67,18 @@ static func calm() -> bool:
 func _ready() -> void:
 	Hud.close_dialog()
 	_lock(300.0)
+	# makam odasında / evdeyken başlayan tören (Kage yemini): önce kapıdan dışarı; içeride kurulunca kamera köyün çok üstünde kalıyordu
+	if Interiors.inst:
+		var bk := 0.0
+		while Interiors.inst.busy and bk < 4.0:
+			await get_tree().process_frame
+			bk += get_process_delta_time()
+		if Interiors.inst.inside != "":
+			await Interiors.inst.exit()
+			_lock(300.0)   # evden çıkış ev sahnesinin kilidini bırakır, törenin kilidini de götürüyordu
 	# tören anında peşindekiler bırakır (köye dönüşte nöbetçi, yoldaki haydut): sahne kavgaya dönmesin
 	for f in get_tree().get_nodes_in_group("fighters"):
-		if f is Enemy and is_instance_valid(f) and not f.is_dead() and f.target == Game.player:
+		if is_instance_valid(f) and f is Enemy and not f.is_dead() and f.target == Game.player:
 			f.lose_target(60.0)
 			f.state = "idle"
 	match kind:
@@ -77,6 +89,13 @@ func _ready() -> void:
 		"rogue": await _rogue()
 		"pardon": await _pardon()
 	_finish()
+
+
+## Tören oynarken konuşma tuşu sohbet açmaz: basılan her [F] bir hoca sohbetini sıraya yazıyor, tören bitince art arda
+## kendiliğinden açılıyordu (Discord 2026-12-31: genin sınavından sonra iki kez)
+func _input(e: InputEvent) -> void:
+	if cur == self and not dialogs_ok and e.is_action_pressed("interact"):
+		get_viewport().set_input_as_handled()
 
 
 func _finish() -> void:
@@ -99,7 +118,8 @@ func _finish() -> void:
 			if is_instance_valid(n):
 				if n.has_method("vanish"):
 					n.vanish()
-				else:
+				else:   # sınav takımı: Shunshin ile ayrılır
+					FX.smoke_puff(n.global_position + Vector3.UP, 0.8, 10)
 					n.queue_free())
 	dialogs_ok = true
 	_after()
@@ -143,6 +163,8 @@ func _exit_tree() -> void:
 	if cur == self:
 		# yarıda kaldı (sahne değişti): terfi ve akış kaybolmasın, oyuncu serbest kalsın
 		cur = null
+		if Game.profile.is_empty():   # oyun kapanıyor / kayıt boşaldı: ödül yazılacak yer yok
+			return
 		_grant()
 		_cine_off()
 		_release_player()
@@ -206,6 +228,7 @@ func _make(n: Node3D, s: Dictionary) -> Dictionary:
 func _person(nm: String, look: Dictionary, at: Vector3, face_to: Vector3, role := "guard") -> Villager:
 	var v := Villager.new()
 	v.role = role
+	v.set_meta("gecici", true)
 	if nm != "":
 		v.display_override = nm
 	if not look.is_empty():
@@ -221,6 +244,8 @@ func _person(nm: String, look: Dictionary, at: Vector3, face_to: Vector3, role :
 	var to = face_to - q
 	v.facing = atan2(-to.x, -to.z) if Vector2(to.x, to.z).length() > 0.3 else 0.0
 	v.stand_face = v.facing
+	if v.model:
+		v.model.rotation.y = v.facing   # fizik kapalı: gövdeyi kendisi çevirmez (kalabalık sahneye sırtını dönüyordu)
 	v.set_physics_process(false)
 	people.append(v)
 	return v
@@ -246,6 +271,9 @@ func _crowd(center: Vector3, toward: Vector3, n: int, r0 := 7.0) -> Array:
 		var row = int(i / 7)
 		var col = (i % 7) - 3
 		var p = center - dir * (r0 + row * 1.6) + side * (col * 1.35 + (0.65 if row % 2 == 1 else 0.0)) + dir * absf(col) * 0.35
+		p.y = _floor(p)
+		if not _free(p):
+			continue   # duvar / sütun / eşya içinde seyirci olmaz
 		var v: Villager
 		if i % 3 == 2:
 			v = _person("", {}, p, toward, "walker")   # sivil
@@ -269,14 +297,7 @@ func _cheer(group: Array, lines: Array) -> void:
 
 
 func _band_mesh(slashed := false) -> MeshInstance3D:
-	var bc: Color = Progress.home_info().get("band", Color(0.16, 0.22, 0.5))
-	var b = MB.new()
-	b.add("box", Vector3.ZERO, Vector3(0.6, 0.014, 0.075), bc)
-	b.add("box", Vector3(0, 0.014, 0), Vector3(0.17, 0.016, 0.07), Color(0.8, 0.82, 0.86))
-	b.add("box", Vector3(0, 0.0235, 0), Vector3(0.05, 0.004, 0.035), Color(0.35, 0.37, 0.42))   # sembol kabartması
-	if slashed:
-		b.add("box", Vector3(0, 0.026, 0), Vector3(0.15, 0.004, 0.008), Color(0.1, 0.1, 0.12), Vector3(0, 18, 0))
-	return _mesh(b)
+	return _bant_esya(vid, Progress.home_info().get("band", Color(0.16, 0.22, 0.5)), slashed)
 
 
 func _hat_mesh() -> MeshInstance3D:
@@ -290,20 +311,15 @@ func _hat_mesh() -> MeshInstance3D:
 
 
 func _vest_mesh(col: Color) -> MeshInstance3D:
-	var b = MB.new()   # katlanmış yelek: iki kat kumaş + tomar cepleri
-	b.add("box", Vector3.ZERO, Vector3(0.34, 0.05, 0.26), col)
-	b.add("box", Vector3(0, 0.03, 0), Vector3(0.32, 0.012, 0.24), col.lightened(0.06))
-	for sx in [-1.0, 1.0]:
-		b.add("box", Vector3(sx * 0.09, 0.042, 0.06), Vector3(0.07, 0.016, 0.08), col.darkened(0.12))
-	return _mesh(b)
+	return _toren_esya("yelek", {"yelek_kumas": col, "yelek_koyu": col.darkened(0.25)})
 
 
 func _kunai_mesh() -> MeshInstance3D:
-	var b = MB.new()
-	b.add("cone", Vector3(0, 0.1, 0), Vector3(0.055, 0.15, 0.014), Color(0.62, 0.64, 0.7), Vector3.ZERO, 4)
-	b.add("cyl", Vector3(0, -0.03, 0), Vector3(0.022, 0.11, 0.022), Color(0.12, 0.12, 0.14), Vector3.ZERO, 8)
-	b.add("cyl", Vector3(0, -0.1, 0), Vector3(0.045, 0.008, 0.045), Color(0.5, 0.5, 0.55), Vector3(90, 0, 0), 10)
-	return _mesh(b)
+	var kok := MeshInstance3D.new()
+	kok.add_child((load("res://assets/weapons_bl/kunai.glb") as PackedScene).instantiate())
+	add_child(kok)
+	kok.top_level = true
+	return kok
 
 
 func _give(from: Node3D, to: Node3D, m: MeshInstance3D) -> void:
@@ -319,7 +335,7 @@ func _give(from: Node3D, to: Node3D, m: MeshInstance3D) -> void:
 	await _wait(0.6)
 	prop_at = to
 	_clear_pose(from)
-	from.model.play("idle", 0.3)
+	_oyna(from, "idle", 0.3)
 	await _wait(0.7)
 
 
@@ -331,7 +347,8 @@ func _drop_prop() -> void:
 
 
 func _tell(text: String, dur := 2.6) -> void:
-	Combat.popup_text(_bone(Game.player, "Head") + Vector3.UP * 0.35, text, Color(1.0, 0.92, 0.72))
+	if not alt_yazi(null, text, dur):
+		Combat.popup_text(_bone(Game.player, "Head") + Vector3.UP * 0.35, text, Color(1.0, 0.92, 0.72))
 	await _wait(dur)
 
 
@@ -346,20 +363,30 @@ func _change(cb: Callable) -> void:
 ## Noktanın altındaki gerçek zemin: nokta araziden yüksekse (Kage kulesinin taş sahnesi, basamaklar) kendi boyunun biraz
 ## üstünden aşağı ışın; yoksa arazi. (Sahne arazi yüksekliğine kuruluyordu: kule önündeki kişiler taş sahnenin içine gömülüyordu.)
 func _floor(p: Vector3) -> float:
-	var base = Game.ground_height(p.x, p.z)
-	if not (p.y > base + 0.2) or Game.player == null:
-		return base
-	var q = PhysicsRayQueryParameters3D.create(Vector3(p.x, p.y + 1.0, p.z), Vector3(p.x, base - 0.3, p.z), 1)
-	q.collide_with_areas = false
-	for _i in 4:
-		var h = Game.player.get_world_3d().direct_space_state.intersect_ray(q)
-		if h.is_empty():
-			break
-		if h["collider"] is CharacterBody3D:   # kişilerin kapsülü zemin sayılmaz
-			q.exclude = q.exclude + [h["rid"]]
-			continue
-		return maxf(float(h["position"].y), base)
-	return base
+	return zemin_y(p, 1.0)
+
+
+## Tören alanı: oyuncunun olduğu yer bütünüyle açık ve düzse orası, değilse yakındaki ilk açık alan (kısa kararmayla geçilir).
+## (Tören oyuncunun durduğu sokak köşesine kuruluyordu: kamera duvarın içinde, kefil pencerenin içinde kalıyordu.)
+var _karardi := false
+func _alan(half := 7.0, max_r := 140.0) -> Vector3:
+	var pl = Game.player
+	var p: Vector3 = pl.global_position
+	var q := p
+	if Missions.site_score(p, half) > 1.2:
+		await Interiors.inst._fade(1.0, 0.35)
+		_karardi = true
+		q = Missions.ceremony_site(p, half, max_r)
+	q.y = _floor(q)
+	pl.global_position = q + Vector3.UP * 0.05
+	pl.velocity = Vector3.ZERO
+	Interiors.inst._prev[pl.get_instance_id()] = pl.global_position   # yer değişimi duvardan geçiş sayılıp geri çekilmesin
+	Interiors.inst._safe[pl.get_instance_id()] = pl.global_position
+	var d := _open_dir(q, pl.face_dir())
+	_face(pl, atan2(-d.x, -d.z))
+	if Combat.kalabalik != null:
+		Combat.kalabalik.sahne_ac(q, half)
+	return q
 
 
 ## Sahne yeri: verilen noktaya en yakın açık zemin (ev / ağaç içine kurulmasın)
@@ -442,6 +469,8 @@ func _kage() -> void:
 	pl.velocity = Vector3.ZERO
 	pin = pl.global_position
 	_face(pl, atan2(-out.x, -out.z))
+	if Combat.kalabalik != null:
+		Combat.kalabalik.sahne_ac(stage + out * 5.0, 9.0)
 	var old = _kage_npc(stage - side * 0.9, stage - side * 0.9 + out, false)   # şapkası elinde
 	var adv1 = _person("Danışman Tsugumi", {"top_style": "kimono", "top": Color(0.5, 0.48, 0.45), "top2": Color(0.3, 0.28, 0.26), "hair": Color(0.8, 0.8, 0.8), "hair_style": "topuz", "gender": "f", "age": "adult", "vest": null, "band": null}, stage - side * 2.6 - out * 0.8, stage + out * 4.0, "elder")
 	var adv2 = _person("Danışman Gonza", {"top_style": "kimono", "top": Color(0.42, 0.44, 0.48), "top2": Color(0.25, 0.26, 0.3), "hair": Color(0.75, 0.75, 0.75), "hair_style": "kısa", "gender": "m", "age": "adult", "vest": null, "band": null}, stage + side * 2.6 - out * 0.8, stage + out * 4.0, "elder")
@@ -491,16 +520,30 @@ func _genin() -> void:
 	var pl = Game.player
 	var sensei: Node3D = null
 	var mates: Array = []
+	for m in args.get("ekip", []):   # sınavdaki takım arkadaşları: törenin kişileri, dağılırken onlar da ayrılır
+		if _sag(m):
+			m.lose_target(60.0)
+			m.state = "idle"
+			mates.append(m)
+			people.append(m)
 	for f in get_tree().get_nodes_in_group("fighters"):
-		if f is Enemy and is_instance_valid(f) and f.has_meta("teammate") and not f.is_dead() and f.global_position.distance_to(pl.global_position) < 60.0:
+		# silinmek üzere işaretlenmiş kişi hâlâ listede görünür: sahneye alınmaz (kare sonunda yok olur)
+		if _sag(f) and f is Enemy and f.has_meta("teammate") and not f in mates and not f.is_dead() and f.global_position.distance_to(pl.global_position) < 60.0:
 			if String(f.get_meta("friend_id", "")) == LazyFx.g("GeninSquad").fid("sensei"):
 				sensei = f
 			elif mates.size() < 2:
 				mates.append(f)
-	var fd: Vector3 = pl.face_dir()
+	var here: Vector3 = await _alan()
+	mates = mates.filter(func(m): return _sag(m))   # ekran kararırken yok olan kişi sahneden düşer
+	if not _sag(sensei):
+		sensei = null
+	for m in mates:   # tören: dövüş duruşu ve baş üstü adı yok
+		m.yakin_until = 0.0
+		m.model.fight_on = false
+		if m.nameplate:
+			m.nameplate.visible = false
+	var fd: Vector3 = _fd(pl)
 	var side = fd.cross(Vector3.UP).normalized()
-	var here = _open(pl.global_position, 4.0)
-	pl.global_position = here + Vector3.UP * 0.05
 	pin = pl.global_position
 	if sensei == null:
 		# hoca köyünün jōnin kıyafetiyle (2026-12-02 kullanıcı: küçük köyde törende hoca Konoha yeleğiyle çıkıyordu: sabit yeşil yelek)
@@ -517,19 +560,30 @@ func _genin() -> void:
 	for m in mates:
 		borrowed.append([m, m.is_physics_processing()])
 		m.set_physics_process(false)
+	# uzakta kalan hoca / takım sahnenin kıyısına alınır (yürüyerek yetişemezdi)
+	var gelen: Array = [[sensei, here + fd * 6.0]]
+	for i in mates.size():
+		gelen.append([mates[i], here - fd * 2.0 - side * (2.5 + i)])
+	for g in gelen:
+		var gn: Node3D = g[0]
+		if gn.global_position.distance_to(here) > 8.0 or not _free(gn.global_position):
+			var gp: Vector3 = g[1]
+			gp.y = _floor(gp)
+			gn.global_position = gp
 	_cine_on()
 	_cam_shot(here + side * 3.2 + fd * 1.0 + Vector3.UP * 1.6, here + fd * 0.6 + Vector3.UP * 1.65)
 	# takım yan yana dizilir, hoca karşılarına gelir
 	for i in mates.size():
-		_go_w(mates[i], here + side * (1.2 if i == 0 else -1.2), 2.4)
+		_go_w(mates[i], here - side * (1.25 + i * 0.95) - fd * (0.2 + 0.35 * i), 2.4)   # ikisi de kameranın karşı yanında: önü kapatmasın
 	await _go_w(sensei, here + fd * 1.1, 2.0)
+	var hy: Vector3 = sensei.global_position if _sag(sensei) else here + fd * 1.1
 	for m in mates:
-		_look_at(m, sensei.global_position)
+		_look_at(m, hy)
 	_look_at(sensei, here)
-	_look_at(pl, sensei.global_position)
+	_look_at(pl, hy)
 	_say(sensei, "Bunu hak ettin. Gözlerini kapat.", 3.0)
 	await _wait(3.0)
-	_cam_shot(here + side * 2.8 + fd * 0.4 + Vector3.UP * 1.6, here + fd * 0.55 + Vector3.UP * 1.8)
+	_cam_shot(here + side * 2.7 - fd * 1.1 + Vector3.UP * 1.9, here + fd * 0.6 + Vector3.UP * 1.8)   # çaprazdan: hocanın yüzü + uzatılan bant
 	await _give(sensei, pl, _band_mesh())
 	_pose(pl, "knot", {"anim": "idle"})
 	Sfx.play("pickup", here, 0.5, 0.8)
@@ -546,10 +600,16 @@ func _genin() -> void:
 	for m in mates:
 		_look_at(m, here + fd * 4.0)
 	await _wait(1.0)
+	mates = mates.filter(func(m): return _sag(m))
+	for i in mates.size():   # fotoğrafta oyuncunun iki yanında (yer değişimi kamera kesmesinde)
+		var fy: Vector3 = here + side * (1.15 if i == 0 else -1.15)
+		fy.y = _floor(fy)
+		mates[i].global_position = fy
+		_look_at(mates[i], fy + fd * 4.0)
 	_look_at(sensei, here + fd * 4.0)
 	_pose(pl, "cheer", {"anim": "idle"})
 	if mates.size() > 0:
-		mates[0].model.play("fold", 0.3)   # biri kollarını kavuşturur
+		_oyna(mates[0], "fold", 0.3)   # biri kollarını kavuşturur
 	if mates.size() > 1:
 		_pose(mates[1], "wave", {"anim": "idle"})
 	_cam_shot(here + fd * 3.6 + Vector3.UP * 1.3, here + Vector3.UP * 1.15)
@@ -564,15 +624,14 @@ func _genin() -> void:
 	_clear_pose(pl)
 	for m in mates:
 		_clear_pose(m)
-		m.model.play("idle", 0.3)
+		_oyna(m, "idle", 0.3)
 
 
 func _chunin() -> void:
 	var pl = Game.player
-	var fd: Vector3 = pl.face_dir()
+	var here: Vector3 = await _alan()
+	var fd: Vector3 = _fd(pl)
 	var side = fd.cross(Vector3.UP).normalized()
-	var here = _open(pl.global_position, 5.0)
-	pl.global_position = here + Vector3.UP * 0.05
 	pin = pl.global_position
 	var kg = _kage_npc(here + fd * 7.0, here)
 	var proctor = _person("Sınav Gözetmeni", LazyFx.g("Outfits").uniform("jonin", vid), here + fd * 7.0 + side * 1.6, here)
@@ -583,7 +642,7 @@ func _chunin() -> void:
 	await _go_w(kg, here + fd * 1.15, 1.5)
 	_look_at(kg, here)
 	_look_at(pl, kg.global_position)
-	_cam_shot(here + side * 3.3 + fd * 0.5 + Vector3.UP * 1.75, here + fd * 0.6 + Vector3.UP * 1.85)
+	_cam_shot(here - side * 3.0 - fd * 1.3 + Vector3.UP * 1.95, here + fd * 0.6 + Vector3.UP * 1.85)
 	_say(kg, "%s. Sınavı kazanan değil, en iyi kararı veren chūnin olur. Jüri seni seçti." % pr_name(), 4.0)
 	await _wait(4.2)
 	await _give(kg, pl, _vest_mesh(Color(0.33, 0.42, 0.25)))
@@ -601,10 +660,9 @@ func _chunin() -> void:
 
 func _jonin() -> void:
 	var pl = Game.player
-	var fd: Vector3 = pl.face_dir()
+	var here: Vector3 = await _alan()
+	var fd: Vector3 = _fd(pl)
 	var side = fd.cross(Vector3.UP).normalized()
-	var here = _open(pl.global_position, 5.0)
-	pl.global_position = here + Vector3.UP * 0.05
 	pin = pl.global_position
 	var kg = _kage_npc(here + fd * 6.0, here)
 	var j1 = _person("Jōnin Kefili", LazyFx.g("Outfits").uniform("jonin", vid), here + fd * 6.0 + side * 1.8, here)
@@ -618,7 +676,7 @@ func _jonin() -> void:
 	_look_at(j1, here)
 	_look_at(j2, here)
 	_look_at(pl, kg.global_position)
-	_cam_shot(here - side * 3.3 + fd * 0.5 + Vector3.UP * 1.75, here + fd * 0.6 + Vector3.UP * 1.85)
+	_cam_shot(here - side * 3.0 - fd * 1.5 + Vector3.UP * 1.95, here + fd * 0.7 + Vector3.UP * 1.85)
 	_say(j1, "Krizde soğukkanlıydı. Kefilim.", 2.8)
 	await _wait(2.8)
 	_say(j2, "Ben de. Takımının hayatını kendi hayatından önde tuttu.", 3.2)
@@ -634,22 +692,22 @@ func _jonin() -> void:
 	_pose(pl, "bow", {"anim": "idle", "len": 2.0})
 	_pose(j1, "applaud", {"anim": "idle"})
 	_pose(j2, "applaud", {"anim": "idle"})
-	_cam_shot(here + fd * 4.2 + side * 1.2 + Vector3.UP * 1.4, here + Vector3.UP * 1.3)
+	_cam_shot(here + side * 3.1 - fd * 0.5 + Vector3.UP * 1.7, here + fd * 0.6 - side * 0.3 + Vector3.UP * 1.3)
 	await _wait(3.0)
 
 
 func _rogue() -> void:
 	var pl = Game.player
-	var fd: Vector3 = pl.face_dir()
+	var here: Vector3 = await _alan(4.0, 60.0)
+	var fd: Vector3 = _fd(pl)
 	var side = fd.cross(Vector3.UP).normalized()
-	var here = pl.global_position
 	pin = here
 	var v = Game.village(String(Orgs.flags().get("rogue_from", vid)) if Orgs.flags().has("rogue_from") else vid)
 	var vc = Game.from_map(Vector2(float(v["x"]), float(v["y"])))
 	# yanındaki takım geride kalır (bu karar senin tek başına)
 	var k := 0
 	for f in get_tree().get_nodes_in_group("fighters"):
-		if f is Enemy and is_instance_valid(f) and f.has_meta("teammate") and f.global_position.distance_to(here) < 40.0:
+		if _sag(f) and f is Enemy and f.has_meta("teammate") and f.global_position.distance_to(here) < 40.0:
 			borrowed.append([f, f.is_physics_processing()])
 			f.set_physics_process(false)
 			f.global_position = _open(here - fd * 7.0 + side * (k * 2.5 - 1.25), 3.0)
@@ -697,6 +755,8 @@ func _rogue() -> void:
 	_grant()
 	_clear_pose(pl)
 	await _wait(0.4)
+	if args.get("vedasiz", false):
+		return
 	# köye son bir bakış, sonra sırtını döner ve yürür
 	var to_v = vc - here
 	to_v.y = 0
@@ -714,10 +774,9 @@ func _rogue() -> void:
 
 func _pardon() -> void:
 	var pl = Game.player
-	var fd: Vector3 = pl.face_dir()
+	var here: Vector3 = await _alan()
+	var fd: Vector3 = _fd(pl)
 	var side = fd.cross(Vector3.UP).normalized()
-	var here = _open(pl.global_position, 5.0)
-	pl.global_position = here + Vector3.UP * 0.05
 	pin = pl.global_position
 	var kg = _kage_npc(here + fd * 6.5, here)
 	var g1 = _person("Kapı Nöbetçisi", LazyFx.g("Outfits").uniform("chunin", vid), here + fd * 6.5 + side * 1.6, here)
@@ -732,7 +791,7 @@ func _pardon() -> void:
 	_look_at(g1, here)
 	_look_at(g2, here)
 	_look_at(pl, kg.global_position)
-	_cam_shot(here + side * 3.3 + fd * 0.5 + Vector3.UP * 1.75, here + fd * 0.6 + Vector3.UP * 1.85)
+	_cam_shot(here - side * 3.0 - fd * 1.3 + Vector3.UP * 1.95, here + fd * 0.6 + Vector3.UP * 1.85)
 	_say(kg, "Kanıtını getirdin. Köyüne sırt çevirdin... ama onu korumak için geri döndün.", 4.0)
 	await _wait(4.2)
 	# çizik bandı çözüp teslim eder
@@ -786,7 +845,7 @@ func _cine_on() -> void:
 	r.set_anchors_preset(Control.PRESET_FULL_RECT)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sh := Shader.new()
-	sh.code = DeathScene.SHADER
+	sh.code = Game.sh(DeathScene.SHADER)
 	_cine_mat = ShaderMaterial.new()
 	_cine_mat.shader = sh
 	r.material = _cine_mat
@@ -813,6 +872,10 @@ func _cine_on() -> void:
 
 
 func _cine_off() -> void:
+	kamera_kapa()
+	if _karardi:
+		_karardi = false
+		Interiors.inst._fade(0.0, 0.3)
 	var pl = Game.player
 	if pl and is_instance_valid(pl) and pl.cam:
 		pl.cam.current = true
@@ -840,6 +903,18 @@ func _flash() -> void:
 func _cam_shot(from: Vector3, at: Vector3) -> void:
 	if not is_instance_valid(_cine_cam):
 		return
+	# kadraj: bakılan yerdeki kişilerin başı görüntünün üst üçte birinde kalsın (sabit yükseklik gökyüzünü çekiyor, kişiler alt kenarda
+	# kalıyordu; çocuk oyuncuda daha da kötü)
+	var bas := 0.0
+	var kac := 0
+	for q in [Game.player] + people:
+		if is_instance_valid(q) and q is Node3D and Vector2(q.global_position.x - at.x, q.global_position.z - at.z).length() < 1.9:
+			bas += TalkCam._face_pos(q).y
+			kac += 1
+	if kac > 0 and Vector2(from.x - at.x, from.z - at.z).length() < 7.0:
+		var ay: float = bas / kac - 0.1 * Vector2(from.x - at.x, from.z - at.z).length()
+		from.y += ay - at.y
+		at.y = ay
 	# kamera yapıya girmesin: açı duvara çarparsa aynası, sonra yükseği denenir; hiçbiri açık değilse en uzak açık nokta
 	var off: Vector3 = from - at
 	var fdv: Vector3 = Game.player.face_dir()
@@ -867,11 +942,16 @@ func _cam_shot(from: Vector3, at: Vector3) -> void:
 		_cine_cam.look_at(at, Vector3.UP)
 	_cam_from = from.lerp(at, 0.12)
 	_cam_at = at
+	if _karardi:
+		_karardi = false
+		Interiors.inst._fade(0.0, 0.5)
 
 
 func _cine_tick(dt: float) -> void:
 	if not is_instance_valid(_cine_cam) or not _cine_cam.current:
 		return
+	# sahnedeki kişi de merceğe bir metreden yakınsa gizlenir (kalabalığın ensesi önü kapatıyordu)
+	kamera_ac(_cine_cam, people.filter(func(q): return is_instance_valid(q) and Vector2(q.global_position.x - _cine_cam.global_position.x, q.global_position.z - _cine_cam.global_position.z).length() > 1.05))
 	_cine_now = move_toward(_cine_now, _cine_k, dt * 0.35)
 	_cine_mat.set_shader_parameter("bars", 1.0)
 	_cine_mat.set_shader_parameter("desat", _hold_desat if _hold_desat >= 0.0 else _cine_now)

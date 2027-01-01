@@ -79,9 +79,7 @@ func _ready() -> void:
 	print("[%s] ambush scroll=%s" % [host, got_amb])
 	ok = ok and got_amb
 	# 3) kuleye var -> ön eleme
-	var tw: Vector3 = ChuninExam.st["tower"]
-	tw.y = Game.ground_height(tw.x, tw.z)
-	pl.respawn(tw + Vector3(10, 1.0, 0))
+	pl.respawn(ChuninExam.tower_door() + Vector3(0, 1.0, 0))
 	await _wait(2.5)
 	print("[%s] tower stage=%d (3 = ön eleme)" % [host, ChuninExam.stage])
 	ok = ok and ChuninExam.stage == 3

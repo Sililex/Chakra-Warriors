@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6t36k7m8l1hb"
-path="res://.godot/imported/fx_sifa_fx_parca.png-8b07c949a1407b3eb68ba243073767aa.ctex"
+path.bptc="res://.godot/imported/fx_sifa_fx_parca.png-8b07c949a1407b3eb68ba243073767aa.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "15e82b39ead4f74ba7221ff6d6b6a7e0"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/katsuyu/fx_sifa_fx_parca.png"
-dest_files=["res://.godot/imported/fx_sifa_fx_parca.png-8b07c949a1407b3eb68ba243073767aa.ctex"]
+dest_files=["res://.godot/imported/fx_sifa_fx_parca.png-8b07c949a1407b3eb68ba243073767aa.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

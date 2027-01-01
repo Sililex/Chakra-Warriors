@@ -228,9 +228,11 @@ static func shi_suri(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var tw = fig.create_tween()
 	fig.look_at(goal, Vector3.UP)
 	tw.tween_property(fig, "scale", Vector3.ONE * 2.2, 0.4)
+	var fig_kutu := [fig]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(u: float):
-		if is_instance_valid(fig):
-			fig.global_position = start.lerp(mid, u).lerp(mid.lerp(goal + Vector3.UP, u), u), 0.0, 1.0, 1.0)
+		var fig_can = VFX.canli(fig_kutu)
+		if is_instance_valid(fig_can):
+			fig_can.global_position = start.lerp(mid, u).lerp(mid.lerp(goal + Vector3.UP, u), u), 0.0, 1.0, 1.0)
 	tw.tween_callback(func():
 		fig.queue_free()
 		if not pj.live(c):
@@ -438,12 +440,16 @@ static func _fist_charge(pj: PathJutsu, c: Node3D, t: float, size: float) -> voi
 
 
 static func _landmine_burst(pj: PathJutsu, at: Vector3, d: Vector3) -> void:
-	L.flash(pj, at + d * 0.5, 4.2, 0.28, {"spikes": 13.0, "warm": 0.6, "near": 3.5})
-	L.fireball(pj, at + d * 1.6, 0.4, 2.2, 0.9, {"dir": d, "squash": Vector3(0.75, 0.75, 1.6), "rise": 0.4, "vel": d * 2.5, "near": 4.0, "grow": 0.2, "heat": 1.3})
-	L.ring(pj, at + d * 0.9, 0.4, 3.6, 0.4, d, {"w": 0.3, "near": 3.0})
-	_shock_shards(pj, at + d * 0.8, d, 14)
-	L.sparks(pj, at + d * 0.5, 26, 0.3, {"dir": d, "spread": 35.0, "vmin": 10.0, "vmax": 22.0, "life": 0.35, "g": Vector3.ZERO})
-	L.light(pj, at, Color(1.0, 0.88, 0.7), 8.0, 12.0, 0.35)
+	# boğum temasında ten hizasında ince ışık diski; ardından kamalar yalnız öne açılır
+	L.disk(pj, at, d, 1.5, 0.34)
+	L.flash(pj, at + d * 0.15, 1.5, 0.18, {"spikes": 7.0, "near": 1.5})
+	L.kamalar(pj, at + d * 0.1, d, 11, 2.6, 0.55, 0.42, {"near": 2.0})
+	L.fireball(pj, at + d * 1.5, 0.3, 1.0, 0.75, {"rise": 0.5, "vel": d * 2.2, "near": 2.5, "grow": 0.2, "heat": 1.2})
+	for k in 3:
+		var y = d.rotated(Vector3.UP, (k - 1) * 0.7)
+		L.puff(pj, at + y * 1.3, 0.4, 0.9, y * 2.4 + Vector3.UP * 0.6, {"gray": 0.4, "hot": 0.8, "near": 2.5})
+	L.sparks(pj, at + d * 0.5, 22, 0.2, {"dir": d, "spread": 38.0, "vmin": 8.0, "vmax": 18.0, "life": 0.35, "g": Vector3.ZERO})
+	L.light(pj, at, Color(1.0, 0.72, 0.42), 6.0, 10.0, 0.35)
 
 
 ## Kara zikzak şok kıymığı (anime patlama çizgisi): -Z boyunca üç kırık çizgi
@@ -500,29 +506,38 @@ static func bakuton_sokubakukyaku(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		c.velocity = d * 34.0 + Vector3.UP * 2.0
 	pj._kick_pose(c, 0.45)
 	var state = {"hit": false}
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var fly = func(i, _k):
-		if state["hit"] or not pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if state["hit"] or not pj.live(c_can):
 			return
 		if i % 5 == 0:
-			_thrust_pop(pj, c.global_position + Vector3.UP * 0.4 - d * 0.6, d)
-		var at = c.global_position + Vector3.UP * 1.0 + d * 0.9
-		var hs = _mhit(pj, c, at, 1.6, pj.inf(c, "bakuton_sokubakukyaku", 4.0, {"knock": 22.0, "launch": 3.0, "kind": "heavy", "element": "bakuton", "melee": true, "hitstop": 0.1}))
+			_thrust_pop(pj, c_can.global_position + Vector3.UP * 0.4 - d * 0.6, d)
+		var at = c_can.global_position + Vector3.UP * 1.0 + d * 0.9
+		var hs = _mhit(pj, c_can, at, 1.6, pj.inf(c_can, "bakuton_sokubakukyaku", 4.0, {"knock": 22.0, "launch": 3.0, "kind": "heavy", "element": "bakuton", "melee": true, "hitstop": 0.1}))
 		if hs.size() > 0:
 			state["hit"] = true
 			_kick_blast(pj, at, d)
 			_impact_side(pj, at, 1.3)
-			if "velocity" in c:
-				c.velocity = -d * 5.0 + Vector3.UP * 5.0   # tepmeyle geri sıçrar
+			if "velocity" in c_can:
+				c_can.velocity = -d * 5.0 + Vector3.UP * 5.0   # tepmeyle geri sıçrar
 			Sfx.play("boom", at, 1.0)
 	pj.every(0.4, 1.0 / 60.0, fly, Callable())
 
 
 static func _foot_blast(pj: PathJutsu, foot: Vector3, d: Vector3) -> void:
 	var fl = L.floor_at(foot)
-	L.flash(pj, foot, 2.4, 0.2, {"spikes": 6.0, "warm": 0.3, "near": 2.5})
-	L.fireball(pj, fl + Vector3.UP * 0.3 - d * 0.5, 0.3, 1.5, 0.8, {"squash": Vector3(1.25, 0.5, 1.25), "rise": 0.5, "vel": -d * 2.0, "near": 3.0, "grow": 0.2})
-	L.ring(pj, fl + Vector3.UP * 0.08, 0.3, 3.0, 0.45, Vector3.UP, {"w": 0.3, "near": 2.5})
-	L.soot(pj, fl, 1.6, 6.0, {"heat": 0.6})
+	# parlayan taban altı, sonra bacağı eğik yaya fırlatan itiş
+	L.disk(pj, fl + Vector3.UP * 0.14, Vector3.UP, 1.1, 0.4)
+	L.kamalar(pj, fl + Vector3.UP * 0.2, (-d + Vector3.UP * 0.35).normalized(), 9, 1.9, 0.6, 0.4, {"near": 2.0})
+	L.fireball(pj, fl + Vector3.UP * 0.3 - d * 0.7, 0.2, 0.75, 0.75, {"squash": Vector3(1.2, 0.7, 1.2), "rise": 0.6, "vel": -d * 2.4, "near": 2.5, "grow": 0.2})
+	var pts = []
+	for i in 12:
+		var u = i / 11.0
+		pts.append(fl + d * (0.1 + u * 3.6) + Vector3.UP * (0.15 + sin(u * PI * 0.62) * 1.35))
+	L.yay(pj, pts, 0.26, 0.5)
+	L.ring(pj, fl + Vector3.UP * 0.08, 0.3, 2.4, 0.45, Vector3.UP, {"w": 0.3, "white": 0.35, "near": 2.5})
+	L.soot(pj, fl, 1.3, 6.0, {"heat": 0.6})
 	L.shrapnel(pj, foot, 6, 7.0, 0.1, {"col": L.STONE, "dir": -d, "bias": 0.5, "up": 0.6, "life": 0.9})
 
 
@@ -532,9 +547,9 @@ static func _thrust_pop(pj: PathJutsu, p: Vector3, d: Vector3) -> void:
 
 
 static func _kick_blast(pj: PathJutsu, at: Vector3, d: Vector3) -> void:
-	L.flash(pj, at + d * 0.3, 3.0, 0.22, {"spikes": 8.0, "warm": 0.3, "near": 3.0})
-	L.ring(pj, at + d * 0.5, 0.3, 2.6, 0.35, d, {"w": 0.35, "near": 2.5})
-	L.fireball(pj, at + d * 1.0, 0.3, 1.4, 0.7, {"dir": d, "squash": Vector3(0.9, 0.9, 1.3), "vel": d * 3.0, "rise": 0.4, "near": 3.5, "grow": 0.2})
+	L.disk(pj, at + d * 0.2, d, 1.0, 0.28)
+	L.kamalar(pj, at + d * 0.2, d, 9, 2.0, 0.75, 0.38, {"near": 2.0})
+	L.fireball(pj, at + d * 0.9, 0.25, 0.8, 0.7, {"vel": d * 3.0, "rise": 0.4, "near": 2.5, "grow": 0.2})
 	L.sparks(pj, at, 16, 0.2, {"dir": d, "spread": 50.0, "vmin": 6.0, "vmax": 14.0, "life": 0.35})
 
 
@@ -553,25 +568,33 @@ static func bakuton_shunkan_shokyaku(pj: PathJutsu, c: Node3D, t: Node3D) -> voi
 		pj.free_after(1.5, ba)
 	Sfx.play("th_steam", c.global_position, 0.6)
 	# toplama: yumruk akkor olana dek parlar (0.9 sn — bu sürede bozulabilir)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var core_kutu := [core]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var charge = func(i, k):
-		if not pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var core_can = VFX.canli(core_kutu)
+		if not pj.live(c_can):
 			return
-		if is_instance_valid(core):
-			core.scale = Vector3.ONE * lerpf(1.0, 3.2, k)
+		if is_instance_valid(core_can):
+			core_can.scale = Vector3.ONE * lerpf(1.0, 3.2, k)
 		if i % 4 == 0:
-			var hp = pj.hand_pos(c)
+			var hp = pj.hand_pos(c_can)
 			L.light(pj, hp, Color(1, 0.9, 0.7), 1.5 + 4.0 * k, 3.0 + 3.0 * k, 0.12)
 			L.sparks(pj, hp, 3, 0.9, {"vmin": -4.0, "vmax": -2.0, "spread": 180.0, "life": 0.3, "size": 0.1, "g": Vector3.ZERO, "damp": 0.0})
+	var c_kutu2 := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var strike = func():
-		if not pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu2)
+		var tt_can = VFX.canli(tt_kutu)
+		if not pj.live(c_can):
 			return
-		pj._jump_at(c, tt, 0.0, 16.0 if tt else 3.0)
+		pj._jump_at(c_can, tt_can, 0.0, 16.0 if tt_can else 3.0)
 		var land = func():
-			if not pj.live(c):
+			if not pj.live(c_can):
 				return
-			pj.anim(c, "cross", 1.8)
-			var at = c.global_position + Vector3.UP * 1.2 + c.face_dir() * 1.2
-			for h in _mhit(pj, c, at, 1.9, pj.inf(c, "bakuton_shunkan_shokyaku", 4.6, {"knock": 0.0, "kind": "heavy", "element": "bakuton", "melee": true, "burn": 4.0, "stun": 1.2, "hitstop": 0.16, "attacker": c})):
+			pj.anim(c_can, "cross", 1.8)
+			var at = c_can.global_position + Vector3.UP * 1.2 + c_can.face_dir() * 1.2
+			for h in _mhit(pj, c_can, at, 1.9, pj.inf(c_can, "bakuton_shunkan_shokyaku", 4.6, {"knock": 0.0, "kind": "heavy", "element": "bakuton", "melee": true, "burn": 4.0, "stun": 1.2, "hitstop": 0.16, "attacker": c_can})):
 				_ash_out(pj, h.global_position + Vector3.UP * 1.1)
 			Sfx.play("hit_heavy", at, 0.6)
 		pj.after(0.14, land)
@@ -601,9 +624,11 @@ static func bakuton_enmakuken(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		for h in _mhit(pj, c, at, 2.4, pj.inf(c, "bakuton_enmakuken", 1.8, {"knock": 1.0, "kind": "heavy", "element": "bakuton", "melee": true})):
 			pj.st(h, "stun", 2.2)
 		# duman içinde kalanlar 2.5 sn yavaşlar
+		var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		var smoke = func(_i, _k):
-			if pj.live(c):
-				for e in pj.enemies_near(c, at, 3.2):
+			var c_can: Node3D = VFX.canli(c_kutu)
+			if pj.live(c_can):
+				for e in pj.enemies_near(c_can, at, 3.2):
 					pj.st(e, "slow", 0.5)
 		pj.every(2.5, 0.3, smoke, Callable())
 		Sfx.play("poof", at, 0.7)
@@ -611,17 +636,16 @@ static func bakuton_enmakuken(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 
 
 static func _smoke_screen(pj: PathJutsu, at: Vector3, d: Vector3) -> void:
-	L.fireball(pj, at + d * 0.6, 0.5, 2.4, 2.6, {"pal": L.PAL_SMOKE, "heat": 0.0, "rise": 0.15, "near": 5.0, "grow": 0.3, "lump": 1.3})
-	for k in 7:
-		var a = k * TAU / 7.0 + randf() * 0.4
-		var off = Vector3(cos(a), randf_range(-0.3, 0.6), sin(a))
-		L.puff(pj, at + d * 0.8 + off * randf_range(0.8, 1.5), randf_range(1.0, 1.5), randf_range(2.6, 3.0), off * 0.6 + Vector3.UP * 0.25, {"gray": 0.6, "near": 5.0, "grow": 1.5})
+	# geniş, kabaran gri perde; alt sınırı diz hizasında kalır ki ayakların yönü seçilsin
+	var yan = d.cross(Vector3.UP).normalized()
 	var fl = L.floor_at(at)
-	for k in 6:
-		var a = k * TAU / 6.0 + randf() * 0.5
-		var off = Vector3(cos(a), 0.0, sin(a))
-		L.puff(pj, fl + Vector3.UP * 0.4 + off * 1.2 + d * 0.8, randf_range(0.7, 1.0), 2.4, off * 1.8, {"gray": 0.5, "near": 5.0, "grow": 1.8})
-	L.ring(pj, fl + Vector3.UP * 0.08, 0.5, 3.4, 0.6, Vector3.UP, {"white": 0.0, "w": 0.22, "near": 4.0})
+	for k in 20:
+		var x = (k % 5 - 2) * 0.62 + randf_range(-0.18, 0.18)
+		var y = 0.95 + (k / 5) * 0.48 + randf_range(-0.1, 0.1)
+		var q = fl + d * (1.0 + randf_range(-0.55, 0.75)) + yan * x + Vector3.UP * y
+		L.puff(pj, q, randf_range(0.58, 0.80), randf_range(2.5, 3.0), yan * x * 0.16 + d * 0.2 + Vector3.UP * 0.05, {"gray": randf_range(0.6, 0.95), "hot": 0.30 if k < 5 else 0.0, "near": 2.4, "grow": 1.3})
+	L.kamalar(pj, at, d, 7, 1.1, 0.8, 0.3, {"near": 2.0, "pal": L.PAL_SMOKE})
+	L.ring(pj, fl + Vector3.UP * 0.08, 0.5, 3.0, 0.6, Vector3.UP, {"white": 0.0, "w": 0.22, "near": 3.0})
 
 
 ## Jirai Renken: her yumruk bedene küçük kil tohum-mayın gömer (atan küçük parıltılı kil topağı, bedene yapışır);
@@ -646,7 +670,6 @@ static func bakuton_jirai_renken(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				h.add_child(m)
 				m.position = Vector3(randf_range(-0.28, 0.28), randf_range(0.7, 1.5), randf_range(-0.22, 0.22))
 				marks.append([weakref(h), m])
-				L.flash(pj, m.global_position, 0.9, 0.12, {"spikes": 5.0, "warm": 0.4, "near": 1.5})
 			Sfx.play("hit_heavy", at, 1.4, 0.6)
 		pj.after(0.18 + k * 0.13, jab)
 	var blow_all = func():
@@ -669,32 +692,33 @@ static func bakuton_jirai_renken(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				Sfx.play("boom", at, 1.3 if not last else 0.9, 0.7)
 			pj.after(n * 0.08, one)
 	pj.after(1.05, blow_all)
+	pj.after(0.88, func():   # sönük noktalar son vuruşta birlikte yanar
+		for mk in marks:
+			var m: Node3D = VFX.canli([mk[1]])
+			if is_instance_valid(m):
+				L.sp(m, "glow", 1.0)
+				L.disk(pj, m.global_position, m.position * Vector3(1, 0, 1) if m.position.length() > 0.01 else Vector3.UP, 0.42, 0.3, 0.8))
 
 
 ## Bedene yapışan kil tohum-mayın: küçük kil topak + nabız gibi atan sıcak parıltı
 static func _mine_seed() -> Node3D:
 	var root = L.lump(0.11, 0.3)
-	L.sp(root, "glow", 0.5)
-	var orb = L.orb_mi(0.16, 0.6, 5.0)
-	root.add_child(orb)
-	var tw = Game.safe_loops(orb.create_tween())
-	tw.tween_property(orb, "scale", Vector3.ONE * 0.3, 0.12).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(orb, "scale", Vector3.ONE * 0.14, 0.14).set_trans(Tween.TRANS_SINE)
+	L.sp(root, "glow", 0.12)
 	return root
 
 
 static func _seed_pop(pj: PathJutsu, p: Vector3, last: bool) -> void:
 	if last:
-		L.flash(pj, p, 3.2, 0.26, {"spikes": 10.0, "near": 3.0})
-		L.fireball(pj, p, 0.4, 1.8, 0.9, {"rise": 1.0, "near": 3.5, "grow": 0.22})
-		L.ring(pj, p, 0.4, 2.6, 0.4, Vector3.UP, {"w": 0.3, "near": 3.0})
+		L.kamalar(pj, p, Vector3.UP, 13, 2.3, 1.9, 0.45, {"near": 2.0, "kay": 0.0})
+		L.fireball(pj, p, 0.3, 1.0, 0.9, {"rise": 1.0, "near": 2.5, "grow": 0.22, "heat": 1.2})
+		L.ring(pj, p, 0.4, 2.4, 0.4, Vector3.UP, {"w": 0.3, "near": 3.0})
 		L.shrapnel(pj, p, 8, 8.0, 0.08)
 		L.sparks(pj, p, 18, 0.3, {"vmin": 4.0, "vmax": 10.0, "life": 0.4})
 	else:
-		L.flash(pj, p, 1.4, 0.16, {"spikes": 6.0, "warm": 0.3, "near": 2.0})
-		L.fireball(pj, p, 0.15, 0.6, 0.55, {"rise": 0.8, "near": 2.5, "grow": 0.25})
+		L.kamalar(pj, p, Vector3.UP, 7, 0.9, 1.9, 0.28, {"near": 1.5, "kay": 0.0})
+		L.puff(pj, p, 0.22, 0.7, Vector3.UP * 0.9, {"gray": 0.3, "hot": 0.8, "near": 1.6})
 		L.shrapnel(pj, p, 3, 4.0, 0.05)
-	L.light(pj, p, Color(1.0, 0.85, 0.6), 3.0 if last else 1.5, 6.0, 0.25)
+	L.light(pj, p, Color(1.0, 0.75, 0.45), 3.0 if last else 1.5, 6.0, 0.25)
 
 
 ## Gansaiha: yere inen yumruk toprağı söker — kısa sıcak parlama, ışınsal yarıklı kurum, havaya kalkan kaya kütleri,
@@ -729,19 +753,35 @@ static func bakuton_gansaiha(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 
 
 static func _ground_smash(pj: PathJutsu, g: Vector3, d: Vector3) -> void:
-	L.flash(pj, g + Vector3.UP * 0.3, 1.8, 0.18, {"spikes": 7.0, "warm": 0.7, "near": 2.5})
-	L.soot(pj, g, 2.4, 6.0, {"heat": 0.5, "cracks": 0.8})
-	L.shrapnel(pj, g + Vector3.UP * 0.2, 7, 6.0, 0.3, {"col": L.STONE, "dir": d + Vector3.UP, "bias": 0.4, "up": 1.2, "life": 1.1})
-	L.ring(pj, g + Vector3.UP * 0.08, 0.5, 4.0, 0.5, Vector3.UP, {"white": 0.0, "w": 0.28, "near": 3.0})
+	var fl = L.floor_at(g)
+	L.soot(pj, g, 2.2, 6.0, {"heat": 0.7, "cracks": 0.8})
+	L.ring(pj, g + Vector3.UP * 0.08, 0.5, 3.6, 0.5, Vector3.UP, {"white": 0.0, "w": 0.28, "near": 3.0})
+	# yumruğun önünde sırayla kalkan kaya plakaları; ışık alt yüzlerinden öne yürür
+	var yan = d.cross(Vector3.UP).normalized()
+	for k in 6:
+		var x = (0.55 if k % 2 == 0 else -0.55) * (1.0 + (k / 2) * 0.35)
+		var q = L.floor_at(fl + d * (0.7 + (k / 2) * 1.15) + yan * x)
+		var slab = L.stone(randf_range(0.75, 1.0) + (k / 2) * 0.12, 1.5, false)
+		slab.scale = Vector3(1.25, 0.28, 1.0)
+		pj.after(0.05 * (k / 2), func():
+			L.put(pj, slab, q - Vector3.UP * 0.45)
+			slab.basis = Basis.looking_at(d, Vector3.UP) * Basis.from_scale(Vector3(1.25, 0.28, 1.0))
+			var b1 = Basis.looking_at(d, Vector3.UP) * Basis.from_euler(Vector3(0.75, 0.0, 0.35 * signf(x))) * Basis.from_scale(Vector3(1.25, 0.28, 1.0))
+			L.kamalar(pj, q + Vector3.UP * 0.12, (d * 0.6 + Vector3.UP).normalized(), 5, 1.25, 0.5, 0.4, {"near": 2.0})
+			var tw = slab.create_tween()
+			tw.tween_property(slab, "global_position", q + Vector3.UP * 0.5, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(slab, "basis", b1, 0.14)
+			tw.tween_interval(0.7)
+			tw.tween_property(slab, "global_position", q - Vector3.UP * 0.7, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.tween_callback(slab.queue_free))
 	for k in 3:
-		var a = randf() * TAU
-		var off = Vector3(cos(a), 0.0, sin(a))
-		L.puff(pj, g + Vector3.UP * 0.5 + off * 0.8, 0.6, 1.2, off * 1.5 + Vector3.UP * 0.8, {"near": 3.0, "tone": Color(0.62, 0.52, 0.4, 0.7), "grow": 1.7})
+		var off = d.rotated(Vector3.UP, (k - 1) * 0.9)
+		L.puff(pj, g + Vector3.UP * 0.4 + off * 0.8, 0.45, 1.1, off * 1.6 + Vector3.UP * 0.8, {"near": 2.6, "tone": Color(0.66, 0.50, 0.36, 0.7), "grow": 1.7})
 
 
 static func _rock_burst(pj: PathJutsu, p: Vector3) -> void:
-	L.flash(pj, p, 2.0, 0.18, {"spikes": 7.0, "warm": 0.3, "near": 3.0})
-	L.fireball(pj, p, 0.25, 1.1, 0.7, {"rise": 0.9, "near": 3.5, "grow": 0.22, "heat": 1.2})
+	L.kamalar(pj, p, Vector3.UP, 9, 1.7, 1.7, 0.35, {"kay": 0.0})
+	L.fireball(pj, p, 0.2, 0.85, 0.75, {"rise": 0.9, "near": 3.5, "grow": 0.22, "heat": 1.2})
 	L.shrapnel(pj, p, 9, 10.0, 0.18, {"col": L.STONE, "life": 1.0})
 	L.puff(pj, p + Vector3.UP * 0.3, 0.5, 1.1, Vector3.UP * 1.2, {"near": 3.0, "tone": Color(0.6, 0.5, 0.4, 0.6)})
 	L.sparks(pj, p, 10, 0.2, {"vmin": 4.0, "vmax": 9.0, "life": 0.35})
@@ -756,20 +796,26 @@ static func bakuton_hanno_soko(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	_armor_up(pj, c)
 	Sfx.play("th_steam", c.global_position, 1.3)
 	var state = {"hp": float(c.hp), "cd": 0.0}
-	var armor = func(i, _k):
-		if not pj.live(c):
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var armor = func(_i, _k):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not pj.live(c_can):
 			return
 		state["cd"] -= 0.05
-		if i % 3 == 0:
-			var q = c.global_position + Vector3(randf_range(-0.35, 0.35), randf_range(0.4, 1.7), randf_range(-0.35, 0.35))
-			L.flash(pj, q, 0.28, 0.16, {"spikes": 4.0, "warm": 0.5, "near": 1.0})
-		var hp := float(c.hp)
+		var hp := float(c_can.hp)
 		if hp < state["hp"] - 0.5 and state["cd"] <= 0.0:
 			state["cd"] = 0.8
-			var at = c.global_position + Vector3.UP * 1.1
-			_reactive_blast(pj, at)
+			var at = c_can.global_position + Vector3.UP * 1.1
+			var yon: Vector3 = c_can.face_dir()
+			var yakin = 9.0
+			for e in pj.enemies_near(c_can, at, 9.0):
+				var u: Vector3 = (e.global_position - c_can.global_position) * Vector3(1, 0, 1)
+				if u.length() > 0.05 and u.length() < yakin:
+					yakin = u.length()
+					yon = u.normalized()
+			_reactive_blast(pj, at, yon)
 			_impact_side(pj, at, 1.2)
-			pj.hit(c, at, 3.6, pj.inf(c, "bakuton_hanno_soko", 1.2, {"knock": 16.0, "launch": 3.0, "kind": "heavy", "element": "bakuton"}))
+			pj.hit(c_can, at, 3.6, pj.inf(c_can, "bakuton_hanno_soko", 1.2, {"knock": 16.0, "launch": 3.0, "kind": "heavy", "element": "bakuton"}))
 			Sfx.play("boom", at, 1.1)
 		state["hp"] = hp
 	pj.every(7.0, 0.05, armor, Callable())
@@ -782,12 +828,14 @@ static func _armor_up(pj: PathJutsu, c: Node3D) -> void:
 	L.light(pj, chest, Color(1.0, 0.82, 0.55), 3.0, 5.0, 0.45)
 
 
-static func _reactive_blast(pj: PathJutsu, at: Vector3) -> void:
-	L.fireball(pj, at, 0.6, 2.4, 0.8, {"rise": 0.6, "near": 3.5, "grow": 0.18, "lump": 1.2, "heat": 1.2})
-	L.ring(pj, at, 0.5, 4.2, 0.45, Vector3.UP, {"w": 0.25, "near": 3.0})
-	L.sparks(pj, at, 24, 0.6, {"vmin": 6.0, "vmax": 14.0, "life": 0.45})
-	for k in 2:
-		var a = randf() * TAU
-		var off = Vector3(cos(a), 0.5, sin(a))
-		L.puff(pj, at + off * 1.6, 0.7, 1.4, off * 1.4 + Vector3.UP * 0.8, {"gray": 0.35, "hot": 0.5, "near": 3.0})
-	L.light(pj, at, Color(1.0, 0.85, 0.6), 6.0, 10.0, 0.35)
+static func _reactive_blast(pj: PathJutsu, at: Vector3, yon: Vector3) -> void:
+	# yalnız vurulan parça: o yüzeydeki plaka dışarı patlar, bedenin geri kalanı temiz kalır
+	var q = at + yon * 0.38 + Vector3.UP * randf_range(-0.15, 0.25)
+	L.disk(pj, q, yon, 0.7, 0.28, 1.2)
+	L.kamalar(pj, q, yon, 9, 2.2, 0.62, 0.42, {"near": 1.6})
+	L.fireball(pj, q + yon * 0.8, 0.2, 0.7, 0.7, {"rise": 0.4, "vel": yon * 2.6, "near": 2.4, "grow": 0.2, "heat": 1.2})
+	for k in 5:
+		L.toss(pj, L.chip(randf_range(0.08, 0.15), L.CLAY, 0.8), q, yon.rotated(Vector3.UP, randf_range(-0.7, 0.7)) * randf_range(4.0, 7.0) + Vector3.UP * randf_range(1.5, 4.0), 0.8)
+	L.sparks(pj, q, 18, 0.2, {"dir": yon, "spread": 50.0, "vmin": 6.0, "vmax": 13.0, "life": 0.4})
+	L.puff(pj, q + yon * 1.0, 0.4, 1.1, yon * 1.2 + Vector3.UP * 0.7, {"gray": 0.4, "hot": 0.6, "near": 2.4})
+	L.light(pj, q, Color(1.0, 0.75, 0.45), 5.0, 9.0, 0.35)

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://r3oac6k5xp3k"
-path="res://.godot/imported/fx_koku_fx_iz.png-a2f3ca353665e1c1ae87e3b5c573801f.ctex"
+path.bptc="res://.godot/imported/fx_koku_fx_iz.png-a2f3ca353665e1c1ae87e3b5c573801f.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2a6cf842ab87c1b7ea520b26b6ef3b8c"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/pakkun/fx_koku_fx_iz.png"
-dest_files=["res://.godot/imported/fx_koku_fx_iz.png-a2f3ca353665e1c1ae87e3b5c573801f.ctex"]
+dest_files=["res://.godot/imported/fx_koku_fx_iz.png-a2f3ca353665e1c1ae87e3b5c573801f.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

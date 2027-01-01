@@ -133,6 +133,8 @@ func _ready() -> void:
 		if Data.jutsu[id] is Dictionary:
 			ids.append(id)
 	ids.sort()
+	if OS.get_environment("SW_IDS") != "":   # SW_IDS=a,b: yalnız değişen teknikleri kaydet (var olan kayda eklenir)
+		ids = Array(OS.get_environment("SW_IDS").split(",")).filter(func(x): return Data.jutsu.has(x))
 	var a = int(OS.get_environment("SW_FROM")) if OS.get_environment("SW_FROM") != "" else 0
 	var b = mini(int(OS.get_environment("SW_TO")) if OS.get_environment("SW_TO") != "" else ids.size(), ids.size())
 	print("SW toplam jutsu %d, aralik %d-%d" % [ids.size(), a, b])

@@ -23,6 +23,8 @@ float lin_depth(vec2 uv, mat4 inv_proj) {
 	return -v.z / v.w;
 }
 
+#include "res://shaders/alcak_sis.gdshaderinc"
+
 void fragment() {
 	vec2 px = thickness / VIEWPORT_SIZE;
 	vec2 uv = SCREEN_UV;
@@ -50,6 +52,9 @@ void fragment() {
 	float gd = step(texture(normal_tex, uv - vec2(0.0, px.y)).a, 0.06) * step(dd, d0 + 0.6);
 	edge *= 1.0 - max(max(gl, gr), max(gu, gd)) * 0.88;
 	edge *= strength;
+	if (alcak.x > 0.0 && edge > 0.001) {   // siste kalan uzak çizgi solar
+		edge *= 1.0 - alcak_sis(uv, texture(depth_tex, uv).r, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, CAMERA_POSITION_WORLD);
+	}
 	vec2 q = uv - 0.5;
 	float vig = clamp(dot(q, q) * vignette, 0.0, 1.0);
 	// katmanları üst üste bindir (öncelik: çizgi > flaş > ton > vinyet)

@@ -13,7 +13,12 @@ static var _fx_done := {}          # şelale/buhar gibi kalıcı efektler bir ke
 
 
 static func build_all(parent: Node3D) -> void:
+	if Game.test_alani():
+		return   # test bahçesi: köy / yer kurulmaz (game.gd _test_bahcesi)
 	for v in Game.world_info["villages"]:
+		if v["id"] == "konoha" and Game.konoha_bl != null:
+			await load("res://scripts/world/konoha_bl_link.gd").build(parent, v)   # yeni (Blender) Konoha
+			continue
 		if v["id"] == "konoha":
 			LazyFx.g("BuildKonoha").register_clears(v)   # sur dışı göller: ağaç çıkmasın (önbellekten yüklense de)
 			if LazyFx.g("VillageBake").try_load(parent, "konoha") == null:
@@ -25,13 +30,9 @@ static func build_all(parent: Node3D) -> void:
 	for l in Game.world_info["landmarks"]:
 		match l["id"]:
 			"valley_end": valley_end(parent, l)
-			"forest_death": forest_death(parent, l)
-			"sage_falls": sage_falls(parent, l)
-			"naruto_bridge": naruto_bridge(parent, l)
-			"hideout": hideout(parent, l)
-			"bandit_camp": camp(parent, l, "bandit")
-			"border_post": outpost(parent, l)
-			"storm_canyon": storm_canyon(parent, l)
+			"forest_death":
+				if Game.konoha_bl == null:   # yeni Konoha'nın Ölüm Ormanı kendi içinde (Blender dev ağaçlar, kule)
+					forest_death(parent, l)
 	for rv in Game.ravines:   # Çimen Ülkesi köprüleri (Kannabi, Tenchi): yarık Game._ravine_patch, köprü + uçurum kayaları
 		load("res://scripts/world/kusa_bridges.gd").build(parent, rv)
 	# diğer köyler: akış düğümü + uzak siluetler
@@ -39,22 +40,39 @@ static func build_all(parent: Node3D) -> void:
 	vs.name = "VillageStream"
 	parent.add_child(vs)
 	for v in Game.world_info["villages"]:
-		if v["id"] != "konoha":
-			far_silhouette(parent, v)
+		if v["id"] != "konoha" and Game.KURULU.has(String(v["id"])):
+			if load("res://scripts/world/villages_bl.gd").enabled(String(v["id"])):
+				load("res://scripts/world/villages_bl.gd").far(parent, v)   # yeni dünya: uzak siluet köyün kendi Blender binalarından
+			else:
+				far_silhouette(parent, v)
 
 
 ## Akışla köy kuran düğüm: yaklaşınca kur (eşzamansız, kare kare), uzaklaşınca sil
 class VillageStream extends Node3D:
 	var built := {}   # id -> {node, inter, done}
+	var hold_until := 0   # bu ana dek (msn) uzak köy silinmez: yükleme ekranında beklenen köy, oyuncu inmeden "uzak" diye siliniyordu
 	var _t := 0.0
 
 	func _build(node: Node3D, v: Dictionary, rec: Dictionary) -> void:
 		var id = String(v["id"])
+		var KP = load("res://scripts/world/koy_plan_bl.gd")
+		if KP.var_mi_koy(id) or (id == "kumo" and Game.kumo_bl != null) or (id == "suna" and load("res://scripts/world/suna_bl.gd").var_mi()):   # planlı yeni köy: eski köy kurulmaz
+			KP.temel(v)
+			await load("res://scripts/world/villages_bl.gd").reskin(node, v)
+			if id == "kumo" and is_instance_valid(node):   # öteki köylerde tabelayı köy kurucusu koyar; burada kapılar yerine oturduktan sonra
+				for it in Interact.items:
+					if String(it.get("room", "")) == "berber" and String(it.get("vid", "")) == id:
+						var be: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/sehir/kumo.json"))["oda"]["berber"]
+						LazyFx.g("Berber").tabela(node, id, it["pos"], float(be[3]))
+			load("res://scripts/world/koy_uyku.gd").tak(node, false)
+			_ready_village(rec)
+			return
 		var cached = await LazyFx.g("VillageBake").load_async(node, id, rec)
 		if not is_instance_valid(node):
 			return
 		if cached != null:
-			rec["done"] = true
+			await load("res://scripts/world/villages_bl.gd").reskin(node, v)   # yeni dünya: eski görünüş yerine Blender köy kiti
+			_ready_village(rec)
 			return
 		var snap = LazyFx.g("VillageBake").snapshot(id)
 		await BuildSites.build_village(node, v, rec)
@@ -69,10 +87,26 @@ class VillageStream extends Node3D:
 			node.add_child(bake_root)
 			LazyFx.g("VillageBake").split_bodies(bake_root)
 			LazyFx.g("VillageBake").save(bake_root, id, snap)
+			await load("res://scripts/world/villages_bl.gd").reskin(node, v)   # yeni dünya: eski görünüş yerine Blender köy kiti
+		_ready_village(rec)
+
+	## Köy tamam. Oyuncu kurulum bitmeden buraya geldiyse kaya dağı üstüne kurulmuş olabilir: içeride kaldıysa dışarı alınır
+	func _ready_village(rec: Dictionary) -> void:
 		rec["done"] = true
+		for i in 2:   # yeni çarpışmalar aramaya görünsün
+			await get_tree().physics_frame
+			if not is_inside_tree():
+				return
+		var main = get_tree().current_scene
+		if main != null and main.has_method("free_from_rock"):
+			main.free_from_rock()
 
 	## Hızlı seyahat: hedef köyü hemen kurmaya başla (yükleme ekranı bunu bekler)
 	func request(id: String) -> Dictionary:
+		if not Game.KURULU.has(id):
+			return {"done": true}   # köy henüz kurulmadı: boş arazi
+		if id == "konoha" and Game.konoha_bl != null:
+			return {"done": true}   # Konoha açılışta kurulur; burada istenince eski köy yenisinin üstüne kuruluyordu
 		if built.has(id):
 			return built[id]
 		var v = Game.village(id)
@@ -91,18 +125,26 @@ class VillageStream extends Node3D:
 		var cam = get_viewport().get_camera_3d()
 		var p: Vector3 = Game.player.global_position if Game.player else (cam.global_position if cam else Vector3.ZERO)
 		var m = Vector2(p.x, -p.z)
-		for v in Game.world_info["villages"]:
+		# Yolculukta yalnız gidilen köy kurulur, komşusu varıştan sonra. Oyun sürerken köyler sırayla (önce en yakını) kurulur:
+		# ikisi birden kurulunca her kareden iki dilim yiyordu.
+		var ana = get_tree().current_scene
+		var yukl: bool = ana != null and ana.get("loading") != null
+		var bekle: bool = Time.get_ticks_msec() < BuildSites.yol_son or (not yukl and built.values().any(func(r): return not r["done"]))
+		var sirali: Array = Game.world_info["villages"].duplicate()
+		sirali.sort_custom(func(a, b): return m.distance_squared_to(Vector2(a["x"], a["y"])) < m.distance_squared_to(Vector2(b["x"], b["y"])))
+		for v in sirali:
 			var id: String = v["id"]
-			if id == "konoha":
+			if id == "konoha" or not Game.KURULU.has(id):
 				continue
 			var d = m.distance_to(Vector2(v["x"], v["y"])) - float(v["r"])
-			if d < VILLAGE_BUILD_R and not built.has(id):
+			if d < VILLAGE_BUILD_R and not built.has(id) and not bekle:
+				bekle = not yukl
 				var node = Node3D.new()
 				node.name = "Koy_" + id
 				add_child(node)
 				built[id] = {"node": node, "inter": [], "before": Interact.items.size(), "done": false}
 				_build(node, v, built[id])
-			elif d > VILLAGE_FREE_R and built.has(id) and built[id]["done"]:
+			elif d > VILLAGE_FREE_R and built.has(id) and built[id]["done"] and Time.get_ticks_msec() > hold_until:
 				unload(id)
 
 	## Köyü sil (noktaları dahil)
@@ -119,7 +161,7 @@ class VillageStream extends Node3D:
 		Interact.items = Interact.items.filter(func(it):
 			if String(it.get("_koy", "")) == id:
 				return false
-			if it.has("_koy") or it.get("interior", false) or it.get("relocate", false):
+			if it.has("_koy") or it.get("interior", false):
 				return true
 			return not (mine.has(it) and Game.to_map(it["pos"]).distance_to(vc) < vr))
 		built[id]["node"].queue_free()
@@ -150,7 +192,7 @@ static func build_village(node: Node3D, v: Dictionary, rec: Dictionary) -> void:
 		"shimo": await shimo(node, v)
 		"tani": await tani(node, v)
 		"nami": await nami(node, v)
-		"uzushio": await uzushio(node, v)   # beklenmezse harabeler bitmeden (boş) pişiyordu
+		"uzushio": await uzushio(node, v)   # beklenmezse harabeler bitmeden sayılıyordu
 		"tetsu": await tetsu(node, v)
 	if is_instance_valid(node):
 		_gates(node, v)
@@ -284,6 +326,18 @@ static var _ylast := 0
 ## Oyun sırasında kareye yayılan tüm kurulumların (bölge yapıları, peyzaj) ORTAK bütçesi: her iş kendi payını ayrı alınca
 ## 12 bölge aynı anda kurulurken kare ~140 ms'ye çıkıyordu (yükleme sonrası 2 dk FPS 7)
 const FRAME_BUDGET_MS := 2.5   # 8 ms'de çizimle birlikte kare 16 ms'yi aşıyor, FPS 35'e iniyordu
+## Yolculuğun hedef köyü ve yolculuğun en geç bitişi (msn; kendiliğinden geçer): o sürede başka köy kurulmaya başlamaz,
+## yarım kalmış olan da yükleme ekranının geniş payını almaz
+static var yol_koyu := ""
+static var yol_son := 0
+## köy kurucusunun bir karede kullanabileceği süre (msn)
+static func dilim(vid: String, oyunda := 9) -> int:
+	var m = Engine.get_main_loop().current_scene
+	if m == null or m.get("loading") == null:
+		return oyunda
+	return oyunda if vid != yol_koyu and Time.get_ticks_msec() < yol_son else 70
+
+
 static var boost := false   # yükleme ekranı: bütçe büyük (oyun akmıyor)
 static var _bf := -1
 static var _bf_t := 0
@@ -295,7 +349,7 @@ static func frame_busy() -> bool:
 		return false
 	return Time.get_ticks_usec() - _bf_t > int((100.0 if boost else minf(budget_ms, FRAME_BUDGET_MS)) * 1000.0)
 static func _yield() -> void:
-	if Time.get_ticks_msec() - _ylast < budget_ms:
+	if Time.get_ticks_msec() - _ylast < (maxf(budget_ms, 100.0) if boost else budget_ms):
 		return   # bütçe dolmadı: aynı karede devam (her 12 evde bir kare beklemek binlerce evde dakikalar sürüyordu)
 	await Engine.get_main_loop().process_frame
 	_ylast = Time.get_ticks_msec()
@@ -461,7 +515,7 @@ static func _fill(b: Builder, r: float, inner: float, spacing: float, style: Str
 				var wq = b.w(Vector3(px, 0, pn))
 				if b.area_free(Vector2(wq.x, wq.z), minf(hw, hd) * 0.4):
 					var yaw = rad_to_deg(a) + 180.0
-					b.house(px, pn, hw, hd, [2, 2, 3, 3, 4, 5][rng.randi() % 6], yaw, style, rng)
+					b.house(px, pn, hw, hd, [2, 2, 3, 3, 4, 5].pick_random(), yaw, style, rng)
 					count += 1
 					placed = true
 					if count % 12 == 0:
@@ -2295,7 +2349,7 @@ static func tani(parent: Node3D, v: Dictionary) -> void:
 					if Vector2(hx2, nn).distance_to(tsites[sk]) < float(LazyFx.g("BuildVillageStory").CLEAR[sk]) * 0.75 + ww * 0.5:
 						near_site = true
 				if not near_river and not near_hall and not near_site:
-					b.house(hx2, nn, ww, rng.randf_range(8.0, 11.0), [2, 2, 3][rng.randi() % 3], 90.0 * sx, "tani", rng)
+					b.house(hx2, nn, ww, rng.randf_range(8.0, 11.0), [2, 2, 3].pick_random(), 90.0 * sx, "tani", rng)
 					k2 += 1
 					if k2 % 10 == 0:
 						await _yield()
@@ -2713,157 +2767,39 @@ static func tetsu(parent: Node3D, v: Dictionary) -> void:
 
 # ------------------------------------------------------------------ Sonun Vadisi: 130 m kanyon, 99 m şelale, 100 m'lik iki heykel
 static func valley_end(parent: Node3D, l: Dictionary) -> void:
-	var spec: Dictionary = l.get("spec", {"rim": 130.0, "river": -3.0, "upper": 96.0, "fall_dy": 520.0, "half": 95.0})
+	## Blender modeli (plan/dunya.py arazisi buna göre biçimli): dudak harita y 6520, 1.9 kat, nehir yüzü deniz kotunda
 	var b = Builder.new(parent, l["x"], l["y"], 0.0, "SonunVadisi")
-	b.view_dist = 30000.0
-	var rock = Color(0.6, 0.57, 0.53)
-	var fall_n: float = spec["fall_dy"]
-	var rim: float = spec["rim"]
-	if not _fx_done.has("valley"):
-		_fx_done["valley"] = true
-		# destansı şelale: kavisli perde, sis, gökkuşağı, yan sızıntılar, akan nehir, uğultu
-		Waterfalls.add_epic(b.w(Vector3(0, spec["river"], fall_n - 4.0)), float(spec["upper"]) - float(spec["river"]) + 2.0, 120.0,
-			{"throw": 16.0, "arch": 7.0, "back": 4.0, "river_len": 600.0, "river_w": float(spec["half"]) * 1.6, "upper_len": 900.0, "upper_w": 124.0,
-			"trickles": [[-72.0, 5.0, 0.75], [-86.0, 3.0, 0.45], [70.0, 4.0, 0.6], [84.0, 3.5, 0.85]]})
-	# kanyon: organik katmanlı kaya yarları (ValleyCliffs: sütunlar + levhalar + yosun, kendi şeklinden çarpışma); iki dev heykel şelalenin iki yanında, birbirine bakıyor (ref: refs/valley_end)
-	preload("res://scripts/world/valley_cliffs.gd").build(b, spec)
-	_valley_statues(b, float(spec["half"]), fall_n - 75.0, float(spec["river"]))
-	b.interact(Vector3(0, spec["river"] + 0.5, fall_n - 160.0), 20, "valley", "[F] Sonun Vadisi'nde meditasyon yap")
+	b.view_dist = 11000.0
+	var m: Node3D = load("res://assets/world_bl/landmarks/lm_valley_of_end.glb").instantiate()
+	for mi in m.find_children("*", "MeshInstance3D", true, false):   # vadinin ağaç ve moloz parçaları uzaktan seçilmez
+		if String(mi.name).begins_with("tree") or String(mi.name).begins_with("rubble"):
+			(mi as MeshInstance3D).visibility_range_end = 2500.0
+	m.scale = Vector3.ONE * VADI_OLCEK
+	b.root.add_child(m)
+	m.position = b.w(Vector3(0, 0.12, 402.0)) if b.root.position == Vector3.ZERO else Vector3(0, 0.12, -402.0)
+	for ap in m.find_children("*", "AnimationPlayer", true, false):
+		for an in ap.get_animation_list():
+			ap.get_animation(an).loop_mode = Animation.LOOP_LINEAR
+			ap.play(an)
+	var ust := Vector2(float(l["x"]), -float(l["y"]) - 402.0)
+	Game.add_water(m, ust + Vector2(0, -105.0 * VADI_OLCEK), Vector2(42.0, 90.0) * VADI_OLCEK, 0.0, 49.0 * VADI_OLCEK + 0.12)
+	b.interact(Vector3(0, 0.5, 340.0), 20, "valley", "[F] Sonun Vadisi'nde meditasyon yap")
+	if ResourceLoader.exists("res://assets/sfx/waterfall.wav"):
+		var sw: AudioStreamWAV = load("res://assets/sfx/waterfall.wav").duplicate()
+		sw.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		sw.loop_end = int(sw.get_length() * sw.mix_rate)
+		var ses := AudioStreamPlayer3D.new()
+		ses.stream = sw
+		ses.unit_size = 70.0
+		ses.max_distance = 700.0
+		ses.volume_db = linear_to_db(maxf(0.001, float(Game.settings.get("sfx", 1.0)) * 0.8))
+		ses.autoplay = true
+		m.add_child(ses)
+		ses.position = Vector3(0, 12.0, -56.0)
 	b.finish()
 
 
-## Sonun Vadisi heykelleri (ref: refs/valley_end/Valley_of_the_End.png): oyunun kendi ninja modeli taşa oyulur, ~138 m.
-## Sengoku zırhı, yere inen etek; bir el yüz hizasında iki parmak mührü (Tai no In), öbür el belde kılıç kabzasında.
-## Yüzler kanon karakter değil: kendi iki kurucu ninjamız (biri sakin, biri öfkeli rakip). İkinci heykel aynadır.
-const VALLEY_H := 138.0   # ref: heykel başları yar tepesinin üstünde (yar 133 m)
-const VALLEY_STATUE := [
-	{"gender": "m", "hair_style": "uzun", "face_id": 0, "band": Color.WHITE, "band_style": "head"},     # sakin kurucu: ref'teki uzun düz saç
-	{"gender": "m", "hair_style": "yele", "face_id": 1, "band": null},                                 # öfkeli rakip: ref'teki kabarık diken yele
-]
-## [kemik, model uzayında yön (+Z önü, +X modelin solu)] — sağ el mühürde, sol el belde (ikinci heykelde x ve taraf aynalanır)
-const VALLEY_POSE := [
-	["RightUpperArm", Vector3(-0.6, -0.42, 0.68)], ["RightLowerArm", Vector3(0.12, 0.97, 0.2)], ["RightHand", Vector3(0.0, 1.0, 0.12)],
-	["LeftUpperArm", Vector3(0.28, -0.88, 0.3)], ["LeftLowerArm", Vector3(-0.45, -0.25, 0.85)], ["LeftHand", Vector3(-0.7, -0.2, 0.68)],
-]
-
-
-static func _valley_statues(b: Builder, half: float, n: float, g: float) -> void:
-	var rock = Color(0.52, 0.58, 0.5)
-	var sh = load("res://shaders/stone_head.gdshader")
-	for i in 2:
-		var sx = -1.0 if i == 0 else 1.0
-		# kaide: nehirden yükselen kaya blok (heykel suyun içinden yükselir), üstü düz
-		var px = half * 0.7 * sx
-		var ped_top = g + 7.0
-		b.cyl(Vector3(px, (g - 6.0 + ped_top) * 0.5, n), 44.0, ped_top - g + 6.0, rock.darkened(0.12), true, 14)
-		b.cyl(Vector3(px, ped_top - 0.4, n), 40.0, 0.8, rock.darkened(0.05), false, 14)
-		var feet_l = Vector3(px, ped_top, n)
-		var hm = CharacterModel.new()
-		b.root.add_child(hm)
-		hm.setup(_valley_look(VALLEY_STATUE[i]))
-		hm.anim.stop()
-		hm.set_process(false)
-		# taş: saç / kumaş sarkıtları ve poz katmanı çalışmasın (heykel kıpırdamaz)
-		for c in hm.find_children("*", "", true, false):
-			c.set_process(false)
-			c.set_physics_process(false)
-			if c is SkeletonModifier3D:
-				c.active = false
-		var sk: Skeleton3D = hm.skel
-		for bp in VALLEY_POSE:
-			var bn = String(bp[0])
-			var d: Vector3 = bp[1]
-			if i == 1:   # ayna: taraf ve x değişir
-				bn = bn.replace("Right", "#").replace("Left", "Right").replace("#", "Left")
-				d.x = -d.x
-			_bone_dir(sk, bn, d)
-		# mühür eli: işaret + orta parmak dik, yüzük + serçe katlı (Tai no In); bel eli kabzayı kavrar
-		var seal_side = "Right" if i == 0 else "Left"
-		var grip_side = "Left" if i == 0 else "Right"
-		_fingers(sk, seal_side, [0.0, 0.0, 1.5, 1.5, 0.4])
-		_fingers(sk, grip_side, [1.3, 1.3, 1.3, 1.3, 0.8])
-		var top_y = sk.get_bone_global_rest(sk.find_bone("Head")).origin.y + 0.2
-		var sc = VALLEY_H / maxf(top_y, 1.0)
-		hm.scale = Vector3.ONE * sc
-		# yüz öbür heykele ve biraz aşağı akışa (izleyene) dönük; model -Z'ye bakar, yerel n arttıkça dünya z azalır
-		var yaw = atan2(sx, -0.6)
-		hm.rotation.y = yaw
-		hm.global_position = b.w(feet_l)
-		var m = ShaderMaterial.new()
-		m.shader = sh
-		m.set_shader_parameter("stone", rock)
-		for mi in hm.find_children("*", "MeshInstance3D", true, false):
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			mi.visibility_range_end = 30000.0
-			mi.extra_cull_margin = 40.0
-			if mi.mesh == null:
-				continue
-			# her yüzey kendi dokusuyla taşa oyulur: göz, kaş, zırh dikişleri ve saç telleri çizgi olarak okunur
-			for si in mi.mesh.get_surface_count():
-				var src = mi.get_surface_override_material(si)
-				if src == null:
-					src = mi.mesh.surface_get_material(si)
-				if src == null and mi.material_override != null:
-					src = mi.material_override
-				var t: Texture2D = null
-				if src is ShaderMaterial:
-					t = src.get_shader_parameter("tex")
-				elif src is BaseMaterial3D:
-					if src.albedo_color.a < 0.05:
-						continue
-					t = src.albedo_texture
-				var smat = m.duplicate()
-				if t != null:
-					smat.set_shader_parameter("tex", t)
-					smat.set_shader_parameter("use_tex", true)
-				mi.set_surface_override_material(si, smat)
-			mi.material_override = null
-		# çarpışma: gövde sütunu (omuzlara çıkılabilir); mühür kolu ayrı blok
-		var body = StaticBody3D.new()
-		b.root.add_child(body)
-		var cs = CollisionShape3D.new()
-		var bx = BoxShape3D.new()
-		bx.size = Vector3(VALLEY_H * 0.26, VALLEY_H * 0.8, VALLEY_H * 0.18)
-		cs.shape = bx
-		body.add_child(cs)
-		body.global_position = b.w(feet_l) + Vector3(0, VALLEY_H * 0.4, 0)
-		body.rotation.y = yaw
-
-
-## Heykel görünümü: Sengoku Musha seti (zırh + hakama) sahte profile giydirilip görünüme çevrilir
-static func _valley_look(extra: Dictionary) -> Dictionary:
-	var look = {"gender": "m", "age": "adult", "top_style": "uzun", "vest": null, "skin": Color(0.9, 0.8, 0.7), "hair": Color(0.2, 0.2, 0.2)}
-	look.merge(extra, true)
-	var fake = {"gear": [], "equip": {}, "gear_uid": 0, "look": look}
-	if LazyFx.g("Gear").grant(fake, "set_sengoku", "set") >= 0:
-		LazyFx.g("Gear").apply_look(fake)
-	return fake["look"]
-
-
-## Kemiği model uzayında verilen yöne çevirir (kemiğin +Y ekseni = doğrultusu; PoseOverlay._rot_model ile aynı)
-static func _bone_dir(sk: Skeleton3D, bone: String, dir_model: Vector3) -> void:
-	var bi = sk.find_bone(bone)
-	if bi < 0:
-		return
-	var gp = sk.get_bone_global_pose(bi)
-	var q = Quaternion(gp.basis.y.normalized(), dir_model.normalized())
-	var parent = sk.get_bone_parent(bi)
-	var pb = sk.get_bone_global_pose(parent).basis if parent >= 0 else Basis.IDENTITY
-	sk.set_bone_pose_rotation(bi, (pb.inverse() * (Basis(q) * gp.basis)).get_rotation_quaternion())
-
-
-## Parmak katlama (PoseOverlay._apply_cast ile aynı ölçü): f = [işaret, orta, yüzük, serçe, başparmak]
-static func _fingers(sk: Skeleton3D, side: String, f: Array) -> void:
-	var sgn = 1.0 if side == "Left" else -1.0
-	for k in 4:
-		for seg in PoseOverlay.FINGER_SEG:
-			var bi = sk.find_bone(side + PoseOverlay.FINGERS[k] + seg)
-			if bi >= 0:
-				sk.set_bone_pose_rotation(bi, sk.get_bone_pose_rotation(bi) * Quaternion.from_euler(Vector3(f[k] * 0.55 * sgn, 0, 0)))
-	for seg in PoseOverlay.THUMB_SEG:
-		var bi = sk.find_bone(side + "Thumb" + seg)
-		if bi >= 0:
-			sk.set_bone_pose_rotation(bi, sk.get_bone_pose_rotation(bi) * Quaternion.from_euler(Vector3(f[4] * 0.4 * sgn, 0, -f[4] * 0.3)))
+const VADI_OLCEK := 1.9
 
 
 ## 100 m'lik dev shinobi heykeli: kaide, hakama etekli bacaklar, zırhlı gövde, saç, mühür yapan el

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://buno333838tba"
-path="res://.godot/imported/fx_donus_fx_kt_savrulan.png-40050ab0fdb4dcdcdd1925b0b478a515.ctex"
+path.bptc="res://.godot/imported/fx_donus_fx_kt_savrulan.png-40050ab0fdb4dcdcdd1925b0b478a515.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d61f3ee2cc01ce3864e8fdf037a0a021"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/ningame/fx_donus_fx_kt_savrulan.png"
-dest_files=["res://.godot/imported/fx_donus_fx_kt_savrulan.png-40050ab0fdb4dcdcdd1925b0b478a515.ctex"]
+dest_files=["res://.godot/imported/fx_donus_fx_kt_savrulan.png-40050ab0fdb4dcdcdd1925b0b478a515.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

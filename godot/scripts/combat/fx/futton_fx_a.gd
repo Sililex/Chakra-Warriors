@@ -76,6 +76,8 @@ static func terumi_futton_komu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			var tn = FuttonLib.ACID_THICK.lerp(FuttonLib.ACID, rr / 5.0)
 			FuttonLib.puff(pj, q, 1.0, randf_range(1.9, 2.5), 2.4, Vector3(-sin(a), 0, cos(a)) * 0.8, {"tint": tn, "rise": 0.2, "erode_at": 0.5}), Callable())
 	pj.every(5.0, 0.5, func(_i, _k):
+		if c == null:
+			return
 		for e in pj.enemies_near(c, at, 6.5):
 			pj.st(e, "slow", 0.6)
 			e.take_hit(pj.inf(c, "terumi_futton_komu", 0.3, {"knock": 0.0, "kind": "light", "poison": 2.0, "armor_break": 0.2}))
@@ -100,11 +102,13 @@ static func futton_kairiki_muso(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	FuttonLib.droplets(pj, c.global_position + Vector3.UP * 1.6, 18, 0.6, {"vmin": 1.0, "vmax": 3.0, "spread": 70.0})
 	if c is Player:
 		Buffs.add("kairiki_muso", 15.0, {"melee": 1.4, "speed": 1.07, "_name": "Eşsiz Güç", "_desc": "buhar itişli vuruşlar: yakın dövüş +%40"})
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(15.0, 0.3, func(_i, _k):
-		if pj.live(c):
-			var v2 = _vents(c)
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if pj.live(c_can):
+			var v2 = _vents(c_can)
 			var n = _i % v2.size()
-			var up = (Vector3.UP - c.face_dir() * 0.35).normalized()
+			var up = (Vector3.UP - c_can.face_dir() * 0.35).normalized()
 			if _i % 2 == 0:
 				FuttonLib.jet(pj, v2[n], up, 0.9, 0.28, 0.4)
 			FuttonLib.puff(pj, v2[0] + Vector3.UP * 0.2, 0.15, 0.45, 1.0, up * 1.2, {"rise": 0.5})
@@ -196,19 +200,21 @@ static func joki_bakushin(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	if c is CharacterBody3D:
 		c.velocity = d * 32.0 + Vector3.UP * 2.0
 	var done := {}
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(0.5, 1.0 / 30.0, func(_i, _k):
-		if not pj.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not pj.live(c_can):
 			return
 		if _i % 3 == 0:
-			FuttonLib.puff(pj, c.global_position + Vector3.UP * 0.7 - d * 0.6, 0.25, randf_range(0.7, 1.0), 1.0, -d * 1.5 + Vector3.UP * 0.4, {"rise": 0.3, "erode_at": 0.3})
-		for e in pj.enemies_near(c, c.global_position, 1.6):
+			FuttonLib.puff(pj, c_can.global_position + Vector3.UP * 0.7 - d * 0.6, 0.25, randf_range(0.7, 1.0), 1.0, -d * 1.5 + Vector3.UP * 0.4, {"rise": 0.3, "erode_at": 0.3})
+		for e in pj.enemies_near(c_can, c_can.global_position, 1.6):
 			if not done.has(e):
 				done[e] = true
 				var ep = e.global_position + Vector3.UP
 				for side in [-1.0, 1.0]:
 					FuttonLib.puff(pj, ep + s * side * 0.4, 0.3, 1.0, 0.8, (s * side + d * 0.6).normalized() * 5.0, {"rise": 0.4})
 				FuttonLib.jet(pj, ep - d * 0.3, (d + Vector3.UP * 0.3).normalized(), 2.0, 0.7, 0.35)
-				e.take_hit(pj.inf(c, "joki_bakushin", 1.3, {"knock": 18.0, "launch": 4.0, "kind": "heavy", "element": "futton", "dir": d})), Callable())
+				e.take_hit(pj.inf(c_can, "joki_bakushin", 1.3, {"knock": 18.0, "launch": 4.0, "kind": "heavy", "element": "futton", "dir": d})), Callable())
 	Sfx.play("wind", c.global_position, 0.7)
 
 
@@ -226,15 +232,17 @@ static func futton_kazan(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	Sfx.play("th_steam", cen, 0.8)
 	for s in spots:
 		FuttonLib.stain(pj, s, 1.6, 3.6, 1.0)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var vent = func(i, _k):
+		var c_can: Node3D = VFX.canli(c_kutu)
 		for s in spots:
 			if i % 2 == 0:
 				FuttonLib.puff(pj, s + Vector3(randf_range(-0.3, 0.3), 0.2, randf_range(-0.3, 0.3)), 0.15, randf_range(0.5, 0.8), 1.0, Vector3.UP * 1.5, {"tint": FuttonLib.ACID.lerp(FuttonLib.STEAM, 0.5), "rise": 0.8})
-		if i % 3 == 0 and pj.live(c):
+		if i % 3 == 0 and pj.live(c_can):
 			for s in spots:
-				for e in pj.enemies_near(c, s, 2.0):
+				for e in pj.enemies_near(c_can, s, 2.0):
 					pj.st(e, "slow", 0.6)
-					e.take_hit(pj.inf(c, "futton_kazan", 0.05, {"knock": 0.0, "kind": "light", "element": "futton", "poison": 1.0, "armor_break": 0.1}))
+					e.take_hit(pj.inf(c_can, "futton_kazan", 0.05, {"knock": 0.0, "kind": "light", "element": "futton", "poison": 1.0, "armor_break": 0.1}))
 	pj.every(1.6, 0.12, vent, Callable())
 	for k in spots.size():
 		var s: Vector3 = spots[k]

@@ -16,9 +16,11 @@ uniform float force_kind = 0.0;  // >0: bütün yüzey bu türden boyanır (cana
 uniform float grid_k = 1.0;      // lamel ızgarasının ölçeği (canavar gövdesi büyük birimlerle kurulu)
 uniform float flesh_a = 1.0;     // chakra etinin dolgunluk çarpanı (canavarın giydiği zırhta et silikleşir, plaka kalır)
 uniform float all_a = 1.0;       // tüm yüzeyin dolgunluk çarpanı (canavar bedenindeki ince enerji katmanı)
+uniform vec4 yuz = vec4(0.0);     // tek parça derili canavarda başın yeri + yarıçapı (dünya): plaka orada açılır, yüz görünür
+uniform float near_fade = 0.0;   // >0: kameraya bu mesafeden yakın yüzey noktalı şeffaflaşır (oyuncunun kendi zırhlı canavarı)
 uniform float vcol = 1.0;        // 0: gövde ağı (köşe rengi tür taşımaz, hepsi chakra eti)
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vnoise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
@@ -43,6 +45,10 @@ void vertex() {
 void fragment() {
 	if (cut_y > 0.0 && rest.y > 0.0001 && rest.y < cut_y) discard;
 	if (wp.y < ground_y) discard;
+	if (near_fade > 0.0) {
+		float nk = smoothstep(near_fade * 0.55, near_fade, length(VERTEX));
+		if (nk < 0.85 && fract(dot(FRAGCOORD.xy, vec2(0.0671, 0.00583)) * 52.98) > nk * 0.9 + 0.1) discard;
+	}
 	float ndv = clamp(abs(dot(normalize(NORMAL), VIEW)), 0.0, 1.0);
 	float rim = pow(1.0 - ndv, 2.2);
 	float tt = TIME * flow_speed;
@@ -82,12 +88,24 @@ void fragment() {
 			lines = max(lines * 0.5, grid);
 			fill = 0.62;
 		}
-		// renk geçişi: gövde ana renk, kenara ve çizgilere doğru ikinci renge akar
-		float mixk = clamp(max(k2, rim * 1.3 + lines * 0.5), 0.0, 1.0);
-		vec3 c = mix(col.rgb, rim_col.rgb, mixk) * (0.75 + rim * 0.9 * glow + flow * 0.25 + lines * 0.55 + bright) * flick * mix(1.0, tone, 0.6);
-		float a = (fill + flow * 0.16) * mix(0.5, 1.0, clamp(density, 0.0, 1.0)) + (density - 1.0) * 0.15 + rim * 0.42 * glow + lines * 0.22 * glow;
+		// anime boyaması (2026-12-22, referans _tmp/sus/ref): içi koyu ve yarı saydam, lekeli; kenarda keskin parlak kontur bandı,
+		// onun içinde ince orta ton bandı. Yumuşak geçiş yok: bantlar smoothstep ile dar.
+		if (kind >= 0.9) { lines *= 0.25; }   // chakra eti: animede temiz, kas çizgisi geometriden
+		float e1 = 1.0 - ndv;
+		float edge = smoothstep(0.58, 0.64, e1);
+		float mid = smoothstep(0.34, 0.39, e1) * (1.0 - edge);
+		float mott = step(0.56, vnoise(wp.xy * 0.22 + vec2(wp.z * 0.3, -tt * 0.25)) * 0.65 + vnoise(wp.zy * 0.5 - vec2(tt * 0.15, tt * 0.4)) * 0.35);
+		vec3 deep = col.rgb * (0.66 - 0.12 * mott) * mix(1.0, tone, 0.6);
+		vec3 lit = mix(col.rgb, rim_col.rgb, 0.35 + k2 * 0.4) * 1.05;
+		vec3 hi = mix(rim_col.rgb, vec3(1.0), 0.42) * (1.35 + bright * 0.4) * glow;
+		vec3 c = mix(deep, lit, mid * 0.85 + k2 * 0.25);
+		c = mix(c, hi, clamp(edge + lines * 0.85, 0.0, 1.0));
+		c *= flick;
+		float a = fill * 0.74 + mott * 0.05 + mid * 0.18 + edge * 0.6 + lines * 0.5;
+		a = a * mix(0.6, 1.0, clamp(density, 0.0, 1.0)) + (density - 1.0) * 0.12;
 		vec3 bg = texture(scr, SCREEN_UV).rgb;
 		a *= all_a * (kind >= 0.9 ? flesh_a : 1.0);
+		if (yuz.w > 0.0) a *= mix(0.12, 1.0, smoothstep(yuz.w * 0.85, yuz.w * 1.1, distance(wp, yuz.xyz)));
 		ALBEDO = mix(bg, c, clamp(a, 0.04, 0.96));
 	}
 }

@@ -11,6 +11,9 @@ extends RefCounted
 ##       geriye yatık, yırtık kenarlı beyaz yaka.
 ## Hazır / ortak efekt yardımcısı kullanılmaz. Oynanış path_jutsu.gd'deki eski işleyişten satır satır taşındı; yalnız görünüş değişti.
 
+const KP := preload("res://scripts/combat/fx/kapi_v2.gd")
+const IL := preload("res://scripts/combat/fx/lib/inton_lib.gd")
+const HAT := [Color(0.10, 0.17, 0.24), Color(0.42, 0.66, 0.86), Color(0.93, 0.98, 1.0)]
 const PALE := Color(0.93, 0.95, 1.0)
 const WARM := Color(1.0, 0.97, 0.9)
 const DUST_TOP := Color(0.86, 0.8, 0.68)
@@ -22,18 +25,14 @@ const CRACK := Color(0.14, 0.11, 0.09)
 const GHOST_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_back, depth_draw_never, blend_mix;
-uniform vec3 c_body = vec3(0.84, 0.89, 0.97);
-uniform vec3 c_rim = vec3(1.0, 1.0, 1.0);
+uniform vec3 c_body = vec3(0.24, 0.41, 0.49);
+uniform vec3 c_rim = vec3(0.75, 0.92, 1.0);
 instance uniform float alpha = 0.6;
 instance uniform float tear = 0.0;
 instance uniform vec3 drift = vec3(0.0);
 instance uniform float seed = 0.0;
 varying vec3 wp;
-float h21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
+float h21(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -50,11 +49,12 @@ void fragment() {
 	float n = vn(vec2(wp.y * 10.0 + seed, (wp.x + wp.z) * 1.5));
 	float n2 = vn(wp.xz * 6.0 + vec2(wp.y * 3.0, seed));
 	float rip = n * 0.72 + n2 * 0.28;
-	if (rip < tear * 1.15 - 0.05) { discard; }
+	float cik = smoothstep(tear * 1.25 - 0.16, tear * 1.25 + 0.04, rip + 0.001);
 	float fres = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
-	float rim = step(0.58, fres);
-	ALBEDO = mix(c_body, c_rim, rim);
-	ALPHA = clamp(alpha * (0.4 + 0.6 * rim) * (1.0 - tear * 0.45), 0.0, 1.0);
+	float rim = smoothstep(0.30, 0.90, fres + (n - 0.5) * 0.25);
+	vec3 col = mix(vec3(0.055, 0.09, 0.135), c_body, smoothstep(0.05, 0.5, fres + (n2 - 0.5) * 0.4));
+	ALBEDO = mix(col, c_rim, rim);
+	ALPHA = clamp(alpha * (0.38 + 0.70 * rim) * cik * (1.0 - tear * 0.45), 0.0, 1.0);
 }
 """
 
@@ -63,16 +63,12 @@ void fragment() {
 const WISP_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
-uniform vec3 c_hi = vec3(0.97, 0.98, 1.0);
-uniform vec3 c_lo = vec3(0.72, 0.77, 0.87);
+uniform vec3 c_hi = vec3(0.75, 0.92, 1.0);
+uniform vec3 c_lo = vec3(0.24, 0.41, 0.49);
 instance uniform float fade = 1.0;
 instance uniform float tear = 0.0;
 instance uniform float seed = 0.0;
-float h21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
+float h21(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -83,20 +79,17 @@ void fragment() {
 	float u = UV.x;
 	float v = UV.y;
 	float across = 1.0 - abs(v * 2.0 - 1.0);
-	float j = vn(vec2(floor(u * 22.0) * 0.41 + seed, 0.5));
-	float j2 = h21(vec2(floor(u * 55.0), floor(v * 5.0) + seed));
-	float edge = 0.12 + j * 0.5 + j2 * 0.14;
-	if (across < edge || COLOR.a < j2 * 0.5 + 0.03) { discard; }
+	float lif = vn(vec2(u * 3.0 + seed, v * 9.0 + seed * 2.0));        // iz boyunca uzun lifler
+	float lif2 = vn(vec2(u * 7.0 - seed, v * 21.0));
+	float kenar = smoothstep(0.05 + lif * 0.35, 0.45 + lif * 0.45, across);
 	float peel = tear * 1.5 - u * 0.95;
-	float hole = vn(vec2(u * 16.0 + seed, v * 3.5 + seed));
-	if (hole < peel) { discard; }
-	if (length(VERTEX) < 1.0 + j * 1.2) { discard; }
-	float core = step(edge + 0.22, across);
-	float line = step(0.88, fract(v * 7.0 + j * 0.4)) * (1.0 - core * 0.5);
-	vec3 col = mix(c_lo, c_hi, core);
-	col = mix(col, c_lo * 0.9, line * 0.6);
+	float cik = smoothstep(peel - 0.18, peel + 0.10, lif * 0.65 + lif2 * 0.35);
+	float yakin = smoothstep(0.9, 2.0, length(VERTEX));
+	float oz = smoothstep(0.35, 0.95, across * 0.8 + (lif2 - 0.5) * 0.7);
+	vec3 col = mix(c_lo, c_hi, oz);
+	col = mix(vec3(0.055, 0.09, 0.135), col, smoothstep(0.08, 0.42, across + (lif - 0.5) * 0.4));
 	ALBEDO = col * COLOR.rgb;
-	ALPHA = (0.5 + 0.38 * core) * fade;
+	ALPHA = (0.40 + 0.55 * oz) * kenar * cik * yakin * fade * clamp(COLOR.a * 1.4, 0.0, 1.0);
 }
 """
 
@@ -139,7 +132,7 @@ static var _gcache := {}
 # ================================================================== malzemeler / parçacık şekilleri (kendi)
 static func _shader_mat(code: String) -> ShaderMaterial:
 	var sh = Shader.new()
-	sh.code = code
+	sh.code = Game.sh(code)
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	return m
@@ -482,32 +475,36 @@ static func _tear_trail(pj: PathJutsu, a: Vector3, b: Vector3, hold := 0.08, out
 	var d = ab.normalized()
 	var sd = d.cross(Vector3.UP).normalized() if absf(d.y) < 0.95 else Vector3.RIGHT
 	var r = Rib.new()
-	for h in heights:
-		var start = randf_range(0.0, 0.2)
-		var pts = []
-		var sides = []
-		var cols = []
-		var us = []
-		for k in 14:
-			var u = lerpf(start, 1.0, k / 13.0)
-			var jit = Vector3.UP * sin(u * 13.0 + h * 7.0) * 0.06 + sd * sin(u * 9.0 + h) * 0.05
-			pts.append(ab * u + Vector3.UP * h + jit)
-			sides.append((Vector3.UP * 0.9 + sd * 0.2).normalized() * (0.07 + u * 0.2) * (0.8 + randf() * 0.4))
-			cols.append(_ca(Color.WHITE, alpha * minf(1.0, (1.0 - u) * 10.0 + 0.4)))
-			us.append(u)
-		r.strip(pts, sides, cols, us)
-	if ground:   # yerdeki yassı iz (ref: zeminde sürünen yırtık beyaz şerit)
+	for h in heights:   # düz, iki ucu incelen hız çizgileri: her yükseklikte bir kalın, iki kısa ince
+		for q in 3:
+			var bas = randf_range(0.0, 0.12) if q == 0 else randf_range(0.15, 0.6)
+			var son = 1.0 if q == 0 else minf(bas + randf_range(0.2, 0.45), 1.0)
+			var o2 = Vector3.UP * (0.0 if q == 0 else randf_range(-0.22, 0.22)) + sd * (0.0 if q == 0 else randf_range(-0.2, 0.2))
+			var en = 0.085 if q == 0 else 0.03
+			var pts = []
+			var sides = []
+			var cols = []
+			var us = []
+			for k in 10:
+				var v = k / 9.0
+				var u = lerpf(bas, son, v)
+				pts.append(ab * u + Vector3.UP * h + o2)
+				sides.append((Vector3.UP * 0.95 + sd * 0.2).normalized() * maxf(en * pow(v, 0.7) * (1.0 - smoothstep(0.82, 1.0, v)), 0.004))
+				cols.append(_ca(Color.WHITE, alpha))
+				us.append(u)
+			r.strip(pts, sides, cols, us)
+	if ground:   # yerde ince, düz sürtünme izi
 		var gp0 = pj.gp(a)
 		var gp1 = pj.gp(b)
 		var pts = []
 		var sides = []
 		var cols = []
 		var us = []
-		for k in 16:
-			var u = k / 15.0
-			pts.append(gp0.lerp(gp1, u) - a + Vector3.UP * 0.05 + sd * sin(u * 11.0) * 0.12)
-			sides.append(sd * (0.12 + u * 0.32) * (0.7 + randf() * 0.6))
-			cols.append(_ca(Color(0.95, 0.96, 1.0), alpha * 0.9))
+		for k in 12:
+			var u = k / 11.0
+			pts.append(gp0.lerp(gp1, u) - a + Vector3.UP * 0.05)
+			sides.append(sd * maxf(0.11 * pow(u, 0.6) * (1.0 - smoothstep(0.85, 1.0, u)), 0.004))
+			cols.append(_ca(Color(0.95, 0.96, 1.0), alpha * 0.6))
 			us.append(u)
 		r.strip(pts, sides, cols, us)
 	_mi(root, r.mesh(), _wisp_mat())
@@ -551,8 +548,7 @@ static func _scuff(pj: PathJutsu, pos: Vector3, dir: Vector3, power := 1.0) -> v
 		var a = randf() * TAU
 		dp.append(Vector3(cos(a), 0, sin(a)) * 0.2 + Vector3.UP * 0.05)
 		dn.append((-d * 1.2 + Vector3(cos(a), 0, sin(a)) * 0.5 + Vector3.UP * randf_range(0.3, 0.8)).normalized())
-	_emit(root, dp, dn, _dust_mesh(), {"amount": int(6 * power) + 3, "life": 0.6, "vmin": 1.5 * power, "vmax": 3.5 * power, "grav": Vector3(0, -1.0, 0),
-		"damp": 3.0, "init_ramp": _dust_ramp(), "shrink": true, "spin": 90.0, "smin": 0.7, "smax": 1.3})
+	KP._alcak_toz(pj, at - d * 0.25, 2 + int(2.0 * power), 0.55 * power + 0.2, 0.55)   # zeminin kendi tozu, alçak
 	_emit(root, dp, dn, _chip_mesh(), {"amount": int(3 * power) + 1, "life": 0.5, "vmin": 2.0, "vmax": 4.0, "grav": Vector3(0, -12.0, 0),
 		"init_ramp": _chip_ramp(), "shrink": true, "spin": 600.0})
 	var lt = root.create_tween()
@@ -684,9 +680,11 @@ static func _smear(pj: PathJutsu, s0: Vector3, s1: Vector3) -> void:
 	fm.set_instance_shader_parameter("seed", randf() * 30.0)
 	fm.set_instance_shader_parameter("drift", Vector3(0, 0, -0.2))
 	var tw = root.create_tween()
+	var fm_kutu := [fm]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(f: float):
-		if is_instance_valid(fm):
-			fm.set_instance_shader_parameter("tear", f), 0.0, 1.0, 0.16)
+		var fm_can = VFX.canli(fm_kutu)
+		if is_instance_valid(fm_can):
+			fm_can.set_instance_shader_parameter("tear", f), 0.0, 1.0, 0.16)
 	_life(root, 0.03, 0.12, 0.05)
 
 
@@ -789,8 +787,7 @@ static func _crater(pj: PathJutsu, at: Vector3, R: float) -> void:
 		var a = TAU * i / 14.0
 		dp.append(Vector3(cos(a), 0.05, sin(a)) * 0.4)
 		dn.append((Vector3(cos(a), 0, sin(a)) + Vector3.UP * randf_range(0.3, 1.2)).normalized())
-	_emit(root, dp, dn, _dust_mesh(), {"amount": 16, "life": 0.9, "vmin": 3.0, "vmax": 6.0, "grav": Vector3(0, -2.0, 0), "damp": 3.0,
-		"init_ramp": _dust_ramp(), "shrink": true, "spin": 60.0, "smin": 1.0, "smax": 1.8})
+	KP._alcak_toz(pj, at, 9, R * 0.95, 0.8)
 	_emit(root, dp, dn, _chip_mesh(), {"amount": 12, "life": 0.8, "vmin": 4.0, "vmax": 8.0, "grav": Vector3(0, -14.0, 0),
 		"init_ramp": _chip_ramp(), "shrink": true, "spin": 700.0, "smin": 0.9, "smax": 1.5})
 	_distort(pj, at + Vector3.UP * 0.2, Vector3.UP, 0.5, R * 1.8, 0.35, 0.04)
@@ -818,6 +815,57 @@ static func _blink(pj: PathJutsu, c: Node3D, a: Vector3, b: Vector3, alpha := 0.
 	_scuff(pj, b, -d, 0.6)
 
 
+## Hedefin çevresinde a'dan b'ye kesik kavis (tam halka değil: arada boşluk kalır)
+static func _kavis(pj: PathJutsu, orta: Vector3, a: Vector3, b: Vector3, h: float) -> void:
+	var va = Vector2(a.x - orta.x, a.z - orta.z)
+	var vb = Vector2(b.x - orta.x, b.z - orta.z)
+	var ra = minf(va.length(), 2.2)
+	var rb = vb.length()
+	var a0 = va.angle()
+	var fark = wrapf(vb.angle() - a0, 0.0, TAU)
+	IL.serit(pj, 0.34, 0.13, HAT, func(u: float) -> Array:
+		var out = []
+		var bas = lerpf(0.12, 0.85, smoothstep(0.1, 1.0, u))
+		for i in 16:
+			var v = lerpf(bas, 0.92, i / 15.0)
+			var an = a0 + fark * v
+			var rr = lerpf(ra, rb, v)
+			out.append(Vector3(orta.x + cos(an) * rr, orta.y + h + 0.18 * sin(v * PI), orta.z + sin(an) * rr))
+		return out, {"sa": func(u: float, s: float) -> float: return s * (1.0 - u * u)})
+
+
+## Geçişin tek, dümdüz çizgisi: başlangıçtan silinir, arkadaki kişide biter; bitişte kısa parıltı
+static func _tek_hat(pj: PathJutsu, a: Vector3, b: Vector3) -> void:
+	for q in 2:   # koyu gövde + içinde parlak ağız
+		IL.serit(pj, 0.55, [0.26, 0.09][q], HAT, func(u: float) -> Array:
+			var bas = pow(smoothstep(0.35, 1.0, u), 1.6)
+			var out = []
+			for i in 14:
+				out.append(a.lerp(b, lerpf(bas, 1.0, i / 13.0)))
+			return out, {"mod": 1.0 - q, "incel": 0.85, "sa": func(u: float, s: float) -> float: return minf(1.0, s * 3.0 + 0.2) * (1.0 - smoothstep(0.75, 1.0, u))})
+
+
+## Kırık rotada kısa adım izleri: sırayla yanan, yere yatık kısa çizgiler
+static func _adimlar(pj: PathJutsu, a: Vector3, b: Vector3) -> void:
+	var ab = b - a
+	ab.y = 0.0
+	var L = ab.length()
+	if L < 0.5:
+		return
+	var d = ab / L
+	var sd = d.cross(Vector3.UP)
+	var n = clampi(int(L / 0.9), 2, 9)
+	for i in n:
+		var g: Vector3 = pj.gp(a + d * L * (i + 0.5) / n + sd * (0.16 if i % 2 == 0 else -0.16)) + Vector3.UP * 0.42
+		pj.after(i * 0.03, func():
+			IL.serit(pj, 0.5, 0.2, HAT, func(_u: float) -> Array:
+				var out = []
+				for j in 7:
+					out.append(g + d * (j / 6.0 - 0.5) * 0.62)
+				return out, {"sa": func(u: float, s: float) -> float: return s * (1.0 - u)}))
+	KP._alcak_toz(pj, a, 3, 0.6, 0.5)
+
+
 # ================================================================== 1) Kōsoku — 7 sn bulanıklık hızı
 static func kosoku(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	pj.busy(c, 0.3)
@@ -842,7 +890,7 @@ static func kosoku(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 		var p: Vector3 = cc.global_position
 		if p.distance_to(last["p"]) > 0.4:
 			var a: Vector3 = last["p"]
-			_tear_trail(pj, a, p, 0.05, 0.3, 0.7, true, [0.55, 1.2])
+			_tear_trail(pj, a, p, 0.06, 0.38, 0.9, true, [0.10, 0.92])   # topuk ve kalça
 			acc["g"] += 1
 			acc["s"] += 1
 			if acc["g"] >= 4:   # her ~0.2 sn bir ardıl görüntü
@@ -875,7 +923,7 @@ static func shunjin(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			var a0: Vector3 = prev["p"]
 			# bırakılan ardıl görüntü daha uzun kalır: hedefin çevresinde halka halka beliren kopyalar
 			_ghost(pj, cc, p - a0, 0.6, 0.25, 0.45, 0.0)
-			_tear_trail(pj, a0, p, 0.08, 0.4, 0.85, true)
+			_kavis(pj, x.global_position, a0, p, [0.55, 1.15, 1.55][k % 3])
 			cc.global_position = p
 			prev["p"] = p
 			if cc is CharacterBody3D:
@@ -885,7 +933,7 @@ static func shunjin(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			if last:
 				pj._kick_pose(cc, 0.25)
 			else:
-				pj.anim(cc, ["jab", "hook"][k % 2], 2.6)
+				pj.anim(cc, ["jab", "hook", "slash_a", "cross", "slash_b", "jab"][k], 2.6)
 			_scuff(pj, p, p - a0, 0.7)
 			_impact(pj, x.global_position + Vector3.UP * 1.1, cc.face_dir(), 1.3 if last else 0.6)
 			Sfx.play("punch", x.global_position, 1.0 + k * 0.05)
@@ -901,13 +949,13 @@ static func shinsokuzan(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var p0: Vector3 = c.global_position
 	var L = clampf((p0.distance_to(tt.global_position) + 3.0) if tt else 12.0, 6.0, 18.0)
 	var p1: Vector3 = p0 + d * L
-	p1.y = Game.ground_height(p1.x, p1.z)
+	p1.y = Game.ayak_yeri(p1)
 	_ghost(pj, c, d, 0.65, 0.3, 0.5)   # çıkış anının ardıl görüntüsü (kişi taşınmadan önce)
 	c.global_position = p1
 	if c is CharacterBody3D:
 		c.velocity = Vector3.ZERO
 	pj.anim(c, "slash_c", 2.0)
-	_tear_trail(pj, p0, p1, 0.25, 0.5, 1.0, true, [0.35, 0.8, 1.25, 1.7])
+	_tek_hat(pj, p0 + Vector3.UP * 1.15, p1 + Vector3.UP * 1.0)
 	_distort(pj, p0 + Vector3.UP * 1.1 + d * 0.8, d, 0.4, 2.2, 0.3, 0.045)   # sıkışan hava (görünür halka yok)
 	_scuff(pj, p0, d, 1.3)
 	_scuff(pj, p1, -d, 1.0)
@@ -947,7 +995,7 @@ static func zanzo(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	if tt == null:
 		var f: Vector3 = c.face_dir()
 		var p2: Vector3 = p0 - f * 6.0
-		p2.y = Game.ground_height(p2.x, p2.z)
+		p2.y = Game.ayak_yeri(p2)
 		_ghost(pj, c, -f, 0.5, 0.15, 0.4)
 		c.global_position = p2
 		_tear_trail(pj, p0, p2, 0.06, 0.4, 0.8)
@@ -958,7 +1006,7 @@ static func zanzo(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	back.y = 0
 	back = back.normalized()
 	var p1: Vector3 = tt.global_position + back * 1.3
-	p1.y = Game.ground_height(p1.x, p1.z)
+	p1.y = Game.ayak_yeri(p1)
 	# geçiş yolu hedefin yanından kıvrılır: iki parçalı iz (ardıl görüntü yem tarafından gösterilir)
 	var side = back.cross(Vector3.UP).normalized() * 1.4
 	var mid: Vector3 = tt.global_position + side
@@ -967,8 +1015,17 @@ static func zanzo(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	if c is CharacterBody3D:
 		c.velocity = Vector3.ZERO
 	pj._face(c, tt)
-	_tear_trail(pj, p0, mid, 0.05, 0.4, 0.6)
-	_tear_trail(pj, mid, p1, 0.1, 0.4, 0.6)
+	for h in [0.25, 1.0]:   # hedefin yanından dolanan kavis: topuk ve kalça hizası
+		var q0: Vector3 = p0 + Vector3.UP * h
+		var q1: Vector3 = mid + side * 0.5 + Vector3.UP * h
+		var q2: Vector3 = p1 + Vector3.UP * h
+		IL.serit(pj, 0.42, 0.10 if h < 0.5 else 0.16, HAT, func(u: float) -> Array:
+			var out = []
+			var bas = smoothstep(0.15, 1.0, u)
+			for i in 20:
+				var v = lerpf(bas, 1.0, i / 19.0)
+				out.append(q0.lerp(q1, v).lerp(q1.lerp(q2, v), v))
+			return out, {"sa": func(u: float, s: float) -> float: return s * (1.0 - u * u)})
 	_scuff(pj, p0, back, 1.0)
 	_scuff(pj, p1, -back, 0.9)
 	Sfx.play("whoosh", p1, 1.9)
@@ -1000,7 +1057,7 @@ static func hyakuretsuken(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	v0.y = 0
 	if v0.length() > 2.0:   # bir anda dibine
 		var p1: Vector3 = tt.global_position - v0.normalized() * 1.3
-		p1.y = Game.ground_height(p1.x, p1.z)
+		p1.y = Game.ayak_yeri(p1)
 		_blink(pj, c, p0, p1)
 		c.global_position = p1
 	pj._face(c, tt)
@@ -1055,7 +1112,7 @@ static func tensokyaku(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	v0.y = 0
 	if v0.length() > 2.0:
 		var p1: Vector3 = tt.global_position - v0.normalized() * 1.2
-		p1.y = Game.ground_height(p1.x, p1.z)
+		p1.y = Game.ayak_yeri(p1)
 		_blink(pj, c, p0, p1)
 		c.global_position = p1
 	var f: Vector3 = pj._face(c, tt)
@@ -1097,6 +1154,48 @@ static func tensokyaku(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 
 
 # ================================================================== 7) Ikkōsen — ses hızını aşan kunai
+static var _koni_m: ArrayMesh
+static var _koni_ma: ShaderMaterial
+
+
+static func _koni_mesh() -> ArrayMesh:
+	if _koni_m == null:
+		var st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 25:
+			var a = TAU * i / 24.0
+			for k in 7:
+				var u = k / 6.0
+				var r = 0.42 * pow(u, 0.7)
+				st.set_uv(Vector2(i / 24.0, u))
+				st.add_vertex(Vector3(cos(a) * r, sin(a) * r, -0.62 + u * 1.5))
+		for i in 24:
+			for k in 6:
+				var p = i * 7 + k
+				for q in [p, p + 7, p + 1, p + 1, p + 7, p + 8]:
+					st.add_index(q)
+		_koni_m = st.commit()
+	return _koni_m
+
+
+static func _koni_mat() -> ShaderMaterial:
+	if _koni_ma == null:
+		var sh = Shader.new()
+		sh.code = Game.sh("""
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
+void fragment() {
+	float lif = 0.5 + 0.5 * sin(UV.x * 44.0 + sin(UV.x * 19.0) * 2.0 + UV.y * 3.0);
+	float a = (1.0 - smoothstep(0.35, 1.0, UV.y + lif * 0.25)) * (0.45 + 0.55 * lif);
+	ALBEDO = mix(vec3(0.24, 0.41, 0.49), vec3(0.75, 0.92, 1.0), smoothstep(0.55, 0.0, UV.y) * 0.6 + lif * 0.4);
+	ALPHA = a * 0.85;
+}
+""")
+		_koni_ma = ShaderMaterial.new()
+		_koni_ma.shader = sh
+	return _koni_ma
+
+
 static func ikkosen(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	pj.busy(c, 0.6)
 	var id = "jinsoku_ikkosen"
@@ -1118,6 +1217,11 @@ static func ikkosen(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		var km = MeshInstance3D.new()
 		km.mesh = b.build(Props.toon())
 		k.add_child(km)
+		var koni = MeshInstance3D.new()   # uçta sıkışan dar hava konisi
+		koni.mesh = _koni_mesh()
+		koni.material_override = _koni_mat()
+		koni.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		k.add_child(koni)
 		for q in 3:   # çıkışta art arda ses halkaları (buhar konisi yakaları)
 			_vapor_ring(pj, from + dir * (0.6 + q * 1.4), dir, 0.5 + q * 0.35, 0.3 + q * 0.06)
 		_scuff(pj, cc.global_position, -dir, 0.9)   # savuruşun tepkisi: ayaklar geri kayar
@@ -1196,8 +1300,9 @@ static func renshunshin(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				return
 			var a = randf() * TAU
 			var p: Vector3 = x.global_position + Vector3(cos(a), 0, sin(a)) * 1.2
-			p.y = Game.ground_height(p.x, p.z)
-			_blink(pj, cc, prev["p"], p, 0.7)
+			p.y = Game.ayak_yeri(p)
+			_ghost(pj, cc, p - prev["p"], 0.5, 0.06, 0.4, 0.1)
+			_adimlar(pj, prev["p"], p)
 			cc.global_position = p
 			prev["p"] = p
 			if cc is CharacterBody3D:
@@ -1214,7 +1319,8 @@ static func renshunshin(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		var cc = cw.get_ref()
 		if cc == null or not pj.live(cc):
 			return
-		_blink(pj, cc, prev["p"], home, 0.6)
+		_ghost(pj, cc, home - prev["p"], 0.45, 0.06, 0.4, 0.1)
+		_adimlar(pj, prev["p"], home)
 		cc.global_position = home
 		Sfx.play("whoosh", home, 1.6))
 
@@ -1250,8 +1356,8 @@ static func onsoku_hakushu(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 			dp.append(pj.gp(o + dd * randf_range(1.0, 4.0)) - g0 + Vector3.UP * 0.05)
 			dn.append((dd + Vector3.UP * randf_range(0.15, 0.5)).normalized())
 		var groot = _root(pj, g0)
-		_emit(groot, dp, dn, _dust_mesh(), {"amount": 14, "life": 0.8, "vmin": 4.0, "vmax": 9.0, "grav": Vector3(0, -1.5, 0), "damp": 3.0,
-			"init_ramp": _dust_ramp(), "shrink": true, "spin": 80.0, "smin": 1.0, "smax": 1.7})
+		for q2 in 3:
+			KP._alcak_toz(pj, g0 + d * (1.0 + q2 * 1.4), 4, 1.0 + q2 * 0.4, 0.7)
 		var r = Rib.new()
 		for q in 7:
 			var dd = d.rotated(Vector3.UP, lerpf(-0.55, 0.55, q / 6.0))

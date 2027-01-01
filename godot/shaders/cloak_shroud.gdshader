@@ -20,16 +20,20 @@ void vertex() {
 	rp = CUSTOM0.xyz;
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
-	if (head_cut > 0.0 && rp.y > head_cut) discard;
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
+	{ hd_k *= ((head_cut > 0.0) ? hd_ken((head_cut) - (rp.y)) : 1.0); }
 	if (eye_r > 0.0) {
 		vec3 da = (lp - eye_a) * vec3(1.0, 1.7, 0.6);
 		vec3 db = (lp - eye_b) * vec3(1.0, 1.7, 0.6);
-		if (min(length(da), length(db)) < eye_r) discard;
+		{ hd_k *= (hd_ken((min(length(da), length(db))) - (eye_r))); }
 	}
 	float rim = 1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0);
 	vec4 s = cloak_shade(rim, wp, lp, TIME);
 	float mk = seal_marks(rp);
 	ALBEDO = mix(min(s.rgb * bright, vec3(1.0)), mark_col.rgb, mk);
 	ALPHA = max(max(s.a, mk * 0.95), solid);
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }

@@ -8,8 +8,8 @@ func _ready() -> void:
 	main._start_new_game()
 	Hud.show_game_hud(false)
 	var pl = main.player
-	var a = Game.world_info["landmarks"].filter(func(l): return l.get("id", "") == "arena_earth")[0]
-	var base = Game.from_map(Vector2(a["x"], a["y"]))
+	var al = Game.world_info["landmarks"].filter(func(l): return l.get("id", "") == "arena_earth")
+	var base: Vector3 = Game.from_map(Vector2(al[0]["x"], al[0]["y"])) if al.size() > 0 else pl.global_position + Vector3(0, 0, 400)
 	pl.respawn(base)
 	await get_tree().create_timer(3.0).timeout
 	pl.set_process(false)

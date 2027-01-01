@@ -50,6 +50,11 @@ func _alive() -> Dictionary:
 
 func _ready() -> void:
 	await get_tree().process_frame
+	if OS.get_environment("SW_PRE") == "1":   # menüdeki ön derleme
+		var SWM = preload("res://scripts/combat/shader_warm.gd")
+		SWM.start(main)
+		while SWM.busy():
+			await get_tree().process_frame
 	main.creator_state = {"slot": 3, "name": "Test", "gender": "m", "clan": "none", "village": "konoha", "element": "katon", "hair_style": "diken", "hair": Color(0.85, 0.3, 0.12), "top": Color(0.9, 0.45, 0.12),
 		"bottom": Color(0.9, 0.45, 0.12), "skin": Color(1.0, 0.86, 0.72), "eye": Color(0.2, 0.4, 0.9)}
 	await main._start_new_game()
@@ -82,6 +87,9 @@ func _ready() -> void:
 	for j in my:
 		if not (j in Game.profile["learned"]):
 			Game.profile["learned"].append(j)
+	if OS.get_environment("SW_PRE") == "1":
+		Game.profile["slots"] = my.slice(0, 10)   # teknikler çubukta: oyundaki gibi önceden yüklenir
+		load("res://scripts/combat/fx/katon_alev.gd").cubuk_boya(Game.profile["slots"])
 	await get_tree().create_timer(float(OS.get_environment("BF_WAIT")) if OS.get_environment("BF_WAIT") != "" else 12.0).timeout
 	# taban
 	var t0 = Time.get_ticks_usec()

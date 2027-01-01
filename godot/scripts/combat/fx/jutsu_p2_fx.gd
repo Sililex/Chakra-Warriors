@@ -19,11 +19,13 @@ void vertex() {
 float wisp(vec2 p) {
 	return 0.5 + 0.25 * sin(p.x * 13.0 - TIME * 3.2 + sin(p.y * 7.0)) + 0.25 * sin(p.x * 29.0 + p.y * 5.0 - TIME * 5.0);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float e = 1.0 - abs(UV.y * 2.0 - 1.0);
 	float w = wisp(UV);
 	ALBEDO = mix(vec3(0.42, 0.82, 0.98), vec3(0.93, 1.0, 1.0), smoothstep(0.45, 0.95, e * (0.7 + 0.4 * w)));
-	ALPHA = smoothstep(0.08 + 0.3 * w * UV.x, 0.72, e) * (1.0 - smoothstep(0.82, 1.0, UV.x)) * smoothstep(0.0, 0.05, UV.x) * 0.9;
+	ALPHA = smoothstep(0.08 + 0.3 * w * UV.x, 0.72, e) * (1.0 - smoothstep(0.82, 1.0, UV.x)) * hd_sm(0.0, 0.05, UV.x) * 0.9;
 }
 """
 
@@ -154,7 +156,7 @@ static func _mat(key: String, code: String) -> ShaderMaterial:
 	var k = "m:" + key
 	if not _c.has(k):
 		var s = Shader.new()
-		s.code = code
+		s.code = Game.sh(code)
 		var m = ShaderMaterial.new()
 		m.shader = s
 		_c[k] = m
@@ -201,9 +203,11 @@ static func _draw_cam(p, im: ImmediateMesh, pts: Array, w_fn: Callable) -> void:
 
 
 static func _fade_out(mi: MeshInstance3D, t: float) -> void:
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var fn = func(v: float) -> void:
-		if is_instance_valid(mi):
-			mi.set_instance_shader_parameter("fade", v)
+		var mi_can = VFX.canli(mi_kutu)
+		if is_instance_valid(mi_can):
+			mi_can.set_instance_shader_parameter("fade", v)
 	var tw = mi.create_tween()
 	tw.tween_method(fn, 1.0, 0.0, t)
 	tw.tween_callback(mi.queue_free)
@@ -307,8 +311,10 @@ static func _motes(p, at: Vector3, n: int, spread: float, life: float) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = AABB(Vector3.ONE * -12.0, Vector3.ONE * 24.0)
 	p.scene_add(mi, at)
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var step = func(t: float) -> void:
-		if not is_instance_valid(mi):
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can):
 			return
 		var k = t / life
 		var e = 1.0 - pow(1.0 - k, 2.0)
@@ -348,32 +354,36 @@ static func kagero_utakata(p, c: Node3D, t: Node3D) -> void:
 		rays.append(r)
 	var core = _strip(p, _mat("ut_blast", BLAST_SH))
 	Sfx.play("charge", c.global_position, 1.35, 0.9)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var tick = func(_i, k: float) -> void:
-		if not p.live(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var tt_can = VFX.canli(tt_kutu)
+		if not p.live(c_can):
 			return
 		var T = k * 2.2
 		var d: Vector3 = s["d"]
-		if T < 0.8 and c is CharacterBody3D:
-			c.velocity.y = maxf(c.velocity.y, 1.6)
+		if T < 0.8 and c_can is CharacterBody3D:
+			c_can.velocity.y = maxf(c_can.velocity.y, 1.6)
 		var open = smoothstep(0.0, 0.45, T) * (1.0 - smoothstep(1.85, 2.2, T))
 		var side = Vector3.UP.cross(d).normalized()
-		holder.global_transform = Transform3D(Basis(side, Vector3.UP, d), c.global_position + Vector3.UP * 1.22 - d * 0.2)
+		holder.global_transform = Transform3D(Basis(side, Vector3.UP, d), c_can.global_position + Vector3.UP * 1.22 - d * 0.2)
 		for w in wings:
 			w.set_instance_shader_parameter("open_k", maxf(open, 0.001))
 		if T >= 0.8 and not bool(s["moved"]):
 			s["moved"] = true
-			_motes(p, c.global_position + Vector3.UP, 26, 2.0, 0.8)
-			if p.live(tt):
-				var to: Vector3 = tt.global_position - d.rotated(Vector3.UP, 0.5) * 6.5
-				to.y = maxf(p.gp(to).y, tt.global_position.y)
-				c.global_position = PlayerCombat.safe_dest(c, c.global_position, to)
-				s["d"] = p._face(c, tt)
-			Sfx.play("whoosh", c.global_position, 1.5, 0.8)
+			_motes(p, c_can.global_position + Vector3.UP, 26, 2.0, 0.8)
+			if p.live(tt_can):
+				var to: Vector3 = tt_can.global_position - d.rotated(Vector3.UP, 0.5) * 6.5
+				to.y = maxf(p.gp(to).y, tt_can.global_position.y)
+				c_can.global_position = PlayerCombat.safe_dest(c_can, c_can.global_position, to)
+				s["d"] = p._face(c_can, tt_can)
+			Sfx.play("whoosh", c_can.global_position, 1.5, 0.8)
 		if T >= 1.15 and T < 1.85:
 			var fk = sin(clampf((T - 1.15) / 0.7, 0.0, 1.0) * PI)
 			var nd: Vector3 = s["d"]
-			var from = c.global_position + Vector3.UP * 1.22
-			var aim: Vector3 = _chest(tt) if p.live(tt) else from + nd * 18.0
+			var from = c_can.global_position + Vector3.UP * 1.22
+			var aim: Vector3 = _chest(tt_can) if p.live(tt_can) else from + nd * 18.0
 			var conv = from.lerp(aim, 0.28)
 			for i in 4:
 				var loc = Vector3(dirs[i].x, dirs[i].y, 0.0).normalized() * lens[i] * 0.92
@@ -393,19 +403,21 @@ static func kagero_utakata(p, c: Node3D, t: Node3D) -> void:
 			(core[1] as ImmediateMesh).clear_surfaces()
 		if T >= 1.3 and not bool(s["fired"]):
 			s["fired"] = true
-			_utakata_blast(p, c, tt, id, s["d"])
+			_utakata_blast(p, c_can, tt_can, id, s["d"])
+	var c_kutu2 := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var done = func() -> void:
+		var c_can: Node3D = VFX.canli(c_kutu2)
 		_free(holder)
 		for r in rays:
 			_free(r[0])
 		_free(core[0])
-		if not p.live(c):
+		if not p.live(c_can):
 			return
-		c.hp = minf(c.hp, maxf(1.0, float(c.max_hp) * 0.05))
-		if c.get("chakra") != null:
-			c.chakra = 0.0
-		p.st(c, "stun", 1.8)
-		Combat.popup_text(c.global_position + Vector3.UP * 2.3, "Ölümün eşiğinde!", Color(0.7, 0.92, 1.0))
+		c_can.hp = minf(c_can.hp, maxf(1.0, float(c_can.max_hp) * 0.05))
+		if c_can.get("chakra") != null:
+			c_can.chakra = 0.0
+		p.st(c_can, "stun", 1.8)
+		Combat.popup_text(c_can.global_position + Vector3.UP * 2.3, "Ölümün eşiğinde!", Color(0.7, 0.92, 1.0))
 	p.every(2.2, STEP, tick, done)
 
 
@@ -473,10 +485,14 @@ static func komori_seichu(p, c: Node3D, t: Node3D) -> void:
 	var s = {"wave": 0, "prev": {}}
 	Sfx.play("whoosh", start, 1.8, 0.7)
 	var T = 4.2
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var tick = func(_i, k: float) -> void:
-		var live_t = p.live(tt)
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var tt_can = VFX.canli(tt_kutu)
+		var live_t = p.live(tt_can)
 		var now = k * T
-		var cen: Vector3 = _chest(tt) + Vector3.UP * 0.5 if live_t else c.global_position + Vector3.UP * 2.4 + d * 7.0
+		var cen: Vector3 = _chest(tt_can) + Vector3.UP * 0.5 if live_t else c_can.global_position + Vector3.UP * 2.4 + d * 7.0
 		var R = 1.5 if live_t else 7.0
 		for i in n:
 			var e: Array = seeds[i]
@@ -497,9 +513,9 @@ static func komori_seichu(p, c: Node3D, t: Node3D) -> void:
 		var w = int((now - 0.75) / 0.5)
 		if live_t and now >= 0.75 and now < 3.5 and w >= int(s["wave"]):
 			s["wave"] = w + 1
-			_sonar(p, _chest(tt), _h(tt))
-			if p.live(c):
-				var hits = p.hit(c, _chest(tt), 2.6, p.inf(c, id, 0.2, {"knock": 0.4, "kind": "light", "hitstop": 0.0}))
+			_sonar(p, _chest(tt_can), _h(tt_can))
+			if p.live(c_can):
+				var hits = p.hit(c_can, _chest(tt_can), 2.6, p.inf(c_can, id, 0.2, {"knock": 0.4, "kind": "light", "hitstop": 0.0}))
 				for h in hits:
 					p.st(h, "slow", 1.4)
 					if w % 2 == 0:
@@ -521,8 +537,10 @@ static func _sonar(p, at: Vector3, h: float) -> void:
 		var a0 = randf() * TAU
 		var R0 = 0.45 + k * 0.25
 		var cen = at + Vector3.UP * (k - 1) * h * 0.18
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		var step = func(q: float) -> void:
-			if not is_instance_valid(mi):
+			var mi_can = VFX.canli(mi_kutu)
+			if not is_instance_valid(mi_can):
 				return
 			var rr = R0 + q * 2.0
 			im.clear_surfaces()
@@ -536,7 +554,7 @@ static func _sonar(p, at: Vector3, h: float) -> void:
 				im.surface_set_uv(Vector2(w, 1))
 				im.surface_add_vertex(cen + e * (rr + 0.035))
 			im.surface_end()
-			mi.set_instance_shader_parameter("fade", 1.0 - q)
+			mi_can.set_instance_shader_parameter("fade", 1.0 - q)
 		var tw = mi.create_tween()
 		tw.tween_method(step, 0.0, 1.0, 0.42)
 		tw.tween_callback(mi.queue_free)
@@ -578,7 +596,11 @@ static func enmaku_ro(p, c: Node3D, t: Node3D) -> void:
 	var s = {"bound": false}
 	Sfx.play("wind", ps[0], 0.75, 0.7)
 	var T = 4.1
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var tick = func(_i, k: float) -> void:
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var tt_can = VFX.canli(tt_kutu)
 		var now = k * T
 		var fade_b = 1.0 - smoothstep(0.42, 0.85, now)
 		for b in bodies:
@@ -586,14 +608,14 @@ static func enmaku_ro(p, c: Node3D, t: Node3D) -> void:
 				if is_instance_valid(q):
 					q.set_instance_shader_parameter("fade", smoothstep(0.0, 0.2, now) * fade_b)
 					q.scale = Vector3.ONE * (1.0 + (1.0 - fade_b) * 0.5)
-		if not p.live(tt):
+		if not p.live(tt_can):
 			for r in bands:
 				(r[1] as ImmediateMesh).clear_surfaces()
 			(coil[1] as ImmediateMesh).clear_surfaces()
 			return
-		var ch = _h(tt)
-		var rr = _rad(tt) + 0.14
-		var base = tt.global_position
+		var ch = _h(tt_can)
+		var rr = _rad(tt_can) + 0.14
+		var base = tt_can.global_position
 		var grow = smoothstep(0.42, 0.95, now)
 		var gone = smoothstep(3.75, 4.1, now)
 		var cross = base + Vector3.UP * ch * 1.15 + d * -0.9
@@ -628,9 +650,9 @@ static func enmaku_ro(p, c: Node3D, t: Node3D) -> void:
 			im.surface_end()
 		if now >= 0.95 and not bool(s["bound"]):
 			s["bound"] = true
-			p.st(tt, "bind", 2.9)
-			if p.live(c):
-				tt.take_hit(p.inf(c, id, 0.5, {"knock": 0.0, "kind": "light", "hitstop": 0.03, "dir": Vector3.ZERO}))
+			p.st(tt_can, "bind", 2.9)
+			if p.live(c_can):
+				tt_can.take_hit(p.inf(c_can, id, 0.5, {"knock": 0.0, "kind": "light", "hitstop": 0.03, "dir": Vector3.ZERO}))
 			Sfx.play("wind", base, 0.6, 0.8)
 	var done = func() -> void:
 		for b in bodies:
@@ -724,13 +746,17 @@ static func saibo_kasseijutsu(p, c: Node3D, _t: Node3D) -> void:
 		_free(cm)
 		for r in threads:
 			_free(r[0])
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var pat_kutu := [pat]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var tick = func(_i, k: float) -> void:
+		var pat_can = VFX.canli(pat_kutu)
+		var c_can: Node3D = VFX.canli(c_kutu)
 		if not bool(s["ok"]):
 			return
-		if not p.live(c) or not p.live(pat) or float(c.hp) < float(s["hp"]) - 0.01 or c.global_position.distance_to(pat.global_position) > 5.5:
+		if not p.live(c_can) or not p.live(pat_can) or float(c_can.hp) < float(s["hp"]) - 0.01 or c_can.global_position.distance_to(pat_can.global_position) > 5.5:
 			s["ok"] = false
-			if p.live(c):
-				Combat.popup_text(c.global_position + Vector3.UP * 2.2, "Tedavi bölündü!", Color(1.0, 0.6, 0.5))
+			if p.live(c_can):
+				Combat.popup_text(c_can.global_position + Vector3.UP * 2.2, "Tedavi bölündü!", Color(1.0, 0.6, 0.5))
 			cleanup.call()
 			return
 		var now = k * T
@@ -740,9 +766,9 @@ static func saibo_kasseijutsu(p, c: Node3D, _t: Node3D) -> void:
 			var e: Array = cells[i]
 			var q = 0.5 + 0.5 * sin(now * 5.0 + float(e[1]))
 			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1.0 + q * 0.7, 1.0, 1.0) * float(e[2]) * a), e[0]))
-		var to = _chest(pat)
+		var to = _chest(pat_can)
 		for i in 2:
-			var h: Vector3 = p.hand_pos(c, i == 0)
+			var h: Vector3 = p.hand_pos(c_can, i == 0)
 			var m = h.lerp(to, 0.5) + Vector3.UP * (0.12 + 0.05 * sin(now * 6.0 + i))
 			var pts = []
 			for j in 9:
@@ -753,7 +779,7 @@ static func saibo_kasseijutsu(p, c: Node3D, _t: Node3D) -> void:
 		var b = int(now / 0.45)
 		if b > int(s["beat"]) and b <= 8:
 			s["beat"] = b
-			p.heal(pat, float(pat.max_hp) * 0.045)
+			p.heal(pat_can, float(pat_can.max_hp) * 0.045)
 	var done = func() -> void:
 		if bool(s["ok"]):
 			cleanup.call()
@@ -811,21 +837,30 @@ static func chakura_no_hari(p, c: Node3D, t: Node3D) -> void:
 	orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.scene_add(orb, p.hand_pos(c, true))
 	Sfx.play("zap", orb.global_position, 1.7, 0.45)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var orb_kutu := [orb]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var hold = func(_i, k: float) -> void:
-		if is_instance_valid(orb) and p.live(c):
-			orb.global_position = p.hand_pos(c, true) + d * 0.1
-			orb.scale = Vector3.ONE * (0.4 + k * 0.9)
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var orb_can = VFX.canli(orb_kutu)
+		if is_instance_valid(orb_can) and p.live(c_can):
+			orb_can.global_position = p.hand_pos(c_can, true) + d * 0.1
+			orb_can.scale = Vector3.ONE * (0.4 + k * 0.9)
+	var c_kutu2 := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var tt_kutu := [tt]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var fire = func() -> void:
+		var c_can: Node3D = VFX.canli(c_kutu2)
+		var tt_can = VFX.canli(tt_kutu)
 		_free(orb)
-		if not p.live(c):
+		if not p.live(c_can):
 			return
-		_needles(p, c, tt, ally, d, id)
+		_needles(p, c_can, tt_can, ally, d, id)
 	p.every(0.34, STEP, hold, fire)
 
 
 static func _needles(p, c: Node3D, tt, ally, d: Vector3, id: String) -> void:
 	var from = p.hand_pos(c, true) + d * 0.15
 	var s = {"n": 0}
+	var heals: bool = ally != null
 	for k in 5:
 		var fan = (k - 2) * 0.17
 		var dir = (d.rotated(Vector3.UP, fan) + Vector3.UP * (0.08 + absf(fan) * 0.25)).normalized()
@@ -833,8 +868,9 @@ static func _needles(p, c: Node3D, tt, ally, d: Vector3, id: String) -> void:
 			if not p.live(c):
 				return
 			Sfx.play("zap", from, 2.3, 0.2)
-			if ally != null:
-				_heal_needle(p, ally, from, dir)
+			if heals:
+				if ally != null:
+					_heal_needle(p, ally, from, dir)
 				return
 			var on_h = func(_pos: Vector3, h: Node3D) -> void:
 				if h == null or not p.live(h) or not p.live(c):
@@ -861,16 +897,22 @@ static func _heal_needle(p, ally: Node3D, from: Vector3, dir: Vector3) -> void:
 	p.scene_add(mi, from)
 	var ctrl = from + dir * 4.0
 	var last = {"q": from}
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var ally_kutu := [ally]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var tick = func(_i, k: float) -> void:
-		if not is_instance_valid(mi) or not p.live(ally):
+		var ally_can: Node3D = VFX.canli(ally_kutu)
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can) or not p.live(ally_can):
 			return
-		var q = _bez(from, ctrl, _chest(ally), k)
+		var q = _bez(from, ctrl, _chest(ally_can), k)
 		var v: Vector3 = q - (last["q"] as Vector3)
 		if v.length() > 0.001:
-			mi.look_at_from_position(q, q + v, Vector3.UP if absf(v.normalized().y) < 0.95 else Vector3.RIGHT)
+			mi_can.look_at_from_position(q, q + v, Vector3.UP if absf(v.normalized().y) < 0.95 else Vector3.RIGHT)
 		last["q"] = q
+	var ally_kutu2 := [ally]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var done = func() -> void:
+		var ally_can: Node3D = VFX.canli(ally_kutu2)
 		_free(mi)
-		if p.live(ally):
-			p.heal(ally, float(ally.max_hp) * 0.03)
+		if p.live(ally_can):
+			p.heal(ally_can, float(ally_can.max_hp) * 0.03)
 	p.every(0.55, STEP, tick, done)

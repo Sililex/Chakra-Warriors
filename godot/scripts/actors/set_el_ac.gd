@@ -11,7 +11,7 @@ const J = preload("res://scripts/actors/set_el_j.gd")
 const Q = preload("res://scripts/actors/set_el_q.gd")
 const Y = preload("res://scripts/actors/set_el_y.gd")
 
-const DONE := ["ss_maskeli_gaiden", "ss_ic_giysi", "ss_maskeli_jonin", "ss_maskeli_genc", "ss_bes_kalp"]   # ss_altinci: tarifi hazır ama koşuda öne kalkan uyluk ön ortada kısa an görünüyor, temiz değil
+const DONE := ["ss_maskeli_gaiden", "ss_ic_giysi", "ss_maskeli_genc", "ss_bes_kalp"]   # ss_altinci: tarifi hazır ama koşuda öne kalkan uyluk ön ortada kısa an görünüyor, temiz değil
 
 const NV := Color(0.118, 0.165, 0.282)
 
@@ -23,7 +23,6 @@ static func recipe(k, sid: String) -> void:
 	match sid:
 		"ss_maskeli_gaiden": _gaiden(k)
 		"ss_ic_giysi": _ic(k)
-		"ss_maskeli_jonin": _jonin(k)
 		"ss_altinci": _altinci(k)
 		"ss_maskeli_genc": _genc(k)
 		"ss_bes_kalp": _bes_kalp(k)

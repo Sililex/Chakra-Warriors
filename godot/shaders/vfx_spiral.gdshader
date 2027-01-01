@@ -13,6 +13,8 @@ uniform vec3 axis = vec3(0.0, 1.0, 0.0);
 varying vec3 lp;
 void vertex() { lp = normalize(VERTEX); }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float fres = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	vec3 ax = normalize(axis);
@@ -21,7 +23,7 @@ void fragment() {
 	float ang = atan(dot(lp, up2), dot(lp, side));
 	float h = dot(lp, ax);
 	float s = fract(ang / 6.2831 * arms + h * twist - TIME * speed);
-	float line = 1.0 - smoothstep(0.08, 0.16, abs(s - 0.5));
+	float line = 1.0 - hd_sm(0.08, 0.16, abs(s - 0.5));
 	// koyu mavi gövde -> kenarda açık mavi; dönen beyaz çizgiler; parlaklık yalnız çizgi ve kenarda (glow için EMISSION)
 	vec3 body = mix(c_body.rgb * 0.75, c_body.rgb * 1.25 + vec3(0.08), fres);
 	vec3 c = mix(body, c_line.rgb, line * 0.85);

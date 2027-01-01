@@ -1,0 +1,72 @@
+{
+ "effect": "butterflies",
+ "desc": "Kelebekler: çiçek tarhı çevresinde düzensiz uçuş (her kanat çırpışı gövdeyi kaldırır -> sıçrayan iz), çiçeğe konar, konunca kanatları yavaşça açıp kapar.",
+ "meshes": [
+  {
+   "glb": "_tmp/assets/glb/atm_butterfly.glb",
+   "tris": 28,
+   "size_m": [
+    0.074,
+    0.055,
+    0.0098
+   ],
+   "desc": "kelebek",
+   "uv2": "kanat ağırlığı (x) + taraf (y)",
+   "name": "butterfly"
+  }
+ ],
+ "particles": {
+  "per_bed": [
+   3,
+   8
+  ],
+  "cap": 40,
+  "speed_ms": [
+   0.6,
+   1.3
+  ],
+  "flap_hz": 7,
+  "flap_deg": [
+   -5,
+   85
+  ],
+  "bob_m": 0.04,
+  "perch_s": [
+   1.5,
+   3.5
+  ],
+  "perch_flap_hz": 0.5,
+  "turn_rate_rad_s": 2.0,
+  "bed_radius_m": 4.0,
+  "colors": [
+   "#f7f3d9",
+   "#f5d23a",
+   "#f08a2a",
+   "#9ec7f0"
+  ]
+ },
+ "where_when": {
+  "where": "çiçek tarhları / çiçekli çayır (Props çiçek, biyom 7 çimen)",
+  "time": "gündüz 0.3-0.7",
+  "weather": "yalnız açık"
+ },
+ "lod": {
+  "full_m": 20,
+  "cull_m": 30
+ },
+ "fps_budget": {
+  "typical_on_screen": 15,
+  "max": 40
+ },
+ "logic": "Kelebek çiçek tarhından ayrılmaz, çiçeklere konar; yağmurda / gece yok.",
+ "godot": {
+  "file": "godot/scripts/world/wildlife.gd (ya da ambience.gd)",
+  "node": "yeni küçük havuz",
+  "replaces": "yok (yeni)"
+ },
+ "preview": {
+  "video": "Ekran görüntüleri/2026-12-14/assets/atm_butterflies.mp4",
+  "sheet": "Ekran görüntüleri/2026-12-14/assets/atm_butterflies.png",
+  "builder": "plan/blender/atm_effects.py"
+ }
+}

@@ -97,17 +97,30 @@ func _ready() -> void:
 	_static_box(Vector3(0, 15, 65.5), Vector3(46, 32, 1))
 	_static_box(Vector3(0, 15, -48.0), Vector3(44, 32, 1.2))   # kafesin kendisi katı: parmaklık aralarından canavarın karanlığına geçilmez
 	# kafes: kalın parmaklıklar + yatay kirişler
+	# canavar taşıyıcısına güveniyorsa (80+, tam kontrol) kafesin kapısı açık durur: orta parmaklıklar iki kanat hâlinde öne açılmış
+	var acik: bool = beast_id != "raiju" and TailedBeasts.bound(beast_id) and TailedBeasts.trust(beast_id) >= 80.0
 	for x in range(-20, 21, 3):
 		if absf(x) < 2:
+			continue
+		if acik and absf(x) < 9.0:
+			var kz := -48.0 + (9.5 - absf(x))
+			mb.add("cyl", Vector3(9.5 * signf(x), 15, kz), Vector3(0.9, 32, 0.9), Color(0.35, 0.3, 0.22), Vector3.ZERO, 10)
+			_static_box(Vector3(9.5 * signf(x), 15, kz), Vector3(0.9, 32, 0.9))
 			continue
 		mb.add("cyl", Vector3(x, 15, -48), Vector3(0.9, 32, 0.9), Color(0.35, 0.3, 0.22), Vector3.ZERO, 10)
 		_static_box(Vector3(x, 15, -48), Vector3(0.9, 32, 0.9))
 	for y in [4.0, 16.0, 28.0]:
+		if acik:
+			for sx: float in [-1.0, 1.0]:
+				mb.add("box", Vector3(15.75 * sx, y, -48), Vector3(12.5, 0.8, 1.2), Color(0.3, 0.26, 0.2))
+				mb.add("box", Vector3(9.5 * sx, y, -43.7), Vector3(1.2, 0.8, 8.6), Color(0.3, 0.26, 0.2))
+			continue
 		mb.add("box", Vector3(0, y, -48), Vector3(44, 0.8, 1.2), Color(0.3, 0.26, 0.2))
 	# ortadaki kapı ve mühür kâğıdı
-	mb.add("box", Vector3(-1.2, 15, -48), Vector3(1.2, 32, 1.4), Color(0.4, 0.34, 0.25))
-	mb.add("box", Vector3(1.2, 15, -48), Vector3(1.2, 32, 1.4), Color(0.4, 0.34, 0.25))
-	mb.add("box", Vector3(0, 15, -47.2), Vector3(2.4, 6, 0.1), Color(0.95, 0.93, 0.85))
+	if not acik:
+		mb.add("box", Vector3(-1.2, 15, -48), Vector3(1.2, 32, 1.4), Color(0.4, 0.34, 0.25))
+		mb.add("box", Vector3(1.2, 15, -48), Vector3(1.2, 32, 1.4), Color(0.4, 0.34, 0.25))
+		mb.add("box", Vector3(0, 15, -47.2), Vector3(2.4, 6, 0.1), Color(0.95, 0.93, 0.85))
 	var mi = MeshInstance3D.new()
 	mi.mesh = mb.build(Props.toon())
 	add_child(mi)
@@ -118,6 +131,7 @@ func _ready() -> void:
 	lb.position = Vector3(0, 15, -47.1)
 	lb.rotation.y = PI
 	lb.pixel_size = 0.012
+	lb.visible = not acik
 	add_child(lb)
 	# su yüzeyi
 	var w = MeshInstance3D.new()

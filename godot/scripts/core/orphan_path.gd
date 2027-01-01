@@ -12,6 +12,7 @@ extends RefCounted
 ##     atış (yalnız atışla düşen kuklalar), beş doğa (Rinnegan: beş temel doğa açılır + her doğadan bir temel teknik),
 ##     idman dövüşü (dostça; %25 cana inen kaybeder, kaybetmek de ders).
 ##  3) AYRILIK: hoca gider, turuncu saçlı arkadaş barış örgütü kurma kararını söyler; serbest oyun (sonrası WorldAkatsuki: 18 yaş pusu...)
+const SiteFit := preload("res://scripts/world/site_fit.gd")
 const JOBS_NEED := 4
 const RM = preload("res://scripts/world/road_map.gd")
 const SENNIN := "Gezgin Sennin Tōru"
@@ -61,7 +62,10 @@ static func shelter_pos() -> Vector3:
 			q = Missions._spot("ame", r + 160.0, r + 320.0)
 		d["shelter"] = [float(q[0]), float(q[1])]
 	var w := Game.from_map(Vector2(float(d["shelter"][0]), float(d["shelter"][1])))
-	w = Missions.open_ground(w, 20.0)
+	if (d["shelter"] as Array).size() < 3 and SiteFit.ready():   # yer bir kez, tüm ayak iziyle seçilir; sonra hep aynı
+		w = SiteFit.place(w, Rect2(-5, -5, 10, 10))
+		var sm: Vector2 = Game.to_map(w)
+		d["shelter"] = [sm.x, sm.y, 1]
 	w.y = Game.ground_height(w.x, w.z)
 	return w
 
@@ -459,7 +463,7 @@ static func steal() -> void:
 	Interact.items = Interact.items.filter(func(it): return String(it.get("kind", "")) != "orphan_steal")
 	var eyes := 0
 	for n in pl.get_tree().get_nodes_in_group("talkers"):
-		if n is Villager and is_instance_valid(n) and not n.get("dead") and n.global_position.distance_to(pl.global_position) < 11.0 and not n.has_meta("friend_id"):
+		if is_instance_valid(n) and n is Villager and not n.get("dead") and n.global_position.distance_to(pl.global_position) < 11.0 and not n.has_meta("friend_id"):
 			var to: Vector3 = pl.global_position - n.global_position
 			to.y = 0
 			if n.model == null or to.length() < 0.5 or (-n.model.global_basis.z).dot(to.normalized()) > -0.2:
@@ -806,7 +810,7 @@ static func _finish(with_lead: bool) -> void:
 	Game.profile.erase("waypoint")
 	_genin()
 	Hud.objective_changed()
-	Game.save_game()
+	Game.save_soon()
 
 
 ## 2026-12-09 Discord: yetim kökeninde akademi zinciri yok, Genin olmanın yolu da yoktu (rütbe hep "akademi öğrencisi" kalıyordu).
@@ -865,7 +869,7 @@ static func tick(dt: float) -> void:
 			if not is_instance_valid(_scene) and pl.global_position.distance_to(at2) < 120.0:
 				_scavenge_scene(at2)
 		"protect":
-			_nodes = _nodes.filter(func(n): return is_instance_valid(n) and not n.is_dead())
+			_nodes = _nodes.filter(func(n): return not Combat.out(n))
 			if _nodes.is_empty():
 				_job_end(true, L().t("Haydutlar kaçtı. Barınak sizin."))
 		"lesson1":

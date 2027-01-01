@@ -84,7 +84,7 @@ static func ensure() -> void:
 	var cur = people()
 	if cur.size() >= TARGET:
 		return
-	var cands = WorldPeople.all().values().filter(func(p): return WorldPeople.alive(p) and not p.has("amb") and not p.get("missing", false) and String(p.get("kage", "")) == "" and int(p["level"]) >= 45)
+	var cands = WorldPeople.all().values().filter(func(p): return WorldPeople.alive(p) and not p.has("amb") and not p.get("at_peace", false) and not p.get("missing", false) and String(p.get("kage", "")) == "" and int(p["level"]) >= 45)
 	if cands.is_empty():
 		return
 	var sc = {}
@@ -183,6 +183,8 @@ static func pump() -> void:
 
 
 static func step(p: Dictionary) -> void:
+	if not p.has("amb"):
+		return   # adımı sıradayken hırsından vazgeçti (savaşı bıraktı)
 	p["level"] = mini(320, int(p["level"]) + randi_range(1, 4))
 	var lv = int(p["level"])
 	var e: Array = p.get("eye", [0, 0])
@@ -249,11 +251,11 @@ static func _take_ems(p: Dictionary) -> bool:
 	var vs = []
 	for r in WorldKin.relatives(p):
 		var q: Dictionary = r[0]
-		if String(r[1]) != "eşi" and WorldPeople.alive(q) and int((q.get("eye", [0, 0]) as Array)[0]) in [4, 5]:
+		if String(r[1]) != "eşi" and not WorldAkatsuki.lider_mi(q) and WorldPeople.alive(q) and int((q.get("eye", [0, 0]) as Array)[0]) in [4, 5]:
 			vs.append(q)
 	if vs.is_empty():
 		for q2 in WorldPeople.all().values():
-			if q2 != p and WorldPeople.alive(q2) and int((q2.get("eye", [0, 0]) as Array)[0]) in [4, 5]:
+			if q2 != p and not WorldAkatsuki.lider_mi(q2) and WorldPeople.alive(q2) and int((q2.get("eye", [0, 0]) as Array)[0]) in [4, 5]:
 				vs.append(q2)
 	if vs.is_empty():
 		if Progress.has_eye("mangekyo"):
@@ -276,7 +278,7 @@ static func _take_ems(p: Dictionary) -> bool:
 
 ## Rinnegan: Ebedi Mangekyō + bir Senju'nun hücreleri (kanon: Madara)
 static func _take_cells(p: Dictionary) -> bool:
-	var vs = WorldPeople.all().values().filter(func(q): return q != p and WorldPeople.alive(q) and String(q.get("clan", "")) == "senju")
+	var vs = WorldPeople.all().values().filter(func(q): return q != p and not WorldAkatsuki.lider_mi(q) and WorldPeople.alive(q) and String(q.get("clan", "")) == "senju")
 	if vs.is_empty():
 		if String(Game.profile.get("clan", "")) == "senju":
 			p["amb"]["want"] = "player_cells"
@@ -300,7 +302,7 @@ static func _steal_eye(p: Dictionary) -> bool:
 	# oyuncuyla aynı kanon nakil şartı (EyeSurgery.canon_block): Rinnegan / Tenseigan / Jōgan her bedene tutmaz
 	var pc = String(p.get("clan", ""))
 	var pdna = pc == "senju" or bool(p.get("senju_cells", false))
-	var vs = WorldPeople.all().values().filter(func(q): return q != p and WorldPeople.alive(q) and String(q.get("kage", "")) == "" and not q.has("amb") and ((int(q["eye"][0]) == 1 and int(q["eye"][1]) >= 3) or int(q["eye"][0]) in [2, 3, 6, 7, 8]) and EyeSurgery.canon_block(int(q["eye"][0]), pc, pdna) == "" and float(q["level"]) < float(p["level"]) * 1.1)
+	var vs = WorldPeople.all().values().filter(func(q): return q != p and not WorldAkatsuki.lider_mi(q) and WorldPeople.alive(q) and String(q.get("kage", "")) == "" and not q.has("amb") and ((int(q["eye"][0]) == 1 and int(q["eye"][1]) >= 3) or int(q["eye"][0]) in [2, 3, 6, 7, 8]) and EyeSurgery.canon_block(int(q["eye"][0]), pc, pdna) == "" and float(q["level"]) < float(p["level"]) * 1.1)
 	if vs.is_empty():
 		return false
 	var v: Dictionary = vs.pick_random()
@@ -498,7 +500,7 @@ static func summon(e: Enemy) -> bool:
 		Game.world.env.add_shake(1.2)
 	Sfx.play("roar", at, 0.7)
 	Combat.popup_text(e.global_position + Vector3.UP * 2.6, "Kuchiyose no Jutsu!", Color(0.85, 0.6, 1.0))
-	Hud.banner("BİJŪ KUCHİYOSE", "%s, %s'yi savaş alanına çağırdı!" % [e.display_name, TailedBeasts._bname(id)], BeastModels.INFO[id]["chakra"])
+	Hud.banner("BİJŪ KUCHİYOSE", "%s, %s'yi savaş alanına çağırdı!" % [e.display_name, TailedBeasts._bname(id)], LazyFx.g("BeastModels").INFO[id]["chakra"])
 	return true
 
 
@@ -506,7 +508,7 @@ static func summon(e: Enemy) -> bool:
 static func beast_armor(b: TailedBeast, e: Enemy) -> void:
 	if not e.has_meta("eyes") or int(e.get_meta("eyes").get("kind", 0)) < 4 or b.rig == null:
 		return
-	var pr = EnemyArts.random_susanoo(e)
+	var pr = LazyFx.g("EnemyArts").random_susanoo(e)
 	var sn = Susanoo.new()
 	sn.name = "Susanoo"
 	b.add_child(sn)
@@ -514,6 +516,7 @@ static func beast_armor(b: TailedBeast, e: Enemy) -> void:
 	sn.visible = false
 	var bs = BeastSus.new()
 	bs.name = "BeastSus"
+	bs.sahip = b
 	b.rig.add_child(bs)
 	bs.wear(b.rig, sn)
 	var col: Array = pr["susanoo"]["color"]
@@ -550,7 +553,7 @@ static func tick(dt: float) -> void:
 	if _hunt_t < _hunt_next:
 		return
 	_hunt_t = _hunt_next - 20.0   # şart tutmuyorsa 20 sn sonra yeniden bak
-	if _hunter != null and _hunter.get_ref() != null and not _hunter.get_ref().is_dead():
+	if _hunter != null and not Combat.out(_hunter.get_ref()):
 		return
 	var m = Game.to_map(Game.player.global_position)
 	for v in Game.world_info.get("villages", []):

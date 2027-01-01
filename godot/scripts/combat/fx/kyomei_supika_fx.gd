@@ -27,6 +27,8 @@ const WAVE_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_add, shadows_disabled;
 instance uniform float prog = 0.0;
 instance uniform float seed_k = 0.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
@@ -43,7 +45,7 @@ void fragment() {
 	}
 	vec3 iri = 0.5 + 0.5 * cos(a * 2.0 + r * 9.0 + vec3(0.0, 2.1, 4.2));
 	ALBEDO = mix(vec3(0.86, 0.8, 1.0), iri, 0.28) * 1.5;
-	ALPHA = m * (1.0 - prog * prog) * (1.0 - smoothstep(0.96, 1.0, r));
+	ALPHA = m * (1.0 - prog * prog) * (1.0 - hd_sm(0.96, 1.0, r));
 }
 """
 

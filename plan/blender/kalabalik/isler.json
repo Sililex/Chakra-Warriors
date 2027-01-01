@@ -1,0 +1,82 @@
+{
+ "konoha": [
+  "yaz",
+  "testere",
+  "yelpaze"
+ ],
+ "suna": [
+  "kukla",
+  "yelpaze",
+  "yika",
+  "savur"
+ ],
+ "kiri": [
+  "testere",
+  "yika",
+  "kurek"
+ ],
+ "kumo": [
+  "agirlik",
+  "kazma",
+  "yika"
+ ],
+ "iwa": [
+  "kazma",
+  "ip",
+  "yika"
+ ],
+ "ame": [
+  "anahtar",
+  "kurek",
+  "yika"
+ ],
+ "yu": [
+  "kurek",
+  "yelpaze",
+  "yika"
+ ],
+ "nami": [
+  "testere",
+  "yika",
+  "ip"
+ ],
+ "taki": [
+  "kurek",
+  "ip",
+  "testere",
+  "kazma"
+ ],
+ "kusa": [
+  "savur",
+  "yelpaze",
+  "kazma"
+ ],
+ "oto": [
+  "davul",
+  "cal",
+  "kazma"
+ ],
+ "shimo": [
+  "kurek",
+  "isin",
+  "kazma",
+  "yika"
+ ],
+ "tani": [
+  "yika",
+  "ip",
+  "savur"
+ ],
+ "tetsu": [
+  "kata",
+  "isin",
+  "kurek",
+  "yika"
+ ],
+ "uzushio": [
+  "ip",
+  "yaz",
+  "kurek",
+  "kazma"
+ ]
+}

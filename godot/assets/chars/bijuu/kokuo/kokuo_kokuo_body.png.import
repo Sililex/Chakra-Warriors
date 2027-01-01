@@ -2,24 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cv46k60qb8k4x"
-path.s3tc="res://.godot/imported/kokuo_kokuo_body.png-3f167430ca23dbbf2a28c6eb8b253af7.s3tc.ctex"
+uid="uid://cchm07eufm4h0"
+path="res://.godot/imported/kokuo_kokuo_body.png-3f167430ca23dbbf2a28c6eb8b253af7.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "0058b813bf815a3fbae483b71c18c913"
+"md5": "70acf5fd698f505443b18823b45f5bfc"
 }
 
 [deps]
 
 source_file="res://assets/chars/bijuu/kokuo/kokuo_kokuo_body.png"
-dest_files=["res://.godot/imported/kokuo_kokuo_body.png-3f167430ca23dbbf2a28c6eb8b253af7.s3tc.ctex"]
+dest_files=["res://.godot/imported/kokuo_kokuo_body.png-3f167430ca23dbbf2a28c6eb8b253af7.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -41,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

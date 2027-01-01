@@ -115,7 +115,11 @@ static func fallen(h: String) -> void:
 	var was_kage = Kage.is_kage()
 	var home = Progress.home()
 	var was_iron := bool(p.get("ironman", false))   # 2026-12-09 kullanıcı: mirasçı kendiliğinden Ironman olmaz; oyuncu ne seçtiyse o sürer
+	var dikis: bool = LegendPaths.son_dikiste()
+	var eski_yuz: Dictionary = (p.get("look", {}) as Dictionary).duplicate(true)
 	var me_id = Legacy.inherit(h)
+	if dikis:
+		LegendPaths.yuzunu_al(eski_yuz, old_name)
 	var me: Dictionary = Friends.all()[me_id]
 	Aging.set_years(me, float(yrs))
 	me["status"] = "öldü"
@@ -384,7 +388,7 @@ func _duel_scene() -> void:
 	_cine_on()
 	_look_at(e, old_pos)
 	_look_at(pl, kp)
-	e.model.play("idle", 0.2)
+	_oyna(e, "idle", 0.2)
 	pl.model.play("idle", 0.2)
 	_cam_shot(old_pos - fd * 3.5 + right * 2.0 + Vector3.UP * 1.8, (old_pos + kp) * 0.5 + Vector3.UP * 1.2)
 	Hud.banner("SON DÜELLO", "%s — %s" % [old_name, String(q["name"])], Color(0.95, 0.75, 0.55))
@@ -404,10 +408,10 @@ func _duel_scene() -> void:
 		_look_at(e, pa)
 		if k < 2:
 			pl.model.play("hook" if k == 0 else "jab", 0.05, 1.2, true)
-			e.model.play("block", 0.05, 1.0, true)
+			_oyna(e, "block", 0.05, 1.0, true)
 			Sfx.play("hit_heavy", mid + Vector3.UP, 0.5, 0.9)
 			await _wait(0.55)
-			e.model.play("jab" if k == 0 else "hook", 0.05, 1.3, true)
+			_oyna(e, "jab" if k == 0 else "hook", 0.05, 1.3, true)
 			pl.model.play("hit", 0.05, 1.0, true)
 			Sfx.play("hit_heavy", mid + Vector3.UP, 0.55, 0.8)
 			await _wait(0.7)
@@ -421,7 +425,7 @@ func _duel_scene() -> void:
 			pl.model.play("jab", 0.05, 0.8, true)
 			await _wait(0.25)
 			_cine_k = 0.45
-			e.model.play("slash_c" if String(e.look.get("weapon_r", "")) != "" else "hook", 0.03, 1.4, true)
+			_oyna(e, "slash_c" if String(e.look.get("weapon_r", "")) != "" else "hook", 0.03, 1.4, true)
 			Sfx.play("hit_heavy", mid + Vector3.UP, 0.7, 0.6)
 			await _wait(0.3)
 			pl.model.play("hit_heavy", 0.03, 0.8, true)
@@ -434,7 +438,7 @@ func _duel_scene() -> void:
 	await _wait(1.0)
 	pl.model.play("a/Fixing_Kneeling", 0.12, 0.1)
 	await _tell("%s... güçlü ol." % kid_short, 3.0)
-	e.model.play("idle", 0.5)
+	_oyna(e, "idle", 0.5)
 	_say(e, "İyi dövüştün. Adın unutulmayacak.", 3.0)
 	await _wait(1.6)
 	pl.model.play("death", 0.35, 0.55, true)
@@ -460,7 +464,7 @@ func _duel_scene() -> void:
 	body.display_override = old_name
 	if body.name_tag:
 		body.name_tag.visible = false
-	body.model.play("death", 0.0, 1.0, true)
+	_oyna(body, "death", 0.0, 1.0, true)
 	body.model.anim.seek(body.model.anim.current_animation_length - 0.02, true)
 	Journal.add("%s, %s'i son düelloda öldürdü. O yüzü bir gün yeniden göreceğim." % [String(q["name"]), old_name], "rival")
 	Game.save_game()
@@ -474,9 +478,9 @@ func _duel_scene() -> void:
 	_clear_pose(pl)
 	_cine_off()
 	var b2 = body
-	Friends.inst().get_tree().create_timer(40.0, false).timeout.connect(func():
+	Friends.inst().get_tree().create_timer(40.0, false).timeout.connect(Combat.if_alive([b2], func():
 		if is_instance_valid(b2):
-			b2.queue_free())
+			b2.queue_free()))
 	if at_home:
 		pass   # cenaze köyün kendi akışında (Friends: ölü aile kaydı)
 
@@ -512,9 +516,9 @@ func _self_scene() -> void:
 	body.display_override = old_name
 	if body.name_tag:
 		body.name_tag.visible = false
-	body.model.play("a/Fixing_Kneeling", 0.0, 1.0, true)
+	_oyna(body, "a/Fixing_Kneeling", 0.0, 1.0, true)
 	body.model.anim.seek(1.6, true)
-	body.model.play("a/Fixing_Kneeling", 0.0, 0.0)   # öne eğilmiş, kıpırtısız
+	_oyna(body, "a/Fixing_Kneeling", 0.0, 0.0)   # öne eğilmiş, kıpırtısız
 	if witness:
 		# kanon (Kakashi): çocuk babasını bulur; bu onu değiştirir — kurallara sıkı sıkı bağlı, duygularını saklayan biri olur
 		pr()["scar"] = {"kind": "sakumo", "parent": old_name, "t": Time.get_unix_time_from_system()}
@@ -537,9 +541,9 @@ func _self_scene() -> void:
 	pl.model.play("idle", 0.3)
 	_cine_off()
 	var b2 = body
-	Friends.inst().get_tree().create_timer(40.0, false).timeout.connect(func():
+	Friends.inst().get_tree().create_timer(40.0, false).timeout.connect(Combat.if_alive([b2], func():
 		if is_instance_valid(b2):
-			b2.queue_free())
+			b2.queue_free()))
 
 
 func _last_breath() -> void:
@@ -693,12 +697,12 @@ func _last_breath() -> void:
 	if body.name_tag:
 		body.name_tag.visible = false
 	_face(body, atan2(-fd.x, -fd.z))
-	body.model.play("death", 0.0, 1.0, true)
+	_oyna(body, "death", 0.0, 1.0, true)
 	body.model.anim.seek(body.model.anim.current_animation_length - 0.02, true)
 	if spouse_n:
-		spouse_n.model.play("a/Fixing_Kneeling", 0.0, 1.0, true)
+		_oyna(spouse_n, "a/Fixing_Kneeling", 0.0, 1.0, true)
 		spouse_n.model.anim.seek(1.2, true)
-		spouse_n.model.play("a/Fixing_Kneeling", 0.0, 0.08)   # diz çökmüş, kıpırtısız
+		_oyna(spouse_n, "a/Fixing_Kneeling", 0.0, 0.08)   # diz çökmüş, kıpırtısız
 	Journal.add("%s %d yaşında son nefesini verdi. Başucundaydım; alın koruyucusu artık bende." % [old_name, yrs], "milestone")
 	Game.save_game()
 	_cam_shot(kid_pos - fd * 2.6 + right * 1.4 + Vector3.UP * 1.7, old_pos + Vector3.UP * 0.4)
@@ -768,7 +772,7 @@ func _cine_on() -> void:
 	r.set_anchors_preset(Control.PRESET_FULL_RECT)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sh := Shader.new()
-	sh.code = DeathScene.SHADER
+	sh.code = Game.sh(DeathScene.SHADER)
 	_cine_mat = ShaderMaterial.new()
 	_cine_mat.shader = sh
 	r.material = _cine_mat
@@ -958,7 +962,7 @@ static func inherit(fid: String) -> String:
 	olk["gender"] = "f" if old_f else "m"
 	var me_id = Friends._make_friend(old_name, old_clan if old_clan != "none" else "", olk, 95, "Annen" if old_f else "Baban")
 	var me: Dictionary = fs[me_id]
-	me["rank"] = clampi(old_rank, 0, 3)
+	me["rank"] = clampi(old_rank - 1, 0, 3)   # tanıdık sayacı Genin = 0, oyuncununki Akademi = 0: bir basamak fark
 	me["pupil_lv"] = float(old_power)
 	me["taught"] = []
 	me["loyalty"] = 100
@@ -978,7 +982,7 @@ static func inherit(fid: String) -> String:
 	for oid_k in fs:
 		var kf: Dictionary = fs[oid_k]
 		var krel := String(kf.get("kin", ""))
-		if oid_k == me_id or not krel in ["baba", "anne", "kardeş"]:
+		if oid_k == me_id or not krel in ["baba", "anne", "kardeş", "bakıcı"]:
 			continue
 		var kfem := Lineage.fem(kf)
 		kf.erase("kin")
@@ -986,7 +990,7 @@ static func inherit(fid: String) -> String:
 		if krel == "kardeş":
 			kf["title"] = (("Teyzen" if kfem else "Dayın") if old_f else ("Halan" if kfem else "Amcan")) if dg == 1 else "Akraban"
 		else:
-			kf["title"] = _anc_title(dg + 1, kfem)
+			kf["title"] = _anc_title(dg + 1, kfem) if krel != "bakıcı" else "Akraban"
 	var kin_ids := {}
 	if dg == 1:
 		kin_ids["anne" if old_f else "baba"] = me_id
@@ -1089,6 +1093,7 @@ static func inherit(fid: String) -> String:
 	# --- kimlik
 	var anc: Array = p.get("ancestors", [])
 	anc.append({"name": old_name, "rank": old_rank, "power": old_power})
+	LazyFx.g("AtaDefteri").yaz(p)
 	p["ancestors"] = anc
 	p["name"] = String(cf["name"])
 	p["gender"] = String(cf.get("look", {}).get("gender", "m"))
@@ -1105,7 +1110,8 @@ static func inherit(fid: String) -> String:
 	p["natures"] = []
 	(p.get("flags", {}) as Dictionary).erase("senju_cells")
 	p["element_known"] = true
-	p["rank"] = clampi(int(cf.get("rank", 0)), 0, 3)
+	p["rank"] = clampi(int(cf.get("rank", 0)) + 1, 1, 3)   # tanıdıkta Chūnin = 1, oyuncuda = 2 (chūnin çocuk role geçince genin oluyordu)
+	LazyFx.g("Istatistik").arti("nesil")   # döküm bütün soyu sayar: sayaçlar çocuğa geçer
 	p["missions_done"] = {"D": 0, "C": 0, "B": 0, "A": 0, "S": 0}
 	var lk = Friends.look_of(cf)
 	lk["village"] = p["village"]
@@ -1127,6 +1133,16 @@ static func inherit(fid: String) -> String:
 	if gadd > 0.0:
 		p["gen_note"] = LazyFx.g("Lang").t("Nesil mirası: %d yaşında ölen ebeveyninden tüm ustalıklarına kalıcı +%.1f (toplam +%.1f).") % [int(dead_years), gadd, float(p["gen_bonus"])]
 	p["skills"] = []
+	# yol kişinindir, soyun değil: eski karakterin efsane yolu, hedefleri, takibi ve rakibi çocuğa geçmez
+	# (ebeveyninin intikamı olan rakip kalır: o çocuğun davası)
+	p["paths"] = {}
+	p["goals"] = []
+	p["goals_done"] = []
+	p["track"] = ""
+	p.erase("waypoint")
+	p["stats"] = {"kills": 0}   # ebeveynin öldürme / av sayıları mirasçıya aynı lakabı yeniden kazandırıyordu
+	if not (p.get("rival", {}) as Dictionary).has("parent"):
+		p.erase("rival")
 	p["sp"] = int(Mastery.total(p) / Mastery.SP_PER)
 	Mastery.refresh_level(p)
 	# --- gözler eski bedende kalır; çocuğun kendi gözü (klanı varsa) doğuştan
@@ -1298,10 +1314,7 @@ func _make(n: Node3D, s: Dictionary) -> Dictionary:
 
 
 func _band_mesh() -> MeshInstance3D:
-	var b = MB.new()
-	b.add("box", Vector3.ZERO, Vector3(0.6, 0.014, 0.075), Color(0.16, 0.22, 0.5))
-	b.add("box", Vector3(0, 0.014, 0), Vector3(0.17, 0.016, 0.07), Color(0.8, 0.82, 0.86))
-	return _mesh(b)
+	return _bant_esya(Progress.home(), Progress.home_info().get("band", Color(0.16, 0.22, 0.5)))
 
 
 func _ceremony() -> void:
@@ -1354,7 +1367,7 @@ func _ceremony() -> void:
 	Sfx.play("pickup", v.global_position, 0.5, 0.8)
 	await _wait(2.4)
 	_clear_pose(v)
-	v.model.play("idle", 0.3)
+	_oyna(v, "idle", 0.3)
 	_say(v, "Seni utandırmayacağım. Söz.", 3.0)
 	await _wait(1.6)
 	# sarılırlar
@@ -1396,7 +1409,7 @@ func _ceremony() -> void:
 	Game.save_game()
 	await Interiors.inst._fade(0.0, 1.0)
 	Hud.banner("YENİ NESİL", "%s — yol artık senin" % String(pr()["name"]), Color(1.0, 0.85, 0.45))
-	old.model.play("yes", 0.2, 1.0, true)
+	_oyna(old, "yes", 0.2, 1.0, true)
 	_say(old, "Bak sana... yakıştı. Artık senin yolun, %s." % kid_short, 3.6)
 	await _wait(3.0)
 	_pose(pl, "bow", {"anim": "idle", "len": 2.2})
@@ -1413,6 +1426,6 @@ func _ceremony() -> void:
 		old.wander_r = 6.0
 		old.set_physics_process(true)
 		var o2 = old
-		Friends.inst().get_tree().create_timer(60.0, false).timeout.connect(func():
+		Friends.inst().get_tree().create_timer(60.0, false).timeout.connect(Combat.if_alive([o2], func():
 			if is_instance_valid(o2):
-				o2.queue_free())
+				o2.queue_free()))

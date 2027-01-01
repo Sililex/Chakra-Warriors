@@ -394,25 +394,29 @@ static func fujinheki(pj: PathJutsu, c: Node3D, _t: Node3D) -> void:
 	FutonLib.scour(pj, pj.gp(c.global_position), Vector3.FORWARD, 5.0, 5.0, 3.0, 1)
 	FutonLib.bits(pj, pj.gp(c.global_position) + Vector3.UP * 0.2, 14, "puff", {"life": 0.9, "size": 0.9, "radius": 2.0, "dir": Vector3.UP, "spread": 20.0, "vmin": 1.0, "vmax": 2.5,
 		"tang": 16.0, "g": Vector3(0, -0.5, 0), "grow": [0.6, 1.4], "cols": FutonLib.dust_cols(c.global_position, 0.6)})
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var root_kutu := [root]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(4.0, 0.1, func(_i, _k):
-		if not pj.live(c):
+		var root_can = VFX.canli(root_kutu)
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not pj.live(c_can):
 			return
-		if _i % 3 == 0 and is_instance_valid(root):
+		if _i % 3 == 0 and is_instance_valid(root_can):
 			for j in 3:
 				var a0 = randf() * TAU
 				var h0 = randf_range(-0.1, 1.7)
 				var dirn = 1.0 if j % 2 == 0 else -1.0
 				FutonLib.sheet(pj, FutonLib.helix_pts(Vector3.ZERO, Vector3.UP, 2.3, 2.1, h0, h0 + randf_range(0.3, 0.8), a0, randf_range(0.45, 0.7) * dirn, 18), 0.55, 0.6, FutonLib.LAV,
-					{"parent": root, "opacity": 0.6, "lines": 5.0, "flow": 4.0, "grow": 0.5})
+					{"parent": root_can, "opacity": 0.6, "lines": 5.0, "flow": 4.0, "grow": 0.5})
 			var a1 = randf() * TAU
-			FutonLib.line(pj, FutonLib.helix_pts(Vector3.ZERO, Vector3.UP, 2.45, 2.35, randf_range(0.0, 2.0), randf_range(0.5, 2.6), a1, 0.6, 16), 0.05, 0.4, WHITE, {"parent": root, "grow": 0.5})
+			FutonLib.line(pj, FutonLib.helix_pts(Vector3.ZERO, Vector3.UP, 2.45, 2.35, randf_range(0.0, 2.0), randf_range(0.5, 2.6), a1, 0.6, 16), 0.05, 0.4, WHITE, {"parent": root_can, "grow": 0.5})
 		for p in pj.get_tree().get_nodes_in_group("projectiles"):
-			if p.get("shooter") != c and p.global_position.distance_to(c.global_position) < 3.0:
+			if p.get("shooter") != c_can and p.global_position.distance_to(c_can.global_position) < 3.0:
 				_deflect_pop(pj, p.global_position, FutonLib.LAV)
 				p.queue_free()
-		for e in pj.enemies_near(c, c.global_position, 2.8):
+		for e in pj.enemies_near(c_can, c_can.global_position, 2.8):
 			if e.get("velocity") != null:
-				e.velocity += (e.global_position - c.global_position).normalized() * 6.0, Callable())
+				e.velocity += (e.global_position - c_can.global_position).normalized() * 6.0, Callable())
 	if c is Player:
 		Buffs.add("fujinheki", 4.0, {"armor": 0.6, "_name": "Rüzgâr Duvarı"})
 	Sfx.play("wind", c.global_position, 0.9)
@@ -485,11 +489,13 @@ static func futon_renkudan(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 		for i in 4:
 			var a = TAU * i / 4.0
 			FutonLib.follow(pj, pr, 0.08, 18, WHITE, {"offset": Vector3(cos(a), sin(a), 0.0) * 1.0, "spin": 14.0})
+		var ball_kutu := [ball]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		pj.every(1.5, 0.15, func(_i, _k):
-			if not is_instance_valid(ball):
+			var ball_can = VFX.canli(ball_kutu)
+			if not is_instance_valid(ball_can):
 				return
 			var nrm = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-0.4, 0.4)).normalized()
-			FutonLib.line(pj, FutonLib.helix_pts(Vector3.ZERO, nrm, 1.15, 0.9, 0.0, 0.0, randf() * TAU, 0.85, 16), 0.05, 0.28, WHITE, {"parent": ball, "grow": 0.5, "flow": 8.0}), Callable()))
+			FutonLib.line(pj, FutonLib.helix_pts(Vector3.ZERO, nrm, 1.15, 0.9, 0.0, 0.0, randf() * TAU, 0.85, 16), 0.05, 0.28, WHITE, {"parent": ball_can, "grow": 0.5, "flow": 8.0}), Callable()))
 	Sfx.play("wind", c.global_position, 0.8)
 
 
@@ -682,22 +688,26 @@ static func futon_fuhakujun(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	tw.tween_interval(4.0)
 	tw.tween_property(root, "scale", Vector3(1.0, 1.0, 0.01), 0.3)
 	tw.tween_callback(root.queue_free)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var root_kutu := [root]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(4.0, 0.1, func(_i, _k):
-		if not pj.live(c):
+		var root_can = VFX.canli(root_kutu)
+		var c_can: Node3D = VFX.canli(c_kutu)
+		if not pj.live(c_can):
 			return
-		if _i % 2 == 0 and is_instance_valid(root):
+		if _i % 2 == 0 and is_instance_valid(root_can):
 			var a0 = randf() * TAU
 			var sg = 1.0 if randf() < 0.5 else -1.0
 			FutonLib.line(pj, FutonLib.path_pts(func(u: float) -> Vector3:
 				var aa = a0 + sg * u * PI * 1.3
 				var r = lerpf(2.6, 0.5, u)
-				return Vector3(cos(aa) * r * 1.2, sin(aa) * r, 0.0), 16), 0.05, 0.5, FutonLib.LAV, {"parent": root, "hint": Vector3(0, 0, 1), "twin": false, "grow": 0.5, "flow": 6.0})
-		if randf() < 0.4 and is_instance_valid(root):
+				return Vector3(cos(aa) * r * 1.2, sin(aa) * r, 0.0), 16), 0.05, 0.5, FutonLib.LAV, {"parent": root_can, "hint": Vector3(0, 0, 1), "twin": false, "grow": 0.5, "flow": 6.0})
+		if randf() < 0.4 and is_instance_valid(root_can):
 			var ea = randf() * TAU
 			var ep = Vector3(cos(ea) * 2.4, sin(ea) * 2.0, 0.0)
-			FutonLib.blade(pj, ep, FutonLib.blade_basis(Vector3(-sin(ea), cos(ea), 0.0), Vector3(0, 0, 1)), 0.8, 0.18, FutonLib.LAV, {"parent": root, "thick": 0.14, "wisp": 0.6})
+			FutonLib.blade(pj, ep, FutonLib.blade_basis(Vector3(-sin(ea), cos(ea), 0.0), Vector3(0, 0, 1)), 0.8, 0.18, FutonLib.LAV, {"parent": root_can, "thick": 0.14, "wisp": 0.6})
 		for p in pj.get_tree().get_nodes_in_group("projectiles"):
-			if p.get("shooter") != c and p.global_position.distance_to(c.global_position + c.face_dir() * 1.4 + Vector3.UP) < 2.6:
+			if p.get("shooter") != c_can and p.global_position.distance_to(c_can.global_position + c_can.face_dir() * 1.4 + Vector3.UP) < 2.6:
 				_deflect_pop(pj, p.global_position, FutonLib.LAV)
 				p.queue_free(), Callable())
 	if c is Player:

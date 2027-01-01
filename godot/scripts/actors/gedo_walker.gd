@@ -201,7 +201,7 @@ func _steer(dt: float) -> bool:
 	var want := Vector3.ZERO
 	var fw := g.forward()
 	if rider != null:
-		var v := Input.get_vector("left", "right", "back", "forward")
+		var v := Keys.move_vector()
 		if v.length() > 0.2:
 			var yaw: float = rider.cam_pivot.global_rotation.y
 			want = (Basis(Vector3.UP, yaw) * Vector3(v.x, 0, -v.y)).normalized()

@@ -1,0 +1,134 @@
+{
+ "effect": "rain",
+ "desc": "Yağmur: hıza hizalı ince 3B damla çizgileri (dümdüz, hızlı, rüzgârla hafif eğik) + yere çarpınca genişleyip sönen sıçrama halkası + saçak boyunca sırayla biriken ve düşen damlalar.",
+ "meshes": [
+  {
+   "glb": "_tmp/assets/glb/atm_rain_streak.glb",
+   "tris": 16,
+   "size_m": [
+    0.012,
+    0.012,
+    0.35
+   ],
+   "desc": "yağmur çizgisi",
+   "uv2": null,
+   "name": "rain_streak"
+  },
+  {
+   "glb": "_tmp/assets/glb/atm_rain_ring.glb",
+   "tris": 48,
+   "size_m": [
+    0.13,
+    0.13,
+    0.01
+   ],
+   "desc": "sıçrama halkası",
+   "uv2": null,
+   "name": "rain_ring"
+  },
+  {
+   "glb": "_tmp/assets/glb/atm_drip.glb",
+   "tris": 36,
+   "size_m": [
+    0.01,
+    0.0087,
+    0.023
+   ],
+   "desc": "su damlası",
+   "uv2": null,
+   "name": "drip"
+  }
+ ],
+ "particles": {
+  "streak": {
+   "count_general": 1400,
+   "count_ame": 2200,
+   "cap": 2400,
+   "box_m": [
+    36,
+    4,
+    36
+   ],
+   "speed_ms": [
+    9.0,
+    10.5
+   ],
+   "wind_ms": [
+    1.2,
+    0.3
+   ],
+   "align": "particle_flag_align_y (mesh Y ekseni hıza)",
+   "length_scale": {
+    "genel": 1.0,
+    "ame": 1.3
+   },
+   "alpha": 0.35,
+   "near_fade_m": [
+    1.5,
+    6.0
+   ],
+   "lifetime_s": 1.2
+  },
+  "ring": {
+   "cap": 300,
+   "lifetime_s": 0.35,
+   "scale": [
+    0.3,
+    1.6
+   ],
+   "alpha": [
+    0.5,
+    0.0
+   ],
+   "where": "zemin + su yüzü (çatıya düşen damla halka yapmaz)"
+  },
+  "eave_drip": {
+   "spacing_m": 0.25,
+   "interval_s": [
+    0.5,
+    1.4
+   ],
+   "hang_s": [
+    0.25,
+    0.6
+   ],
+   "gravity": 9.8,
+   "cap": 120,
+   "where": "kameraya 15 m içindeki evlerin saçak çizgisi"
+  },
+  "colors": {
+   "streak": "#d1e0f2",
+   "ring": "#d9ebff"
+  }
+ },
+ "where_when": {
+  "villages": [
+   "ame (hep)",
+   "genel: Hava 'yağmur' olan her yer"
+  ],
+  "weather": "yağmur (overcast > 0.4)",
+  "indoor": "kapalı (mevcut indoor denetimi)"
+ },
+ "lod": {
+  "streak": "kamerayla gelen kutu 36 m (local_coords)",
+  "ring_cull_m": 14,
+  "drip_cull_m": 15
+ },
+ "fps_budget": {
+  "typical_on_screen": 1600,
+  "max": 2400,
+  "tris": "16 x 2400 = 38k",
+  "note": "saydam ince çizgi: 2560'ta mevcut 2400 sınırı aynen"
+ },
+ "logic": "Damla gökten, çatıya düşen kaybolur (halka yok), çatıdan akan su saçaktan damlar; halka yalnız zemin / su yüzünde.",
+ "godot": {
+  "file": "godot/scripts/world/environment.gd",
+  "node": "_make_rain(): rain + splash",
+  "replaces": "rain QuadMesh (BILLBOARD_FIXED_Y) -> atm_rain_streak; splash TorusMesh -> atm_rain_ring; yeni: saçak damlası (Lights/Builder çatı kenarı listesi gerekir)"
+ },
+ "preview": {
+  "video": "Ekran görüntüleri/2026-12-14/assets/atm_rain.mp4",
+  "sheet": "Ekran görüntüleri/2026-12-14/assets/atm_rain.png",
+  "builder": "plan/blender/atm_effects.py"
+ }
+}

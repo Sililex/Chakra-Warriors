@@ -100,7 +100,7 @@ static func _raid_tick(h: Dictionary, pos: Vector3, dist: float) -> void:
 		Hud.banner("BARAKAN TEHLİKEDE", "Av takımı barakanın izini buldu ve yola çıktı. %d sn içinde yetişirsen savunabilirsin." % int(float(h["raid_at"]) - now), Color(1, 0.5, 0.4))
 		Sfx.play("alarm", null, 1.0, 0.6)
 		return
-	var live = raiders.filter(func(e): return is_instance_valid(e) and not e.is_dead())
+	var live = raiders.filter(func(e): return not Combat.out(e))
 	if not raiders.is_empty():
 		if live.is_empty():
 			# takım yenildi: baraka kurtuldu
@@ -110,7 +110,7 @@ static func _raid_tick(h: Dictionary, pos: Vector3, dist: float) -> void:
 			RogueJobs.add_trail(-30.0)
 			_clear_mark()
 			Hud.banner("BARAKAN KURTULDU", "Av takımını barakanın başında durdurdun. İzin soğudu.", Color(0.6, 1.0, 0.7))
-			Game.save_game()
+			Game.save_soon()
 		elif dist > 300.0:
 			_burn(h)   # bırakıp gittin
 		return
@@ -168,11 +168,9 @@ static func chest_mesh(b: MB, at: Vector3, yaw := 0.0) -> void:
 static func _build_ok(pos: Vector3, l: Dictionary) -> void:
 	var W = MissionWork.I()
 	var b = MB.new()
-	for sx in [-1.5, 1.5]:
-		for sz in [-1.5, 1.5]:
-			b.add("box", Vector3(sx, 0.1, sz), Vector3(0.5, 0.22, 0.5), Color(0.58, 0.56, 0.52))
+	W.gv("gv_yapi_temel", node)
 	for s in 4:
-		W.stage_mesh(b, s, 0.0)
+		W.stage_mesh(node, s, 0.0)
 	# yatak, yastık, yanında fener ve su testisi
 	b.add("box", Vector3(-0.75, 0.57, 0.35), Vector3(0.85, 0.07, 1.9), Color(0.36, 0.4, 0.5))
 	b.add("box", Vector3(-0.75, 0.62, 0.0), Vector3(0.87, 0.05, 1.1), Color(0.5, 0.3, 0.26))
@@ -247,6 +245,6 @@ static func use() -> void:
 	if Game.player:
 		Game.player.hp = Game.player.max_hp
 		Game.player.chakra = Game.player.max_chakra
-	Game.save_game()
+	Game.save_soon()
 	var l = loot()
 	Hud.msg("Barakanda dinlendin. (Oyun kaydedildi)  •  İçerideki mal: %d sandık, %d çuval" % [int(l.get("chest", 0)), int(l.get("sack", 0))], Color(0.8, 0.9, 1), 5.0)

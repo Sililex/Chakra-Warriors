@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dj6lmnwax7t2t"
-path="res://.godot/imported/suru_suru_renk.png-7ef9cc06744a4c516a6077240b809e98.ctex"
+path.bptc="res://.godot/imported/suru_suru_renk.png-7ef9cc06744a4c516a6077240b809e98.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "54c1d169ca4849c0c5d6f3865a37a05a"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/suru/suru_suru_renk.png"
-dest_files=["res://.godot/imported/suru_suru_renk.png-7ef9cc06744a4c516a6077240b809e98.ctex"]
+dest_files=["res://.godot/imported/suru_suru_renk.png-7ef9cc06744a4c516a6077240b809e98.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

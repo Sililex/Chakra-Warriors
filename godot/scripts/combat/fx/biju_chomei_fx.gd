@@ -167,6 +167,8 @@ void vertex() {
 	VERTEX.z += sin(ang) * VERTEX.x;
 	VERTEX.x *= 1.0 - (1.0 - cos(ang)) * 0.5;
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	float edge = abs(UV.y * 2.0 - 1.0);
 	vec3 rootc = vec3(1.0, 0.92, 0.7);
@@ -174,10 +176,10 @@ void fragment() {
 	vec3 rim = vec3(0.55, 0.28, 0.1);
 	vec3 c = mix(rootc, body, smoothstep(0.0, 0.3, u));
 	c = mix(c, rim, smoothstep(0.55, 1.0, edge) * 0.8);
-	float vein = (1.0 - smoothstep(0.0, 0.08, abs(UV.y - 0.5))) * (1.0 - u) * 0.5;
+	float vein = (1.0 - hd_sm(0.0, 0.08, abs(UV.y - 0.5))) * (1.0 - u) * 0.5;
 	c = mix(c, vec3(1.0, 0.85, 0.6), vein);
 	ALBEDO = c;
-	ALPHA = (blur > 0.5 ? 0.22 : 0.62) * (1.0 - smoothstep(0.85, 1.0, edge)) * (1.0 - smoothstep(0.92, 1.0, u) * 0.6);
+	ALPHA = (blur > 0.5 ? 0.22 : 0.62) * (1.0 - smoothstep(0.85, 1.0, edge)) * (1.0 - hd_sm(0.92, 1.0, u) * 0.6);
 }
 """
 

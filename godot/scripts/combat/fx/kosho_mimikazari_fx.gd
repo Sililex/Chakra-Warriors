@@ -107,9 +107,9 @@ static func _blind(t: Node3D) -> void:
 		_tw = v.create_tween()
 		_tw.tween_interval(0.7)
 		_tw.tween_method(dim, 1.0, 0.0, BLIND - 0.7)
-		_tw.tween_callback(func():
+		_tw.tween_callback(Combat.if_alive([v], func():
 			if is_instance_valid(v):
-				v.visible = false)
+				v.visible = false))
 	else:
 		if t.has_method("lose_target"):
 			t.lose_target(BLIND)

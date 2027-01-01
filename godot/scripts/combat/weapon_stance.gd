@@ -7,7 +7,8 @@ extends RefCounted
 ## Ağır = iki elle (ryōte) — kendi kombosu ve bekleme duruşu (chūdan). Kısa bıçaklarda (tantō) Hafif = ters tutuş.
 
 const WeaponBM = preload("res://scripts/combat/weapon_bm.gd")
-const KeyedCombos = preload("res://scripts/combat/keyed_combos.gd")
+static var KeyedCombos:
+	get: return LazyFx.g("KeyedCombos")   # gerekince: açılış derlemesini uzatmasın
 const IDS := ["hafif", "orta", "agir"]
 const NAMES := {"hafif": "Hafif duruş", "orta": "Orta duruş", "agir": "Ağır duruş"}
 ## uzun tek elli kılıçlar: ters tutuş + iki elle
@@ -35,7 +36,7 @@ static func combo_id(wid: String, st: String) -> String:
 		return wid
 	st = valid(st)
 	if st == "orta":
-		return wid if KeyedCombos.TABLE.has(wid) else WeaponBM.cid(fam, "orta")
+		return wid if LazyFx.g("KeyedCombos").TABLE.has(wid) else WeaponBM.cid(fam, "orta")
 	return WeaponBM.cid(fam, st) + "~" + String(LazyFx.g("Gear").base_id(wid))   # silaha özel Hafif / Ağır dizisi
 
 

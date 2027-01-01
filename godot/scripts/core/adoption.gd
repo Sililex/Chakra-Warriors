@@ -134,6 +134,7 @@ static func _find_spot() -> Vector3:
 	to_c.y = 0
 	var side = Vector3(-to_c.z, 0, to_c.x).normalized() if to_c.length() > 1.0 else Vector3.RIGHT
 	var p = ac + side * 22.0 + to_c.normalized() * 8.0
+	p = Missions.open_ground(p, 25.0)
 	p.y = Game.ground_height(p.x, p.z)
 	return p
 
@@ -201,7 +202,7 @@ static func _kid_node(k: Dictionary) -> Villager:
 	# görünen hâl kalıcı (2026-12-05 oyuncu bildirimi: sarı saçlı yetim evlat edinilince başka birine dönüştü): rastgele gelen
 	# saç / ten / göz / yüz kayda yazılır; her doğuşta ve evlat edinmede aynı çocuk
 	var kl2: Dictionary = k.get("look", {})
-	for key in ["hair", "skin", "eye", "face", "face_id", "face_v", "eye_art", "face_mark", "hair2"]:
+	for key in ["hair", "skin", "eye", "face", "face_id", "face_v", "eye_art", "face_mark", "hair2", "sac2", "sac2_c", "sac2_n", "sac2_k"]:
 		if not kl2.has(key) and lk.has(key) and lk[key] != null:
 			kl2[key] = (lk[key] as Color).to_html(false) if lk[key] is Color else lk[key]
 	k["look"] = kl2
@@ -309,7 +310,7 @@ static func adopt(k: Dictionary, v: Node = null) -> Dictionary:
 	var fem = bool(k.get("female", false))
 	var lk: Dictionary = (k.get("look", {}) as Dictionary).duplicate()
 	if is_instance_valid(v) and v.get("model") != null:   # gördüğün çocuk: görünen saç / ten / göz rengi aynen
-		for key in ["hair", "skin", "eye", "face", "face_id", "face_v", "eye_art", "face_mark", "hair2"]:
+		for key in ["hair", "skin", "eye", "face", "face_id", "face_v", "eye_art", "face_mark", "hair2", "sac2", "sac2_c", "sac2_n", "sac2_k"]:
 			var mv = v.model.look.get(key)
 			if mv != null:
 				lk[key] = (mv as Color).to_html(false) if mv is Color else mv
@@ -341,5 +342,5 @@ static func adopt(k: Dictionary, v: Node = null) -> Dictionary:
 		tw.tween_interval(3.5)
 		tw.tween_callback(v.queue_free)
 	Hud.msg(L().t("%s artık senin çocuğun. Evinde seni bekliyor.") % String(k["name"]), Color(1, 0.75, 0.85), 7.0)
-	Game.save_game()
+	Game.save_soon()
 	return kid

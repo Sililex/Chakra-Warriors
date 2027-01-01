@@ -14,12 +14,19 @@ render_mode unshaded, cull_disabled, depth_draw_never, blend_add, shadows_disabl
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
+	float ke_k = 1.0;
 	float r = length(UV * 2.0 - 1.0);
 	float m = pow(max(0.0, 1.0 - r), 2.0);
-	if (m < 0.01) discard;
+	ke_k *= ke_ad(0.01, m); if (ke_k <= 0.004) { discard; }
 	ALBEDO = mix(vec3(1.0, 0.42, 0.06), vec3(1.0, 0.86, 0.34), m) * 2.0;
 	ALPHA = m;
+	ALPHA *= ke_k;
 }
 """
 

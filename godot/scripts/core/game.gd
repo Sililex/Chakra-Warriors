@@ -1,8 +1,9 @@
 extends Node
 ## Global oyun durumu (autoload "Game"): dünya verisi, arazi sorguları, ayarlar, profil, kayıt.
 
-const SAVE_DIR := "user://kayitlar"
-const SETTINGS_PATH := "user://ayarlar.cfg"
+const SAVE_DIR := "user://saves"
+const Kayitlar := preload("res://scripts/core/kayitlar.gd")   # karakter listesi, özet, geri dönüş noktaları (sayı sınırı yok)
+const SETTINGS_PATH := "user://settings.cfg"
 
 var world_info: Dictionary = {}
 var heights: PackedFloat32Array
@@ -17,22 +18,27 @@ var biome_img: Image
 
 var settings := {
 	"sens": 1.0, "ui_scale": 1.0, "fov": 70.0, "music": 0.5, "sfx": 0.8, "view": 1.0, "fullscreen": false, "display": "", "win_mode": "", "resolution": "",
-	"shadows": true, "outline": false, "dreamy": false, "dark_night": false, "atmosphere_quality": 1, "blood": true, "invert_y": false, "show_fps": false, "quality": 2,
+	"shadows": true, "outline": false, "dreamy": false, "dark_night": false, "brightness": 1.0, "night_light": 1.0, "atmosphere_quality": 1, "blood": true, "invert_y": false, "show_fps": false, "quality": 2,
 	"vsync": true, "max_fps": 60, "frame_v": 1,   # dikey eşitleme, FPS sınırı (0: sınırsız; 2026-12-02 varsayılan 60: kart boşuna 144 çizip ısınıyordu)
 	"master": 1.0,   # ana ses düzeyi (müzik ve efektlerin üstünde)
 	"ui_vol": 1.0, "bg_mute": false,   # arayüz tık sesleri; pencere arka plandayken sessiz
 	"save_dir": "",   # 2026-12-04: kayıt klasörü (boş = AppData; C dolu oyuncu için başka sürücü seçilebilir)
-	"autosave": 10, "shake": 2,   # otomatik kayıt (dakika, 0: kapalı); kamera sarsıntısı (0 kapalı, 1 az, 2 normal)
+	"super_zipla": true,   # Ctrl basılı tutmalı süper zıplama; kapalı = hiç olmaz (dal / çatı atlayışı ve duvar atılışı ayrı)
+	"dal_atlama": true,   # Ctrl'ye kısa basınca işaretli dala / çatıya atlama; kapalı = Ctrl yalnız süper zıplama
+	"yara_izi": true, "yirtilma": true,   # yara izleri / kıyafet yırtılması görünsün mü (yalnız görünüş)
+	"leap_mark": 0,   # daldan dala / çatıya atlama işareti: 0 halka + tuş, 1 yalnız halka, 2 gizli (atlayış yine çalışır)
+	"autosave": 10, "shake": 2, "cam_style": 0,   # otomatik kayıt (dakika, 0: kapalı); kamera sarsıntısı (0 kapalı, 1 az, 2 normal)
+	"discord": true,   # Discord etkinliğinde göster
 	"jutsu_en": true,   # FORK: jutsu adları İngilizce (yalnız oyun dili İngilizceyken)
 	"lang": "",   # arayüz dili: "tr" / "en" ("": bilgisayarın diline göre)
 	# ayrıntılı grafik (kalite ön ayarı bunları birlikte kurar; tek tek de değişir)
 	"look": 2,   # görünüm sürümü: 2 = yumuşak filtre kapalı + hafif doygun renk (eski kayıtlarda bir kez uygulanır)
 	"aa": 2, "ssao": true, "res_scale": 1.0, "upscale": 0, "up_mode": 2, "grass": 3, "crowd": 2, "potato": false,
 	"render_thread": false,   # çok çekirdekli çizim (override.cfg); listede olmazsa açılışta okunmuyor, ilk kayıtta ayar kendini kapatıyordu
-	"render_driver": "vulkan",   # Windows çizim sürücüsü: vulkan / d3d12 (override.cfg, yeniden başlatınca)
+	"render_driver": "vulkan",   # Windows çizim sürücüsü: vulkan / d3d12 / d3d11 (override.cfg, yeniden başlatınca)
 	"drv_fallback": 0,   # DirectX 12 açılışta kapanınca Vulkan denemesi (_d3d12_fallback)
 	"auto_q_616": false,         # ekran kartına göre kademe önerisi bir kez yapıldı mı
-	"drv_fix_616": false,        # eski çökme korumasının DX12'ye attığı oyuncu bir kez Vulkan'a döndürüldü mü
+	"drv_fix_643": false,        # eski çökme korumasının DX12'ye attığı oyuncu bir kez Vulkan'a döndürüldü mü
 }
 var profile: Dictionary = {}
 var paused := false
@@ -70,13 +76,13 @@ func model_thread(m: Node, on: bool) -> void:
 
 ## Modelin altında KENDİ betiğiyle işleyen bir düğüm varsa (betikli silah, bedene iliştirilen efekt...) o model iş parçacığına
 ## alınmaz, ana iş parçacığında kalır: böyle düğümler sahnedeki başka düğümlere dokunabilir, model de onlara dokunur.
-## İskelet katmanları (duruş, silah tutuşu, sarkan parçalar) ve göz izi (kendini ana iş parçacığına alır) sayılmaz.
+## İskelet katmanları (duruş, silah tutuşu, sarkan parçalar) ve kendini ana iş parçacığına alanlar (göz izi, yaşayan yüz) sayılmaz.
 ## true = model engellendi.
 func model_thread_scan(m: Node) -> bool:
 	if not is_instance_valid(m):
 		return false
 	for ch in m.find_children("*", "", true, false):
-		if ch.get_script() != null and not (ch is SkeletonModifier3D) and not (ch is EyeTrail) and (ch.has_method("_process") or ch.has_method("_physics_process")):   # işlemesi o an kapalı olsa da sayılır (silah çekilince açılıyor)
+		if ch.get_script() != null and not (ch is SkeletonModifier3D) and not (ch is EyeTrail) and ch.process_thread_group != Node.PROCESS_THREAD_GROUP_MAIN_THREAD and (ch.has_method("_process") or ch.has_method("_physics_process")):   # işlemesi o an kapalı olsa da sayılır (silah çekilince açılıyor)
 			m._thr_block = true
 			m._thr_on = false
 			m._thr_apply(false)
@@ -109,6 +115,12 @@ func _thr_blocker_gone(cid: int, wm: WeakRef) -> void:
 ## İş parçacığındaki modellerin silah yerleştirmesi (görünürlük, kın-el geçişi, zincir / ip, efekt) her kare burada, ana iş
 ## parçacığında çalışır: motor bu işleri iş parçacığından yaptırmaz. Model grupları ana gruptan ÖNCE işlendiği için o an boştalar.
 var thr_models: Array = []
+## Çok uzaktaki kişinin parçalarını gizler / geri açar (CharacterModel._far_cull ister). Arada karar değiştiyse eski istek düşer.
+func far_cull(m: Node, on: bool) -> void:
+	if is_instance_valid(m) and m.is_inside_tree() and m._culled == on:
+		m._far_cull_apply(on)
+
+
 func thr_tick(dt: float) -> void:
 	var i := thr_models.size() - 1
 	while i >= 0:
@@ -123,7 +135,7 @@ func thr_tick(dt: float) -> void:
 ## Sahneye KENDİ betiğiyle işleyen bir düğüm girdiğinde: iş parçacığındaki bir modelin altına girdiyse o model hemen ana iş
 ## parçacığına alınır (betikli silah düzeneği ilk saldırıda iliştiriliyor; taramayı beklerse bir-iki saniye iş parçacığında işliyordu).
 func _thr_node_added(n: Node) -> void:
-	if thr_models.is_empty() or n.get_script() == null or n is SkeletonModifier3D or n is EyeTrail:
+	if thr_models.is_empty() or n.get_script() == null or n is SkeletonModifier3D or n is EyeTrail or n.process_thread_group == Node.PROCESS_THREAD_GROUP_MAIN_THREAD:
 		return
 	if not (n.has_method("_process") or n.has_method("_physics_process")):
 		return
@@ -227,10 +239,17 @@ func _fxl_check(w: WeakRef) -> void:
 
 func _process(dt: float) -> void:
 	_fps_tick()
+	if _kayit_ister and not _save_busy:
+		_kayit_ister = false
+		if player != null:   # ana menüde kayıt zaten yazıldı: geç gelen istek silinen / geri döndürülen karakterin üstüne yazmasın
+			save_game_async()
 	if not paused and not get_tree().paused:
 		clock += dt
 		thr_tick(dt)
 		if player != null:
+			if not profile.is_empty():
+				LazyFx.g("Istatistik").adim(dt)
+				profile["oynama_s"] = float(profile.get("oynama_s", 0.0)) + dt   # karakter listesinde "12 sa oynandı"
 			LazyFx.warm_bg()
 			HouseKit.warm_styles()
 			if Engine.get_process_frames() % 10 == 0:
@@ -290,6 +309,7 @@ func rescale_view(old_v: float, new_v: float) -> void:
 			stack.append_array(n.get_children())
 		if not stack.is_empty():
 			await get_tree().process_frame
+	preload("res://scripts/world/mm_sleep.gd").rev += 1
 
 
 ## Pencere arka plana geçince sesi kapat (ayar açıksa), öne gelince geri aç
@@ -306,13 +326,18 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	_boot_ok()
+	yukleme_bitti()   # düzgün kapatma donma sayılmaz
 	if world and is_instance_valid(world) and world.get("vegetation"):
 		world.vegetation.finish_tasks()   # bitki iş parçacıkları oyun verisi silinmeden bitsin
 	LazyFx.g("Lang").shutdown()
 
 
 func _ready() -> void:
+	print("AÇILIŞ ilk betik: %.1f sn" % (Time.get_ticks_msec() / 1000.0))
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# kareler arası yumuşatma yalnız oyuncu gövdesinde (player.gd kendine açar); kökte en baştan kapalı: açıkken motor sahneye giren her
+	# çoklu örnek kümesinin (çim, ağaç, eşya: ~30 bin) verisini ekran kartından geri okuyordu, küme başına ~0,08 ms, açılışta birkaç sn
+	get_tree().root.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	get_tree().node_added.connect(_thr_node_added)
 	_load_build_info()
 	boot_log("v%s (%s) | %s | %s %s | %s" % [version, build_tag, OS.get_processor_name(), RenderingServer.get_video_adapter_name(),
@@ -320,10 +345,14 @@ func _ready() -> void:
 	load_settings()
 	if _driver_guard():
 		return
+	if dx11:
+		Dx11Fix.fix_files()
+		dx11_view = load("res://scripts/core/dx11_view.gd").new()
+		add_child(dx11_view)
 	if "--test=res://tests/test_gdcheck.gd" in OS.get_cmdline_user_args():
 		return   # sözdizimi denetimi: dünya verisi gerekmez (~4 sn)
 	_load_world()
-	boot_log("dünya verisi okundu")
+	print("AÇILIŞ dünya verisi: %.1f sn" % (Time.get_ticks_msec() / 1000.0))
 	DirAccess.make_dir_recursive_absolute(save_dir())
 
 
@@ -343,27 +372,52 @@ static func boot_log(step: String) -> void:
 
 
 ## Eski sürücüde Vulkan çökmesi (2026-12-16 Discord: AMD Radeon tümleşik, Vulkan 1.2.196 — "Can't create buffer, VkResult -10",
-## ekran kartı belleği 0 MB görünüyor, oyun açılışta kapanıyor). Açılış bir işaret bırakır; oyun menüde 90 sn ayakta kalır ya da düzgün
+## ekran kartı belleği 0 MB görünüyor, oyun açılışta kapanıyor). Açılış bir işaret bırakır; oyun 90 sn ayakta kalır ya da düzgün
 ## kapanırsa silinir. Önceki açılış Vulkan'da işaret silinmeden bittiyse VE önceki oturumun kaydında gerçek Vulkan hatası varsa
 ## exe'nin yanına DirectX 12 seçimi yazılır ve oyun kendini DirectX 12 ile yeniden başlatır. Yalnız bir kez. true: yeniden başlatılıyor.
 ## 0.612-0.615 koruması kaydı okumadan her erken kapanışı (yüklemede kapatma, Alt+F4) çökme sayıp oyuncuyu kalıcı DirectX 12'ye
 ## geçiriyordu; DirectX 12'de kaynak tablosu dolunca her çizim hata basıp oyun 1-5 FPS'e iniyordu. Bu oyuncular bir kez Vulkan'a döner.
+var surucu_notu := ""   # menüde bir kez gösterilir
 const BOOT_GUARD := "user://boot_guard.cfg"
-const DRV_FIX_KEY := "drv_fix_616"
+const DRV_FIX_KEY := "drv_fix_643"   # yüklemede kapatılan açılış da çökme sayılıp DirectX 12'ye geçiliyordu: bir kez geri
 func _driver_guard() -> bool:
 	if not OS.has_feature("template") or OS.get_name() != "Windows":
 		return false
 	var drv := RenderingServer.get_current_rendering_driver_name()
+	# oyuncunun kayıtlı seçimi tutmadıysa (exe klasörüne yazılamıyor ya da kart açamadı) sessizce Vulkan'da kalınmaz (2026-12-31 oyuncu:
+	# "DirectX 12 seçiyorum, yeniden açınca hâlâ Vulkan"): bir kez DirectX 12 isteğiyle yeniden açılır, yine olmazsa nedeni söylenir
+	var istek := String(settings.get("render_driver", "vulkan"))
+	if istek == "d3d12" and drv != "d3d12" and bool(settings.get(DRV_FIX_KEY, false)):
+		var dg := ConfigFile.new()
+		var denendi := dg.load(BOOT_GUARD) == OK and String(dg.get_value("boot", "driver", "")) == "d3d12"
+		if not denendi and not "--rendering-driver" in OS.get_cmdline_args():
+			dg = ConfigFile.new()
+			dg.set_value("boot", "driver", "d3d12")
+			dg.save(BOOT_GUARD)
+			if OS.create_process(OS.get_executable_path(), PackedStringArray(["--rendering-driver", "d3d12"]) + OS.get_cmdline_args()) > 0:
+				get_tree().quit()
+				return true
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(BOOT_GUARD))
+		surucu_notu = "DirectX 12 bu bilgisayarda açılamadı, oyun Vulkan ile çalışıyor. Ekran kartı sürücünü güncelleyip yeniden dene."
 	# seçici o an çalışan sürücüyü göstersin
-	settings["render_driver"] = "d3d12" if drv == "d3d12" else "vulkan"
+	settings["render_driver"] = "d3d12" if drv == "d3d12" else ("d3d11" if dx11 else "vulkan")
 	var path := OS.get_executable_path().get_base_dir().path_join("override.cfg")
+	if drv == "opengl3":
+		# Vulkan da DirectX 12 de açılamadı, motor kendiliğinden OpenGL'e düştü: DirectX 11 eski kartlarda daha sağlam (bir kez denenir)
+		var gc := ConfigFile.new()
+		gc.load(path)
+		if String(gc.get_value("rendering", "gl_compatibility/driver.windows", "")) != "opengl3_angle":
+			push_warning("Vulkan ve DirectX 12 açılamadı: DirectX 11 ile yeniden başlatılıyor")
+			return _restart_with_driver(path, "d3d11")
 	if not bool(settings.get(DRV_FIX_KEY, false)):
 		settings[DRV_FIX_KEY] = true
 		if drv == "d3d12":
 			return _restart_with_driver(path, "vulkan")
 		_save_settings_now()
 	var cf := ConfigFile.new()
-	var crashed := cf.load(BOOT_GUARD) == OK and String(cf.get_value("boot", "driver", "")) == "vulkan" and drv == "vulkan" \
+	# önceki kayıt, oyun açıkken başlatılıp kapanan kopyanınsa çökme hakkında bir şey söylemez: sürücü değiştirme
+	var unknown := _prev_log_text().contains(preload("res://scripts/core/one_copy.gd").MARK)
+	var crashed := not unknown and cf.load(BOOT_GUARD) == OK and String(cf.get_value("boot", "driver", "")) == "vulkan" and drv == "vulkan" \
 		and _prev_log_vulkan_crash()
 	if crashed:
 		var oc := ConfigFile.new()
@@ -371,7 +425,7 @@ func _driver_guard() -> bool:
 		if String(oc.get_value("rendering", "rendering_device/driver.windows", "")) != "d3d12":
 			push_warning("Önceki açılış Vulkan'da çöktü: DirectX 12 ile yeniden başlatılıyor")
 			return _restart_with_driver(path, "d3d12")
-	var other := _d3d12_fallback(drv, String(cf.get_value("boot", "driver", "")))
+	var other := "" if unknown else _d3d12_fallback(drv, String(cf.get_value("boot", "driver", "")))
 	if other != "":
 		push_warning("Önceki açılış yüklemede kapandı: %s ile yeniden başlatılıyor" % other)
 		return _restart_with_driver(path, other)
@@ -382,7 +436,7 @@ func _driver_guard() -> bool:
 
 
 ## Ters yön (2026-12-29 kaydı: RX 470, DirectX 12, "20% Arazi"den sonra hata satırı olmadan kapanıyor): DirectX 12 menüye varmadan
-## kapandıysa bir kez Vulkan denenir; Vulkan da açılışı bitiremezse DirectX 12'ye dönülür ve bir daha karışılmaz.
+## kapandıysa bir kez Vulkan denenir; Vulkan da açılışı bitiremezse DirectX 11'e geçilir ve bir daha karışılmaz.
 ## DRV_FALLBACK_KEY: 0 denenmedi, 1 Vulkan'a geçiliyor, 2 Vulkan ilk açılışta, 3 bitti. left: silinmemiş açılış işaretinin sürücüsü.
 const DRV_FALLBACK_KEY := "drv_fallback"
 
@@ -394,11 +448,14 @@ static func launcher_dx() -> bool:
 
 func _d3d12_fallback(drv: String, left: String) -> String:
 	if launcher_dx():
+		if left == "d3d12" and _prev_log_text().find("| d3d12 |") >= 0 and _prev_log_text().find("menü açıldı") < 0:
+			return "d3d11"   # Vulkan hiç açılmıyor, DirectX 12 de menüye varamadı
 		return ""   # Vulkan'da hiç açılamadığı için launcher DirectX 12'ye geçirdi: geri çevirme
 	var st := int(settings.get(DRV_FALLBACK_KEY, 0))
 	# tümleşik kart + az bellek: DirectX 12 aynı sahnede Vulkan'ın iki katından çok bellek ayırıyor (ölçüm 3762 / 1674 MB), yükleme %85'te
+	# (gpu_tier: ada da bakar; motor DirectX 12'de kendine bellek ayrılmış tümleşik AMD'yi "ayrı kart" bildiriyor, 3020e kaydı)
 	# kapanıyordu. Çökmeyi beklemeden bir kez Vulkan denenir; o da açılmazsa aşağıdaki kol DirectX 12'ye döner.
-	if drv == "d3d12" and st == 0 and low_mem() and RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
+	if drv == "d3d12" and st == 0 and low_mem() and gpu_tier() == 0:
 		settings[DRV_FALLBACK_KEY] = 1
 		return "vulkan"
 	if drv == "d3d12" and st == 0 and left == "d3d12":
@@ -412,19 +469,36 @@ func _d3d12_fallback(drv: String, left: String) -> String:
 	elif drv == "vulkan" and st == 2:
 		settings[DRV_FALLBACK_KEY] = 3
 		if left == "vulkan" and _prev_log_text().find("menü açıldı") < 0:
-			return "d3d12"
+			return "d3d11"   # ikisi de açılışı bitiremedi
 		_save_settings_now()
 	return ""
+
+
+## Sürücü seçiminin override.cfg anahtarları. DirectX 11: motorun uyumluluk çizicisi + ANGLE (dışa aktarma şablonunun içinde).
+static func _drv_cfg(oc: ConfigFile, want: String) -> void:
+	for kv in [["rendering_device/driver.windows", "d3d12" if want == "d3d12" else ""],
+			["renderer/rendering_method", "gl_compatibility" if want == "d3d11" else ""],
+			["gl_compatibility/driver.windows", "opengl3_angle" if want == "d3d11" else ""]]:
+		if kv[1] != "":
+			oc.set_value("rendering", kv[0], kv[1])
+		elif oc.has_section_key("rendering", kv[0]):
+			oc.erase_section_key("rendering", kv[0])
+
+
+## override.cfg şu an hangi sürücüyü seçiyor
+static func _drv_in_cfg(oc: ConfigFile) -> String:
+	if String(oc.get_value("rendering", "renderer/rendering_method", "")) == "gl_compatibility":
+		return "d3d11"
+	return "d3d12" if String(oc.get_value("rendering", "rendering_device/driver.windows", "")) == "d3d12" else "vulkan"
 
 
 ## exe'nin yanındaki override.cfg'ye sürücüyü yazar (vulkan = anahtarı siler), ayarları kaydeder, oyunu yeniden başlatır.
 func _restart_with_driver(path: String, want: String) -> bool:
 	var oc := ConfigFile.new()
 	oc.load(path)
-	if want == "d3d12":
-		oc.set_value("rendering", "rendering_device/driver.windows", "d3d12")
-	elif oc.has_section_key("rendering", "rendering_device/driver.windows"):
-		oc.erase_section_key("rendering", "rendering_device/driver.windows")
+	_drv_cfg(oc, want)
+	if want == "d3d11" and oc.has_section_key("rendering", "driver/threads/thread_model"):
+		oc.erase_section_key("rendering", "driver/threads/thread_model")
 	var ok: bool
 	if oc.get_sections().is_empty() or (oc.get_sections().size() == 1 and oc.get_section_keys(oc.get_sections()[0]).is_empty()):
 		ok = not FileAccess.file_exists(path) or DirAccess.remove_absolute(path) == OK
@@ -442,6 +516,7 @@ func _restart_with_driver(path: String, want: String) -> bool:
 		bc.save(BOOT_GUARD)
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(BOOT_GUARD))
+	preload("res://scripts/core/one_copy.gd").release()
 	OS.create_process(OS.get_executable_path(), OS.get_cmdline_args())
 	get_tree().quit()
 	return true
@@ -450,7 +525,7 @@ func _restart_with_driver(path: String, want: String) -> bool:
 func _save_settings_now() -> void:
 	var sc := ConfigFile.new()
 	for k in settings.keys():
-		sc.set_value("ayarlar", k, settings[k])
+		sc.set_value("settings", k, settings[k])
 	sc.save(SETTINGS_PATH)
 
 
@@ -459,26 +534,61 @@ func _prev_log_vulkan_crash() -> bool:
 	var t := _prev_log_text()
 	if t == "":
 		return false
-	if t.find("Sürüm ") < 0:
-		return true   # oyunun ilk satırına bile gelmeden kesildi
+	if t.find("Using Device") < 0:
+		return true   # ekran kartı bile açılamadan kesildi (yüklemede kapatma sayılmaz)
 	for key in ["VkResult", "VK_ERROR", "vkCreate", "Vulkan device", "vulkan_context"]:
 		if t.find(key) >= 0:
 			return true
 	return false
 
 
+## Yükleme ekranında donan zayıf kart (2026-12-23 Discord: Intel Iris Plus, iki sürücüde de efekt ön ısıtmasında ekran kartı
+## yanıt vermiyor): menüye varılmadan biten açılış sayılır. Tümleşik kartta ya da önceki açılış yarım kaldıysa ağır efekt ön
+## ısıtması atlanır (efektler ilk kullanımda derlenir); üst üste iki kez (tümleşik kartta bir kez) yarım kaldıysa grafik en alt kademeye iner.
+const YARIM_YOL := "user://yukleme_yarim.txt"
+var hafif_acilis := false
+var _yarim_n := 0
+func yukleme_basladi() -> void:
+	if not OS.has_feature("template") and not OS.has_environment("YARIM_DENE"):
+		return
+	var n := int(FileAccess.get_file_as_string(YARIM_YOL)) if FileAccess.file_exists(YARIM_YOL) else 0
+	_yarim_n = n
+	hafif_acilis = n > 0 or gpu_tier() == 0
+	if n >= (1 if gpu_tier() == 0 else 2) and quality4() > 0:
+		set_quality4(0)
+		auto_q_note = 0
+		_save_settings_now()
+	var f := FileAccess.open(YARIM_YOL, FileAccess.WRITE)
+	if f:
+		f.store_string(str(n + 1))
+	if hafif_acilis:
+		print("Hafif açılış: yarım kalan %d" % n)
+
+
+## Devam Et / Yeni Oyun yüklemesi de sayılır: burada kapatılan oyun bir sonraki sefer hafif açılır
+func yukleme_suruyor() -> void:
+	if not OS.has_feature("template") and not OS.has_environment("YARIM_DENE"):
+		return
+	var f := FileAccess.open(YARIM_YOL, FileAccess.WRITE)
+	if f:
+		f.store_string(str(_yarim_n + 1))
+
+
+func yukleme_bitti() -> void:
+	_yarim_n = 0
+	if FileAccess.file_exists(YARIM_YOL):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(YARIM_YOL))
+
+
 func _prev_log_text() -> String:
-	var dir := "user://logs"
-	var best := ""
-	for f in DirAccess.get_files_at(dir):
-		if f.begins_with("godot") and f.ends_with(".log") and f != "godot.log" and f > best:
-			best = f
-	return "" if best == "" else FileAccess.get_file_as_string(dir.path_join(best))
+	var best: String = preload("res://scripts/core/one_copy.gd").prev_log
+	return "" if best == "" else FileAccess.get_file_as_string("user://logs".path_join(best))
 
 
 ## Menü açıldı: 90 sn daha ayakta kalırsa açılış işareti silinir. Süre açılıştan sayılınca yavaş bilgisayarda (Vega 11, yükleme
 ## 90 sn'yi aşıyor) işaret yükleme sürerken siliniyor, ardından gelen Vulkan çökmesi hiç yakalanmıyordu.
 func boot_menu_reached() -> void:
+	preload("res://scripts/core/one_copy.gd").loaded = true
 	get_tree().create_timer(90.0).timeout.connect(_boot_ok)
 
 
@@ -511,11 +621,18 @@ var rivers: Array = []
 var pois: Array = []
 var _road_grid := {}               # Vector2i(256 m) -> [[yol idx, parça idx]]
 const ROAD_CELL := 256.0
-const ROAD_HALF := {"road": 5.0, "street": 6.0, "path": 2.0}
+var _ana_grid := {}                # aynı ızgara, yalnız köyler arası ana yollar (yolcular, yol rotası)
+const ROAD_HALF := {"road": 5.0, "street": 6.0, "path": 2.0, "lane": 3.2}
+
+
+## Haritada kurulu köyler (2026-12-19: eski harita silindi; her köy yeni tasarımıyla kuruldukça buraya eklenir).
+## Listede olmayan köyün kaydı (adı, yeri, siyaseti) durur, yapısı / halkı yoktur.
+const KURULU := ["konoha", "suna", "kiri", "kumo", "iwa", "ame", "kusa", "oto", "yu", "shimo", "taki", "nami", "tani", "uzushio", "tetsu"]
 
 
 func _load_world() -> void:
 	world_info = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/world.json"))
+	koy_sinirlari()
 	# "Kızıl Bulut Sığınağı" kaldırıldı (2026-11-30 kullanıcı: "iki mağara yapmışsın, ışınlanıyorsun"): Akatsuki'nin tek yeri
 	# mühürlü kayalı mağara (WorldAkatsuki.cave_pos, sınav orada); haritada, yer listesinde, dünyada ayrı taş kapı yok
 	world_info["landmarks"] = (world_info["landmarks"] as Array).filter(func(l): return String(l.get("id", "")) != "hideout")
@@ -541,8 +658,16 @@ func _load_world() -> void:
 		patches.append({"id": pd["id"], "x0": float(pd["x0"]), "z0": -float(pd["y1"]), "size": float(pd["size"]), "n": n,
 			"res": float(pd["res"]), "fade": float(pd["fade"]), "data": pb.to_float32_array(),
 			"tex": ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RF, pb))})
-	patches.append(_hozuki_patch())   # Hōzuki-jō gölü: arazi gerçekten göl yatağı gibi çöker (su ovanın altında, kıyı doğal)
+	if OS.get_environment("OLD_KONOHA") == "" and not test_alani():
+		_konoha_bl_setup()   # yeni (Blender) Konoha: eski Hokage yaması yerine yeni köyün arazi yaması
+	if KURULU.has("kumo"):
+		_kumo_bl_setup()     # yeni Kumo: kaya iğneleri + köprüler (scripts/world/kumo_bl.gd)
+	for kv0 in KURULU:
+		_koy_arazi(kv0)      # planlı köyün kendi arazisi (Iwa: platolar + yarıklar)
+	if test_alani():
+		_test_bahcesi()
 	_default_gates()
+	_dunya_kopruleri()
 	for rl in JSON.parse_string(FileAccess.get_file_as_string("res://data/world/roads.json")):
 		var pts := PackedVector2Array()
 		for q in rl["pts"]:
@@ -550,9 +675,14 @@ func _load_world() -> void:
 		roads.append({"a": rl["a"], "b": rl["b"], "kind": rl["kind"], "pts": pts})
 	_fix_village_roads()
 	_hokage_stair_roads()
-	_ravines_setup()   # Kannabi / Tenchi köprü yarıkları: arazi yaması + yol köprünün üstünden
-	_hozuki_road()     # Kusa -> Hōzuki-jō (kaleyi Kusagakure yönetir)
+	if OS.get_environment("ESKI_KUSA") != "":   # eski haritanın kalesi / yarıkları kalktı
+		_ravines_setup()   # Kannabi / Tenchi köprü yarıkları: arazi yaması + yol köprünün üstünden
+	if OS.get_environment("ESKI_KUSA") != "":   # eski haritanın kalesi / yarıkları kalktı
+		_hozuki_road()     # Kusa -> Hōzuki-jō (kaleyi Kusagakure yönetir)
 	_extra_gate_streets()   # yolsuz ek kapılar (Suna güneybatı kanyonu): merkezden geçidin dışına cadde
+	_manzara_kur()   # bütün tasarlanmış doğa bölgeleri: kendi yolları; yükseklikleri diğer yamalardan sonra eklenir
+	for kv in KURULU:
+		_plan_yol(kv)   # yeni Sunagakure: kıvrımlı sokak ağı (eski düz sokaklar kalkar)
 	for ri in range(roads.size()):
 		var pts: PackedVector2Array = roads[ri]["pts"]
 		for si in range(pts.size() - 1):
@@ -566,11 +696,91 @@ func _load_world() -> void:
 					if not _road_grid.has(k):
 						_road_grid[k] = []
 					_road_grid[k].append([ri, si])
+					if roads[ri]["kind"] == "road":
+						if not _ana_grid.has(k):
+							_ana_grid[k] = []
+						_ana_grid[k].append([ri, si])
 	rivers = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/rivers.json"))
 	pois = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/pois.json"))
-	patches.append(_taki_patch())   # Takigakure: dev ağacın kök adasını saran göl (yollar alçak set üstünden adaya geçer)
-	patches.append(_tani_patch())   # Tanigakure: vadinin tabanı boyunca akan nehir yatağı (Nehirler Ülkesi)
+	if OS.get_environment("ESKI_KUSA") != "":
+		patches.append(_taki_patch())   # Takigakure: dev ağacın kök adasını saran göl (yollar alçak set üstünden adaya geçer)
+	if OS.get_environment("ESKI_KUSA") != "":
+		patches.append(_tani_patch())   # Tanigakure: vadinin tabanı boyunca akan nehir yatağı (Nehirler Ülkesi)
+	patches.append_array(_man_patches)
 	_nterr_sync()
+
+
+## planlı köyün arazi yaması: plan/sehir_<köy>.py çıktısı (sehir/<köy>_arazi.bin, köy merkezli kare, mutlak yükseklik)
+func _koy_arazi(vd: String) -> void:
+	var yol := "res://data/world/sehir/%s_arazi" % vd
+	if not FileAccess.file_exists(yol + ".bin"):
+		return
+	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(yol + ".json"))
+	var pb := FileAccess.get_file_as_bytes(yol + ".bin")
+	var n := int(j["n"])
+	var bo := n * float(j["res"])
+	var v: Dictionary = village(vd)
+	patches.append({"id": "koy_" + vd, "x0": float(v["x"]) - bo * 0.5, "z0": -float(v["y"]) - bo * 0.5, "size": bo, "n": n, "res": float(j["res"]),
+		"fade": float(j["fade"]), "data": pb.to_float32_array(), "img": Image.create_from_data(n, n, false, Image.FORMAT_RF, pb), "kiyi": _kiyi_img(vd, n)})
+
+
+## TEST BAHÇESİ (2026-12-21 kullanıcı: "basit bir bahçe oluştur, oyunu simüle etsin, kısa sürede açılsın, testler düzgün çıksın"):
+## TEST_ALANI=1 ile köyler, parseller ve manzara bölgeleri kurulmaz; bütün köylerden 21 km uzakta (harita -29952, 29696) 540 m'lik dümdüz
+## zemin yaması. Efekt / animasyon çekimleri burada (tests/test_katon_cekim.gd TEST_ALANI=1 iken oyuncuyu buraya koyar).
+const TEST_BAHCE := Vector3(-29952.0, 10.0, -29696.0)
+static func test_alani() -> bool:
+	return OS.get_environment("TEST_ALANI") != ""
+
+
+func _test_bahcesi() -> void:
+	var n := 900
+	for q in patches:   # köy yamalarıyla aynı doku dizisine girer: boyut aynı olmalı
+		if String(q["id"]).begins_with("koy_"):
+			n = (q["img"] as Image).get_width()
+			break
+	var res := 540.0 / float(n)
+	var d := PackedFloat32Array()
+	d.resize(n * n)
+	d.fill(TEST_BAHCE.y)
+	patches.append({"id": "koy_test", "x0": TEST_BAHCE.x - 270.0, "z0": TEST_BAHCE.z - 270.0, "size": 540.0, "n": n, "res": res, "fade": 40.0,
+		"data": d, "img": Image.create_from_data(n, n, false, Image.FORMAT_RF, d.to_byte_array()), "kiyi": Image.create_empty(n, n, false, Image.FORMAT_R8)})
+
+
+## köy suyunun kıyı haritası (plan/arazi.py kiyi_yaz): yoksa boş (kıyısız köy)
+func _kiyi_img(vd: String, n: int) -> Image:
+	var p := "res://data/world/sehir/%s_kiyi.png" % vd
+	var im: Image = (load(p) as Texture2D).get_image() if ResourceLoader.exists(p) else null
+	if im == null:
+		return Image.create_empty(n, n, false, Image.FORMAT_R8)
+	im.convert(Image.FORMAT_R8)
+	if im.get_width() != n:
+		im.resize(n, n, Image.INTERPOLATE_BILINEAR)
+	return im
+
+
+var _koy_tex: Texture2DArray
+var _koy_kiyi: Texture2DArray
+func _koy_dizi(mat: ShaderMaterial) -> void:
+	var im: Array[Image] = []
+	var ki: Array[Image] = []
+	var rc := []
+	for q in patches:
+		if String(q["id"]).begins_with("koy_"):
+			rc.append(Vector4(q["x0"], q["z0"], q["size"], q["fade"]))
+			im.append(q["img"])
+			ki.append(q["kiyi"])
+	if im.is_empty():
+		return
+	if _koy_tex == null:
+		_koy_tex = Texture2DArray.new()
+		_koy_tex.create_from_images(im)
+		_koy_kiyi = Texture2DArray.new()
+		_koy_kiyi.create_from_images(ki)
+	mat.set_shader_parameter("koy_kiyi_m", _koy_kiyi)
+	while rc.size() < 16:
+		rc.append(Vector4.ZERO)
+	mat.set_shader_parameter("koy_h", _koy_tex)
+	mat.set_shader_parameter("koy_rect", rc)
 
 
 ## Godot dünya koordinatı -> harita (x doğu, y kuzey)
@@ -936,14 +1146,147 @@ func _nterr_sync() -> void:
 	var t: RefCounted = ClassDB.instantiate("CwTerrain")
 	t.setup(heights, hw, hh, x0, y1, res, biome_bytes, shape_bytes, detail_max)
 	t.set_patches(patches)
+	_PAR.yerli(t)
 	_nterr_pc = patches.size()
 	_nterr = t
 
 
+## YENİ KONOHA (2026-12-16): scripts/world/konoha_bl.gd (Blender yapılar, katlı yer şekli). Eski köy kurucusu çalışmaz; eski
+## köyün oyun noktaları (kapılar, dükkânlar, NPC yerleri) KonohaBLLink ile yeni binalara taşınır. OLD_KONOHA=1: eski köy.
+var konoha_bl = null
+var konoha_old_c := Vector2.ZERO   # eski köy merkezi (harita koordinatı): taşıma için
+const KBL_MARGIN := 240.0
+
+
+var kumo_bl = null
+
+
+func _kumo_bl_setup() -> void:
+	for vv in world_info["villages"]:
+		if String(vv["id"]) == "kumo":
+			var KB = load("res://scripts/world/kumo_bl.gd").new()
+			if KB.setup(vv):
+				kumo_bl = KB
+
+
+func _konoha_bl_setup() -> void:
+	var v: Dictionary = {}
+	for vv in world_info["villages"]:
+		if String(vv["id"]) == "konoha":
+			v = vv
+	if v.is_empty():
+		return
+	var KB = load("res://scripts/world/konoha_bl.gd").new()
+	KB.prep()
+	konoha_old_c = Vector2(float(v["x"]), float(v["y"]))
+	# yerleşim: yeni kayalık (yerel z = CLIFF_Z) eski Hokage kayasının hattına oturur
+	var ox := float(v["x"])
+	var oz := -float(v["y"]) - 700.0 + 230.0
+	var hr: Dictionary = v.get("hokage_rock", {})
+	if not hr.is_empty():
+		ox = (float(hr["x0"]) + float(hr["x1"])) * 0.5
+		oz = -float(hr["y"]) - KB.CLIFF_Z
+	var oy: float = terrain_height_gd(ox, oz + 600.0) - float(KB.K1)
+	KB.O = Vector3(ox, oy, oz)
+	konoha_bl = KB
+	# arazi yaması: surun içi gizli (köyün kendi zemini üstte), sur dışı köy arazisinin gerçek yüksekliği (zemini dünya çizer),
+	# dışa doğru yamanın kendi geçişiyle dünya arazisine karışır
+	var size: float = KB.SZ + KBL_MARGIN * 2.0
+	var pres := 4.0
+	var n := int(size / pres) + 2
+	var px0 := ox - size * 0.5
+	var pz0 := oz - size * 0.5
+	var data: PackedFloat32Array = KB.yama(n, pres)   # köye göre yükseklik (konoha_bl.gd yama_dizi)
+	for k in data.size():
+		data[k] += oy
+	var pd := {"id": "konoha_bl", "x0": px0, "z0": pz0, "size": size, "n": n, "res": pres, "fade": KBL_MARGIN * 0.8, "data": data,
+		"tex": ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RF, data.to_byte_array()))}
+	var put := false
+	for i in patches.size():
+		if String(patches[i]["id"]) == "hokage":
+			patches[i] = pd
+			put = true
+	if not put:
+		patches.insert(0, pd)
+	v.erase("hokage_rock")
+	v["x"] = ox + KB.WALL_C.x
+	v["y"] = -(oz + KB.WALL_C.y)
+	v["r"] = KB.WALL_R
+	koy_sinirlari()
+	for l in world_info["landmarks"]:
+		if String(l.get("id", "")) == "forest_death":
+			l["x"] = ox + KB.DF.x
+			l["y"] = -(oz + KB.DF.y)
+			l["r"] = 240.0
+			l["base"] = oy + KB.h(KB.DF.x, KB.DF.y)
+	print("Yeni Konoha: köken ", KB.O, " yama ", n, "x", n)
+
+
 ## Arazi yüksekliği (x, z Godot dünya koordinatı)
+var terrain_fn := Callable()   # yeni dünya deneme sahneleri kendi arazisini verir (boşsa eski dünya)
+
+
+var _man_patches: Array = []
+var _man_r: Array[Rect2] = []   # Konoha karesiyle çakışan bölgeler: yükseklik bölgeden
+
+
+func _manzara_kur() -> void:
+	var M = load("res://scripts/world/manzara.gd")
+	var once := patches.size()
+	M.kur(self)
+	_man_patches = patches.slice(once)   # en üste (son sıraya) taşınır: ekran kartı yama sırası 0..7 değişmesin
+	patches.resize(once)
+	_PAR.kur(self)   # ülke kareleri en altta: köy yamaları üstlerine oturur
+	patches.append(_hozuki_patch())   # Hōzuki-jō gölü: yeni yer şekli bilindikten sonra oyulur
+	var hz = load("res://scripts/world/hozuki_castle.gd")
+	world_info["landmarks"].append({"id": "hozuki", "name": "Hōzuki-jō", "x": hz.MAP.x, "y": hz.MAP.y, "r": float(hz.LAKE_R) + 40.0, "base": terrain_height(hz.MAP.x, -hz.MAP.y), "par": true})
+	_man_r.clear()
+	for b in M.bolge:
+		_man_r.append(Rect2(b["x0"], b["z0"], b["boyut"], b["boyut"]))
+	if konoha_bl == null:
+		return
+	# şehir yamasının içi 40 m çukur (şehrin kendi örgüsü üstte): bölge sınırında o çukur gri duvar olarak görünüyordu
+	for pt in patches:
+		if String(pt["id"]) != "konoha_bl":
+			continue
+		var dat: PackedFloat32Array = pt["data"]
+		var n: int = pt["n"]
+		var rs: float = pt["res"]
+		for r in _man_r:
+			var g := r.grow(64.0)
+			for iz in range(maxi(0, floori((g.position.y - pt["z0"]) / rs)), mini(n, ceili((g.end.y - pt["z0"]) / rs))):
+				for ix in range(maxi(0, floori((g.position.x - pt["x0"]) / rs)), mini(n, ceili((g.end.x - pt["x0"]) / rs))):
+					var wx: float = pt["x0"] + (ix + 0.5) * rs
+					var wz: float = pt["z0"] + (iz + 0.5) * rs
+					if konoha_bl.inside(wx, wz, 6.0) and konoha_bl.zemin_ic(wx - konoha_bl.O.x, wz - konoha_bl.O.z) > 1.0:
+						dat[iz * n + ix] = konoha_bl.h(wx - konoha_bl.O.x, wz - konoha_bl.O.z) + konoha_bl.O.y - 0.7
+		pt["data"] = dat
+		pt["tex"] = ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RF, dat.to_byte_array()))
+
+
+func _man_icinde(x: float, z: float) -> bool:
+	for r in _man_r:
+		if r.has_point(Vector2(x, z)):
+			return true
+	return false
+
+
+const _PAR := preload("res://scripts/world/parsel.gd")
 func terrain_height(x: float, z: float) -> float:
+	if terrain_fn.is_valid():
+		return terrain_fn.call(x, z)
+	if konoha_bl != null and konoha_bl.inside(x, z, 3.0) and not _man_icinde(x, z):
+		return konoha_bl.height_world(x, z)
+	if kumo_bl != null and kumo_bl.inside(x, z):
+		return kumo_bl.height_world(x, z)
 	if _nterr != null and _nterr_pc == patches.size():
-		return _nterr.height(x, z)
+		var hn: float = _nterr.height(x, z)
+		if is_nan(hn):   # bu ülke karesi henüz açılmadı
+			_PAR.hazirla(x, z)
+			hn = _nterr.height(x, z)
+			if is_nan(hn):
+				return terrain_height_gd(x, z)
+		return hn
 	return terrain_height_gd(x, z)
 
 
@@ -954,6 +1297,10 @@ func terrain_height_gd(x: float, z: float) -> float:
 	var tz: float = c[2]
 	var h := lerpf(lerpf(heights[i], heights[i + 1], tx), lerpf(heights[i + hw], heights[i + hw + 1], tx), tz)
 	var amp := _bytes_bilin(biome_bytes, i, 3, tx, tz)
+	var hk: float = _PAR.yuk(x, z)
+	if not is_nan(hk):
+		h = hk
+		amp = 0.0
 	if amp > 0.002:
 		var sr := _bytes_bilin(shape_bytes, i, 0, tx, tz)
 		var f := _wh_vn(x / 300.0, z / 300.0, 1) * 0.5 + _wh_vn(x / 150.0, z / 150.0, 2) * 0.3 + _wh_vn(x / 70.0, z / 70.0, 3) * 0.2
@@ -1004,11 +1351,106 @@ func terrain_normal(x: float, z: float) -> Vector3:
 
 
 ## Yürünebilir zemin: deniz/nehir yüzeyi (y=0) ve kayıtlı su yüzeyleri (gölet, kanal, Sonun Vadisi) ninja için zemindir.
+## Gövdesi gölgelendiricide dünya koordinatına bükülen efektin görünür alanı. Kutu haritanın ortasına sabitken (±4 km) uzak köylerde
+## (Kiri, Tani, Iwa...) efekt "ekranda yok" sayılıp hiç çizilmiyordu (2026-12-23: su ejderhasının gövdesi). Kutu oyuncunun yerinde kurulur.
+func yol_kutusu(yarim := 1500.0) -> AABB:
+	var c := Vector3.ZERO
+	var cam := get_viewport().get_camera_3d()
+	if player != null and is_instance_valid(player) and player.is_inside_tree():
+		c = player.global_position
+	elif cam != null:
+		c = cam.global_position
+	return AABB(c - Vector3.ONE * yarim, Vector3.ONE * yarim * 2.0)
+
+
 func ground_height(x: float, z: float, on_water := true) -> float:
 	var h := terrain_height(x, z)
+	for e in _tabliye.get(Vector2i(floori(x / 64.0), floori(z / 64.0)), []):   # köy köprüsünün üstü
+		var t := Vector2(x, z) - (e[0] as Vector2)
+		var u := t.dot(e[1])
+		if u >= 0.0 and u <= e[2] and absf(t.dot((e[1] as Vector2).orthogonal())) <= e[3]:
+			h = maxf(h, lerpf(e[4], e[5], u / e[2]))
 	if not on_water:
 		return h
 	return maxf(h, water_level(x, z, h))
+
+
+## Kısa ışınlanan / kaçınan dövüşçünün ayağını basacağı yükseklik. Dünyada arazi; zihin dünyası, oda ya da Kamui boyutu gibi arazinin çok
+## üstündeki yerlerde oranın kendi zemini (2026-12-27: Kurama ile zihinde dövüşürken kaçınma 7 km aşağıdaki çayıra indiriyordu)
+func ayak_yeri(p: Vector3) -> float:
+	var g := ground_height(p.x, p.z)
+	if p.y - g < 600.0 or world == null or not world.is_inside_tree():
+		return g
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.5, p + Vector3.DOWN * 40.0, 1)
+	var h := world.get_world_3d().direct_space_state.intersect_ray(q)
+	return float(h["position"].y) if not h.is_empty() else p.y
+
+
+## Burada su var mı (köprünün üstü kuru sayılır): köylü suya konmaz, suyun üstünden yürümez
+func islak(x: float, z: float) -> bool:
+	return maxf(ground_height(x, z), _PAR.su_y(x, z)) > ground_height(x, z, false) + 0.35   # yüklenmemiş göl / dere de bilinir
+
+
+## Yakındaki köprüler: [[uç, uç]] (kayıtlı tabliyelerden)
+func tabliyeler(p: Vector3, r: float) -> Array:
+	var out := []
+	var gor := {}
+	for i in range(floori((p.x - r) / 64.0), floori((p.x + r) / 64.0) + 1):
+		for j in range(floori((p.z - r) / 64.0), floori((p.z + r) / 64.0) + 1):
+			for e in _tabliye.get(Vector2i(i, j), []):
+				var a2: Vector2 = e[0]
+				if gor.has(a2):
+					continue
+				gor[a2] = true
+				if e.size() > 6:   # yaban köprüsünün parçası: bütünü _yaban_kopru'da
+					continue
+				var b2: Vector2 = a2 + (e[1] as Vector2) * float(e[2])
+				out.append([Vector3(a2.x, e[4], a2.y), Vector3(b2.x, e[5], b2.y)])
+	for k in _yaban_kopru:
+		if ((k[0] + k[1]) * 0.5).distance_to(p) < r:
+			out.append(k)
+	return out
+
+
+## Yabandaki yol köprüleri (plan/kopru_liste.py): açılışta bir kez, kemerli tabliye 8 parça. Bunlar kayıtsızken tüccar arabası ve
+## yolcular köprünün üstüne değil dere yatağına konuyordu (2026-12-31)
+var _yaban_kopru: Array = []
+func _dunya_kopruleri() -> void:
+	if not _yaban_kopru.is_empty():
+		return
+	for e in JSON.parse_string(FileAccess.get_file_as_string("res://data/world/kopru_dunya.json")):
+		var a := Vector2(e[0], e[1])
+		var b := Vector2(e[2], e[3])
+		for i in 8:
+			var p := a.lerp(b, i / 8.0)
+			var q := a.lerp(b, (i + 1) / 8.0)
+			add_tabliye(Vector3(p.x, e[5 + i], p.y), Vector3(q.x, e[6 + i], q.y), e[4], true)
+		_yaban_kopru.append([Vector3(a.x, e[5], a.y), Vector3(b.x, e[13], b.y)])
+
+
+## Köprü tabliyesi kaydı: iki uç (dünya) ve yarı genişlik; kişiler köprüde dere dibine değil tabliyeye konur
+var _tabliye := {}
+func add_tabliye(a: Vector3, b: Vector3, hw: float, parca := false) -> void:
+	var a2 := Vector2(a.x, a.z)
+	var d := Vector2(b.x, b.z) - a2
+	var e := [a2, d.normalized(), d.length(), hw, a.y, b.y]
+	if parca:
+		e.append(true)
+	for i in range(floori((minf(a.x, b.x) - hw) / 64.0), floori((maxf(a.x, b.x) + hw) / 64.0) + 1):
+		for j in range(floori((minf(a.z, b.z) - hw) / 64.0), floori((maxf(a.z, b.z) + hw) / 64.0) + 1):
+			var k := Vector2i(i, j)
+			if not _tabliye.has(k):
+				_tabliye[k] = []
+			if not (_tabliye[k] as Array).any(func(q): return (q[0] as Vector2).distance_to(a2) < 0.5):
+				_tabliye[k].append(e)
+
+
+## Geçici köprü (görev köprüsü) kalkınca kaydı da kalkar: boşlukta yürünmesin
+func sil_tabliye(a: Vector3, b: Vector3) -> void:
+	var a2 := Vector2(a.x, a.z)
+	var b2 := Vector2(b.x, b.z)
+	for k in _tabliye.keys():
+		_tabliye[k] = (_tabliye[k] as Array).filter(func(e): return not ((e[0] as Vector2).distance_to(a2) < 0.1 and ((e[0] as Vector2) + (e[1] as Vector2) * float(e[2])).distance_to(b2) < 0.1))
 
 
 # ------------------------------------------------------------------ su yüzeyleri
@@ -1020,8 +1462,11 @@ var water_list: Array = []   # aynı kayıtlar sırayla (köy pişirme önbelle�
 
 
 ## Düz su yüzeyi kaydı: c dünya xz merkezi, size tam boyut, yaw (radyan, mesh rotation.y), y yüzey yüksekliği
-func add_water(owner: Node, c: Vector2, size: Vector2, yaw: float, y: float, oval := false) -> void:
+## kiyi: gölün gerçek kıyısı (merkezden eşit açılarla oval yarıçapına oran); çanağın dışındaki alçak çayır su sayılmaz
+func add_water(owner: Node, c: Vector2, size: Vector2, yaw: float, y: float, oval := false, kiyi := []) -> void:
 	var e = [owner, c, size * 0.5, yaw, y, oval]
+	if not kiyi.is_empty():
+		e.append(kiyi)
 	water_list.append(e)
 	var r = size.length() * 0.5
 	for i in range(floori((c.x - r) / WATER_CELL), floori((c.x + r) / WATER_CELL) + 1):
@@ -1062,11 +1507,85 @@ func water_level(x: float, z: float, terr := NAN) -> float:
 			d = d.rotated(e[3])
 			var hs: Vector2 = e[2]
 			var inside = (d.x / hs.x) * (d.x / hs.x) + (d.y / hs.y) * (d.y / hs.y) <= 1.0 if e[5] else absf(d.x) <= hs.x and absf(d.y) <= hs.y
+			if inside and e.size() > 6:
+				var kn: int = e[6].size()
+				var ku := fposmod(atan2(d.y, d.x) / TAU, 1.0) * kn
+				var kr := lerpf(float(e[6][int(ku) % kn]), float(e[6][(int(ku) + 1) % kn]), ku - floorf(ku))
+				inside = (d.x / hs.x) * (d.x / hs.x) + (d.y / hs.y) * (d.y / hs.y) <= kr * kr
 			if inside:
 				best = maxf(best, e[4])
 	if is_nan(terr):
 		terr = terrain_height(x, z)
 	return maxf(best, 0.0) if terr < 0.0 else best   # deniz düzlemi (y=0) arazi suyun altındaysa her yeri kaplar
+
+
+# ------------------------------------------------------------------ kat kaydı (alt / üst zemin)
+## Arazinin üstünde ikinci bir yürünebilir yüzey (köprü tabliyesi, devrik gövde, teras, merdiven sahanlığı) burada kayıtlıdır.
+## Aynı (x, z)'de birden çok zemin olabilir: alttan yol, üstten gövde. "En yüksek yüzey" sorgusu YOK (CW04 §3): her sorgu
+## bir kota (ref_y) göre altındaki en yakın yüzeyi verir; her yüzeyin kat kimliği (id, ör. "fire:U") vardır.
+## Kayıt sahibi düğüme bağlı: düğüm silinince kayıt düşer. Eğik yüzey: y0 merkez kotu, slope = yerel +z yönünde m/m.
+var _floor_grid := {}   # Vector2i -> [[sahip, merkez(Vector2), yarı boyut(Vector2), yaw, y0, eğim, kimlik]]
+var floor_list: Array = []
+
+
+func add_floor(owner: Node, id: String, c: Vector2, size: Vector2, yaw: float, y0: float, slope := 0.0) -> void:
+	var e = [owner, c, size * 0.5, yaw, y0, slope, id]
+	floor_list.append(e)
+	var r = size.length() * 0.5
+	for i in range(floori((c.x - r) / WATER_CELL), floori((c.x + r) / WATER_CELL) + 1):
+		for j in range(floori((c.y - r) / WATER_CELL), floori((c.y + r) / WATER_CELL) + 1):
+			var k = Vector2i(i, j)
+			if not _floor_grid.has(k):
+				_floor_grid[k] = []
+			_floor_grid[k].append(e)
+
+
+## (x, z)'deki kayıtlı zeminler: [[y, kimlik], ...] (arazi hariç)
+func floors_at(x: float, z: float) -> Array:
+	var out: Array = []
+	var lst = _floor_grid.get(Vector2i(floori(x / WATER_CELL), floori(z / WATER_CELL)))
+	if not lst:
+		return out
+	var i := 0
+	while i < lst.size():
+		var e = lst[i]
+		if not is_instance_valid(e[0]):
+			if OS.get_thread_caller_id() == OS.get_main_thread_id():
+				lst.remove_at(i)
+			else:
+				i += 1
+			continue
+		i += 1
+		var d: Vector2 = (Vector2(x, z) - e[1]).rotated(e[3])
+		var hs: Vector2 = e[2]
+		if absf(d.x) <= hs.x and absf(d.y) <= hs.y:
+			out.append([float(e[4]) + d.y * float(e[5]), String(e[6])])
+	return out
+
+
+## Kota göre zemin: ref_y'nin en çok `step` üstüne kadar olan yüzeylerden (arazi/su + kayıtlı zeminler) en yükseği.
+## Alttaki yoldaki NPC alt yolu, gövdenin üstündeki üst yüzeyi bulur. ref_y verilmezse eski davranış (arazi/su).
+func surface_at(x: float, z: float, ref_y := INF, step := 1.2) -> float:
+	var g := ground_height(x, z)
+	if is_inf(ref_y):
+		return g
+	var best := g if g <= ref_y + step else -INF
+	for f in floors_at(x, z):
+		var y: float = f[0]
+		if y <= ref_y + step and y > best:
+			best = y
+	return best if best > -INF else g
+
+
+## (x, z, y) noktasının kat kimliği: üstünde durduğu kayıtlı zeminin kimliği, yoksa "" (arazi)
+func floor_id_at(p: Vector3, step := 1.2) -> String:
+	var best := -INF
+	var id := ""
+	for f in floors_at(p.x, p.z):
+		if f[0] <= p.y + step and f[0] > best and p.y - f[0] < 3.0:
+			best = f[0]
+			id = f[1]
+	return id
 
 
 ## Jutsu/efekt zemini: iç mekândayken (mağara, dükkân — dünyanın 1500 m üstünde) oda zemini, yoksa arazi.
@@ -1117,9 +1636,9 @@ func step_sound(p: Vector3) -> String:
 	var v = randi() % 3
 	var it = Interiors.inst
 	if it and it.inside != "":
-		if it.inside in ["rogue_hideout", "akatsuki_cave", "lair_cave"]:
+		if it.inside in ["rogue_hideout", "akatsuki_cave", "lair_cave", "lair_yuva"]:
 			return "step_cave"   # mağara: kayalık zemin + kısa yankı (eskiden sığınakta tahta sesi çalıyordu)
-		return "step_stone%d" % v if it.inside.begins_with("lair_") or it.inside in ["snake_lab", "naka_shrine"] else "step_wood%d" % v
+		return "step_stone%d" % v if it.inside.begins_with("lair_") or it.inside in ["snake_lab", "naka_shrine", "kok_lab"] else "step_wood%d" % v
 	if has_meta("kamui_space") and p.y > terrain_height(p.x, p.z) + 800.0:
 		return "step_stone%d" % v   # Kamui boyutu: beton kütleler
 	var on: String = LazyFx.g("StepSurface").under(p)   # standing on a thing, not on the ground
@@ -1197,11 +1716,23 @@ func play_step(p: Vector3, pitch: float, vol: float) -> void:
 		Sfx.play("step_water", p, pitch * 1.1, vol * wet * 0.6)
 
 
-func biome_at(x: float, z: float) -> int:
-	var m := Vector2(x, -z)
+## Köy sınırları düz sayı dizisinde (x, y, yarıçapın %95'inin karesi, zemin). biome_at bitki iş parçacıklarında saniyede yüz
+## binlerce kez çağrılıyor; her çağrıda bütün köyleri sözlükten okuyup dönüştürüyordu.
+var _koy_sinir := PackedFloat64Array()
+func koy_sinirlari() -> void:
+	var a := PackedFloat64Array()
 	for v in world_info["villages"]:
-		if m.distance_squared_to(Vector2(v["x"], v["y"])) < pow(float(v["r"]) * 0.95, 2.0):
-			return int(v.get("ground", 11))
+		a.append_array([float(v["x"]), float(v["y"]), pow(float(v["r"]) * 0.95, 2.0), float(v.get("ground", 11))])
+	_koy_sinir = a
+
+
+func biome_at(x: float, z: float) -> int:
+	var ks := _koy_sinir
+	for i in range(0, ks.size(), 4):
+		var dx: float = x - ks[i]
+		var dy: float = -z - ks[i + 1]
+		if dx * dx + dy * dy < ks[i + 2]:
+			return int(ks[i + 3])
 	var px := clampi(int((x - x0) / res), 0, hw - 1)
 	var pz := clampi(int((z + y1) / res), 0, hh - 1)
 	return int(biome_bytes[(pz * hw + px) * 4])
@@ -1213,12 +1744,39 @@ func wet_at(x: float, z: float) -> float:
 	return _bytes_bilin(biome_bytes, c[0], 2, c[1], c[2])
 
 
+## İnce yol dizini: noktanın 32 m'lik hücresine 20 m'den yakın yol parçaları, ilk soruda çıkarılır. Köylerde 256 m'lik karede
+## binlerce ara sokak parçası var; "burada yol var mı" sorusu her adım izinde hepsini geziyordu. İş parçacıklarından da sorulur.
+const YOL_INCE := 32.0
+const YOL_PAY := 20.0
+var _yol_ince := {}
+var _yol_ince_n := -1
+var _yol_mx := Mutex.new()
+func _yol_yakin(m: Vector2) -> Array:
+	var k := Vector2i(floori(m.x / YOL_INCE), floori(m.y / YOL_INCE))
+	_yol_mx.lock()
+	if _yol_ince_n != roads.size() or _yol_ince.size() > 60000:   # patika eklendi
+		_yol_ince.clear()
+		_yol_ince_n = roads.size()
+	var hazir = _yol_ince.get(k)
+	_yol_mx.unlock()
+	if hazir != null:
+		return hazir
+	var out: Array = []
+	var o := (Vector2(k) + Vector2.ONE * 0.5) * YOL_INCE
+	for e in _road_grid.get(Vector2i(floori(m.x / ROAD_CELL), floori(m.y / ROAD_CELL)), []):
+		var pts: PackedVector2Array = roads[e[0]]["pts"]
+		if Geometry2D.get_closest_point_to_segment(o, pts[e[1]], pts[e[1] + 1]).distance_to(o) <= YOL_INCE * 0.7072 + YOL_PAY:
+			out.append(e)
+	_yol_mx.lock()
+	_yol_ince[k] = out
+	_yol_mx.unlock()
+	return out
+
+
 ## Yol: 1 = yolun ortası, 0 = yol dışı. kind: "" hepsi, "road" ya da "street"
 func road_at(x: float, z: float, kind := "") -> float:
 	var m := Vector2(x, -z)
-	var lst = _road_grid.get(Vector2i(floori(m.x / ROAD_CELL), floori(m.y / ROAD_CELL)))
-	if lst == null:
-		return 0.0
+	var lst := _yol_yakin(m)
 	var best := 0.0
 	for e in lst:
 		var rl: Dictionary = roads[e[0]]
@@ -1238,6 +1796,11 @@ func road_dist(x: float, z: float) -> float:
 	if lst == null:
 		return 1e9
 	var best := 1e9
+	for e in _yol_yakin(m):
+		var pts: PackedVector2Array = roads[e[0]]["pts"]
+		best = minf(best, Geometry2D.get_closest_point_to_segment(m, pts[e[1]], pts[e[1] + 1]).distance_to(m))
+	if best <= YOL_PAY:   # ince dizinde bu uzaklığa kadar eksik parça yok
+		return best
 	for e in lst:
 		var pts: PackedVector2Array = roads[e[0]]["pts"]
 		best = minf(best, Geometry2D.get_closest_point_to_segment(m, pts[e[1]], pts[e[1] + 1]).distance_to(m))
@@ -1255,17 +1818,18 @@ func road_edge_dist(x: float, z: float) -> float:
 	for e in lst:
 		var rl: Dictionary = roads[e[0]]
 		var pts: PackedVector2Array = rl["pts"]
-		var half = {"road": 8.0, "street": 9.0, "path": 2.6}.get(rl["kind"], 8.0) * 0.9
+		var half = {"road": 8.0, "street": 9.0, "path": 2.6, "lane": 4.6}.get(rl["kind"], 8.0) * 0.9
 		best = minf(best, Geometry2D.get_closest_point_to_segment(m, pts[e[1]], pts[e[1] + 1]).distance_to(m) - half)
 	return best
 
 
-## Merkez çevresindeki yol parçaları: [Vector2i(yol idx, parça idx)]
-func road_segments_near(m: Vector2, radius: float) -> Array:
+## Merkez çevresindeki yol parçaları: [Vector2i(yol idx, parça idx)]. ana: yalnız köyler arası ana yollar
+func road_segments_near(m: Vector2, radius: float, ana := false) -> Array:
 	var out := {}
+	var ag := _ana_grid if ana else _road_grid
 	for cx in range(floori((m.x - radius) / ROAD_CELL), floori((m.x + radius) / ROAD_CELL) + 1):
 		for cy in range(floori((m.y - radius) / ROAD_CELL), floori((m.y + radius) / ROAD_CELL) + 1):
-			for e in _road_grid.get(Vector2i(cx, cy), []):
+			for e in ag.get(Vector2i(cx, cy), []):
 				out[Vector2i(e[0], e[1])] = true
 	return out.keys()
 
@@ -1277,7 +1841,7 @@ func road_walk(from: Vector3, away: Vector3, max_d := 140.0, length := 320.0) ->
 	var am = Vector2(away.x, -away.z)
 	var best_d := max_d
 	var best: Array = []
-	for e in road_segments_near(m, max_d):
+	for e in road_segments_near(m, max_d, true):
 		var rl: Dictionary = roads[e.x]
 		if rl["kind"] != "road":
 			continue
@@ -1313,8 +1877,40 @@ func road_walk(from: Vector3, away: Vector3, max_d := 140.0, length := 320.0) ->
 	return out
 
 
+## DirectX 11 ile mi çiziliyor: Godot'nun uyumluluk çizicisi (Windows'ta ANGLE üzerinden DirectX 11). Özellik farkları buna bakar.
+static var dx11 := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+const Dx11Fix = preload("res://scripts/core/dx11.gd")
+var dx11_view: CanvasLayer = null   # DirectX 11: 3B görüntünün çizildiği ara katman (scripts/core/dx11_view.gd)
+
+
+## Kodla kurulan her gölgelendirici buradan geçer (sh.code = Game.sh(...)): DirectX 11'de renk uzayı uyarlanır, ötekilerde kod aynen döner
+func sh(code: String) -> String:
+	return Dx11Fix.fix(code) if dx11 else code
+
+
+var _patch_atlas: ImageTexture
+## DirectX 11: arazi yamaları alt alta tek dokuda (doku yuvası sınırı 16). patch_info.z = yamanın ilk satırı.
+func _patch_atlas_tex(pl: Array) -> ImageTexture:
+	if _patch_atlas == null:
+		var w := 2
+		var h := 0
+		for k in mini(4, pl.size()):
+			w = maxi(w, int(pl[k]["n"]))
+			h += int(pl[k]["n"])
+		var im := Image.create_empty(w, maxi(h, 2), false, Image.FORMAT_RF)
+		var y := 0
+		for k in mini(4, pl.size()):
+			var n := int(pl[k]["n"])
+			im.blit_rect(Image.create_from_data(n, n, false, Image.FORMAT_RF, (pl[k]["data"] as PackedFloat32Array).to_byte_array()), Rect2i(0, 0, n, n), Vector2i(0, y))
+			y += n
+		_patch_atlas = ImageTexture.create_from_image(im)
+	return _patch_atlas
+
+
 ## Arazi shader'larına ortak yükseklik parametrelerini verir (terrain, grass)
 func setup_height_material(mat: ShaderMaterial) -> void:
+	load("res://scripts/world/manzara.gd").malzeme(mat)
+	load("res://scripts/world/parsel.gd").malzeme(mat)
 	mat.set_shader_parameter("heightmap", height_tex)
 	mat.set_shader_parameter("biome_map", biome_tex)
 	mat.set_shader_parameter("shape_map", shape_tex)
@@ -1324,12 +1920,19 @@ func setup_height_material(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("detail_max", detail_max)
 	var rects := []
 	var infos := []
+	_koy_dizi(mat)
+	var pl := patches.filter(func(q): return not String(q["id"]).begins_with("koy_") and not String(q["id"]).begins_with("par_"))
+	var row := 0
+	if dx11:
+		mat.set_shader_parameter("patch_atlas", _patch_atlas_tex(pl))
 	for k in 8:
-		if k < patches.size():
-			var pt: Dictionary = patches[k]
-			mat.set_shader_parameter("patch%d" % k, pt["tex"])
+		if k < mini(4, pl.size()):
+			var pt: Dictionary = pl[k]
+			if not dx11:
+				mat.set_shader_parameter("patch%d" % k, pt["tex"])
 			rects.append(Vector4(pt["x0"], pt["z0"], pt["size"], pt["fade"]))
-			infos.append(Vector3(pt["n"], pt["res"], 0))
+			infos.append(Vector3(pt["n"], pt["res"], row))
+			row += int(pt["n"])
 		else:
 			rects.append(Vector4.ZERO)
 			infos.append(Vector3(2, 1, 0))
@@ -1630,6 +2233,61 @@ func _extra_gate_streets() -> void:
 			roads.append({"a": v["id"], "b": v["id"], "kind": "street", "pts": pts})
 
 
+## Sunagakure'nin sokakları (data/world/suna_yol.json, plan/blender/suna2/yol_plan.py yazar): zemin boyası, yerleşim ve yürüyen halk
+## aynı ağı kullanır. Şehirler arası yolların kapıdan merkeze giden düz parçası kıvrılan caddeye döner.
+func _plan_yol(vid: String) -> void:
+	var f := "res://data/world/%s_yol.json" % vid
+	if OS.get_environment("SUNA_ESKI") != "" or not FileAccess.file_exists(f):
+		return
+	var v := {}
+	for vv in world_info["villages"]:
+		if String(vv["id"]) == vid:
+			v = vv
+	if v.is_empty():
+		return
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(f))
+	var c := Vector2(float(v["x"]), float(v["y"]))
+	roads = roads.filter(func(r): return not (r["a"] == vid and r["b"] == vid))
+	var cadde := {}
+	for g in d["cadde"]:
+		var l: Array = []
+		for q in d["cadde"][g]:
+			l.append(c + Vector2(q[0], q[1]))
+		cadde[g] = l
+	var kalan: Array = cadde.keys()
+	for r in (roads if not cadde.is_empty() else []):
+		var p: Array = Array(r["pts"])
+		var ters: bool = (p[-1] as Vector2).distance_to(c) < 2.0
+		if not ters and (p[0] as Vector2).distance_to(c) > 2.0:
+			continue
+		if ters:
+			p.reverse()
+		while p.size() > 1 and (p[0] as Vector2).distance_to(c) < 1040.0:
+			p.pop_front()
+		var en := ""
+		for g in cadde:
+			if en == "" or (cadde[g][-1] as Vector2).distance_to(p[0]) < (cadde[en][-1] as Vector2).distance_to(p[0]):
+				en = g
+		var y: Array = [c] + (cadde[en] as Array) + p
+		if ters:
+			y.reverse()
+		r["pts"] = PackedVector2Array(y)
+		kalan.erase(en)
+	for g in kalan:   # yolu olmayan geçit: cadde kanyonun dışına kadar sürer
+		var y2: Array = [c] + (cadde[g] as Array)
+		var yon: Vector2 = ((y2[-1] as Vector2) - c).normalized()
+		y2.append_array([c + yon * 1200.0, c + yon * 1600.0])
+		roads.append({"a": vid, "b": vid, "kind": "road", "pts": PackedVector2Array(y2)})
+	for r in d["yol"]:
+		var ps := PackedVector2Array()
+		for q in r["pts"]:
+			ps.append(c + Vector2(q[0], q[1]))
+		var yl := {"a": vid, "b": vid, "kind": r["kind"], "pts": ps}
+		if r.has("hw"):
+			yl["hw"] = float(r["hw"])   # sokağın gerçek yarı genişliği: köylü evin duvarına değil şeridine yürür
+		roads.append(yl)
+
+
 func _default_gates() -> void:
 	for v in world_info["villages"]:
 		for eg in EXTRA_GATES.get(v["id"], []):
@@ -1772,6 +2430,17 @@ func _map_done(im: Image) -> void:
 	map_ready.emit()
 
 
+## Usta ini / kan soyu yeri köyün içine düşüyorsa köyün dışına çekilir (harita noktası)
+func saha_yeri(p: Vector2) -> Vector2:
+	for k in 4:
+		for v in world_info["villages"]:
+			var vc := Vector2(float(v["x"]), float(v["y"]))
+			var r := float(v.get("r", 300)) + 560.0
+			if p.distance_to(vc) < r:
+				p = vc + (p - vc + Vector2(0.01, 0.0)).normalized() * r
+	return p
+
+
 func village(id: String) -> Dictionary:
 	for v in world_info["villages"]:
 		if v["id"] == id:
@@ -1791,17 +2460,27 @@ func load_settings() -> void:
 		settings_defaults = settings.duplicate(true)
 	var cf := ConfigFile.new()
 	if cf.load(SETTINGS_PATH) == OK:
+		var sec := "settings" if cf.has_section("settings") else "ayarlar"   # eski sürümün başlığı
 		for k in settings.keys():
-			settings[k] = cf.get_value("ayarlar", k, settings[k])
-		if int(cf.get_value("ayarlar", "look", 0)) < 2:
+			settings[k] = cf.get_value(sec, k, settings[k])
+		if int(cf.get_value(sec, "look", 0)) < 2:
 			settings["dreamy"] = false   # yeni varsayılan görünüm bir kez uygulanır; sonra ayarlardan açılabilir
 			settings["look"] = 2
-		if int(cf.get_value("ayarlar", "frame_v", 0)) < 1:   # bir kez: "Sınırsız" kalmış FPS sınırı 60'a (isteyen ayardan açar)
+		if int(cf.get_value(sec, "frame_v", 0)) < 1:   # bir kez: "Sınırsız" kalmış FPS sınırı 60'a (isteyen ayardan açar)
 			if int(settings["max_fps"]) == 0:
 				settings["max_fps"] = 60
 			settings["frame_v"] = 1
-		if not cf.has_section_key("ayarlar", "aa"):   # ayrıntılı grafik öncesi kayıt: ayrıntılar kalite ön ayarından
+		if not cf.has_section_key(sec, "aa"):   # ayrıntılı grafik öncesi kayıt: ayrıntılar kalite ön ayarından
 			_quality_details(int(settings["quality"]))
+		# v0.702'ye kadarki parlaklık / gece aydınlığı seçicileri: oyuncunun seçimi kaydırıcılara geçer (dosya yeniden yazılınca eski adlar kalkar)
+		if cf.has_section_key(sec, "parlaklik") and is_equal_approx(float(settings["brightness"]), 1.0):
+			settings["brightness"] = clampf(float(cf.get_value(sec, "parlaklik")), 0.5, 1.8)
+		if cf.has_section_key(sec, "gece_isik") and is_equal_approx(float(settings["night_light"]), 1.0):
+			settings["night_light"] = clampf(snappedf(1.0 + float(cf.get_value(sec, "gece_isik")) / 1.7, 0.05), 1.0, 2.0)
+		var sd: String = preload("res://scripts/core/one_copy.gd").move_custom_saves(str(settings.get("save_dir", "")))
+		if sd != str(settings.get("save_dir", "")):
+			settings["save_dir"] = sd
+			_save_settings_now()
 	else:
 		settings["lang"] = "en"   # ilk kurulum (ayar dosyası yok): oyun İngilizce açılır; Ayarlar > Dil'den değişir
 	# Launcher, Vulkan'da açılamayan oyunu DirectX 12 ile başlattıysa seçim korunur (eski ayar / bir kerelik Vulkan dönüşü ezmesin)
@@ -1827,21 +2506,23 @@ func _auto_quality() -> void:
 		auto_q_note = tier
 	var cf := ConfigFile.new()
 	for k in settings.keys():
-		cf.set_value("ayarlar", k, settings[k])
+		cf.set_value("settings", k, settings[k])
 	cf.save(SETTINGS_PATH)
 
 
 ## Ekran kartı adı / türü + işlemci çekirdeğine göre önerilen kademe: 0 Patates, 1 Düşük, 2 Orta, 3 Yüksek
 static func gpu_tier() -> int:
 	var t := RenderingServer.get_video_adapter_type()
-	var n := RenderingServer.get_video_adapter_name().to_upper()
+	var n := RenderingServer.get_video_adapter_name().to_upper().replace("(TM)", "").replace("(R)", "")   # "Intel(R) Arc(TM) A380" -> "INTEL ARC A380"
 	var tier := 3
+	# masaüstü Vega 56 / 64 / Frontier (GTX 1070 düzeyi) tümleşik "Vega 8 / 11 Graphics" ile karışmasın
+	var vega_dgpu := RegEx.create_from_string("VEGA (56|64|FRONTIER)|RX VEGA$").search(n.strip_edges()) != null
 	if t == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU or t == RenderingDevice.DEVICE_TYPE_CPU or t == RenderingDevice.DEVICE_TYPE_VIRTUAL_GPU \
-			or n.contains("UHD GRAPHICS") or n.contains("IRIS") or n.contains("HD GRAPHICS") or n.contains("RADEON(TM) GRAPHICS") or n.contains("RADEON GRAPHICS") or n.contains("VEGA"):
+			or n.contains("UHD GRAPHICS") or n.contains("IRIS") or n.contains("HD GRAPHICS") or n.contains("INTEL GRAPHICS") or RegEx.create_from_string("ARC (GRAPHICS|1\\d\\d[VTU])").search(n) != null or n.contains("RADEON GRAPHICS") or (n.contains("VEGA") and not vega_dgpu):
 		tier = 0
 	elif RegEx.create_from_string("GT \\d|MX ?\\d|GTX (6|7|9)\\d\\d|GTX 10(3|5)0|GTX 1650|QUADRO (K|P[0-9]{3}\\b|T[0-9]{3,4}\\b)|RX (4[0-9]0|5[0-7]0|550|560|640|6400|6500)\\b|R[579] |HD [5-8][0-9]{3}|ARC A3").search(n):
 		tier = 1
-	elif RegEx.create_from_string("GTX 10(6|7|8)0|GTX 16(6|5)0|RTX 20(5|6)0|RTX 3050|RX (580|590|5500|5600)|ARC A(5|7)").search(n):
+	elif RegEx.create_from_string("GTX 10(6|7|8)0|GTX 16(6|5)0|RTX 20(5|6)0|RTX 3050|RX (580|590|5500|5600)|ARC A(5|7)").search(n) or vega_dgpu:
 		tier = 2
 	var cores := OS.get_processor_count()
 	if cores <= 4:
@@ -1874,6 +2555,12 @@ func quality4() -> int:
 	return 0 if bool(settings.get("potato", false)) else clampi(int(settings.get("quality", 2)), 0, 2) + 1
 
 
+## Küçük görüntü pencereleri (simge, önizleme, harita) en düşük kalitede ana görüntüyle aynı biçimde çizilir: her ayrı kenar yumuşatma
+## biçimi bütün çizim hatlarının ayrı takımını derletir, zayıf kartın belleği buna yetmiyordu
+func kucuk_msaa(m: Viewport.MSAA) -> Viewport.MSAA:
+	return Viewport.MSAA_DISABLED if quality4() == 0 else m
+
+
 func set_quality4(i: int) -> void:
 	settings["potato"] = i <= 0
 	set_quality(maxi(0, i - 1))
@@ -1901,6 +2588,7 @@ func _quality_details(q: int) -> void:
 	settings["res_scale"] = 0.75 if q == 0 else 1.0
 	settings["grass"] = [0, 2, 3][q]
 	settings["crowd"] = q
+	settings["night_lights"] = [1, 2, 3][q]
 
 
 ## Ayarları sahneye uygula: gölge mesafesi/bölme, çizgiler, çimen yarıçapı, NPC yoğunluğu
@@ -1921,6 +2609,7 @@ func apply_graphics() -> void:
 			if RenderingServer.get_current_rendering_method() != "forward_plus" and env.post_mat and env.post_mat.shader and not env.post_mat.shader.resource_path.ends_with("_mobile.gdshader"):
 				env.post_mat.shader = load("res://shaders/outline_post_mobile.gdshader")
 		env.set_dreamy(bool(settings.get("dreamy", true)))
+		env.refresh_look()   # parlaklık ayarları duraklatmada da hemen görünsün
 		# dolgu yükü (yaprak kartları üst üste biner: ormanda kare hızını çözünürlük + kenar yumuşatma + ortam gölgesi belirler):
 		# Yüksek aynen; Orta'da kenar yumuşatma hafif yönteme geçer, ortam gölgesi kapanır; Düşük'te ayrıca %75 çözünürlük
 		# ayrıntılar ayarlardan (kalite ön ayarı bunları birlikte kurar): kenar yumuşatma 0 kapalı, 1 FXAA, 2 MSAA 2x, 3 MSAA 4x
@@ -1928,7 +2617,8 @@ func apply_graphics() -> void:
 		var vp = world.get_viewport()
 		if vp:
 			vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(aa, 0, 3)]
-			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
+			# MSAA yalnız modelin dış kenarını düzeltir; ateş gibi çok parlak kenar ve boya içi ince çizgi merdivenli kalıyordu: üstüne SMAA
+			vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA, Viewport.SCREEN_SPACE_AA_SMAA][clampi(aa, 0, 3)]
 			vp.scaling_3d_scale = clampf(float(settings.get("res_scale", 1.0)) * display_render_scale(), 0.25, 1.0)
 			# yükseltme kipi (2026-12-06 kullanıcı: "dengeli, performans gibi seçenekleri yok"): AMD FSR'ın standart iç çözünürlük oranları;
 			# yükseltme açıkken çözünürlük ölçeğinin yerini alır
@@ -1942,6 +2632,12 @@ func apply_graphics() -> void:
 				up = 1
 			vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2][up]
 			vp.fsr_sharpness = 0.2
+			if dx11_view:   # DirectX 11: MSAA / FSR yok; ölçeği ve FXAA'yı ara katman uygular
+				vp.scaling_3d_scale = clampf(float(settings.get("res_scale", 1.0)) * display_render_scale(), 0.25, 1.0)
+				vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+				vp.msaa_3d = Viewport.MSAA_DISABLED
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+				dx11_view.fxaa = aa > 0
 			if up == 2:
 				vp.msaa_3d = Viewport.MSAA_DISABLED
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
@@ -1965,7 +2661,7 @@ var npc_scale := 1.0
 func save_settings() -> void:
 	var cf := ConfigFile.new()
 	for k in settings.keys():
-		cf.set_value("ayarlar", k, settings[k])
+		cf.set_value("settings", k, settings[k])
 	cf.save(SETTINGS_PATH)
 	_render_thread_cfg()
 	_splash_lang_cfg()
@@ -2000,12 +2696,16 @@ func _render_thread_cfg() -> void:
 	if not OS.has_feature("template") or OS.has_feature("mobile"):
 		return
 	var path := OS.get_executable_path().get_base_dir().path_join("override.cfg")
-	var want := bool(settings.get("render_thread", false))
+	# tümleşik kartta (Intel Iris / UHD) bu deneysel kip kapalı: 2026-12-30 oyuncu günlüğü, açıkken doku hataları yağıp ekran kartı
+	# sürücüsü sıfırlanıyordu ("device lost"). Eskiden açmış olanda da bir sonraki açılışta kapanır
+	if gpu_tier() == 0 and bool(settings.get("render_thread", false)):
+		settings["render_thread"] = false
+	var want := bool(settings.get("render_thread", false)) and String(settings.get("render_driver", "vulkan")) != "d3d11"   # DirectX 11: tek çekirdek
 	var cf := ConfigFile.new()
 	cf.load(path)
 	var has := int(cf.get_value("rendering", "driver/threads/thread_model", 1)) == 2
 	var drv := String(settings.get("render_driver", "vulkan"))
-	var has_drv := String(cf.get_value("rendering", "rendering_device/driver.windows", "vulkan"))
+	var has_drv := _drv_in_cfg(cf)
 	if want == has and (drv == has_drv or OS.get_name() != "Windows"):
 		return
 	if want:
@@ -2013,10 +2713,7 @@ func _render_thread_cfg() -> void:
 	elif cf.has_section_key("rendering", "driver/threads/thread_model"):
 		cf.erase_section_key("rendering", "driver/threads/thread_model")
 	if OS.get_name() == "Windows":
-		if drv == "d3d12":
-			cf.set_value("rendering", "rendering_device/driver.windows", "d3d12")
-		elif cf.has_section_key("rendering", "rendering_device/driver.windows"):
-			cf.erase_section_key("rendering", "rendering_device/driver.windows")
+		_drv_cfg(cf, drv)
 	if cf.get_sections().is_empty():
 		DirAccess.remove_absolute(path)
 	else:
@@ -2099,7 +2796,7 @@ func apply_settings() -> void:
 		var tscr = DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
-		DisplayServer.window_set_size(tscr.size)
+		DisplayServer.window_set_size(Vector2i(960, 540) if "--ts-hizli" in OS.get_cmdline_user_args() else tscr.size)   # hızlı test sunucusu: küçük pencere
 		DisplayServer.window_set_position(tscr.position + Vector2i(tscr.size.x * 3 + 400, 0))
 	else:
 		# ekran kipi yalnız değiştiyse yeniden kurulur: her "Kaydet"te pencere -> tam ekran geçişi Windows'ta fare imlecini gizliyordu
@@ -2134,12 +2831,14 @@ func apply_settings() -> void:
 	get_tree().root.content_scale_factor = float(settings.get("ui_scale", 1.0))   # arayüz ölçeği (yalnız 2B arayüz; 3B görüntü etkilenmez)
 	apply_frame()
 	apply_graphics()   # tam ekranda çözünürlük = 3B çizim ölçeği
+	if player != null:
+		LazyFx.g("Yara").hepsi()   # yara izi / yırtık ayarı
 
 
 ## Arayüz dili: ayardaki; ilk kurulumda İngilizce (load_settings), eski kayıtta boşsa bilgisayarın dili
 func lang() -> String:
 	var l := String(settings.get("lang", ""))
-	if l in LazyFx.g("Lang").CODES:
+	if l in LazyFx.g("Lang").kodlar():
 		return l
 	return "tr" if OS.get_locale_language() == "tr" else "en"
 
@@ -2150,54 +2849,69 @@ func apply_audio() -> void:
 	var m := clampf(float(settings.get("master", 1.0)), 0.0, 1.0)
 	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(m, 0.001)))
 	AudioServer.set_bus_mute(bus, m <= 0.001)
+	if AudioServer.get_bus_effect_count(bus) == 0:   # aynı anda çalan sesler toplanınca tavanı aşıp cızırdamasın
+		var lim := AudioEffectHardLimiter.new()
+		lim.ceiling_db = -1.0
+		lim.release = 0.12
+		AudioServer.add_bus_effect(bus, lim)
 
 
 ## Dikey eşitleme ve FPS sınırı (ayarlardan; hemen uygulanır)
 const FPS_LIMITS := [0, 30, 40, 45, 60, 75, 90, 120, 144, 165, 240]
 func apply_frame() -> void:
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if bool(settings.get("vsync", true)) else DisplayServer.VSYNC_DISABLED)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if bool(settings.get("vsync", true)) and not ("--ts-hizli" in OS.get_cmdline_user_args()) and not yukleniyor else DisplayServer.VSYNC_DISABLED)
 	_fps_eff = -1
 	_fps_tick()
 
 
-## Kartı boşuna koşturma (2026-12-02: oyuncunun kartı ısınıyordu): oyunda ayardaki sınır; ana menü / duraklatma / yükleme 30;
-## pencere arka plandayken 10. Testler (ayrı masaüstünde, odaksız) etkilenmez.
+## Kartı boşuna koşturma (2026-12-02: oyuncunun kartı ısınıyordu): oyunda ayardaki sınır; ana menü / duraklatma en çok 60
+## (2026-12-23 kullanıcı: "her yerde en az 60 fps"; eskiden 30'du); pencere arka plandayken 10. Yükleme ekranında ekran beklenmez:
+## kurulum kare kare ilerlediğinden 30 / 10 FPS sınırı açılışı ve girişi saniyelerce uzatıyordu (alt-tab yapınca daha da çok).
+## Testler (ayrı masaüstünde, odaksız) menü / arka plan sınırından etkilenmez.
+var yukleniyor := false   # main.gd: yükleme ekranı açık
 var _fps_eff := -1
 var _focused := true
 var perf_uncap := false   # performans paneli F5 denemesi: FPS sınırı yok (ayarlara kaydedilmez)
 var _is_test := (Array(OS.get_cmdline_user_args()).any(func(a): return String(a).begins_with("--test")) or Array(OS.get_cmdline_args()).any(func(a): return String(a).begins_with("--test"))) and not OS.has_environment("FPSCAP_REAL")
 func _fps_tick() -> void:
 	var cap := 0 if perf_uncap else maxi(0, int(settings.get("max_fps", 60)))
-	if not _is_test:
+	if yukleniyor:
+		cap = 240
+	elif not _is_test:
 		if not _focused:
 			cap = 10
 		elif player == null or paused or get_tree().paused:
-			cap = 30 if cap == 0 else mini(cap, 30)
+			cap = 60 if cap == 0 else mini(cap, 60)
 	if cap != _fps_eff:
 		_fps_eff = cap
 		Engine.max_fps = cap
 
 
 # ------------------------------------------------------------------ kayıt
-## Kayıt klasörü: ayardaki yer (yoksa oluşturulur), olmazsa varsayılan user://kayitlar
+## Geliştirici testi (--test=...): kendi klasörüne kaydeder, oyuncunun karakterlerine dokunmaz (GERCEK_KAYIT=1: bilerek gerçek klasör)
+func _test_acilisi() -> bool:
+	return OS.get_environment("GERCEK_KAYIT") == "" and Array(OS.get_cmdline_user_args()).any(func(ta): return String(ta).begins_with("--test="))
+
+
+## Kayıt klasörü: ayardaki yer (yoksa oluşturulur), olmazsa varsayılan user://saves
 func save_dir() -> String:
 	var d := str(settings.get("save_dir", ""))
 	if d != "" and (DirAccess.dir_exists_absolute(d) or DirAccess.make_dir_recursive_absolute(d) == OK):
 		return d
-	return SAVE_DIR
+	return "user://test_kayitlar" if _test_acilisi() else SAVE_DIR
 
 
 ## Seçilebilir kayıt yerleri: [yol, görünen ad]; varsayılan, oyunun klasörü, C dışındaki sürücüler, ayardaki özel yol
 func save_dir_options() -> Array:
 	var out: Array = [["", Lang.t("Varsayılan (AppData)")]]
 	if not OS.has_feature("editor"):
-		out.append([OS.get_executable_path().get_base_dir().path_join("ChakraWarriors_Kayitlar"), Lang.t("Oyunun klasörü")])
+		out.append([OS.get_executable_path().get_base_dir().path_join("ChakraWarriors_Saves"), Lang.t("Oyunun klasörü")])
 	if OS.get_name() == "Windows":
 		for i in DirAccess.get_drive_count():
 			var dn := DirAccess.get_drive_name(i)
 			if dn.to_upper().begins_with("C"):
 				continue
-			out.append([dn + "/ChakraWarriors_Kayitlar", Lang.t("%s sürücüsü") % dn])
+			out.append([dn + "/ChakraWarriors_Saves", Lang.t("%s sürücüsü") % dn])
 	var cur := str(settings.get("save_dir", ""))
 	var found := false
 	for o in out:
@@ -2214,7 +2928,7 @@ func set_save_dir(path: String) -> bool:
 	var nd := SAVE_DIR if path == "" else path
 	if DirAccess.make_dir_recursive_absolute(nd) != OK and not DirAccess.dir_exists_absolute(nd):
 		return false
-	var probe := nd.path_join(".yazma_denemesi")
+	var probe := nd.path_join(".write_test")
 	var f := FileAccess.open(probe, FileAccess.WRITE)
 	if f == null:
 		return false
@@ -2225,8 +2939,8 @@ func set_save_dir(path: String) -> bool:
 		# yuva tek takım taşınır (ana kayıt + yedeği): hedefte o yuvadan herhangi bir dosya varsa hiçbirine dokunulmaz — eskiden dosya
 		# dosya kopyalanıyordu, iki klasörün farklı geçmişleri karışıyordu (ana dosya bir klasörden, yedek öbüründen)
 		_flush_saves()
-		for s in [1, 2, 3]:
-			var fns := ["kayit_%d.json" % s, "kayit_%d.json.bak" % s]
+		for s in Kayitlar.numaralar(old):
+			var fns := ["save_%d.json" % s, "save_%d.json.bak" % s]
 			var src := fns.filter(func(fn): return FileAccess.file_exists(old.path_join(fn)))
 			if src.is_empty() or fns.any(func(fn): return FileAccess.file_exists(nd.path_join(fn)) or DirAccess.dir_exists_absolute(nd.path_join(fn))):
 				continue
@@ -2235,35 +2949,54 @@ func set_save_dir(path: String) -> bool:
 				if DirAccess.copy_absolute(old.path_join(fn), nd.path_join(fn)) != OK or not FileAccess.file_exists(nd.path_join(fn)) \
 						or FileAccess.get_file_as_bytes(nd.path_join(fn)).size() != FileAccess.get_file_as_bytes(old.path_join(fn)).size():
 					return false
+			Kayitlar.yan_tasi(s, old, nd)
 	settings["save_dir"] = path
 	save_settings()
 	return true
 
 
 func save_path(slot: int) -> String:
-	return "%s/kayit_%d.json" % [save_dir(), slot]
+	return "%s/save_%d.json" % [save_dir(), slot]
 
 
 ## Kayıt yuvasını kalıcı olarak sil
 func delete_slot(slot: int) -> void:
 	_flush_saves()
+	_kayit_ister = false
 	_save_gen += 1   # bekleyen eski yazma silinen kaydı geri getirmesin
 	var p := save_path(slot)
+	var eski = _slot_data(slot)
+	if eski is Dictionary:
+		LazyFx.g("AtaDefteri").yaz(eski)   # silinen karakter dünyada hatırlanır
 	if FileAccess.file_exists(p):
 		DirAccess.remove_absolute(p)
 	if FileAccess.file_exists(p + ".bak"):
 		DirAccess.remove_absolute(p + ".bak")
+	Kayitlar.yan_sil(slot)
 
 
 ## Kayda yazılan konum: iç mekândaysa (oda dünyanın üstünde kurulur, yüklemede yoktur) kapının dışı — eskiden Hokage
 ## binasında kaydedip yükleyen gökte doğuyordu
-func _save_pos() -> Array:
+## Konum dünyanın içinde mi (nan / sonsuz / dev sayı değil). Bozuk konum kayda yazılırsa yükleme %2'de sonsuza dek donuyordu (2026-12-31 iTz Traffy)
+static func yer_saglam(v) -> bool:
+	if v is Array:
+		if v.size() < 3 or not v.all(func(x): return x is float or x is int):
+			return false
+		v = Vector3(v[0], v[1], v[2])
+	return v is Vector3 and v.is_finite() and absf(v.x) < 60000.0 and absf(v.z) < 60000.0 and absf(v.y) < 20000.0
+
+
+func _save_pos():
 	var p: Vector3 = player.global_position
 	if TailedBeasts.mind != null:   # zihin dünyasında kayıt: dışarıdaki gerçek yerin yazılır (yüklemede gökteki kafeste açılmasın)
 		p = TailedBeasts.mind_return
 	if Interiors.inst != null and Interiors.inst.inside != "" and not Interiors.inst.door.is_empty():
 		var d: Dictionary = Interiors.inst.door
 		p = Interiors.inst._exit_floor(d.get("out", d["pos"]))
+	if not yer_saglam(p):
+		p = player.son_saglam
+		if not yer_saglam(p):
+			return null   # yüklemede evde başlar
 	return [p.x, p.y + 0.5, p.z]
 
 
@@ -2282,6 +3015,7 @@ func save_game() -> bool:
 	if not _write_save(path, JSON.stringify(profile, " ")):
 		Hud.msg(Lang.t("Kayıt yazılamadı! Disk dolu olabilir ya da kayıt klasörüne yazma izni yok. Eski kaydın korunuyor."), Color(1, 0.4, 0.35), 6.0)
 		return false
+	Kayitlar.yazildi(path, profile, Kayitlar.portre)
 	return true
 
 
@@ -2357,6 +3091,12 @@ var _save_task := -1
 var _save_gen := 0       # her elle kayıt / silme artırır: eski arka plan yazması sonradan gelip üstüne yazmaz
 var _save_ok := true
 var _save_notify := false
+var _kayit_ister := false
+
+
+## Bir sonraki karede bir kez, arka planda kaydet: aynı anda on kez istense de tek yazma (öğrenme, ödül gibi peş peşe gelen işler)
+func save_soon() -> void:
+	_kayit_ister = true
 
 
 ## Süren arka plan yazmasını bekle (elle kayıt, yuva silme, klasör değişimi öncesi)
@@ -2381,14 +3121,16 @@ func save_game_async(notify := false) -> void:
 	var path := save_path(int(profile.get("slot", 1)))
 	_save_busy = true
 	_save_notify = notify
-	_save_task = WorkerThreadPool.add_task(_save_worker.bind(snap, path, _save_gen))
+	_save_task = WorkerThreadPool.add_task(_save_worker.bind(snap, path, _save_gen, Kayitlar.portre))
 	print("KAYIT oto: ana akışta %.1f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
 
 
-func _save_worker(snap: Dictionary, path: String, gen: int) -> void:
+func _save_worker(snap: Dictionary, path: String, gen: int, yuz: Image) -> void:
 	var ok := true
 	if gen == _save_gen:   # bu arada elle kaydedildi / silindi: eski anlık görüntü yazılmaz
 		ok = _write_save(path, JSON.stringify(snap))
+		if ok:
+			Kayitlar.yazildi(path, snap, yuz)
 	_save_done.call_deferred(ok)
 
 
@@ -2423,13 +3165,19 @@ func load_game(slot: int) -> bool:
 	if d == null:
 		return false
 	profile = d
+	LazyFx.g("Modlar").eksik_doldur(d)
 	profile["slot"] = slot
+	Hud.portre_sifirla()   # önceki karakterin yüzü bu kayda yazılmasın
+	LazyFx.g("OrgSefer").sifirla()
+	LazyFx.g("OrgHayat").sifirla()
 	Buffs.reset()   # önceki kaydın buff'ları bu kayda taşınmasın
 	LazyFx.g("Modes").reset_state()   # önceki karakterin mod beklemeleri / açık canavar modu bu karaktere geçmesin
 	if int(profile.get("world_ver", 1)) != WORLD_VERSION:
 		profile["pos"] = null  # dünya ölçeği değişti: eski konum anlamsız, köyde başla
 		profile["world_ver"] = WORLD_VERSION
 	_migrate_jutsu_ids()
+	load("res://scripts/combat/omori.gd").eski_kayit(profile)
+	LazyFx.g("Friends").rutbe_onar()
 	# doğum zamanı eksik çocuk (eski kayıt): her denetimde "şimdi doğdu" sayılıp akademide takılı kalıyordu; bir kez yazılır
 	for kid in profile.get("children", []):
 		if kid is Dictionary and not (kid.get("born") is float or kid.get("born") is int):
@@ -2481,6 +3229,7 @@ func _migrate_jutsu_ids() -> void:
 		slots[i] = sj if Data.jutsu.has(sj) else ""
 	LazyFx.g("Modes").migrate_slots(profile)   # mod jutsuları yuvadan Modlar sekmesine
 	var inv: Dictionary = profile.get("inventory", {})
+	Progress._ensure_scroll_items()   # parşömen eşyaları dükkân açılınca kuruluyordu: çantadaki parşömen açılışta silinmesin
 	for k in inv.keys():   # klan tekniğine dönüşen jutsuların satılık parşömenleri kalktı
 		if String(k).begins_with("scroll_") and Data.jutsu.has(String(k).substr(7)) and not Data.items.has(k):
 			inv.erase(k)
@@ -2514,3 +3263,34 @@ func safe_loops(tw: Tween, n := 0) -> Tween:
 	if n <= 0:
 		tw.tween_interval(0.001)
 	return tw
+
+
+## Adla düğüm bul (önbellekli, sığdan derine): sahnede yüz binlerce düğüm var (yeni Konoha'nın modelleri); özyinelemeli
+## find_child Dünya'nın içine dalıp karede 100+ ms yiyordu (2026-12-16 FPS 5). Önce 4 kat genişlik öncelikli, bulunamazsa
+## bir kez tam arama; bulunamayan ad 5 sn boyunca yeniden aranmaz.
+var _named := {}
+func find_named(root: Node, nm: String) -> Node:
+	if root == null:
+		return null
+	var key := "%d|%s" % [root.get_instance_id(), nm]
+	var c = _named.get(key)
+	if c != null:
+		if is_instance_valid(c) and c is Node and (c as Node).is_inside_tree():
+			return c
+		if c is float and Time.get_ticks_msec() < c:
+			return null
+	var q: Array = [root]
+	for depth in 4:
+		var nq: Array = []
+		for n in q:
+			for ch in (n as Node).get_children():
+				if String(ch.name) == nm:
+					_named[key] = ch
+					return ch
+				nq.append(ch)
+		q = nq
+		if q.size() > 4000:
+			break
+	var f := root.find_child(nm, true, false)
+	_named[key] = f if f != null else float(Time.get_ticks_msec() + 5000)
+	return f

@@ -27,17 +27,20 @@ void vertex() {
 	VERTEX = v.xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float a = atan(p.y, p.x);
 	float lump = 0.11 * sin(a * 6.0 + sd * 40.0) + 0.06 * sin(a * 11.0 - sd * 25.0);
 	float bite = 0.5 + 0.5 * sin(p.x * 7.0 + sd * 30.0) * sin(p.y * 8.0 - sd * 17.0);
 	float edge = 0.84 + lump - prog * prog * (0.35 + 0.8 * bite);
-	if (r > edge || -VERTEX.z < 0.5) discard;
+	{ hd_k *= (hd_ken((edge) - (r))); hd_k *= (hd_ken((-VERTEX.z) - (0.5))); }
 	float heat = 1.15 - prog * 1.5 + (1.0 - r) * 0.45 + (sd - 0.5) * 0.2;
-	vec3 col = heat > 0.95 ? vec3(1.0, 0.95, 0.68) : (heat > 0.6 ? vec3(1.0, 0.72, 0.2) : (heat > 0.25 ? vec3(0.93, 0.34, 0.08) : (heat > -0.02 ? vec3(0.36, 0.2, 0.16) : vec3(0.17, 0.15, 0.16))));
+	vec3 col = mix(mix(mix(mix(vec3(0.17, 0.15, 0.16), vec3(0.36, 0.2, 0.16), hd_ken((heat) - (-0.02))), vec3(0.93, 0.34, 0.08), hd_ken((heat) - (0.25))), vec3(1.0, 0.72, 0.2), hd_ken((heat) - (0.6))), vec3(1.0, 0.95, 0.68), hd_ken((heat) - (0.95)));
 	ALBEDO = col;
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -48,14 +51,18 @@ void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
 float tri(float x) { return abs(fract(x) - 0.5) * 2.0; }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float a = atan(p.y, p.x) / 6.283;
 	float t = tri(a * 7.0);
 	float e = (0.18 + 0.8 * t * t * t) * (0.5 + 0.5 * sin(prog * 3.14159));
-	if (length(p) > e) discard;
+	{ hd_k *= (hd_ken((e) - (length(p)))); }
 	ALBEDO = vec3(1.0, 0.9, 0.6) * 2.0;
 	ALPHA = 1.0 - prog;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -78,26 +85,37 @@ void vertex() {
 	VERTEX = v.xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = abs(UV * 2.0 - 1.0);
 	float burn = max(p.x, p.y) + 0.14 * sin(UV.x * 21.0 + sd * 40.0) * sin(UV.y * 17.0);
 	float front = 1.15 - age * 0.55;
-	if (burn > front) discard;
-	ALBEDO = burn > front - 0.16 ? vec3(1.0, 0.5, 0.12) : (max(p.x, p.y) > 0.8 ? vec3(0.62, 0.16, 0.22) : vec3(0.88, 0.85, 0.76));
+	{ hd_k *= (hd_ken((front) - (burn))); }
+	ALBEDO = mix(mix(vec3(0.88, 0.85, 0.76), vec3(0.62, 0.16, 0.22), hd_ken((max(p.x, p.y)) - (0.8))), vec3(1.0, 0.5, 0.12), hd_ken((burn) - (front - 0.16)));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
 const SCORCH_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 instance uniform float fade_k = 1.0;
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float ke_k = 1.0;
 	vec2 p = UV * 2.0 - 1.0;
 	float a = atan(p.y, p.x);
 	float e = 0.72 + 0.1 * sin(a * 5.0 + 1.0) + 0.07 * sin(a * 11.0) + 0.05 * sin(a * 23.0 + 2.0);
 	float r = length(p);
-	if (r > e) discard;
-	ALBEDO = r < e * 0.55 ? vec3(0.05, 0.045, 0.045) : vec3(0.11, 0.095, 0.085);
+	ke_k *= ke_ad(r, e); if (ke_k <= 0.004) { discard; }
+	ALBEDO = mix(vec3(0.11, 0.095, 0.085), vec3(0.05, 0.045, 0.045), hd_ken((e * 0.55) - (r)));
 	ALPHA = fade_k * 0.82;
+	ALPHA *= ke_k;
 }
 """
 
@@ -107,14 +125,18 @@ instance uniform float heat = 0.0;
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float a = atan(p.y, p.x);
 	float e = 0.35 + 0.55 * abs(sin(a * 3.0 + TIME * 31.0));
-	if (length(p) > e) discard;
+	{ hd_k *= (hd_ken((e) - (length(p)))); }
 	float blink = 0.5 + 0.5 * sin(TIME * (14.0 + heat * 40.0));
 	ALBEDO = mix(vec3(1.0, 0.6, 0.15), vec3(1.0, 0.12, 0.08), heat) * 1.8;
 	ALPHA = 0.55 + 0.45 * blink;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -183,8 +205,9 @@ static func launch(who: Node3D, start: Vector3, dir: Vector3, _target: Node3D) -
 
 ## Sekme + yuvarlanma: rakibe değince ya da fitil bitince patlar
 static func _roll(who: Node3D, at: Vector3, v0: Vector3, fuse: float, mult: float) -> void:
-	var s = {"t": 0.0, "v": v0, "fuse": fuse, "n": null, "mi": null, "spark": null}
+	var s = {"t": 0.0, "v": v0, "fuse": fuse, "n": null, "mi": null, "spark": null, "who": weakref(who)}   # atan silinebilir: zayıf bağ
 	var fn = func(dt: float) -> bool:
+		var atan = (s["who"] as WeakRef).get_ref()
 		var n: Node3D = s["n"]
 		s["t"] += dt
 		var t: float = s["t"]
@@ -218,16 +241,16 @@ static func _roll(who: Node3D, at: Vector3, v0: Vector3, fuse: float, mult: floa
 		var left = float(s["fuse"]) - t
 		(s["spark"] as GeometryInstance3D).set_instance_shader_parameter("heat", clampf(1.0 - left / 1.2, 0.0, 1.0))
 		var touched = false
-		if is_instance_valid(who):
+		if is_instance_valid(atan):
 			for f in Kit.fighters():
-				if Combat.hostile(who, f) and not f.is_dead() and Combat.capsule_hit(to, f, BALL_R + 0.15):
+				if Combat.hostile(atan, f) and not f.is_dead() and Combat.capsule_hit(to, f, BALL_R + 0.15):
 					touched = true
 					break
 		if touched and left > 0.1:
 			s["fuse"] = t + 0.1
 			left = 0.1
 		if left <= 0.0:
-			_explode(who, to, mult)
+			_explode(atan, to, mult)
 			return true
 		return false
 	var root = Kit.ticker(at, fn)
@@ -277,7 +300,9 @@ static func _explode(who: Node3D, at: Vector3, mult: float) -> void:
 		sc.rotation.y = randf() * TAU
 		var tw = sc.create_tween()
 		tw.tween_interval(6.0)
+		var sc_kutu := [sc]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(v: float):
-			if is_instance_valid(sc):
-				sc.set_instance_shader_parameter("fade_k", v), 1.0, 0.0, 2.0)
+			var sc_can = VFX.canli(sc_kutu)
+			if is_instance_valid(sc_can):
+				sc_can.set_instance_shader_parameter("fade_k", v), 1.0, 0.0, 2.0)
 		tw.tween_callback(sc.queue_free)

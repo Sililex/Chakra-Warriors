@@ -14,12 +14,15 @@ uniform float spin = 1.0;        // akış yönü/hızı (+ içe akar)
 uniform float core = 0.07;       // kara nokta yarıçapı (UV, 0..0.5)
 uniform float ink = 1.0;         // mürekkep çizgisi yoğunluğu
 
-float h1(float n) { return fract(sin(n * 91.345) * 47453.21); }
+float h1(float n) { uint krm_h = floatBitsToUint(n) * 1597334677u; krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 c = UV - 0.5;
 	float r = length(c) * 2.0;           // 0 merkez .. 1 kenar
-	if (r > 1.0) discard;
+	{ hd_k *= (hd_ken((1.0) - (r))); }
 	float s = strength;
 	float dirn = sign(spin + 1e-4);
 	float fall = pow(1.0 - r, 1.25);
@@ -56,10 +59,10 @@ void fragment() {
 	float w = mix(0.10, 0.26, h1(arm + 3.0)) * taper;
 	float line = 1.0 - smoothstep(w * 0.55, w, abs(fr - 0.5));
 	float ph2 = a * 17.0 / 6.2831853 + log(rr) * 1.6 * twist * dirn - TIME * spin * 0.45;
-	float thin = (1.0 - smoothstep(0.02, 0.05, abs(fract(ph2) - 0.5))) * step(0.35, h1(floor(ph2) + 11.0)) * 0.45;
+	float thin = (1.0 - hd_sm(0.02, 0.05, abs(fract(ph2) - 0.5))) * step(0.35, h1(floor(ph2) + 11.0)) * 0.45;
 	thin *= smoothstep(0.95, 0.5, r) * smoothstep(cr, cr * 2.5, r);
 	line = max(line, thin) * s * ink;
-	float lit = (1.0 - smoothstep(0.0, 0.025, abs(fract(ph + 0.37) - 0.5))) * step(0.55, h1(arm + 9.0)) * taper * s * 0.25;
+	float lit = (1.0 - hd_sm(0.0, 0.025, abs(fract(ph + 0.37) - 0.5))) * hd_ken((h1(arm + 9.0)) - (0.55)) * taper * s * 0.25;
 	vec3 col = bg * (1.0 - 0.42 * fall * s);
 	col = mix(col, vec3(0.88, 0.9, 0.96), lit);
 	col = mix(col, vec3(0.025, 0.02, 0.045), clamp(line, 0.0, 1.0) * 0.9);
@@ -70,8 +73,13 @@ void fragment() {
 	ALBEDO = col;
 	// yumuşak kesişim: zemine / duvara değdiği yerde düz kesik çizgi yerine 1.2 m'de söner
 	float dz = texture(depth_tex, SCREEN_UV).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	dz = dz * 2.0 - 1.0;
+#endif
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, dz, 1.0);
 	float scene_z = -vp.z / vp.w;
 	float near_fade = clamp((scene_z - (-VERTEX.z)) / 1.2, 0.0, 1.0);
 	ALPHA = clamp(soft * min(1.0, s * 3.0) * near_fade, 0.0, 1.0);
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }

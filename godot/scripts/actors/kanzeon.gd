@@ -63,7 +63,7 @@ static func plume_mesh() -> ArrayMesh:
 	var b = MB.new()
 	Loft.tube(b, [Vector3(0, 0, 0), Vector3(0, 0.3, 0)], [0.1, 0.09], WOOD, 8, 2)
 	_hand(b, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.75), Vector3(0, 0.55, 0)), WOOD, 0.3)
-	_plume_mesh = b.build(Props.toon())
+	_plume_mesh = b.build(preload("res://scripts/combat/fx/lib/mokuton_lib.gd").model_mat(8.0, 0.42))
 	return _plume_mesh
 
 
@@ -75,7 +75,7 @@ static func shaft_mesh() -> ArrayMesh:
 	for k in 4:   # oyma çizgileri (ref: kol boyunca kıvrım çizgileri)
 		var a = k * TAU / 4.0 + 0.7
 		Loft.tube(b, [Vector3(cos(a) * 0.97, 0.0, sin(a) * 0.97), Vector3(cos(a + 0.2) * 0.94, 0.5, sin(a + 0.2) * 0.94), Vector3(cos(a) * 0.91, 1.0, sin(a) * 0.91)], [0.05, 0.05, 0.05], DARK, 4, 2, false, false)
-	_shaft_mesh = b.build(Props.toon())
+	_shaft_mesh = b.build(preload("res://scripts/combat/fx/lib/mokuton_lib.gd").model_mat(1.6, 0.42))
 	return _shaft_mesh
 
 
@@ -85,7 +85,7 @@ static func palm_mesh() -> ArrayMesh:
 		return _palm_mesh
 	var b = MB.new()
 	_hand(b, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.4), Vector3(0, 0.1, 0)), WOOD, 0.4)
-	_palm_mesh = b.build(Props.toon())
+	_palm_mesh = b.build(preload("res://scripts/combat/fx/lib/mokuton_lib.gd").model_mat(4.0, 0.42))
 	return _palm_mesh
 
 
@@ -131,7 +131,7 @@ func _build() -> void:
 		Loft.blob(b, hp + Vector3(0, 0.4, 0.02), Vector3.UP, 0.24, [Vector2(0.07, 0.07), Vector2(0.12, 0.12), Vector2(0.1, 0.1), Vector2(0.04, 0.04)], DARK, 8)   # topuz
 		heads.append(hp + fdir * 0.3 + Vector3(0, -0.1, 0))
 	var mi = MeshInstance3D.new()
-	mi.mesh = b.build(Props.toon())
+	mi.mesh = b.build(preload("res://scripts/combat/fx/lib/mokuton_lib.gd").model_mat(3.0, 0.42))
 	body.add_child(mi)
 	# hale: gövdeyi çevreleyen dikey oval çerçeve (ref: ince kenarlı, içinde kabartma çizgiler)
 	var hb = MB.new()
@@ -144,7 +144,7 @@ func _build() -> void:
 		var hh = 3.1 * sqrt(maxf(0.0, 1.0 - pow(x / 2.15, 2.0)))
 		hb.add("box", hc + Vector3(x, 0, 0.06), Vector3(0.03, hh * 2.0, 0.03), DARK)
 	var hmi = MeshInstance3D.new()
-	hmi.mesh = hb.build(Props.toon())
+	hmi.mesh = hb.build(preload("res://scripts/combat/fx/lib/mokuton_lib.gd").model_mat(3.0, 0.42))
 	body.add_child(hmi)
 	# hale tüyleri: çerçeveyi dışından saran dört sıra açık el, alttan yukarı her sıra biraz dışta / geride (ref: kat kat yaprak)
 	var mm = MultiMesh.new()
@@ -188,7 +188,7 @@ func _build() -> void:
 			_hand(lb, Transform3D(Basis(xb, dv, zb).scaled(Vector3.ONE * 0.95), tip + dv * 0.2), WOOD, 0.3)
 			roots.append(o + Vector3(s * 0.3, 0, 0))
 	var lmi = MeshInstance3D.new()
-	lmi.mesh = lb.build(Props.toon())
+	lmi.mesh = lb.build(preload("res://scripts/combat/fx/lib/mokuton_lib.gd").model_mat(3.0, 0.42))
 	body.add_child(lmi)
 
 

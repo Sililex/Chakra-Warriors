@@ -19,13 +19,17 @@ instance uniform float prog = 0.0;
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float a = atan(p.y, p.x);
 	float e = (0.3 + 0.55 * abs(sin(a * 6.0 + 0.7)) * abs(sin(a * 11.0))) * sin(min(prog * 3.0, 1.0) * 1.57);
-	if (length(p) > e) discard;
+	{ hd_k *= (hd_ken((e) - (length(p)))); }
 	ALBEDO = mix(vec3(1.0, 0.82, 0.42), vec3(0.8, 0.32, 0.1), prog) * 1.5;
 	ALPHA = 1.0 - prog;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 

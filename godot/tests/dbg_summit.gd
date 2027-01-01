@@ -10,7 +10,9 @@ func _ready() -> void:
 	await _w(6.0)
 	while main.loading != null:
 		await _w(0.5)
+	await _w(3.0)
 	Hud.close_dialog()
+	if Interiors.inst and Interiors.inst.inside != "": await Interiors.inst.exit()
 	main.world.env.time_of_day = 0.45
 	WorldDay.auto = false
 	var WR = LazyFx.g("WorldRelations")

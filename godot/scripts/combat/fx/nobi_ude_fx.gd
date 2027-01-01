@@ -211,15 +211,17 @@ static func _held(who: Node3D) -> Node3D:
 static func _slam(who: Node3D, h: Node3D, dmg: float) -> void:
 	var from = h.global_position
 	var to = who.global_position + Yk.face(who) * 1.7
-	to.y = Game.ground_height(to.x, to.z) + 0.05
+	to.y = Game.ayak_yeri(to) + 0.05
 	who.set_meta("nobi_t", 0.0)
 	if h.has_method("apply_status"):
 		h.apply_status("bind", 0.55)
+	var h_kutu := [h]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var arc = func(k: float) -> void:
-		if is_instance_valid(h):
-			h.global_position = from.lerp(to, k) + Vector3.UP * sin(k * PI) * 3.4
-			if h is CharacterBody3D:
-				h.velocity = Vector3.ZERO
+		var h_can = VFX.canli(h_kutu)
+		if is_instance_valid(h_can):
+			h_can.global_position = from.lerp(to, k) + Vector3.UP * sin(k * PI) * 3.4
+			if h_can is CharacterBody3D:
+				h_can.velocity = Vector3.ZERO
 	var land = func() -> void:
 		if not is_instance_valid(h) or not is_instance_valid(who):
 			return

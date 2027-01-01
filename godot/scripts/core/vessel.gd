@@ -60,7 +60,7 @@ static func try_transfer(c: Node3D, t: Node3D) -> bool:
 	c.hp = c.max_hp
 	Hud.banner("FUSHI TENSEI", Lang.t("Ruhun yeni bedene geçti (%d yaşında).") % int(yrs), Color(0.85, 0.75, 0.95))
 	LazyFx.g("Journal").add(Lang.t("Fushi Tensei ile yeni bir bedene geçtin. Bu beden yaklaşık üç yıl sonra seni reddetmeye başlayacak."), "milestone")
-	Game.save_game()
+	Game.save_soon()
 	return true
 
 

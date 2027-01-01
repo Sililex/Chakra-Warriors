@@ -18,12 +18,12 @@ static var _cache := {}
 # ═════════════════════════════════════════ gölgelendiriciler ═════════════════════════════════════════
 
 const SH_NOISE := """
-float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float h2(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float n2(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float h3(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float n3(vec3 x) {
 	vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
 	float a = mix(mix(h3(i), h3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(h3(i + vec3(0.0, 1.0, 0.0)), h3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y);
@@ -170,7 +170,7 @@ static func _shader(key: String) -> Shader:
 		"scorch":
 			body = SH_SCORCH
 	var s = Shader.new()
-	s.code = "shader_type spatial;\n" + String(RENDER[key]) + "\n" + SH_NOISE + "\n" + body
+	s.code = Game.sh("shader_type spatial;\n" + String(RENDER[key]) + "\n" + SH_NOISE + "\n" + body)
 	_shaders[key] = s
 	return s
 
@@ -1288,14 +1288,16 @@ static func rairyu_no_tatsumaki(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	flash(pj, start + Vector3.UP * 1.5, 4.0, 0.3, RAI)
 	var head = dragon(pj, 1.8, 16.0, 1.4, RAI)
 	head.global_position = start
+	var head_kutu := [head]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	pj.every(3.0, 1.0 / 30.0, func(i, k):
-		if not is_instance_valid(head):
+		var head_can = VFX.canli(head_kutu)
+		if not is_instance_valid(head_can):
 			return
 		var base = pj.gp(start + d * k * 22.0)
 		var a = k * TAU * 8.0
 		var p = base + Vector3(cos(a) * 3.0, 2.0 + sin(k * PI * 6.0) * 4.0 + 4.0, sin(a) * 3.0)
-		head.look_at(p, Vector3.UP)
-		head.global_position = p
+		head_can.look_at(p, Vector3.UP)
+		head_can.global_position = p
 		if i % 6 == 0:
 			for e in pj.enemies_near(c, base, 4.0):
 				if pj.live(e):
@@ -1306,8 +1308,9 @@ static func rairyu_no_tatsumaki(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 				var b0 = a + q * TAU / 6.0
 				bolt(pj, base + Vector3(cos(b0), 0.1, sin(b0)) * 2.6, base + Vector3(cos(b0 + 0.9), 0.4, sin(b0 + 0.9)) * 2.6, 0.12, 0.3, 1, RAI, 0.25)
 			scorch(pj, base, 1.6, 2.5, RAI, 0.8), func():
-		if is_instance_valid(head):
-			head.queue_free())
+		var head_can = VFX.canli(head_kutu)
+		if is_instance_valid(head_can):
+			head_can.queue_free())
 	Sfx.play("thunder", start, 1.0)
 
 
@@ -1398,6 +1401,7 @@ static func shunrai_konbineshon(pj: PathJutsu, c: Node3D, t: Node3D) -> void:
 	var side = d.cross(Vector3.UP).normalized()
 	var a = c.global_position
 	var b = pj.gp((tt.global_position + d * 2.0) if tt else a + d * 12.0)
+	LazyFx.g("KuchiFX").klon_kos(pj, c, a - side * 1.5, b + side * 1.5)
 	flash(pj, a + Vector3.UP, 2.4, 0.2, RAI)
 	for s in [-1.0, 1.0]:
 		var p0 = a + side * s * 1.5 + Vector3.UP

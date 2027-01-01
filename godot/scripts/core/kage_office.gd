@@ -48,7 +48,11 @@ static func reporter(ev: Dictionary) -> Dictionary:
 
 static func options(ev: Dictionary) -> Array:
 	match String(ev["type"]):
-		"mektup": return [["kabul", "Kabul et (−5.000)"], ["ret", "Reddet"]]
+		"mektup":
+			match String(ev.get("k", "")):
+				"devriye": return [["kabul", "Ortak devriyeye bir takım gönder"], ["ret", "Reddet"]]
+				"parsomen": return [["arabul", "Hakemlik et (−5.000)"], ["yan", L().t("%s'nin yanında dur") % LazyFx.g("WorldRelations").vn(String(ev["village"]))], ["ret", "Karışma"]]
+			return [["kabul", "Kabul et (−5.000)"], ["ret", "Reddet"]]
 		"festival": return [["kabul", "Festival düzenle (−12.000)"], ["ret", "İptal et"]]
 		"afet": return [["kabul", "Yardım gönder (−15.000)"], ["ret", "Gönderme"]]
 		"darbe": return [["uzlas", "Uzlaş (−30.000)"], ["baskin", "Önleyici baskın"], ["bekle", "Bekle, karşıla"]]
@@ -70,7 +74,8 @@ static func event_arrived(ev: Dictionary) -> void:
 
 
 ## Makamda olayı getiren kişiyle görüşme
-static func event_talk(eid: int) -> void:
+## it: konuşma noktası — karar verilince haberi getiren makamdan çıkar
+static func event_talk(eid: int, it := {}) -> void:
 	var ev := {}
 	for e in Kage.st()["events"]:
 		if int(e["id"]) == eid:
@@ -83,12 +88,68 @@ static func event_talk(eid: int) -> void:
 		var ch: String = o[0]
 		var tp := String(ev["type"])
 		opts.append({"label": L().t(String(o[1])), "cb": func():
+			var once := _gorevde()
 			var out: String = Kage.resolve_event(eid, ch)
-			if ch == "kabul" and tp in ["baskin", "istila"]:
+			var bitti: bool = not (Kage.st()["events"] as Array).any(func(e): return int(e["id"]) == eid)
+			for i in _gorevde():
+				if not i in once:
+					_lider_ciksin(i)   # yola çıkan takımın lideri makamda kalmasın
+			if bitti and ch == "kabul" and tp in ["baskin", "istila"]:
 				Hud.close_dialog()
-				return
-			Hud.dialog(String(r["who"]), L().t(out), [])})
-	Hud.dialog(String(r["who"]), "%s\n%s" % [L().t(String(ev["title"])), L().t(String(ev["text"]))], opts)
+			else:
+				Hud.dialog(String(r["who"]), L().t(out), [])
+			if bitti and not it.is_empty() and Interiors.inst != null:
+				Interiors.inst.isi_bitti(it)})
+	var kalan := int(ev.get("son", int(Kage.st()["day"]) + 2)) - int(Kage.st()["day"])
+	var sure: String = L().t("Karar için bugün son gün.") if kalan <= 0 else L().t("Karar için %d günün var.") % (kalan + 1)
+	Hud.dialog(String(r["who"]), "%s\n%s\n%s" % [L().t(String(ev["title"])), L().t(String(ev["text"])), "" if tp_darbe(ev) else sure], opts)
+
+
+static func tp_darbe(ev: Dictionary) -> bool:
+	return String(ev["type"]) == "darbe"
+
+
+static func _gorevde() -> Array:
+	var out := []
+	var sq: Array = Kage.st()["squads"]
+	for i in sq.size():
+		if String(sq[i]["status"]) == "görevde":
+			out.append(i)
+	return out
+
+
+static func _lider_ciksin(i: int) -> void:
+	if Interiors.inst == null or Interiors.inst.inside == "":
+		return
+	for it in Interiors.inst.items.duplicate():
+		if String(it["kind"]) == "squad_talk" and int(it.get("i", -1)) == i:
+			Interiors.inst.isi_bitti(it)
+
+
+## Danışmanın ve memurun ayaküstü söyledikleri: makamın gerçek durumu
+static func danisman_sozleri(vid: String) -> Array:
+	var CP = LazyFx.g("ClanPolitics")
+	var k: Dictionary = Kage.st()
+	var out := []
+	var ev: Array = k["events"]
+	if not ev.is_empty():
+		out.append(L().t("Kararını bekleyen %d olay var, %s-sama.") % [ev.size(), Progress.kage_title(vid)])
+	var w: int = LazyFx.g("ClanIssues").waiting(vid).size()
+	if w > 0:
+		out.append(L().t("%d klan sözcüsü görüşmek istiyor.") % w)
+	var kus: Array = CP.clans_of(vid).filter(func(c): return CP.kuskun(vid, c))
+	if not kus.is_empty():
+		out.append(L().t("%s klanı bize küs. Bu iş uzamasın.") % CP.cn(kus[0]))
+	if int(k["funds"]) < 5000:
+		out.append(L().t("Hazinede %d Ryō kaldı. Harcamalara dikkat etmeliyiz.") % int(k["funds"]))
+	var inc: int = Kage.daily_income()
+	out.append(L().t("Köyün günlük geliri %d Ryō.") % inc if inc >= 0 else L().t("Her gün %d Ryō kaybediyoruz; böyle gitmez.") % -inc)
+	return out
+
+
+static func memur_sozu() -> String:
+	var n := (Kage.st()["requests"] as Array).size()
+	return L().t("Defterde %d görev talebi var, efendim.") % n if n > 0 else L().t("Bugünlük bekleyen görev talebi yok, efendim.")
 
 
 ## Makamda bekleyen takım liderleri: hazır takımlar + raporunu henüz vermemiş dönen takımlar (yaralı da olsa lider raporla gelir)
@@ -132,12 +193,14 @@ static func _report_text(sq: Dictionary, rp: Dictionary) -> String:
 	var ln: String = L().t(String(lines[randi() % lines.size()]))
 	if "%s" in ln:
 		ln = ln % other
-	var head: String = L().t("Kage-sama, %s döndü. Görev: %s (%s-rank, müşteri: %s).") % [String(sq["name"]), L().t(String(rp["title"])), String(rp["rank"]), L().t(String(rp["client"]))]
+	var head: String = L().t("Kage-sama, %s döndü. Görev: %s (%s-rank, müşteri: %s).") % [Kage.tad(sq), L().t(String(rp["title"])), String(rp["rank"]), L().t(String(rp["client"]))]
 	var tail := ""
-	if bool(rp["ok"]):
+	if String(rp.get("ek", "")) != "":   # ücretsiz iş (cephe, köy savunması, ortak devriye): sonucu kendisi anlatır
+		ln = String(rp["ek"])
+	elif bool(rp["ok"]):
 		tail = L().t("Görev başarılı. Ücret %d Ryō; köyün payı %d Ryō hazineye girdi.") % [int(rp["pay"]), int(rp["cut"])]
-	else:
-		tail = L().t("Görevi başaramadık. Takım yaralı; hastanede %.1f gün dinlenecekler.") % float(rp["heal"])
+	if not bool(rp["ok"]):
+		tail = L().t("Görevi başaramadık. Takım yaralı; hastanede %s gün dinlenecekler.") % String.num(float(rp["heal"]), 1).trim_suffix(".0") if String(rp.get("ek", "")) == "" else L().t("Takım yaralı; hastanede %s gün dinlenecekler.") % String.num(float(rp["heal"]), 1).trim_suffix(".0")
 		if String(rp["lost"]) != "":
 			tail += " " + L().t("%s şehit düştü... Onu geri getiremedim.") % String(rp["lost"])
 	return "%s\n%s\n%s" % [head, ln, tail]
@@ -181,9 +244,9 @@ static func report_arrived(i: int) -> void:
 	var pl = Game.player
 	var in_village: bool = pl != null and LazyFx.g("VillageFall").vid_at(pl.global_position, 1.0) == home and (Interiors.inst == null or Interiors.inst.inside == "")
 	if in_village and not Missions.quiet():
-		LazyFx.g("ClanIssues").messenger(home, "", _report_text(sq, rp), false, home, "%s — %s" % [who, String(sq["name"])], leader_look(sq), _report_opts(i, who))
+		LazyFx.g("ClanIssues").messenger(home, "", _report_text(sq, rp), false, home, "%s — %s" % [who, Kage.tad(sq)], leader_look(sq), _report_opts(i, who))
 	else:
-		Hud.banner(L().t("ULAK ŞAHİN"), L().t("%s döndü; lider %s raporunu vermek için makamınızda bekliyor.") % [String(sq["name"]), who], Color(1, 0.8, 0.4))
+		Hud.banner(L().t("ULAK ŞAHİN"), L().t("%s döndü; lider %s raporunu vermek için makamınızda bekliyor.") % [Kage.tad(sq), who], Color(1, 0.8, 0.4))
 
 
 static func leader_look(sq: Dictionary) -> Dictionary:
@@ -197,7 +260,7 @@ static func leader_look(sq: Dictionary) -> Dictionary:
 	return lk
 
 
-static func squad_talk(i: int) -> void:
+static func squad_talk(i: int, it := {}) -> void:
 	var k = Kage.st()
 	if i < 0 or i >= (k["squads"] as Array).size():
 		return
@@ -210,19 +273,26 @@ static func squad_talk(i: int) -> void:
 		Hud.dialog(who, L().t("Takım hâlâ hastanede, Kage-sama. Toparlanınca emrinizi bekleyeceğiz."), [])
 		return
 	var names: Array = (sq["members"] as Array).slice(1).map(func(m): return "%s (%s)" % [m["name"], L().t(String(m["rank"]))])
-	var txt: String = L().t("%s hazır, Kage-sama. Yanımda %s. Takım gücü %d, moral %d.") % [String(sq["name"]), ", ".join(PackedStringArray(names)), int(sq["power"]), int(sq["morale"])]
+	var txt: String = L().t("%s hazır, Kage-sama. Yanımda %s. Takım gücü %d, moral %d.") % [Kage.tad(sq), ", ".join(PackedStringArray(names)), int(sq["power"]), int(sq["morale"])]
 	var opts := []
 	for rq in k["requests"]:
 		var rid := int(rq["id"])
 		var ch: float = Kage.success_chance(sq, rq)
 		opts.append({"label": L().t("[%s] %%%d başarı · %s — %s, %d Ryō") % [rq["rank"], int(ch * 100), L().t(String(rq["title"])), L().t(String(rq["client"])), int(rq["pay"])], "cb": func():
+			if not k["requests"].any(func(x): return int(x["id"]) == rid):
+				k["requests"].append(rq)   # konuşurken gün döndü, istek listeden düştü: verilen emir geçerli
 			Kage.assign(i, rid)
 			Hud.dialog(who, L().t("Emredersiniz. Takım hemen yola çıkıyor.") if ch >= 0.4 else L().t("...Zor bir iş. Ama emredersiniz; yola çıkıyoruz."), [])
-			for n in Game.get_tree().get_nodes_in_group("talkers"):
-				if n.has_meta("squad_i") and int(n.get_meta("squad_i")) == i and n.has_method("vanish"):
-					n.going_home = true
-					n.goal = (Interiors.inst.office_door if Interiors.inst.office_door != Vector3.INF else Interiors.inst.origin + Vector3(0, 0, 0.5)) if Interiors.inst else n.global_position
-					n.get_tree().create_timer(3.0).timeout.connect(func(): if is_instance_valid(n): n.vanish())})
+			_lider_ciksin(i)})
+	var WR = LazyFx.g("WorldRelations")
+	for v in WR.GREAT + WR.MINOR:   # savaştayken: cephe
+		if v == Progress.home() or not WR.at_war(Progress.home(), v):
+			continue
+		var foe: String = v
+		opts.append({"label": L().t("[Cephe] %%%d üstünlük · %s ile savaşa git (2 gün)") % [int(Kage.success_chance(sq, Kage.cephe_isi(foe)) * 100), WR.vn(foe)], "cb": func():
+			Kage.cepheye(i, foe)
+			Hud.dialog(who, L().t("Cepheye gidiyoruz, Kage-sama. Köyün adını lekelemeyeceğiz."), [])
+			_lider_ciksin(i)})
 	if opts.is_empty():
 		txt += "\n" + L().t("Şu an verilecek bir görev talebi yok; emrinizi bekliyoruz.")
 	Hud.dialog(who, txt, opts)
@@ -247,28 +317,41 @@ static func desk_sit(open_desk := true) -> void:
 	pl.yaw = 0.0   # kamera masanın önünden Kage'ye bakar (arkadan bakınca koltuğun arkalığı ekranı kapatıyordu)
 	pl.facing = PI
 	pl.model.transform = Transform3D(Basis(Vector3.UP, pl.facing).scaled(Vector3.ONE * pl.model.age_scale), Vector3.ZERO)
-	pl.model.play("sit", 0.0)
-	# kalça oturağın üstüne (Villager._seat_fix gibi): klip oturunca kalçayı ölç, modeli o kadar kaydır
-	await Game.get_tree().create_timer(0.5).timeout
-	var sk: Skeleton3D = pl.model.skel
-	var hb: int = sk.find_bone("Hips") if sk else -1
-	if hb >= 0:
-		var hy: float = (sk.global_transform * sk.get_bone_global_pose(hb)).origin.y - (II.office_seat.y if II.office_seat != Vector3.INF else II.origin.y)
-		pl.model.position.y += clampf(0.64 - hy, -0.4, 0.4)   # oturak üstü 0,56 + kalça kemiğinin oturaktan yüksekliği
+	var bagdas: ScenePoser = null
+	if II.office_yer > 0.0:   # Yu / Oto / Taki: koltuk yok, lider yer minderinde bağdaş oturur (köylülerin yer oturuşu)
+		pl.model.play("idle", 0.0)
+		bagdas = ScenePoser.new()
+		bagdas.st[pl] = {"k": "rest", "t": 0.0, "sit": "agura", "anim": "idle", "lift": II.office_yer}
+		for _i in 40:
+			_bagdas(bagdas, pl)
+			await Game.get_tree().process_frame
+	else:
+		await pl.seat_on(II.office_seat if II.office_seat != Vector3.INF else II.L(0.0, 0.0, DESK_D - 1.55))
 	await II._fade(0.0, 0.25)
-	await Game.get_tree().create_timer(0.4).timeout
 	if open_desk and seated:
 		LazyFx.g("KageDesk").open()
 	while seated:
-		await Game.get_tree().create_timer(0.1).timeout
+		await Game.get_tree().process_frame
 		if not is_instance_valid(pl) or Interiors.inst == null or Interiors.inst.inside == "":
 			break
+		if bagdas != null:
+			_bagdas(bagdas, pl)
 		if Game.paused or Hud.dialog_open():
 			continue
-		pl.model.play("sit", 0.2)
-		if Input.get_vector("left", "right", "back", "forward").length() > 0.3:
+		if bagdas == null:
+			pl.model.play("sit", 0.2)
+		if Keys.move_vector().length() > 0.3:
 			break
+	if bagdas != null:
+		if is_instance_valid(pl):
+			bagdas._clear_pose(pl)
+		bagdas.free()
 	stand()
+
+
+static func _bagdas(b: ScenePoser, pl) -> void:
+	b._apply_poses(Game.get_process_delta_time())
+	pl.model.position.y = pl.model_lift   # oturuşta oyuncunun fiziği durur: yüksekliği buradan yazılır
 
 
 static func stand() -> void:
@@ -278,7 +361,7 @@ static func stand() -> void:
 		return
 	if Interiors.inst != null and Interiors.inst.inside != "":
 		Interiors.inst._teleport(Interiors.inst.office_stand if Interiors.inst.office_stand != Vector3.INF else Interiors.inst.L(1.45, 0.05, DESK_D - 1.7), 0.0)
-	pl.model.position.y = 0.0
+	pl.seat_off()
 	pl.set_physics_process(true)
 	pl.model.play("idle", 0.25)
 

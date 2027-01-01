@@ -4,6 +4,7 @@
 #include "cw_native.h"
 #include "cw_dangle.h"
 #include "cw_fast.h"
+#include "cw_pipe.h"
 
 using namespace godot;
 
@@ -13,6 +14,7 @@ void initialize_cw(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(CwDangle);
 	GDREGISTER_CLASS(CwTerrain);
 	GDREGISTER_CLASS(CwFx);
+	GDREGISTER_CLASS(CwPipe);
 }
 
 void uninitialize_cw(ModuleInitializationLevel p_level) {}

@@ -64,7 +64,7 @@ static func _mat(light := false, alpha := 1.0, hot := false) -> ShaderMaterial:
 	if hot:
 		# derinlik yazan kopya: ekran çizgisi (outline) içindeki kaya/kaktüs kenarlarını beyaz ışığın üstüne çizmesin
 		var sh = Shader.new()
-		sh.code = m.shader.code.replace("depth_draw_opaque", "depth_draw_always")
+		sh.code = Game.sh(m.shader.code.replace("depth_draw_opaque", "depth_draw_always"))
 		m.shader = sh
 		m.set_shader_parameter("deep", Color(1.0, 0.98, 0.9))
 		m.set_shader_parameter("swirl_col", Color(1.0, 1.0, 0.95))
@@ -140,6 +140,8 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 uniform float t = 0.0;
 uniform float seed = 0.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
@@ -154,7 +156,7 @@ void fragment() {
 	float line = (1.0 - smoothstep(0.004, 0.02 + 0.02 * (1.0 - r), d)) * (1.0 - smoothstep(len * 0.85, len, r));
 	float hole = 1.0 - smoothstep(0.08, 0.2, r);
 	float m = max(line, hole * 0.9);
-	float glow = (1.0 - smoothstep(0.0, 0.5, t)) * (1.0 - smoothstep(0.0, 0.012, d));
+	float glow = (1.0 - smoothstep(0.0, 0.5, t)) * (1.0 - hd_sm(0.0, 0.012, d));
 	ALBEDO = mix(vec3(0.07, 0.03, 0.08), vec3(0.75, 0.5, 1.0), glow);
 	ALPHA = m * (1.0 - smoothstep(0.7, 1.0, t)) * 0.95;
 }
@@ -164,7 +166,7 @@ void fragment() {
 static func _smat(code: String, key: String) -> ShaderMaterial:
 	if not _cache.has(key):
 		var sh := Shader.new()
-		sh.code = code
+		sh.code = Game.sh(code)
 		_cache[key] = sh
 	var m := ShaderMaterial.new()
 	m.shader = _cache[key]
@@ -418,12 +420,14 @@ static func gather(at: Vector3, s: float, dur: float) -> void:
 		tw.tween_interval(st)
 		tw.tween_property(orb, "scale", Vector3.ONE * sz, 0.08)
 		var spin = randf_range(1.5, 3.0) * (1.0 if k % 3 else -1.0)
+		var orb_kutu := [orb]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(u: float):
-			if is_instance_valid(orb):
+			var orb_can = VFX.canli(orb_kutu)
+			if is_instance_valid(orb_can):
 				var a = a0 + u * spin
 				var rr = r0 * (1.0 - u)
-				orb.global_position = at + Vector3(cos(a) * rr, y0 * (1.0 - u), sin(a) * rr)
-				orb.scale = Vector3.ONE * sz * (1.0 - u * 0.6), 0.0, 1.0, maxf(0.15, dur - st - 0.05)).set_ease(Tween.EASE_IN)
+				orb_can.global_position = at + Vector3(cos(a) * rr, y0 * (1.0 - u), sin(a) * rr)
+				orb_can.scale = Vector3.ONE * sz * (1.0 - u * 0.6), 0.0, 1.0, maxf(0.15, dur - st - 0.05)).set_ease(Tween.EASE_IN)
 		tw.tween_callback(orb.queue_free)
 	# zemin basıncı: altındaki toprak menekşe ışıyan yarıklarla çöker, taşlar topa doğru kalkar
 	var g = Vector3(at.x, Game.ground_height(at.x, at.z), at.z)
@@ -560,13 +564,17 @@ static func charge(mouth: Node3D, diam: float, dur: float) -> void:
 	root.add_child(ball(1.0))
 	root.scale = Vector3.ONE * diam * 0.05
 	var tw = root.create_tween()
+	var mouth_kutu := [mouth]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var root_kutu := [root]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(u: float):
-		if not is_instance_valid(mouth) or not is_instance_valid(root):
+		var mouth_can = VFX.canli(mouth_kutu)
+		var root_can = VFX.canli(root_kutu)
+		if not is_instance_valid(mouth_can) or not is_instance_valid(root_can):
 			return
 		var grow = pow(clampf(u / 0.82, 0.0, 1.0), 0.7)
 		var gulp = smoothstep(0.86, 1.0, u)
-		root.scale = Vector3.ONE * diam * lerpf(0.05, 1.0, grow) * lerpf(1.0, 0.4, gulp) * (1.0 + sin(u * 60.0) * 0.03)
-		root.global_position = muzzle(mouth, diam * lerpf(1.0, 0.35, gulp)), 0.0, 1.0, dur)
+		root_can.scale = Vector3.ONE * diam * lerpf(0.05, 1.0, grow) * lerpf(1.0, 0.4, gulp) * (1.0 + sin(u * 60.0) * 0.03)
+		root_can.global_position = muzzle(mouth_can, diam * lerpf(1.0, 0.35, gulp)), 0.0, 1.0, dur)
 	tw.tween_callback(root.queue_free)
 	for w in 3:
 		tree.create_timer(dur * 0.22 * w).timeout.connect(func():

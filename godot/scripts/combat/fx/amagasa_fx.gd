@@ -212,7 +212,7 @@ static func _needle_mesh() -> Mesh:
 static func _needle_mat() -> ShaderMaterial:
 	if not _c.has("mat"):
 		var s = Shader.new()
-		s.code = NEEDLE_SH
+		s.code = Game.sh(NEEDLE_SH)
 		var m = ShaderMaterial.new()
 		m.shader = s
 		_c["mat"] = m
@@ -251,8 +251,10 @@ static func _needles(list: Array, length: float, stick: float) -> void:
 	mi.global_transform = Transform3D.IDENTITY
 	var end = total + stick
 	var tw = mi.create_tween()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(now: float):
-		if not is_instance_valid(mi):
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can):
 			return
 		for i in list.size():
 			var e: Dictionary = list[i]
@@ -312,7 +314,7 @@ static func _swirl_mesh() -> ArrayMesh:
 static func _swirl_mat() -> ShaderMaterial:
 	if not _c.has("swirl_m"):
 		var s = Shader.new()
-		s.code = SWIRL_SH
+		s.code = Game.sh(SWIRL_SH)
 		var m = ShaderMaterial.new()
 		m.shader = s
 		_c["swirl_m"] = m
@@ -393,8 +395,12 @@ static func shower(who: Node3D, dmg: float) -> void:
 	var UP_B = Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP)   # sap aşağı, tepe göğe
 	var T = 1.24
 	var tw = copy.create_tween()
+	var n_k := [n]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
+	var copy_kutu := [copy]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(t: float):
-		if not is_instance_valid(copy):
+		var copy_can = VFX.canli(copy_kutu)
+		var n_g = VFX.canli(n_k)
+		if not is_instance_valid(copy_can):
 			return
 		var spin = Basis(Vector3.UP, t * 26.0) * UP_B
 		var p: Vector3
@@ -407,10 +413,10 @@ static func shower(who: Node3D, dmg: float) -> void:
 		else:
 			ring.visible = false
 			var k = (t - 1.02) / (T - 1.02)
-			var hand = n.global_position if is_instance_valid(n) else top
+			var hand = n_g.global_position if is_instance_valid(n_g) else top
 			p = top.lerp(hand, k * k)
-			copy.mesh = CharacterModel.weapon_mesh("amagasa_y" if k < 0.5 else ID)
-		copy.global_transform = Transform3D(spin, p), 0.0, T, T)
+			copy_can.mesh = CharacterModel.weapon_mesh("amagasa_y" if k < 0.5 else ID)
+		copy_can.global_transform = Transform3D(spin, p), 0.0, T, T)
 	tw.tween_callback(func():
 		if is_instance_valid(copy):
 			copy.queue_free()
@@ -430,7 +436,7 @@ static func shower(who: Node3D, dmg: float) -> void:
 				var a = randf() * TAU
 				var o = top + Vector3(cos(a), 0, sin(a)) * randf_range(0.5, 0.95)
 				var q = c + Vector3(randf_range(-2.6, 2.6), 0, randf_range(-2.6, 2.6))
-				q.y = Game.ground_height(q.x, q.z) + 0.1
+				q.y = Game.ayak_yeri(q) + 0.1
 				list.append({"a": o, "b": q, "t0": randf() * 0.12, "fly": 0.26})
 			_needles(list, 2.1, 0.5)
 			Combat.hit_sphere(who, c + Vector3.UP * 0.9, 2.9 if strong else 2.2, {"dmg": dmg * (0.26 if strong else 0.12), "knock": 0.2, "kind": "light", "bleed": 1.0, "hitstop": 0.01}))
@@ -446,7 +452,7 @@ static func parry(who: Node3D, info: Dictionary) -> bool:
 		return false
 	var f = _face(who)
 	var atk = info.get("attacker")
-	var to: Vector3 = (atk.global_position - who.global_position) if atk is Node3D and is_instance_valid(atk) else -Vector3(info.get("dir", Vector3.ZERO))
+	var to: Vector3 = (atk.global_position - who.global_position) if is_instance_valid(atk) and atk is Node3D else -Vector3(info.get("dir", Vector3.ZERO))
 	to.y = 0.0
 	if to.length() < 0.05 or to.normalized().dot(f) < 0.25:
 		return false
@@ -468,7 +474,7 @@ static func parry(who: Node3D, info: Dictionary) -> bool:
 		var d = side * cos(a) + Vector3.UP * sin(a)
 		list.append({"a": c + d * 0.72, "b": c + d * 1.25 + f * 0.25, "t0": 0.0, "fly": 0.1})
 	_needles(list, 0.32, 0.0)
-	if bool(info.get("melee", false)) and atk is Node3D and is_instance_valid(atk):
+	if bool(info.get("melee", false)) and is_instance_valid(atk) and atk is Node3D:
 		if atk.has_method("stagger"):
 			atk.stagger(0.55)
 		elif atk.has_method("apply_status"):

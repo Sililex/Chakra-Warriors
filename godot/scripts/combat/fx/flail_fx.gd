@@ -16,17 +16,22 @@ const CRACK_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
 instance uniform float fade_k = 1.0;
 instance uniform float seed_k = 0.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float a = atan(p.y, p.x) + seed_k * 6.283;
 	float w = sin(r * 13.0 + seed_k * 9.0) * 0.07;
 	float m = abs(fract((a + w) * 7.0 / 6.283) - 0.5);
 	float line = 1.0 - smoothstep(0.012, 0.045 * (1.15 - r), m * r * 1.2);
-	float core = 1.0 - smoothstep(0.1, 0.2, r);
-	if (r > 0.96 || max(line, core) < 0.3) discard;
+	float core = 1.0 - hd_sm(0.1, 0.2, r);
+	{ hd_k *= (hd_ken((0.96) - (r))); hd_k *= (hd_ken((max(line, core)) - (0.3))); }
 	ALBEDO = vec3(0.09, 0.075, 0.065);
 	ALPHA = fade_k;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -148,9 +153,11 @@ static func _crack(p: Vector3, r: float) -> void:
 	mi.set_instance_shader_parameter("seed_k", randf())
 	var tw = mi.create_tween()
 	tw.tween_interval(2.5)
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var fade = func(v: float) -> void:
-		if is_instance_valid(mi):
-			mi.set_instance_shader_parameter("fade_k", v)
+		var mi_can = VFX.canli(mi_kutu)
+		if is_instance_valid(mi_can):
+			mi_can.set_instance_shader_parameter("fade_k", v)
 	tw.tween_method(fade, 1.0, 0.0, 1.0)
 	tw.tween_callback(mi.queue_free)
 
@@ -167,9 +174,11 @@ static func _chips(p: Vector3, n: int) -> void:
 		Kit.scene().add_child(mi)
 		mi.global_position = p
 		var v = Vector3(randf_range(-1, 1), randf_range(0.8, 1.7), randf_range(-1, 1)) * randf_range(1.8, 3.4)
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		var fly = func(t: float) -> void:
-			if is_instance_valid(mi):
-				mi.global_position = p + v * t + Vector3.DOWN * 8.0 * t * t
+			var mi_can = VFX.canli(mi_kutu)
+			if is_instance_valid(mi_can):
+				mi_can.global_position = p + v * t + Vector3.DOWN * 8.0 * t * t
 		var tw = mi.create_tween()
 		tw.tween_method(fly, 0.0, 0.5, 0.5)
 		tw.tween_callback(mi.queue_free)

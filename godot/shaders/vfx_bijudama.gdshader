@@ -9,7 +9,7 @@ uniform float speed = 1.6;
 uniform float rim_pow = 2.6;
 uniform float alpha = 1.0;
 
-float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float hash(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float noise(vec3 p) {
 	vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
@@ -17,6 +17,7 @@ float noise(vec3 p) {
 }
 varying vec3 lp;
 void vertex() { lp = VERTEX; }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
 	float t = TIME * speed;
 	// dönen girdap: yerel konumu dikey eksen etrafında yüksekliğe göre büküp gürültüyle örnekle
@@ -30,5 +31,5 @@ void fragment() {
 	float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_pow);
 	c = mix(c, rim_col.rgb, clamp(fr * 1.4, 0.0, 1.0));
 	ALBEDO = c;
-	ALPHA = alpha * mix(1.0, 0.65 + 0.35 * fr, step(alpha, 0.999));
+	ALPHA = alpha * mix(1.0, 0.65 + 0.35 * fr, hd_ken((0.999) - (alpha)));
 }

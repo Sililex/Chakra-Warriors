@@ -1,0 +1,61 @@
+{
+ "effect": "dust_motes",
+ "desc": "İç mekân: pencereden giren güneş huzmesinde süzülen toz zerreleri - yalnız huzmenin içindeyken parlar, dışında görünmez; çok yavaş Brown hareketi + huzmede hafif yükselme.",
+ "meshes": [
+  {
+   "glb": "_tmp/assets/glb/atm_dust_mote.glb",
+   "tris": 8,
+   "size_m": [
+    0.0062,
+    0.007,
+    0.0055
+   ],
+   "desc": "toz zerresi",
+   "uv2": null,
+   "name": "dust_mote"
+  }
+ ],
+ "particles": {
+  "cap": 300,
+  "density_m3_in_shaft": 40,
+  "speed_ms": [
+   0.01,
+   0.04
+  ],
+  "convection_ms": 0.01,
+  "lit_emission": 3.0,
+  "unlit_alpha": 0.0,
+  "lifetime_s": [
+   10,
+   20
+  ],
+  "scale": [
+   0.7,
+   1.5
+  ],
+  "color": "#fff0d0"
+ },
+ "where_when": {
+  "where": "Interiors: güneş gören pencereli odalar (pencere listesi + güneş yönü)",
+  "time": "gündüz, güneş açısı pencereden giriyorsa",
+  "weather": "açık"
+ },
+ "lod": {
+  "cull_m": 12
+ },
+ "fps_budget": {
+  "typical_on_screen": 150,
+  "max": 300
+ },
+ "logic": "Toz yalnız ışık huzmesi içinde görünür (gerçekte de öyle): yayıcı = pencere dikdörtgeninin güneş yönünde süpürdüğü prizma.",
+ "godot": {
+  "file": "godot/scripts/world/interiors.gd",
+  "node": "yeni: oda kurulunca pencere başına 1 GPUParticles3D (EMISSION_SHAPE_BOX prizmaya hizalı)",
+  "replaces": "yok (yeni); huzme mevcut volumetric fog'dan"
+ },
+ "preview": {
+  "video": "Ekran görüntüleri/2026-12-14/assets/atm_dust_motes.mp4",
+  "sheet": "Ekran görüntüleri/2026-12-14/assets/atm_dust_motes.png",
+  "builder": "plan/blender/atm_effects.py"
+ }
+}

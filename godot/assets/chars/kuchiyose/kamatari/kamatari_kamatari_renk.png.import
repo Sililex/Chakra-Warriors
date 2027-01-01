@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dv501cpe1bb2v"
-path="res://.godot/imported/kamatari_kamatari_renk.png-c8de564fb44a2e668541453d4325adc1.ctex"
+path.bptc="res://.godot/imported/kamatari_kamatari_renk.png-c8de564fb44a2e668541453d4325adc1.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d9517448794126361d4f7ac6c3f842e4"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/kamatari/kamatari_kamatari_renk.png"
-dest_files=["res://.godot/imported/kamatari_kamatari_renk.png-c8de564fb44a2e668541453d4325adc1.ctex"]
+dest_files=["res://.godot/imported/kamatari_kamatari_renk.png-c8de564fb44a2e668541453d4325adc1.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

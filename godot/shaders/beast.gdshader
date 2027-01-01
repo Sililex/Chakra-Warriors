@@ -13,6 +13,7 @@ uniform float near_fade = 0.0;     // >0: kameraya bu mesafeden yakın yüzeyler
 uniform bool use_tint = false;   // hazır modeller: vertex rengi yerine malzeme rengi
 uniform vec4 tint : source_color = vec4(1.0);
 uniform bool tex_luma = false;   // dokunun sadece parlaklığı (yeniden renklendirme)
+uniform bool vcol = false;       // doku köşe rengiyle çarpılır (lineer)
 uniform bool use_tex = false;    // hazır modelin kendi dokusu (tint ile çarpılır)
 uniform sampler2D tex : source_color, filter_linear_mipmap, hint_default_white;
 
@@ -83,7 +84,7 @@ vec3 deform_pt(vec3 b) {
 	return b;
 }
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vnoise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
@@ -154,6 +155,7 @@ void fragment() {
 	c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));  // sRGB -> lineer
 	if (use_tint) c = tint.rgb;
 	if (use_tex) { vec3 tx = texture(tex, UV).rgb; c = tex_luma ? tint.rgb * (0.55 + 0.6 * dot(tx, vec3(0.3, 0.59, 0.11))) : tx * tint.rgb; }
+	if (vcol) c *= COLOR.rgb;
 	vec3 an = abs(normalize(ln));
 	if (clean) {
 		c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, sat_fix), vec3(0.0));

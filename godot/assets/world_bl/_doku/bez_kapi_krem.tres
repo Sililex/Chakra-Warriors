@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://assets/world_bl/_doku/bez.gdshader" id="1"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1")
+shader_parameter/renk = Color(0.95, 0.90, 0.78, 1)
+shader_parameter/tepe = 4.32
+shader_parameter/boy = 1.1

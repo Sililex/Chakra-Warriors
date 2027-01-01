@@ -60,9 +60,11 @@ static func streak(path: Callable, dur: float, width := 0.08, col := LINE, delay
 			tr.material_override = mat
 			tr.min_step = 0.25
 		var tw = head.create_tween()
+		var head_kutu := [head]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(k: float):
-			if is_instance_valid(head):
-				head.global_position = path.call(k), 0.0, 1.0, dur).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+			var head_can = VFX.canli(head_kutu)
+			if is_instance_valid(head_can):
+				head_can.global_position = path.call(k), 0.0, 1.0, dur).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
 		tw.tween_callback(head.queue_free)
 	if delay > 0.0:
 		head.get_tree().create_timer(delay).timeout.connect(start)

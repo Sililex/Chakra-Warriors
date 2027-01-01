@@ -16,7 +16,7 @@ func _ready() -> void:
 			if f.ends_with(".gltf") or f.ends_with(".glb") or f.ends_with(".png") or f.ends_with(".tres"):
 				if ResourceLoader.load_threaded_request(path, "", true) == OK:
 					_loading.append(path)
-	for path in ["res://shaders/toon.gdshader"]:
+	for path in (["res://shaders/toon.gdshader", "res://shaders/toon_palette.gdshader"] if Game.dx11 else ["res://shaders/toon.gdshader"]):
 		if ResourceLoader.load_threaded_request(path) == OK:
 			_loading.append(path)
 
@@ -63,7 +63,8 @@ func flush(parent: Node3D) -> void:
 				var d = LazyFx.g("TrainingDummy").new()
 				parent.add_child(d)
 				d.global_position = p[1]
-				maruta_near(parent, p[1])
+				if p.size() < 3 or p[2]:   # 3. değer false: yanına Tsuri Maruta konmaz (ev bahçesi dar)
+					maruta_near(parent, p[1])
 			"camp":
 				for i in p[3]:
 					var e = Enemy.new()

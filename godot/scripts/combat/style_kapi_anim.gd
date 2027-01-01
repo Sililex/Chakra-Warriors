@@ -39,5 +39,5 @@ static func steps() -> Array:
 			if d.is_empty():
 				push_error("Gōken adımı yok: " + nm)
 				return []
-			_ms.append(d)
+			_ms.append(TemelBM.yay(d, "kapi"))
 	return _ms

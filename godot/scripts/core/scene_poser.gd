@@ -15,6 +15,18 @@ var pot_pos := Vector3.ZERO
 var board_pos := Vector3.ZERO
 
 
+## Sahnedeki kişi hâlâ duruyor mu (silinmek üzere işaretlenen de yok sayılır). Sahneler beklerken kişi ölebilir, köyden kaldırılabilir;
+## yayın sürümünde silinmiş kişiye verilen komut oyunu kapatır, bu yüzden bütün yardımcılar önce buna bakar.
+static func _sag(n) -> bool:
+	return is_instance_valid(n) and not n.is_queued_for_deletion()
+
+
+## Kişiye hareket oynat (kişi / modeli yoksa hiçbir şey yapmaz)
+static func _oyna(n, key: String, blend := 0.15, speed := 1.0, restart := false) -> void:
+	if _sag(n) and is_instance_valid(n.get("model")):
+		n.model.play(key, blend, speed, restart)
+
+
 func _apply_poses(dt: float) -> void:
 	for n in st.keys():
 		if not is_instance_valid(n):
@@ -43,11 +55,94 @@ func _apply_poses(dt: float) -> void:
 
 ## Yürüyen NPC'nin bastığı yükseklik (sahne kendi platformunu verir)
 func _floor_y(p: Vector3) -> float:
-	return Game.ground_height(p.x, p.z)
+	return zemin_y(p)
+
+
+## Noktanın altındaki gerçek zemin: arazinin üstündeki taş döşeme / basamak / sahne (kişiler döşemenin 20 cm içine gömülüyordu)
+static func zemin_y(p: Vector3, pay := 0.5) -> float:
+	var base: float = Game.ground_height(p.x, p.z)
+	if Game.player == null or not is_instance_valid(Game.player) or not Game.player.is_inside_tree():
+		return base
+	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, maxf(base, p.y) + pay, p.z), Vector3(p.x, base - 0.3, p.z), 1)
+	q.collide_with_areas = false
+	for _i in 4:
+		var h: Dictionary = Game.player.get_world_3d().direct_space_state.intersect_ray(q)
+		if h.is_empty():
+			break
+		if h["collider"] is CharacterBody3D:   # kişilerin kapsülü zemin sayılmaz
+			q.exclude = q.exclude + [h["rid"]]
+			continue
+		return maxf(float((h["position"] as Vector3).y), base)
+	return base
+
+
+## Elde uzatılan tören eşyası (Blender: plan/blender/toren): parça -> renk; kökü MeshInstance3D (taşıyan kod öyle ister)
+func _toren_esya(ad: String, renk: Dictionary) -> MeshInstance3D:
+	var kok := MeshInstance3D.new()
+	var g: Node3D = (load("res://assets/world_bl/toren/%s.glb" % ad) as PackedScene).instantiate()
+	kok.add_child(g)
+	for mi in g.find_children("*", "MeshInstance3D", true, false):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/toon.gdshader")
+		m.set_shader_parameter("rim_amount", 0.15)
+		m.set_shader_parameter("tint", renk.get(String(mi.name), Color.WHITE))
+		(mi as MeshInstance3D).material_override = m
+	add_child(kok)
+	kok.top_level = true
+	return kok
+
+
+## Köyün alın bandı (çizik = kaçak)
+func _bant_esya(koy: String, col: Color, cizik := false) -> MeshInstance3D:
+	var kok := _toren_esya("hitai", {"hitai_kumas": col, "hitai_levha": Color(0.72, 0.75, 0.8)})
+	var y := MeshInstance3D.new()   # levhadaki köy işareti
+	var q := QuadMesh.new()
+	q.size = Vector2(0.092, 0.042)
+	q.orientation = PlaneMesh.FACE_Y
+	y.mesh = q
+	var sm := StandardMaterial3D.new()
+	sm.albedo_texture = CharacterModel.symbol_texture(koy, cizik)
+	sm.albedo_color = Color(0.1, 0.11, 0.13)
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	sm.roughness = 0.8
+	y.material_override = sm
+	y.position.y = 0.0108
+	kok.add_child(y)
+	return kok
+
+
+## Sahne kamerasının önü açık kalır: merceğin dibine giren kişi o an çizilmez, uzaklaşınca geri gelir
+static var _gizli := {}
+static func kamera_ac(cam: Camera3D, haric: Array = []) -> void:
+	var c := cam.global_position
+	for grup in ["talkers", "fighters"]:
+		for n in cam.get_tree().get_nodes_in_group(grup):
+			if n == Game.player or haric.has(n) or not (n is Node3D) or n.get("model") == null or not is_instance_valid(n.model):
+				continue
+			var d: Vector3 = (n as Node3D).global_position - c
+			var id: int = n.get_instance_id()
+			if absf(d.y) < 2.6 and Vector2(d.x, d.z).length() < 1.4:
+				if n.model.visible:
+					n.model.visible = false
+					_gizli[id] = n
+			elif _gizli.has(id):
+				n.model.visible = true
+				_gizli.erase(id)
+
+
+static func kamera_kapa() -> void:
+	if _alt != null and is_instance_valid(_alt):
+		_alt.visible = false
+	for n in _gizli.values():
+		if is_instance_valid(n) and is_instance_valid(n.model):
+			n.model.visible = true
+	_gizli.clear()
+	if Combat.kalabalik != null:
+		Combat.kalabalik.sahne_kapa()
 
 
 ## Dünya konumuna yürüt (keep: verilmiş pozu bozmadan, ör. tepsi taşırken)
-func _go_w(n: Node3D, tgt: Vector3, spd := 1.5, keep := false, stop := 0.1) -> void:
+func _go_w(n, tgt: Vector3, spd := 1.5, keep := false, stop := 0.1) -> void:
 	var t0 := 0.0
 	if n == Game.player:
 		spd = maxf(spd, 4.5 if keep else 10.0)   # oyuncu nesneye ağır ağır yürümez: bir ninja adımıyla, göz açıp kapayana dek yanındadır
@@ -55,11 +150,11 @@ func _go_w(n: Node3D, tgt: Vector3, spd := 1.5, keep := false, stop := 0.1) -> v
 	var lim := 30.0
 	var best := 1e9
 	var stuck := 0.0
-	if is_instance_valid(n):
+	if _sag(n):
 		var d0 = tgt - n.global_position
 		d0.y = 0
 		lim = d0.length() / maxf(spd, 0.1) + 0.8
-	while is_instance_valid(n):
+	while _sag(n):
 		var to = tgt - n.global_position
 		to.y = 0
 		if to.length() < stop or t0 > lim or stuck > 0.25:
@@ -91,28 +186,46 @@ func _go_w(n: Node3D, tgt: Vector3, spd := 1.5, keep := false, stop := 0.1) -> v
 
 
 # ------------------------------------------------------------------ yardımcılar
-func _fd(n: Node3D) -> Vector3:
+func _fd(n) -> Vector3:
+	if not _sag(n):
+		return Vector3.FORWARD
 	return Vector3(-sin(n.facing), 0, -cos(n.facing))
 
 
-func _face(n: Node3D, a: float) -> void:
+func _face(n, a: float) -> void:
+	if not _sag(n):
+		return
 	n.facing = a
 	if n.get("stand_face") != null:
 		n.stand_face = a
-	n.model.rotation.y = a
+	if is_instance_valid(n.model):
+		n.model.rotation.y = a
 
 
-func _turn(n: Node3D, a: float, k: float) -> void:
+func _turn(n, a: float, k: float) -> void:
+	if not _sag(n):
+		return
 	_face(n, lerp_angle(n.facing, a, clampf(k, 0.0, 1.0)))
 
 
-func _look_at(n: Node3D, p: Vector3, k := 1.0) -> void:
+func _look_at(n, p: Vector3, k := 1.0) -> void:
+	if not _sag(n):
+		return
 	var to = p - n.global_position
 	if Vector2(to.x, to.z).length() > 0.05:
 		_turn(n, atan2(-to.x, -to.z), k)
 
 
-func _bone(n: Node3D, nm: String) -> Vector3:
+func _bone(n, nm: String) -> Vector3:
+	if not _sag(n):
+		return Game.player.global_position + Vector3.UP if is_instance_valid(Game.player) else Vector3.ZERO
+	if not is_instance_valid(n.get("model")):
+		return n.global_position + Vector3.UP
+	return _uc(n, nm).global_position if nm in ["Head", "LeftHand", "RightHand"] else _ham(n, nm)
+
+
+## Poz katmanından önceki yer (kol çözümü bunun üstünden hesaplanır)
+func _ham(n: Node3D, nm: String) -> Vector3:
 	var sk: Skeleton3D = n.model.skel
 	var bi = sk.find_bone(nm)
 	if bi < 0:
@@ -120,7 +233,25 @@ func _bone(n: Node3D, nm: String) -> Vector3:
 	return sk.global_transform * sk.get_bone_global_pose(bi).origin
 
 
-func _mouth(n: Node3D) -> Vector3:
+## Kemiğin poz verildikten SONRAKİ yeri. Skeleton'dan okunan yer pozdan önceki animasyonunkidir (poz katmanı sonradan uygulanır):
+## kase, çubuk, bıçak, süpürge gerçek elin 30 cm uzağında, kalça hizasında duruyordu (2026-12-25).
+func _uc(n: Node3D, nm: String) -> BoneAttachment3D:
+	var sk: Skeleton3D = n.model.skel
+	var ad := "sp_" + nm
+	var ba := sk.get_node_or_null(ad) as BoneAttachment3D
+	if ba == null:
+		ba = BoneAttachment3D.new()
+		ba.name = ad
+		ba.bone_name = nm
+		sk.add_child(ba)
+		var bi := sk.find_bone(nm)
+		ba.transform = sk.get_bone_global_pose(bi) if bi >= 0 else Transform3D(Basis.IDENTITY, Vector3.UP)
+	return ba
+
+
+func _mouth(n) -> Vector3:
+	if not _sag(n) or not is_instance_valid(n.get("model")):
+		return _bone(n, "Head")
 	return _bone(n, "Head") + Vector3.UP * 0.02 + _fd(n) * 0.12 * n.model.age_scale
 
 
@@ -144,18 +275,21 @@ func _release_player() -> void:
 		pl.model.overlay.cast_pose = {}
 
 
-func _pose(n: Node3D, kind: String, extra := {}) -> void:
+func _pose(n, kind: String, extra := {}) -> void:
+	if not _sag(n):
+		return
 	_drop_props(n)
 	var s = {"k": kind, "t": 0.0}
 	s.merge(extra)
 	st[n] = s
-	n.model.overlay.foot_ik = not s.has("sit")
+	if is_instance_valid(n.get("model")):
+		n.model.overlay.foot_ik = not s.has("sit")
 
 
-func _clear_pose(n: Node3D) -> void:
+func _clear_pose(n) -> void:
 	_drop_props(n)
 	st.erase(n)
-	if is_instance_valid(n) and n.get("model") != null:
+	if is_instance_valid(n) and is_instance_valid(n.get("model")):
 		n.model.overlay.set_pose("cast", 0.0)
 		n.model.overlay.cast_pose = {}
 		n.model.overlay.foot_ik = true
@@ -165,7 +299,7 @@ func _clear_pose(n: Node3D) -> void:
 			n.model.position.y = 0.0
 
 
-func _drop_props(n: Node3D) -> void:
+func _drop_props(n) -> void:
 	if st.has(n):
 		for p in st[n].get("props", {}).values():
 			if is_instance_valid(p):
@@ -238,7 +372,7 @@ func _ik(n: Node3D, side: String, target: Vector3, lean_deg := 0.0) -> Array:
 		var ax = Vector3.UP.cross(fd).normalized()
 		S = hp + (S - hp).rotated(ax, deg_to_rad(lean_deg) * 0.85)
 	var a = maxf(0.05, S.distance_to(_bone(n, side + "LowerArm")))
-	var b = maxf(0.05, _bone(n, side + "LowerArm").distance_to(_bone(n, side + "Hand")))
+	var b = maxf(0.05, _ham(n, side + "LowerArm").distance_to(_ham(n, side + "Hand")))
 	var v = target - S
 	var d = clampf(v.length(), 0.05, (a + b) * 0.995)
 	var nn = v.normalized()
@@ -294,7 +428,7 @@ func _make(n: Node3D, s: Dictionary) -> Dictionary:
 				["LeftLowerArm", Vector3(0.1, 1.0 * k2 - (1.0 - k2), -0.15 * k2)], ["RightLowerArm", Vector3(-0.1, 1.0 * k2 - (1.0 - k2), -0.15 * k2)]],
 				"fL": OPEN, "fR": OPEN, "spine": -12.0 * k2, "neck": -14.0 * k2}
 		"hug":
-			var o: Node3D = s["with"]
+			var o: Node3D = s["with"] if is_instance_valid(s["with"]) else null
 			var arms = []
 			if is_instance_valid(o):
 				var c = _bone(o, "Chest") + fd * 0.1
@@ -396,15 +530,72 @@ func _wait(sec: float) -> void:
 	await get_tree().create_timer(sec, false).timeout
 
 
-func _say(n: Node3D, text: String, dur := 3.0) -> void:
-	if not is_instance_valid(n):
+## Sahne kamerası açıkken söz film gibi ekranın alt şeridine yazılır (baş üstü balon kadrajdan taşıyor, yakın çekimde okunmuyordu).
+## Oyuncu kendi kamerasındaysa false döner: söz eskisi gibi baş üstünde çıkar.
+static var _alt: CanvasLayer
+static var _alt_no := 0
+static func alt_yazi(kim: Node3D, text: String, dur: float) -> bool:
+	var pl = Game.player
+	if pl == null or not is_instance_valid(pl) or pl.cam == null or not pl.is_inside_tree():
+		return false
+	var cam: Camera3D = pl.get_viewport().get_camera_3d()
+	if cam == null or cam == pl.cam:
+		return false
+	var L = LazyFx.g("Lang")
+	if _alt == null or not is_instance_valid(_alt):
+		_alt = CanvasLayer.new()
+		_alt.layer = 11
+		var l := RichTextLabel.new()
+		l.name = "yazi"
+		l.bbcode_enabled = true
+		l.fit_content = true
+		l.scroll_active = false
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		l.anchor_left = 0.16
+		l.anchor_right = 0.84
+		l.anchor_top = 0.885
+		l.anchor_bottom = 0.885
+		l.grow_vertical = Control.GROW_DIRECTION_BOTH
+		l.add_theme_color_override("default_color", Color(1.0, 0.97, 0.88))
+		l.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.03))
+		l.add_theme_constant_override("outline_size", 9)
+		l.add_theme_font_size_override("normal_font_size", 23)
+		l.add_theme_font_size_override("bold_font_size", 23)
+		_alt.add_child(l)
+		pl.get_tree().root.add_child(_alt)
+	var ad := ""
+	if kim != null and is_instance_valid(kim):
+		for k in ["npc_name", "display_name", "person_name"]:
+			if kim.get(k) is String and String(kim.get(k)) != "":
+				ad = L.t(String(kim.get(k)))
+				break
+		if ad == "" and kim.get("name_tag") is Label3D:
+			ad = L.t((kim.get("name_tag") as Label3D).text.get_slice("\n", 0))
+		if kim == pl:
+			ad = String(Game.profile.get("name", ""))
+	var y: RichTextLabel = _alt.get_node("yazi")
+	y.text = "[center]" + ("[b][color=#ffcf7a]%s[/color][/b]\n" % ad if ad != "" else "") + L.t(text).replace("[", "[lb]") + "[/center]"
+	_alt.visible = true
+	_alt_no += 1
+	var no := _alt_no
+	pl.get_tree().create_timer(dur, false).timeout.connect(func():
+		if no == _alt_no and is_instance_valid(_alt):
+			_alt.visible = false)
+	return true
+
+
+func _say(n, text: String, dur := 3.0) -> void:
+	if not _sag(n):
+		return
+	if alt_yazi(n, text, dur):
 		return
 	if n.has_method("say"):
 		n.say(text, dur)
 		# sahnede dondurulmuş NPC'nin balonu kendi kendine kapanmaz: süre dolunca kapat
-		get_tree().create_timer(dur, false).timeout.connect(func():
+		get_tree().create_timer(dur, false).timeout.connect(Combat.if_alive([n], func():
 			if is_instance_valid(n) and n.get("bubble") != null and is_instance_valid(n.bubble) and n.bubble.text == text:
-				n.bubble.visible = false)
+				n.bubble.visible = false))
 	else:
 		Combat.popup_text(n.global_position + Vector3.UP * 2.0, text, Color(1.0, 0.9, 0.7))
 
@@ -432,7 +623,7 @@ func _make_more(n: Node3D, s: Dictionary) -> Dictionary:
 			return {"arms": [["RightUpperArm", Vector3(-0.62, 0.55, -0.35)], ["RightLowerArm", Vector3(-0.1, 0.92, 0.3)], ["RightHand", Vector3(0.0, 0.9, 0.45)],
 				["LeftUpperArm", Vector3(0.2, -0.05, 0.97)], ["LeftLowerArm", Vector3(0.05, 0.02, 1.0)]], "fL": OPEN, "fR": GRIP, "spine": 0.0, "neck": 0.0, "twist": -12.0}
 		"guide":  # arkasından kolunu düzeltir
-			var o: Node3D = s["with"]
+			var o: Node3D = s["with"] if is_instance_valid(s["with"]) else null
 			var arms5 = []
 			if is_instance_valid(o):
 				arms5 = _ik(n, "Right", _bone(o, "RightLowerArm") + Vector3.UP * 0.03, 20.0)
@@ -441,7 +632,7 @@ func _make_more(n: Node3D, s: Dictionary) -> Dictionary:
 		"pout":
 			return {"arms": [["LeftUpperArm", Vector3(0.1, -0.98, 0.12)], ["RightUpperArm", Vector3(-0.1, -0.98, 0.12)]], "fL": HALF, "fR": HALF, "spine": 14.0, "neck": 30.0}
 		"pat":    # saçını okşar
-			var o2: Node3D = s["with"]
+			var o2: Node3D = s["with"] if is_instance_valid(s["with"]) else null
 			var arms6 = []
 			if is_instance_valid(o2):
 				var top = _bone(o2, "Head") + Vector3.UP * 0.17 * o2.model.age_scale + right * sin(t * 8.0) * 0.05
@@ -469,7 +660,7 @@ func _make_more(n: Node3D, s: Dictionary) -> Dictionary:
 			return {"arms": [["LeftUpperArm", Vector3(0.45, 0.88, 0.1)], ["LeftLowerArm", Vector3(0.2 + w, 0.97, 0.05)], ["RightUpperArm", Vector3(-0.45, 0.88, 0.1)], ["RightLowerArm", Vector3(-0.2 - w, 0.97, 0.05)]],
 				"fL": OPEN, "fR": OPEN, "spine": -6.0, "neck": -10.0}
 		"lift":   # çocuğu koltuk altlarından tutar
-			var o3: Node3D = s["with"]
+			var o3: Node3D = s["with"] if is_instance_valid(s["with"]) else null
 			var arms10 = []
 			if is_instance_valid(o3):
 				var ch = _bone(o3, "Chest")

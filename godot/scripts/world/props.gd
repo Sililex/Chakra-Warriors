@@ -305,8 +305,6 @@ static func vegetation_mesh(t: int, variant := 0) -> ArrayMesh:
 			pl = "pine"
 		return AnimeTree.mesh(kind, pl, variant)
 	var b = MB.new()
-	var vr := RandomNumberGenerator.new()   # sabit tohum: aynı bitki her kurulumda aynı
-	vr.seed = hash("bitki|%d|%d" % [t, variant])
 	var bark = Color(0.4, 0.27, 0.17)
 	match t:
 		0:  # geniş yapraklı anime ağacı
@@ -354,11 +352,11 @@ static func vegetation_mesh(t: int, variant := 0) -> ArrayMesh:
 			b.add_grad("sphere", Vector3(9, 53, 6), Vector3(18, 10, 18), Color(0.22, 0.45, 0.2), Color(0.05, 0.15, 0.06), Vector3.ZERO, 9)
 		6:  # bambu
 			for i in 7:
-				var p = Vector3(vr.randf_range(-1.2, 1.2), 0, vr.randf_range(-1.2, 1.2))
-				var h = vr.randf_range(8, 12)
-				b.add("cyl", p + Vector3(0, h / 2, 0), Vector3(0.2, h, 0.2), Color(0.5, 0.68, 0.32), Vector3(vr.randf_range(-5, 5), 0, vr.randf_range(-5, 5)), 6)
+				var p = Vector3(randf_range(-1.2, 1.2), 0, randf_range(-1.2, 1.2))
+				var h = randf_range(8, 12)
+				b.add("cyl", p + Vector3(0, h / 2, 0), Vector3(0.2, h, 0.2), Color(0.5, 0.68, 0.32), Vector3(randf_range(-5, 5), 0, randf_range(-5, 5)), 6)
 				for k in 3:
-					b.add("box", p + Vector3(0, h * (0.6 + k * 0.15), 0), Vector3(1.6, 0.04, 0.35), Color(0.38, 0.62, 0.25), Vector3(0, vr.randf() * 180, -20))
+					b.add("box", p + Vector3(0, h * (0.6 + k * 0.15), 0), Vector3(1.6, 0.04, 0.35), Color(0.38, 0.62, 0.25), Vector3(0, randf() * 180, -20))
 		7:  # palmiye
 			for i in 5:
 				b.add("cyl", Vector3(i * 0.25, 0.9 + i * 1.6, 0), Vector3(0.5, 1.8, 0.5), Color(0.55, 0.42, 0.3), Vector3(0, 0, -6), 6)
@@ -397,7 +395,7 @@ static func vegetation_mesh(t: int, variant := 0) -> ArrayMesh:
 			b.add_grad("sphere", Vector3(-2.4, 0.7, -1.2), Vector3(3.0, 2.2, 2.6), rc, rc.darkened(0.45), Vector3(10, 10, 0), 6)
 		12:  # yonca / küçük yeşil bitki öbeği (renkli çiçek yok)
 			for i in 9:
-				var p = Vector3(vr.randf_range(-1.0, 1.0), 0, vr.randf_range(-1.0, 1.0))
+				var p = Vector3(randf_range(-1.0, 1.0), 0, randf_range(-1.0, 1.0))
 				b.add("cyl", p + Vector3(0, 0.12, 0), Vector3(0.025, 0.24, 0.025), Color(0.3, 0.55, 0.22), Vector3.ZERO, 4)
 				b.add_grad("sphere", p + Vector3(0, 0.26, 0), Vector3(0.26, 0.07, 0.26), Color(0.42, 0.7, 0.3), Color(0.22, 0.45, 0.16), Vector3.ZERO, 6)
 		13:  # devrik, yosunlu kütük
@@ -408,27 +406,27 @@ static func vegetation_mesh(t: int, variant := 0) -> ArrayMesh:
 		14:  # mantar öbeği
 			var caps = [Color(0.62, 0.45, 0.3), Color(0.75, 0.58, 0.4), Color(0.9, 0.82, 0.68)]
 			for i in 5:
-				var p = Vector3(vr.randf_range(-0.6, 0.6), 0, vr.randf_range(-0.6, 0.6))
-				var h = vr.randf_range(0.15, 0.4)
+				var p = Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))
+				var h = randf_range(0.15, 0.4)
 				b.add("cyl", p + Vector3(0, h * 0.5, 0), Vector3(0.07, h, 0.07), Color(0.95, 0.92, 0.85), Vector3.ZERO, 5)
-				b.add("hemi", p + Vector3(0, h, 0), Vector3(0.28, 0.14, 0.28) * vr.randf_range(0.8, 1.5), caps[i % 3], Vector3.ZERO, 7)
+				b.add("hemi", p + Vector3(0, h, 0), Vector3(0.28, 0.14, 0.28) * randf_range(0.8, 1.5), caps[i % 3], Vector3.ZERO, 7)
 		15:  # uzun çimen öbeği
 			for i in 14:
-				var a = vr.randf() * TAU
-				var r = vr.randf_range(0.0, 0.5)
-				var h = vr.randf_range(0.7, 1.3)
-				b.add_grad("box", Vector3(cos(a) * r, h * 0.45, sin(a) * r), Vector3(0.08, h, 0.02), Color(0.62, 0.78, 0.32), Color(0.28, 0.48, 0.16), Vector3(vr.randf_range(-15, 15), rad_to_deg(a), vr.randf_range(-12, 12)))
+				var a = randf() * TAU
+				var r = randf_range(0.0, 0.5)
+				var h = randf_range(0.7, 1.3)
+				b.add_grad("box", Vector3(cos(a) * r, h * 0.45, sin(a) * r), Vector3(0.08, h, 0.02), Color(0.62, 0.78, 0.32), Color(0.28, 0.48, 0.16), Vector3(randf_range(-15, 15), rad_to_deg(a), randf_range(-12, 12)))
 		16:  # saz / kamış (su kenarı)
 			for i in 11:
-				var p = Vector3(vr.randf_range(-0.9, 0.9), 0, vr.randf_range(-0.9, 0.9))
-				var h = vr.randf_range(1.4, 2.2)
-				b.add("cyl", p + Vector3(0, h * 0.5, 0), Vector3(0.05, h, 0.05), Color(0.45, 0.62, 0.3), Vector3(vr.randf_range(-6, 6), 0, vr.randf_range(-6, 6)), 4)
+				var p = Vector3(randf_range(-0.9, 0.9), 0, randf_range(-0.9, 0.9))
+				var h = randf_range(1.4, 2.2)
+				b.add("cyl", p + Vector3(0, h * 0.5, 0), Vector3(0.05, h, 0.05), Color(0.45, 0.62, 0.3), Vector3(randf_range(-6, 6), 0, randf_range(-6, 6)), 4)
 				if i % 2 == 0:
 					b.add("cyl", p + Vector3(0, h - 0.15, 0), Vector3(0.12, 0.35, 0.12), Color(0.45, 0.3, 0.18), Vector3.ZERO, 5)
 		17:  # kuru çalı (çöl)
 			var dc2 = Color(0.55, 0.45, 0.32)
 			for i in 9:
-				b.add("cyl", Vector3(0, 0.45, 0), Vector3(0.05, 1.1, 0.05), dc2, Vector3(vr.randf_range(-55, 55), vr.randf() * 360.0, vr.randf_range(-55, 55)), 4)
+				b.add("cyl", Vector3(0, 0.45, 0), Vector3(0.05, 1.1, 0.05), dc2, Vector3(randf_range(-55, 55), randf() * 360.0, randf_range(-55, 55)), 4)
 			b.add("sphere", Vector3(0, 0.4, 0), Vector3(1.1, 0.7, 1.1), Color(0.62, 0.55, 0.38), Vector3.ZERO, 6)
 		18:  # sade yeşil çalı (meyve/çiçek yok)
 			_leaf_cluster(b, Vector3(0, 0.55, 0), 1.6, 0)

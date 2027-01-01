@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://doiw33akqqxl0"
-path="res://.godot/imported/fx_yutma_dalis_fx_toprak.png-60302fc558fe2defd40613fdf05062c6.ctex"
+path.bptc="res://.godot/imported/fx_yutma_dalis_fx_toprak.png-60302fc558fe2defd40613fdf05062c6.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f9dba7340234af175f3cb2c387d7f852"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/ibuse/fx_yutma_dalis_fx_toprak.png"
-dest_files=["res://.godot/imported/fx_yutma_dalis_fx_toprak.png-60302fc558fe2defd40613fdf05062c6.ctex"]
+dest_files=["res://.godot/imported/fx_yutma_dalis_fx_toprak.png-60302fc558fe2defd40613fdf05062c6.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -74,7 +74,7 @@ static func _shader(key: String, code: String) -> Shader:
 	var k = "sh:" + key
 	if not _cache.has(k):
 		var s = Shader.new()
-		s.code = code
+		s.code = Game.sh(code)
 		_cache[k] = s
 	return _cache[k]
 
@@ -88,11 +88,7 @@ static func _smat(sh: Shader, params: Dictionary) -> ShaderMaterial:
 
 
 const _NOISE := """
-float gh3(vec3 p) {
-	p = fract(p * 0.3183099 + 0.1);
-	p *= 17.0;
-	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
+float gh3(vec3 p) { uvec3 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u) ^ ((krm_q.z ^ (krm_q.z >> 13u)) * 2798796415u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float gvn(vec3 x) {
 	vec3 i = floor(x);
 	vec3 f = fract(x);
@@ -490,15 +486,17 @@ static func _ribbon(pj: PathJutsu, dur: float, w: float, pts_fn: Callable, col_f
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_scene(pj).add_child(mi)
 	mi.global_transform = Transform3D.IDENTITY
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var upd = func(u: float) -> void:
-		if not is_instance_valid(mi):
+		var mi_can = VFX.canli(mi_kutu)
+		if not is_instance_valid(mi_can):
 			return
 		im.clear_surfaces()
 		var pts: PackedVector3Array = pts_fn.call(u)
 		var n = pts.size()
 		if n < 2:
 			return
-		var cam = mi.get_viewport().get_camera_3d()
+		var cam = mi_can.get_viewport().get_camera_3d()
 		im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 		for i in n:
 			var p: Vector3 = pts[i]
@@ -1624,13 +1622,15 @@ static func _false_moon(pj: PathJutsu, v: Node3D, dur: float) -> void:
 	var ts := 1.8 * bs / 0.9
 	trk.scale = Vector3(ts, 1.0, ts)
 	trm.set_shader_parameter("u_wid", 0.05 / ts)
+	var moon_kutu := [moon]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var upd = func(u: float) -> void:
+		var moon_can = VFX.canli(moon_kutu)
 		var el = u * dur
 		var vv = wv.get_ref()
 		if vv != null and is_instance_valid(vv):
 			anchor["p"] = vv.global_position
-		if is_instance_valid(moon):
-			moon.global_position = anchor["p"] + Vector3(cos(el * 0.9) * 2.2 * bs, 4.2 * bs + sin(el * 1.3) * 0.15, sin(el * 0.9) * 2.2 * bs)
+		if is_instance_valid(moon_can):
+			moon_can.global_position = anchor["p"] + Vector3(cos(el * 0.9) * 2.2 * bs, 4.2 * bs + sin(el * 1.3) * 0.15, sin(el * 0.9) * 2.2 * bs)
 		trk.global_position = pj.gp(anchor["p"]) + Vector3.UP * 0.05
 		trm.set_shader_parameter("u_arc0", el * 0.15)
 		trm.set_shader_parameter("u_alpha", clampf(el / 0.4, 0.0, 1.0) * (1.0 - smoothstep(0.9, 1.0, u)))

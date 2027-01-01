@@ -61,6 +61,14 @@ static func rebuilt(vid: String) -> bool:
 	return bool((Game.profile["fall"] as Dictionary).get(vid, {}).get("rebuilt", false))
 
 
+## Bu köyü oyuncu mu yeniden kurdu
+static func kurucu(vid: String) -> bool:
+	if not rebuilt(vid):
+		return false
+	var k := String((Game.profile["fall"] as Dictionary)[vid].get("founder", ""))
+	return k != "" and k == String(Game.profile.get("name", ""))
+
+
 static func any_down() -> bool:
 	if Game.profile.is_empty() or not Game.profile.has("fall"):
 		return false
@@ -108,6 +116,89 @@ static func place_name(vid: String, nm: String) -> String:
 	return nm
 
 
+# ------------------------------------------------------------------ yıkım çubuğu
+## Kaçak oyuncunun köyü yok etmesinin İKİNCİ yolu (2026-12-26 kullanıcı: "evlerin en az %75-80'i yok olmalı, evler yok olsa bile kage
+## gelsin onu döversek tam yok olsun; diğer sisteme de tabiyiz, iki yok etme yöntemi olsun"): evlerin YIKIM_ESIK kadarı yıkılınca Kage
+## bekletmeden gelir; o yenilince (ya da çoktan ölmüşse hemen) köy düşer. Birinci yol (dalgalar, klanlar, Kage) aynı anda aynen işler.
+## Saldırı sürerken ustalar onarım yapmaz.
+const YIKIM_ESIK := 0.75
+static func yikim_hedef(ev: int) -> int:
+	return maxi(1, ceili(float(ev) * YIKIM_ESIK))
+
+
+const YIKIM_SURE := 300.0       # son yıktığın binadan sonra bu kadar sn (ya da köyden çıkınca) saldırı bitmiş sayılır
+static var _yik := {}           # {vid, t: son yıkım, n: yıkık, ev: toplam, soy: söylenen eşik, kg: çağrılan Kage}
+
+
+static func yikim_suruyor(vid := "") -> bool:
+	if _yik.is_empty() or Game.player == null or not Orgs.is_rogue() or down(String(_yik["vid"])):
+		return false
+	var gecen: float = Game.now() - float(_yik["t"])
+	return gecen >= 0.0 and gecen < YIKIM_SURE and (vid == "" or vid == String(_yik["vid"])) and vid_at(Game.player.global_position, 1.25) == String(_yik["vid"])
+
+
+## Bu darbenin yıktığı bina oyuncunun saldırısına yazılır mı: köyün içindeki kaçak oyuncunun (çağrısının, klonunun) darbesi;
+## saldırı başladıktan sonra o köyde yıkılan her bina
+static func yikim_senin(vid: String, atk) -> bool:
+	if vid == "" or Game.player == null or not Orgs.is_rogue() or down(vid) or vid_at(Game.player.global_position, 1.25) != vid:
+		return false
+	if yikim_suruyor(vid):
+		return true
+	if atk == null or not is_instance_valid(atk):
+		return Game.player.in_fight() or Orgs.blood_on(vid)   # sahibi yazılmamış teknik
+	var o = atk.get("owner_f")
+	return atk == Game.player or (o != null and is_instance_valid(o) and o == Game.player)
+
+
+static func bina_yikildi(vid: String, n: int, top: int) -> void:
+	if top <= 0 or down(vid):
+		return
+	if String(_yik.get("vid", "")) != vid or not yikim_suruyor(vid):
+		_yik = {"vid": vid, "soy": 0}
+	if not Orgs.blood_on(vid):   # her yıkımda: alarm bir kez sönünce sonraki yıkımlar köyü uyandırmıyordu
+		Orgs.blood_alarm(vid)
+	_yik["t"] = Game.now()
+	_yik["n"] = n
+	_yik["ev"] = top
+	var vn := String(Game.village(vid).get("name", vid))
+	if n >= yikim_hedef(top):
+		_yikim_doldu(vid)
+	elif n * 2 >= yikim_hedef(top) and int(_yik["soy"]) < 1:
+		_yik["soy"] = 1
+		Hud.msg(LazyFx.g("Lang").t("%s yıkılıyor, halk kaçışıyor.") % vn, Color(1.0, 0.6, 0.35), 6.0)
+
+
+static func yikim_tamam(vid: String) -> bool:
+	return yikim_suruyor(vid) and int(_yik.get("n", 0)) >= yikim_hedef(int(_yik.get("ev", 0)))
+
+
+static func _yikim_doldu(vid: String) -> void:
+	if siege(vid):   # Kage'si zaten senin elinden öldü: köyü savunacak lider yok
+		_yik = {}
+		destroy(vid, "", true)
+		return
+	var kg = _yik.get("kg")
+	if kg != null and kg.get_ref() != null and not kg.get_ref().is_dead():
+		return
+	var e: Node = Orgs.yikim_kage(vid)
+	if e != null:
+		_yik["kg"] = weakref(e)
+		Hud.msg(LazyFx.g("Lang").t("Köyden geriye pek bir şey kalmadı. %s karşına çıkıyor: onu yenersen köy tamamen yok olur!") % Kage.kage_name(vid), Color(1.0, 0.45, 0.3), 8.0)
+
+
+## Süren saldırıda köyün yıkılan payı (0..1); saldırı yoksa 0
+static func yikim_orani(vid: String) -> float:
+	return float(_yik.get("n", 0)) / maxf(1.0, float(_yik.get("ev", 1))) if yikim_suruyor(vid) else 0.0
+
+
+## Ekrandaki çubuk: {} (saldırı yok) ya da {ad, n, hedef, yuzde}
+static func yikim_cubugu() -> Dictionary:
+	if not yikim_suruyor():
+		return {}
+	var ev := maxi(1, int(_yik["ev"]))
+	return {"ad": String(Game.village(String(_yik["vid"])).get("name", _yik["vid"])), "n": int(_yik["n"]), "hedef": yikim_hedef(ev), "yuzde": int(_yik["n"]) * 100 / ev}
+
+
 # ------------------------------------------------------------------ düşüş
 static func on_kage_killed(vid: String, by_player: bool) -> void:
 	if not by_player or Game.profile.is_empty() or down(vid):
@@ -116,6 +207,10 @@ static func on_kage_killed(vid: String, by_player: bool) -> void:
 	r["kage"] = true
 	r["kills"] = 0
 	r["siege_t"] = Game.now()
+	if yikim_tamam(vid):   # evler çoktan yıkık: Kage de düşünce köy biter
+		_yik = {}
+		destroy(vid, "", true)
+		return
 	LazyFx.g("ClanFolk").siege_start(vid)
 	var vn = String(Game.village(vid).get("name", vid))
 	var left = WorldPeople.clans_left(vid)
@@ -165,7 +260,8 @@ static func center(vid: String) -> Vector3:
 
 
 ## by: köyü yok eden NPC'nin adı (boşsa oyuncu). NPC yıkımında Kage ölür, halef seçilmez; haber gelir, kötü şöhret yok.
-static func destroy(vid: String, by := "") -> void:
+## yikim: evleri yıkılarak düştü
+static func destroy(vid: String, by := "", yikim := false) -> void:
 	var r = rec(vid)
 	if bool(r.get("down", false)):
 		return
@@ -174,6 +270,8 @@ static func destroy(vid: String, by := "") -> void:
 	var z = WorldAssault._add_ruin(vid, center(vid), float(v["r"]) * 1.02, by if by != "" else String(Game.profile.get("name", "")))
 	z["perm"] = true     # kendi kendine onarılmaz
 	z["total"] = true    # önemli binalar da yıkılır
+	if by == "":   # ayakta kalanlar gözünün önünde, yakından uzağa çöker
+		LazyFx.g("VillageBlast").hepsini_yik(vid)
 	r["down"] = true
 	r["rebuilt"] = false
 	r["zone"] = int(z["id"])
@@ -186,7 +284,10 @@ static func destroy(vid: String, by := "") -> void:
 		WorldDay.kage_leave(vid, "%s köyü yok ederken öldürüldü" % by)
 		LazyFx.g("Journal").add("%s, %s'i yok etti. %s öldü." % [by, vn, kn])
 	else:
-		Hud.banner("%s YOK OLDU" % vn.to_upper(), "Kage'si öldü, halkı düştü. Geriye yalnız yıkıntılar kaldı.", Color(0.9, 0.2, 0.2))
+		if yikim:
+			Hud.news("%s YOK OLDU" % vn.to_upper(), "Evleri başına yıkıldı, Kage'si düştü. Sağ kalanlar kaçtı, geriye yalnız yıkıntılar kaldı.", Color(0.9, 0.2, 0.2))
+		else:
+			Hud.news("%s YOK OLDU" % vn.to_upper(), "Kage'si öldü, halkı düştü. Geriye yalnız yıkıntılar kaldı.", Color(0.9, 0.2, 0.2))
 		LazyFx.g("Journal").add("%s'i yok ettim. Köyden geriye yıkıntı kaldı." % vn, "milestone")
 		TailedBeasts._news("HABER", "%s yok oldu! Köy tek bir ninjanın elinden düştü." % vn)
 		Orgs.add_infamy(3000)
@@ -196,20 +297,20 @@ static func destroy(vid: String, by := "") -> void:
 		Sfx.play("thunder", Game.player.global_position if Game.player else center(vid))
 	# köydekiler: sağ kalanlar kaçar (köy boşalır)
 	for n in Game.get_tree().get_nodes_in_group("talkers"):
-		if n is Villager and is_instance_valid(n) and vid_at(n.global_position, 1.05) == vid and not n.get("interior") == true:
+		if is_instance_valid(n) and n is Villager and vid_at(n.global_position, 1.05) == vid and not n.get("interior") == true:
 			n.queue_free()
 	# köyün savaşçıları dağılır, alarm biter; köyün sağ kalan ninjaları (klansızlar) dağılıp kaybolur — yıkıntıda devriye /
 	# muhafız / köy takımı çıkmaz. Köy yeniden kurulunca geri dönerler.
 	Orgs._blood = {}
 	Orgs._end_raid()
 	for f in Game.get_tree().get_nodes_in_group("fighters"):
-		if f is Enemy and is_instance_valid(f) and not f.is_dead() and (String(f.get_meta("village_guard", "")) == vid or String(f.get_meta("faction", "")) == vid):
+		if is_instance_valid(f) and f is Enemy and not f.is_dead() and (String(f.get_meta("village_guard", "")) == vid or String(f.get_meta("faction", "")) == vid):
 			f.queue_free()
 	# senin köyünü başkası yok etti (2026-12-06): kaçak olmazsın; sağ kalanlar kapının dışında kamp kurar (VillageCamp)
 	if by != "" and vid == Progress.home() and not Orgs.is_rogue():
 		LazyFx.g("VillageCamp").on_home_fallen(vid, by)
 	resettle(vid)
-	Game.save_game()
+	Game.save_soon()
 
 
 ## Sağ kalanlar başka köylere yerleşir (2026-11-28: "köyden kaçıp hayatta kalanlar diğer köylere yerleşebilsin, anne baba
@@ -330,10 +431,10 @@ static func rebuild(vid: String) -> void:
 	if fl != null and fl.get_ref() != null:
 		fl.get_ref().queue_free()
 	_flag.erase(vid)
-	Hud.banner("%s YENİDEN KURULUYOR" % vn.to_upper(), "Kurucu: %s  •  Yeni aileler: %s" % [String(r["founder"]), ", ".join(PackedStringArray(r["clans"]))], Color(1.0, 0.85, 0.45))
+	Hud.news("%s YENİDEN KURULUYOR" % vn.to_upper(), "Kurucu: %s  •  Yeni aileler: %s" % [String(r["founder"]), ", ".join(PackedStringArray(r["clans"]))], Color(1.0, 0.85, 0.45))
 	LazyFx.g("Journal").add("%s'i yeniden kurdum. Köyün yeni aileleri: %s." % [vn, ", ".join(PackedStringArray(r["clans"]))], "milestone")
 	TailedBeasts._news("HABER", "%s yeniden kuruluyor. Kurucusu: %s." % [vn, String(r["founder"])])
-	Game.save_game()
+	Game.save_soon()
 
 
 ## Başkasının (NPC) yok ettiği köy, sen kurmazsan zamanla sağ kalanlarca yeniden kurulur (kanon: Pain'den sonra Konoha):
@@ -377,6 +478,7 @@ static func _found_home(vid: String) -> void:
 	O.state()["bounty"] = 0
 	O._blood = {}
 	O._end_raid()
+	O.kurucu_baris(vid)
 	if Progress.HOME_VILLAGES.has(vid):
 		Game.profile["village"] = vid
 	if not Game.profile.has("rep"):
@@ -455,7 +557,7 @@ static func tick(dt: float) -> void:
 			if is_instance_valid(n) and n is Villager and not n.is_queued_for_deletion() and not n.get("interior") == true 					and n.get("follow") != Game.player and not n.has_meta("friend_id") and dead_at(n.global_position):
 				n.queue_free()
 		for f in Game.get_tree().get_nodes_in_group("fighters"):
-			if f is Enemy and is_instance_valid(f) and not f.is_dead() and f.has_meta("village_guard") and down(String(f.get_meta("village_guard"))):
+			if is_instance_valid(f) and f is Enemy and not f.is_dead() and f.has_meta("village_guard") and down(String(f.get_meta("village_guard"))):
 				f.queue_free()
 	# kuşatma bırakıldı: 20 dk boyunca o köyde kimse senin elinden ölmedi ve köyde değilsin -> köy toparlanır, yeni Kage seçer
 	for vid0 in D():

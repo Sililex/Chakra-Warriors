@@ -47,6 +47,15 @@ static func stage() -> String:
 	return String(D()["stage"])
 
 
+## Dokuz canavar ve Rinnegan sende: heykeli çağırma tekniği Güç şartı aranmadan öğrenilir (yoksa On Kuyruk hiç gelmiyordu)
+static func _heykel_ogret() -> void:
+	var ln: Array = Game.profile.get("learned", [])
+	if "kuchiyose_gedo_mazo" in ln or not can_revive():
+		return
+	Progress.learn("kuchiyose_gedo_mazo", false)
+	Hud.banner("GEDŌ MAZŌ", LazyFx.g("Lang").t("Dokuz canavar da heykelinde. Kuchiyose: Gedō Mazō ile heykeli çağır, dibinde [F]: On Kuyruk'u dirilt."), Color(0.85, 0.7, 1.0))
+
+
 ## Toplayan: hayatta, kayıp değil, Rinnegan'ı duruyor
 static func collector() -> Dictionary:
 	var id = String(D()["by"])
@@ -77,9 +86,17 @@ static func _scene() -> Node:
 static func world_tick() -> void:
 	if Game.profile.is_empty():
 		return
+	_kayip_ara()
 	var d = D()
 	var st = String(d["stage"])
 	if st != "" and st != "gather":
+		return
+	_heykel_ogret()
+	# 2026-12-25 (Discord): örgütün başı oyuncuysa heykel ve içindeki canavarlar oyuncunundur. "by" dünya kişisi arandığından oyuncu
+	# "sahipsiz" sayılıyor, liderliği aldığı / kendi örgütü mühürlediği an dokuz canavar birden salınıyordu. Diriltmeyi oyuncu kendi yapar.
+	if WorldAkatsuki.player_leads():
+		if not (d["mazo"] as Array).is_empty():
+			d["by"] = "player"
 		return
 	var p = collector()
 	# 2026-12-03 (Discord: "16 canavar yakaladılar ama her seferinde bir noktada sıfırlanıyor"): heykeli tutan Akatsuki lideri ölünce
@@ -91,6 +108,14 @@ static func world_tick() -> void:
 		if not heir.is_empty() and WorldPeople.alive(heir) and not heir.get("missing", false) and int((heir.get("eye", [0, 0]) as Array)[0]) == 6:
 			d["by"] = heir_id
 			p = heir
+	# 2026-12-29 (Discord Darius: "5-6 canavar mühürledim, 0 yazıyor"): heykel ÖRGÜTÜNDÜR. Başında Rinnegan'sız biri kalınca ya da örgüt
+	# dağılmış ama Rinnegan'lı oyuncu heykeli tutuyorsa canavarlar salınmaz (salma yalnız örgüt bitince / sahipsiz kalınca)
+	if p.is_empty() and not (d["mazo"] as Array).is_empty():
+		if WorldAkatsuki.exists():
+			d["by"] = String(WorldAkatsuki.D()["leader"])
+			return
+		if String(d["by"]) == "player" and Progress.has_eye("rinnegan"):
+			return
 	if p.is_empty():
 		if String(d["by"]) != "":
 			var old = WorldPeople.get_p(String(d["by"]))
@@ -99,6 +124,8 @@ static func world_tick() -> void:
 			_release()
 			d["by"] = ""
 			d["stage"] = ""
+		if not WorldAkatsuki.exists() and not Game.profile.has("aka_end"):
+			return   # kanon: heykele mühür on yüzükle yapılır; örgüt kurulmadan tek kişi dokuz canavarı toplayıp Akatsuki'yi atlatamaz
 		var cs = WorldAmbition.people().filter(func(q): return not q.get("missing", false) and String(q.get("kage", "")) == "" and int((q.get("eye", [0, 0]) as Array)[0]) == 6)
 		if WorldAkatsuki.exists():   # örgüt varken heykel örgütün liderinindir
 			cs = cs.filter(func(q): return String(q["id"]) == String(WorldAkatsuki.D()["leader"]))
@@ -143,6 +170,9 @@ static func _into_mazo(p: Dictionary, id: String) -> void:
 	if n == 1 or n >= 6:
 		Hud.banner("GEDŌ MAZŌ", text, Color(0.8, 0.45, 0.9))
 		Journal.add(text, "milestone")
+	if n >= NINE.size() and String(p.get("id", "")) == "player":
+		_heykel_ogret()
+		Hud.msg(LazyFx.g("Lang").t("Dokuz canavar da heykelinde. Kuchiyose: Gedō Mazō ile heykeli çağır, dibinde [F]: On Kuyruk'u dirilt."), Color(0.85, 0.7, 1.0), 10.0)
 
 
 static func _announce_revive(p: Dictionary) -> void:
@@ -176,12 +206,70 @@ static func _unmark() -> void:
 static func _release() -> void:
 	var bs = TailedBeasts.beasts()
 	for id in NINE:
-		var b: Dictionary = bs.get(id, {})
-		if String(b.get("state", "")) in ["mazo", "jubi", "jubi_mine"]:
-			b["state"] = "wild"
-			b.erase("ctrl_by")
-			b.erase("host")
+		if String((bs.get(id, {}) as Dictionary).get("state", "")) in ["mazo", "jubi", "jubi_mine"]:
+			_sal(id)
 	D()["mazo"] = []
+
+
+## Canavar serbest: inine döner. Serbest kaldığı an yazılır: iki saat hiçbir köy onu yeniden yakalayamaz (2026-12-25 Discord: heykelden
+## çıkan Kokuō inde yoktu — salındıktan hemen sonra bir köylüye mühürlenebiliyordu, haritadan silinmiş gibi görünüyordu)
+static func _sal(id: String) -> void:
+	var bs = TailedBeasts.beasts()
+	var b: Dictionary = bs.get(id, {})
+	b["state"] = "wild"
+	b["free_t"] = Time.get_unix_time_from_system()
+	for k in ["ctrl_by", "host", "seal_end", "seal_by"]:
+		b.erase(k)
+	bs[id] = b
+	TailedBeasts.warned.erase(id)
+
+
+## Heykelden tek canavar sökülür (mağarada kurtarma). Dokuzu toplanmışsa On Kuyruk'un dirilişi de durur.
+static func cikar(id: String) -> void:
+	var d = D()
+	(d["mazo"] as Array).erase(id)
+	_sal(id)
+	if String(d["stage"]) == "revive":
+		_unmark()
+		d["stage"] = "gather"
+		d["at"] = 0.0
+		Hud.banner("DİRİLİŞ DURDU", LazyFx.g("Lang").t("Heykelden bir canavar söküldü: On Kuyruk eksik kaldı, diriliş bozuldu."), Color(0.7, 0.95, 0.75))
+
+
+## Kaydı bir yerde kalmış canavar (yarıda kesilen sahne, eski kayıt): durumu bir sahibi gösteriyor ama o sahip yok. Kimsede olmayan inine döner.
+static func _kayip_ara() -> void:
+	var d = D()
+	var st := String(d["stage"])
+	var bs = TailedBeasts.beasts()
+	var aka: bool = WorldAkatsuki.exists()
+	for id in NINE:
+		var b: Dictionary = bs.get(id, {})
+		var kayip := false
+		match String(b.get("state", "wild")):
+			"mazo":
+				if not id in (d["mazo"] as Array):
+					if aka or String(d["by"]) != "":
+						(d["mazo"] as Array).append(id)
+					else:
+						kayip = true
+			"captured_org":
+				if not LazyFx.g("AkaExtract").running:
+					if aka:
+						b["state"] = "aka_seal"
+						b["seal_end"] = Aging.clock() + WorldAkatsuki.SEAL_T
+						b["seal_by"] = []
+					else:
+						kayip = true
+			"aka_seal":
+				kayip = not aka
+			"jubi":
+				kayip = not st in ["boss", "tree", "dream"]
+			"host":
+				kayip = (b.get("host", {}) as Dictionary).is_empty()
+		if kayip:
+			_sal(id)
+			(d["mazo"] as Array).erase(id)
+			WorldNews.headline(LazyFx.g("Lang").t("%s yeniden ininde görüldü.") % TailedBeasts._bname(id), Color(0.8, 0.9, 1.0))
 
 
 # ------------------------------------------------------------------ her kare
@@ -405,7 +493,7 @@ static func _strike() -> void:
 			finish.call()
 			return
 		var from: Vector3 = beast.rig.mouth_pos()
-		BijuuArts.use(beast, "jubi", "jubi_bijudama", {"s": beast.height / 8.0, "dmg": beast._dmg(30.0), "from": from, "aim": ruin_at + Vector3.UP * 3.0,
+		LazyFx.g("BijuuArts").use(beast, "jubi", "jubi_bijudama", {"s": beast.height / 8.0, "dmg": beast._dmg(30.0), "from": from, "aim": ruin_at + Vector3.UP * 3.0,
 			"fixed": true, "speed": speed, "col": beast.info["chakra"]})
 		Combat.popup_text(from + Vector3.UP * 6.0, "Jūbi Bijūdama", Color(0.85, 0.75, 1.0))
 		tree.create_timer(1.8 + from.distance_to(ruin_at) / speed).timeout.connect(finish))
@@ -417,7 +505,7 @@ static func _stopped(how: String, text: String) -> void:
 	var p = collector()
 	_release()
 	if how == "alliance" and not p.is_empty():
-		WorldPeople._die(p, "Birleşik ordu On Kuyruk'u durdururken öldürüldü")
+		WorldPeople._die(p, "Birleşik ordu On Kuyruk'u durdururken öldürüldü", true)
 		var be = WorldPeople.bingo_of(p)
 		if not be.is_empty():
 			be["status"] = "dead"
@@ -434,7 +522,7 @@ static func _stopped(how: String, text: String) -> void:
 	d["strikes"] = 0
 	d["hit"] = []
 	_clear_nodes()
-	Game.save_game()
+	Game.save_soon()
 
 
 ## Diz çöken On Kuyruk'un başında (TailedBeasts mühür penceresi yerine)
@@ -598,7 +686,7 @@ static func _wake() -> int:
 	pr["clock"] = Aging.clock() + yrs * Aging.YEAR
 	var p = collector()
 	if not p.is_empty():
-		WorldPeople._die(p, "Tanrı Ağacı'yla birlikte kurudu")
+		WorldPeople._die(p, "Tanrı Ağacı'yla birlikte kurudu", true)
 		var be = WorldPeople.bingo_of(p)
 		if not be.is_empty():
 			be["status"] = "dead"
@@ -623,7 +711,7 @@ static func _wake() -> int:
 	var text = "Mugen Tsukuyomi %d yıl sürdü. Tanrı Ağacı kurudu, dokuz canavar inlerine döndü; köyler köklerin altından yeniden kuruluyor." % int(yrs)
 	WorldNews.headline(text, Color(0.85, 0.85, 1.0))
 	Journal.add("Ay kızardı ve %d yılımı bir rüyanın içinde geçirdim. Uyandığımda dünya yaşlanmıştı." % int(yrs), "milestone")
-	Game.save_game()
+	Game.save_soon()
 	return int(yrs)
 
 
@@ -634,7 +722,9 @@ static func gathered() -> Array:
 	var out: Array = []
 	# 2026-12-08 kullanıcı: "Mangekyō ile kontrol ya da mühür fark etmez, dokuzunu topladıysa Gedō'da yapabilsin": kendi içine
 	# mühürlediklerin de sayılır (diriltince bedeninden heykele çekilir)
-	for id in (TailedBeasts.jarred() + (Game.profile.get("beast_ms", []) as Array) + TailedBeasts.held()):
+	# başında olduğun Akatsuki'nin heykeline mühürlenenler de senindir (2026-12-25 Discord: dokuzu da heykelde, [F] bir şey yapmıyordu)
+	var heykelde: Array = (D()["mazo"] as Array) if WorldAkatsuki.player_leads() else []
+	for id in (heykelde + TailedBeasts.jarred() + (Game.profile.get("beast_ms", []) as Array) + TailedBeasts.held()):
 		var sid := String(id)
 		if sid in NINE and not sid in out and String(TailedBeasts.beasts().get(sid, {}).get("state", "")) != "dead":
 			out.append(sid)
@@ -642,7 +732,26 @@ static func gathered() -> Array:
 
 
 static func can_revive() -> bool:
-	return Progress.has_eye("rinnegan") and gathered().size() >= NINE.size() and stage() in ["", "gather"]
+	return Progress.has_eye("rinnegan") and gathered().size() >= NINE.size()   # dokuzu da oyuncudaysa dünya olayının aşaması engel değil
+
+
+## Diriltme olmuyorsa sebebi (heykel çağrılınca yazılır): hangi canavarlar eksik, neredeler
+static func revive_why() -> String:
+	var got := gathered()
+	if got.is_empty():
+		return ""
+	var L = LazyFx.g("Lang")
+	if got.size() >= NINE.size():
+		return "" if Progress.has_eye("rinnegan") else L.t("On Kuyruk'u diriltmek için Rinnegan takılı olmalı.")
+	var yok: Array = []
+	for id in NINE:
+		if id in got:
+			continue
+		var st := String(TailedBeasts.beasts().get(id, {}).get("state", "wild"))
+		var yer: String = L.t({"host": "bir taşıyıcının içinde", "aka_seal": "Akatsuki'nin mühür töreninde", "mazo": "Akatsuki'nin heykelinde", "captured_org": "Akatsuki'nin elinde", "jubi_mine": "On Kuyruk'un içinde",
+			"jubi": "On Kuyruk'un içinde", "jubi_host": "On Kuyruk'la birlikte senin içinde"}.get(st, "serbest, ininde"))
+		yok.append("%s (%s)" % [TailedBeasts._bname(id), yer])
+	return L.t("On Kuyruk için dokuz canavar gerekir, sende %d tane var. Eksik: %s.") % [got.size(), ", ".join(yok)]
 
 
 ## Gedō Mazō dokuz gözü açıkken: heykel On Kuyruk'a dönüşür (oyuncunun emrinde)
@@ -677,6 +786,7 @@ static func player_revive(it: Dictionary) -> void:
 			sp.queue_free()   # kuchiyose ile bağlı canavar heykele çekilir
 			TailedBeasts.spawned.erase(id)
 	(Game.profile.get("beast_ms", []) as Array).clear()
+	(d["mazo"] as Array).clear()
 	Interact.items.erase(it)
 	if statue != null and is_instance_valid(statue):
 		statue.set_meta("end", true)
@@ -695,7 +805,7 @@ static func player_revive(it: Dictionary) -> void:
 	Hud.banner("ON KUYRUK DİRİLDİ", text, Color(0.85, 0.75, 1.0))
 	Journal.add("Dokuz canavarı Gedō Mazō'da birleştirip On Kuyruk'u dirilttim.", "milestone")
 	WorldNews.headline("%s On Kuyruk'u diriltti. Beş köy alarmda." % String(Game.profile.get("name", "Bir ninja")), Color(1.0, 0.4, 0.4))
-	Game.save_game()
+	Game.save_soon()
 
 
 ## Jūbi: Keitai Henka — emrindeki On Kuyruk bir form büyür (kanon: Obito savaşta ikinci forma geçirdi). Büyük form sahibinin
@@ -748,4 +858,4 @@ static func absorbed() -> void:
 		WorldNews.headline("On Kuyruk durduruldu: %s onu kendi bedenine çekti." % String(pr.get("name", "Bir ninja")), Color(0.85, 0.8, 1.0))
 	Hud.banner("ON KUYRUK JINCHŪRIKI", "Altı Yol'un gücü bedenine aktı. Beden artık yaşlanmıyor.%s" % ("  Öğrenildi: " + ", ".join(got) if not got.is_empty() else ""), Color(0.85, 0.8, 1.0))
 	Journal.add("On Kuyruk'u kendi bedenime çektim. Artık onun jinchūrikisiyim.", "milestone")
-	Game.save_game()
+	Game.save_soon()

@@ -511,9 +511,6 @@
 "Hiruzen Sarutobi~game",
 "Monkey King: Enma"
 ],
-"zanko": [
-"Sasuke Uchiha"
-],
 "kusa_boheki": [
 "Gaara",
 "Shinki~anime"
@@ -562,13 +559,6 @@
 "nenkin_no_yoroi": [
 "Kidōmaru"
 ],
-"ansatsu_jutsu": [
-"Fū Yamanaka",
-"Hyō",
-"Sai",
-"Shin",
-"Torune Aburame~anime"
-],
 "shurado": [
 "Hagoromo Ōtsutsuki",
 "Madara Uchiha",
@@ -590,12 +580,6 @@
 "Riichi (ninja)~game",
 "Sakon and Ukon",
 "Tayuya"
-],
-"kekkaifu_gansoko": [
-"Ao"
-],
-"kekkai_tengai_hojin": [
-"Jiraiya"
 ],
 "kekkai_gama_hyoro": [
 "Jiraiya"
@@ -763,12 +747,6 @@
 "Shitō Akimichi",
 "Torifu Akimichi"
 ],
-"nekozume": [
-"<!-- Do not remove Matatabi",
-"Matatabi",
-"Yugito Nii",
-"the Fourth Databook implied that it is a user -->"
-],
 "byoen_hoka": [
 "Matatabi",
 "Yugito Nii"
@@ -846,12 +824,6 @@
 "Omoi",
 "Samui~Game Only"
 ],
-"iatsu_sharingan": [
-"Sasuke Uchiha"
-],
-"sensa_kaibyo": [
-"Gaara"
-],
 "senpuku": [
 "Kabuto Yakushi"
 ],
@@ -863,10 +835,6 @@
 "Kurama",
 "Naruto Uzumaki",
 "Ten-Tails~game"
-],
-"keiyaku_fuin": [
-"Hashirama Senju~anime",
-"Minato Namikaze"
 ],
 "sangosho": [
 "Isobu<!-- Do not remove Isobu",
@@ -892,9 +860,6 @@
 "ten_no_juin": [
 "Anko Mitarashi",
 "Sasuke Uchiha"
-],
-"zekka_konzetsu_no_in": [
-"Danzō Shimura"
 ],
 "yaemugura_no_mai": [
 "Kimimaro"
@@ -1039,9 +1004,6 @@
 ],
 "shikigami_no_mai": [
 "Konan"
-],
-"fukoku_hoin": [
-"Sakon"
 ],
 "hirudora": [
 "Might Guy"
@@ -1520,19 +1482,6 @@
 "mujin_meisai": [
 "Mū"
 ],
-"dainamikku_entori": [
-"Ebisu~game",
-"Genma Shiranui~game",
-"Kakashi Hatake~game",
-"Lars Alexandersson~game",
-"Metal Lee~anime",
-"Might Guy",
-"Rock Lee~anime",
-"Tenten~anime"
-],
-"hayanie": [
-"Itachi Uchiha"
-],
 "jiongu": [
 "Kakuzu"
 ],
@@ -1549,9 +1498,6 @@
 "Kabuto Yakushi~game<!-- Do not Add Kabuto or Deidara",
 "Kakashi Hatake",
 "that was Earth Release: Hiding Like a Mole Technique -->"
-],
-"doton_doryukatsu": [
-"Yamato"
 ],
 "doton_doryo_dango": [
 "Akatsuchi~game",
@@ -1685,12 +1631,6 @@
 "erubo": [
 "A (Fourth Raikage)"
 ],
-"funyu_no_jutsu": [
-"Ajisai and Yūgao are only listed because this technique is their speciality -->",
-"Ajisai~anime",
-"Tenten",
-"Yūgao Uzuki~anime<!-- Do not add other users"
-],
 "utakata": [
 "Itachi Uchiha"
 ],
@@ -1760,15 +1700,8 @@
 "fang_s_rush": [
 "Ameyuri Ringo"
 ],
-"tanuki_neiri_no_jutsu": [
-"Gaara"
-],
 "zessenbaku": [
 "Shima"
-],
-"shikoku_fuin": [
-"Fudō~anime",
-"Jiraiya"
 ],
 "katon_dai_endan": [
 "Jiraiya",
@@ -1817,18 +1750,8 @@
 "gogyo_fuin": [
 "Orochimaru"
 ],
-"gogyo_kaiin": [
-"Hiruzen Sarutobi~anime",
-"Jiraiya",
-"Kazuma~anime",
-"Orochimaru~anime",
-"Tsunade~anime<!-- do NOT add Naruto he doesn't use this technique there were no elemental symbols on his fingers -->"
-],
 "goton_dairendan_no_jutsu": [
 "Hiruzen Sarutobi"
-],
-"gofu_kekkai": [
-"Nagato"
 ],
 "kaiwan_no_hiya": [
 "Nagato"
@@ -1860,9 +1783,6 @@
 "hiraishin_dorai": [
 "Minato Namikaze"
 ],
-"kinkoju_no_fuda": [
-"Madara Uchiha"
-],
 "mandara_no_jin": [
 "Orochimaru"
 ],
@@ -1893,17 +1813,6 @@
 "Might Guy",
 "Naruto Uzumaki~game",
 "Rock Lee"
-],
-"genjutsu_tsushin": [
-"Amado Sanzu",
-"Boro",
-"Code",
-"Deepa~anime",
-"Delta",
-"Isshiki Ōtsutsuki",
-"Koji Kashin",
-"Victor",
-"Ōga~anime"
 ],
 "genjutsu_sharingan": [
 "Danzō Shimura~anime",
@@ -1968,12 +1877,6 @@
 "Fuguki Suikazan",
 "Jiraiya"
 ],
-"haremu_no_jutsu": [
-"Boruto Uzumaki",
-"Breeze Dancer~game",
-"Konohamaru Sarutobi~anime",
-"Naruto Uzumaki"
-],
 "oboro_bunshin_no_jutsu": [
 "Hōki (Watari)~anime",
 "Kagari",
@@ -1984,9 +1887,6 @@
 "tsutenkyaku": [
 "Sakura Haruno~movie",
 "Tsunade"
-],
-"tenso_no_jutsu": [
-"Mabui"
 ],
 "jigokuzuki": [
 "A (Third Raikage)"
@@ -2010,9 +1910,6 @@
 "Raiga Kurosuki~anime",
 "Yūkimaru~anime",
 "Zabuza Momochi"
-],
-"gamagakure_no_jutsu": [
-"Jiraiya"
 ],
 "meisaigakure_no_jutsu": [
 "Black Zetsu~anime",
@@ -2051,25 +1948,6 @@
 "hyuga_soke_no_juinjutsu": [
 "Hiashi Hyūga"
 ],
-"iaigiri": [
-"Mifune"
-],
-"iaido": [
-"Araya~game",
-"Boruto Uzumaki~manga",
-"Kisame Hoshigaki~game",
-"Midnight Blade~game",
-"Mifune",
-"Okisuke~anime",
-"Sasuke Uchiha",
-"Sazanami~anime",
-"Sazanka~anime",
-"Tatewaki~anime",
-"Tobirama Senju~game",
-"Tsubaki Kurogane~anime",
-"Waraji",
-"Zōri"
-],
 "hyoton_hyogan_domu": [
 "Haku"
 ],
@@ -2082,9 +1960,6 @@
 ],
 "sumigasumi_no_jutsu": [
 "Sai"
-],
-"uchi_naru_sakura": [
-"Sakura Haruno"
 ],
 "mushi_bunshin_no_jutsu": [
 "Shino Aburame",
@@ -2163,21 +2038,6 @@
 "yoton_shakugaryugan_no_jutsu": [
 "Rōshi"
 ],
-"konoha_reppu": [
-"Might Guy",
-"Naruto Uzumaki~game",
-"Rock Lee"
-],
-"konoha_daisenpu": [
-"Chen~anime",
-"Metal Lee~anime",
-"Might Guy~anime",
-"Rock Lee"
-],
-"konoha_shofu": [
-"Metal Lee~game",
-"Rock Lee"
-],
 "konoha_goriki_senpu": [
 "Might Guy",
 "Naruto Uzumaki~game",
@@ -2195,11 +2055,6 @@
 "Isobu",
 "Rin Nohara~game",
 "Yagura Karatachi"
-],
-"hiruma": [
-"Saiken<!-- Do not remove Saiken",
-"Utakata",
-"the Fourth Databook implied that it is a user -->"
 ],
 "raiga_bomu": [
 "A (Fourth Raikage)",
@@ -2281,10 +2136,6 @@
 "raiton_kangekiha": [
 "Darui"
 ],
-"raitoningu_sutoreto": [
-"A (Fourth Raikage)",
-"A (Third Raikage)"
-],
 "rinbo_hengoku": [
 "Madara Uchiha"
 ],
@@ -2348,12 +2199,6 @@
 "Ino Yamanaka~anime",
 "Inoichi Yamanaka"
 ],
-"shindenshin_no_jutsu": [
-"Ino Yamanaka",
-"Inoichi Yamanaka",
-"Inojin Yamanaka",
-"Sai~manga"
-],
 "shinten_kugutsu_juin_no_jutsu": [
 "Fū Yamanaka"
 ],
@@ -2362,10 +2207,6 @@
 ],
 "mini_rasenshuriken": [
 "Naruto Uzumaki"
-],
-"kyomen_shuja_no_jutsu": [
-"Nagato",
-"Orochimaru~game"
 ],
 "kasumi_jusha_no_jutsu": [
 "Mubi",
@@ -2412,12 +2253,6 @@
 "Menma Namikaze~anime",
 "Minato Namikaze",
 "Naruto Uzumaki"
-],
-"sennen_goroshi": [
-"Kakashi Hatake",
-"Naruto Uzumaki",
-"Obito Uchiha~game",
-"Sasuke Uchiha~game"
 ],
 "kisho_tensei": [
 "Chiyo"
@@ -2499,16 +2334,6 @@
 ],
 "gokusa_maiso": [
 "Gaara"
-],
-"saiko_denshin": [
-"Aoba Yamashiro",
-"Ino Yamanaka~anime",
-"Inoichi Yamanaka",
-"Kurenai Yūhi~anime",
-"Mawashi Dokuraku",
-"Mozuku~anime",
-"Shimon Hijiri",
-"Tonbo Tobitake"
 ],
 "kugutsu_no_jutsu": [
 "Araya~anime",
@@ -2630,27 +2455,16 @@
 "Hashirama Senju~game",
 "Obito Uchiha"
 ],
-"fuinjutsu_shishi_heiko": [
-"Chiyo",
-"Monzaemon Chikamatsu"
-],
 "fuinjutsu_genryu_kyufujin": [
 "Demonic Statue of the Outer Path",
 "Nagato",
 "Obito Uchiha"
-],
-"fuinjutsu_koshi_tandan": [
-"Inojin Yamanaka~anime",
-"Sai"
 ],
 "hijutsu_mushidama": [
 "Shibi Aburame~Anime",
 "Shino Aburame",
 "Tatsuma Aburame~Game",
 "Torune Aburame~Game"
-],
-"jigo_jubaku_no_in": [
-"Danzō Shimura"
 ],
 "jouro_senbon": [
 "Aoi Rokushō~anime",
@@ -2660,73 +2474,6 @@
 "Midare~game",
 "Shigure",
 "Suiren~anime"
-],
-"kanchi_no_jutsu": [
-"Akahoshi~anime",
-"Ao",
-"Asura Ōtsutsuki~anime",
-"Black Zetsu",
-"Blue B~anime",
-"Boruto Uzumaki~manga",
-"C",
-"Chino~novel",
-"Chūkichi",
-"Code~manga",
-"Fuyō~anime",
-"Fū Yamanaka",
-"Gengo~novel",
-"Hagoromo Ōtsutsuki",
-"Hiruzen Sarutobi",
-"Hokuto~anime",
-"Indra Ōtsutsuki~anime",
-"Ino Yamanaka",
-"Inoichi Yamanaka",
-"Inojin Yamanaka~anime",
-"Iruka Umino~anime",
-"Jura~manga",
-"Kaguya Ōtsutsuki",
-"Kinshiki Ōtsutsuki",
-"Kohan Yamanaka~anime",
-"Konan~anime",
-"Kurama",
-"Kurenai Yūhi~anime",
-"Madara Uchiha",
-"Minato Namikaze",
-"Mitsuki~anime",
-"Mizuki~anime",
-"Mū",
-"Nagato",
-"Natsuhi~anime",
-"Nishi (sensor)",
-"Obito Uchiha",
-"Sagan",
-"Sana~anime",
-"Santa Yamanaka",
-"Sasuke Uchiha",
-"Suiren~anime",
-"Tekka Uchiha~novel",
-"Tobirama Senju",
-"Toneri Ōtsutsuki~movie canon",
-"Urashiki Ōtsutsuki~anime",
-"Utakata~anime",
-"Yūgao Uzuki~anime",
-"Zaji"
-],
-"kanchi_suikyu": [
-"Ao",
-"Inoichi Yamanaka",
-"Kakoi",
-"Kussaku"
-],
-"oiroke_no_jutsu": [
-"Boruto Uzumaki",
-"Kakashi Hatake~game",
-"Konohamaru Sarutobi",
-"Moegi Kazamatsuri~anime",
-"Naruto Uzumaki",
-"Rock Lee~game",
-"Sasuke Uchiha~game",
-"Udon Ise~anime"
 ],
 "kagezukami_no_jutsu": [
 "Shikamaru Nara"
@@ -2939,9 +2686,6 @@
 "reika_no_jutsu": [
 "Dan Katō"
 ],
-"spontaneous_tree_summoning": [
-"Danzō Shimura"
-],
 "hoshi_no_jutsu": [
 "Black Zetsu",
 "White Zetsu"
@@ -2992,11 +2736,6 @@
 "Naruto Uzumaki~anime",
 "Rock Lee",
 "Sasuke Uchiha"
-],
-"narikawari_no_jutsu": [
-"Orochimaru",
-"White Zetsu",
-"White Zetsu Army"
 ],
 "jibaku_bunshin": [
 "Deidara"
@@ -3060,9 +2799,6 @@
 "Midnight Blade~game",
 "Sasuke Uchiha"
 ],
-"kaibi_hoin": [
-"Obito Uchiha"
-],
 "bijudama": [
 "Blue B~anime",
 "Chōmei",
@@ -3095,23 +2831,6 @@
 "Utakata~game",
 "Yagura Karatachi~anime",
 "Yugito Nii~game"
-],
-"tailed_beast_telepathy": [
-"Chōmei",
-"Gyūki",
-"Isobu",
-"Kokuō",
-"Kurama",
-"Matatabi",
-"Saiken",
-"Shukaku",
-"Son Gokū"
-],
-"tomegane_no_jutsu": [
-"Gamamaru",
-"Gensui Amagiri~game",
-"Hiruzen Sarutobi",
-"Obito Uchiha"
 ],
 "nehan_shoja_no_jutsu": [
 "Hebihime~Game",
@@ -3163,10 +2882,6 @@
 "Merz~game~~with~artificial Sharingan",
 "Nanashi Uchiha~game"
 ],
-"kaeru_kaeru_no_jutsu": [
-"Jiraiya",
-"Naruto Uzumaki~anime"
-],
 "sojasosai_no_jutsu": [
 "Anko Mitarashi",
 "Orochimaru"
@@ -3185,12 +2900,6 @@
 "Minato Namikaze~game",
 "Momoshiki Ōtsutsuki",
 "Naruto Uzumaki"
-],
-"kaifu_no_jutsu": [
-"Ajisai~anime<!-- Do not add other users",
-"Tenten",
-"Toroi",
-"Toroi and Ajisai are only listed because this technique is their speciality -->"
 ],
 "mizu_bunshin_no_jutsu": [
 "Ao~game",
@@ -3449,9 +3158,6 @@
 "Sakura Haruno",
 "Tsunade"
 ],
-"nezumi_kedama": [
-"Yugito Nii"
-],
 "suiton_suidanha": [
 "Izumo Kamizuki~game",
 "Tobirama Senju"
@@ -3464,9 +3170,6 @@
 ],
 "raiton_ikazuchi_unagi": [
 "Ōga"
-],
-"gentoshin_no_jutsu": [
-"Nagato"
 ],
 "futon_fujin_no_jutsu": [
 "Asuma Sarutobi"
@@ -3557,9 +3260,6 @@
 "White Zetsu",
 "White Zetsu Army"
 ],
-"soshinki": [
-"Yamato"
-],
 "mokuton_hotei_no_jutsu": [
 "Hashirama Senju"
 ],
@@ -3609,9 +3309,6 @@
 "magen_kyo_tenchi_ten": [
 "Itachi Uchiha"
 ],
-"kaija_hoin": [
-"Sasuke Uchiha"
-],
 "biju_fuin": [
 "Yamato"
 ],
@@ -3633,9 +3330,6 @@
 ],
 "shindenshin_no_jin": [
 "Inojin Yamanaka"
-],
-"kanchi_denden": [
-"Ino Yamanaka"
 ],
 "futon_senpuken": [
 "Asuma Sarutobi~game",
@@ -3662,9 +3356,6 @@
 "Shisui Uchiha~game",
 "Urashiki Ōtsutsuki~game"
 ],
-"aian_kuro": [
-"A (Fourth Raikage)"
-],
 "hijutsu_ishibari": [
 "Aoba Yamashiro"
 ],
@@ -3679,35 +3370,9 @@
 "suiton_tate_eboshi": [
 "Suigetsu Hōzuki"
 ],
-"issen": [
-"Midnight Blade~game",
-"Mifune",
-"Tsubaki Kurogane~anime",
-"Yoshiteru"
-],
-"yojinbo": [
-"Midnight Blade~game",
-"Mifune"
-],
-"uchiha_ryu_kenjutsu": [
-"Boruto Uzumaki~manga",
-"Izuna Uchiha~Game",
-"Midnight Blade~game",
-"Sasuke Uchiha"
-],
 "uchiha_ryu_shurikenjutsu_ikazuchi_sanren": [
 "Boruto Uzumaki",
 "Sasuke Uchiha"
-],
-"tsukikage": [
-"Sasuke Uchiha"
-],
-"konoha_otoshi": [
-"Might Guy~novel",
-"Rock Lee"
-],
-"soshuga": [
-"Might Guy"
 ],
 "zessenzan": [
 "Fukasaku"
@@ -3836,9 +3501,6 @@
 "senpo_choodama_rasen_tarengan": [
 "Naruto Uzumaki"
 ],
-"fuinjutsu_kai": [
-"Konohamaru Sarutobi"
-],
 "sen_ei_ranjashu": [
 "Mitsuki"
 ],
@@ -3853,14 +3515,8 @@
 "Shinki~anime",
 "Third Kazekage~game"
 ],
-"doton_kakogan": [
-"Sasuke Uchiha"
-],
 "juha_sho": [
 "Sora"
-],
-"bubble_clone_technique": [
-"Utakata"
 ],
 "hissatsu_hyoso": [
 "Haku"
@@ -3888,9 +3544,6 @@
 "Guren"
 ],
 "kessho_rokkaku_shuriken_ranbu": [
-"Guren"
-],
-"suisho_bunshin_no_jutsu": [
 "Guren"
 ],
 "magen_niju_kokoni_arazu_no_jutsu": [
@@ -3937,12 +3590,6 @@
 "doton_ganchuso": [
 "Fuen~game",
 "Fūka"
-],
-"doton_kage_bunshin": [
-"Hidari (missing-nin)",
-"Hiruzen Sarutobi",
-"Orochimaru",
-"Sekiei (spectator)"
 ],
 "katon_goenka": [
 "Madara Uchiha~anime",
@@ -4018,9 +3665,6 @@
 "Mitsuki",
 "Naruto Uzumaki~game"
 ],
-"sosai_no_ne": [
-"Menma (anime)"
-],
 "fujinheki": [
 "Asura Ōtsutsuki"
 ],
@@ -4081,10 +3725,6 @@
 ],
 "nadeshiko_ryu_koha_reppuken": [
 "Shizuka"
-],
-"jigyaku_no_jutsu": [
-"Mitate",
-"Zō"
 ],
 "katon_tenro": [
 "Benga",
@@ -4584,5 +4224,26 @@
 ],
 "hijutsu_mushimayu": [
 "Shino Aburame"
+],
+"nezumi_kedama": [
+"Yugito Nii"
+],
+"iatsu_sharingan": [
+"Sasuke Uchiha"
+],
+"hiruma": [
+"Saiken<!-- Do not remove Saiken",
+"Utakata",
+"the Fourth Databook implied that it is a user -->"
+],
+"kaeru_kaeru_no_jutsu": [
+"Jiraiya",
+"Naruto Uzumaki~anime"
+],
+"bubble_clone_technique": [
+"Utakata"
+],
+"suisho_bunshin_no_jutsu": [
+"Guren"
 ]
 }

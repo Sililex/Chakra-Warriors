@@ -282,10 +282,12 @@ static func _bits(p: Vector3, n: int, cols: Array, spd: float, life: float) -> v
 		var v = Vector3(randf_range(-1, 1), randf_range(0.2, 1.3), randf_range(-1, 1)) * spd * randf_range(0.5, 1.0)
 		var sp = Vector3(randf_range(-16, 16), randf_range(-16, 16), randf_range(-16, 16))
 		var tw = mi.create_tween()
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(t: float):
-			if is_instance_valid(mi):
-				mi.global_position = p + v * t + Vector3.DOWN * 6.0 * t * t
-				mi.rotation = sp * t, 0.0, life, life)
+			var mi_can = VFX.canli(mi_kutu)
+			if is_instance_valid(mi_can):
+				mi_can.global_position = p + v * t + Vector3.DOWN * 6.0 * t * t
+				mi_can.rotation = sp * t, 0.0, life, life)
 		tw.tween_callback(mi.queue_free)
 
 
@@ -300,7 +302,7 @@ static func blast(who: Node3D, p: Vector3, dmg: float) -> void:
 		_c["mesh:quad"] = q
 	if not _c.has("mat:blast"):
 		var s = Shader.new()
-		s.code = BLAST_SH
+		s.code = Game.sh(BLAST_SH)
 		var m = ShaderMaterial.new()
 		m.shader = s
 		_c["mat:blast"] = m
@@ -315,9 +317,11 @@ static func blast(who: Node3D, p: Vector3, dmg: float) -> void:
 		mi.set_instance_shader_parameter("seed_k", randf())
 		var tw = mi.create_tween()
 		tw.tween_interval(k * 0.05)
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(v: float):
-			if is_instance_valid(mi):
-				mi.set_instance_shader_parameter("prog", v), 0.0, 1.0, 0.34)
+			var mi_can = VFX.canli(mi_kutu)
+			if is_instance_valid(mi_can):
+				mi_can.set_instance_shader_parameter("prog", v), 0.0, 1.0, 0.34)
 		tw.tween_callback(mi.queue_free)
 	_bits(p, 12, [Color(0.93, 0.89, 0.76), Color(0.76, 0.2, 0.17), Color(0.12, 0.1, 0.1), Color(1.0, 0.6, 0.15)], 5.0, 0.6)
 	Sfx.play("boom", p, randf_range(1.1, 1.25), 0.75)
@@ -396,17 +400,19 @@ static func _rope_shot(who: Node3D, from: Vector3, to: Vector3, dmg: float) -> v
 		var dur = clampf(dist / 26.0, 0.2, 0.75)
 		var ex = [who.get_rid()] if who is CollisionObject3D else []
 		var tw = who.create_tween()
+		var who_k := [who]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 		tw.tween_method(func(k: float):
-			if not is_instance_valid(who):
+			var who_g: Node3D = VFX.canli(who_k)
+			if not is_instance_valid(who_g):
 				return
 			var q = a.lerp(goal, k * k * (3.0 - 2.0 * k))
-			var cur: Vector3 = who.global_position
+			var cur: Vector3 = who_g.global_position
 			var ray = PhysicsRayQueryParameters3D.create(cur + Vector3.UP, q + Vector3.UP, 1, ex)
-			if who.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():   # yolda duvar varsa orada durur
-				who.global_position = q
-			if who is CharacterBody3D:
-				who.velocity = Vector3.ZERO
-			stretch.call(_muzzle(who), pos), 0.0, 1.0, dur)
+			if who_g.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():   # yolda duvar varsa orada durur
+				who_g.global_position = q
+			if who_g is CharacterBody3D:
+				who_g.velocity = Vector3.ZERO
+			stretch.call(_muzzle(who_g), pos), 0.0, 1.0, dur)
 		tw.tween_callback(func():
 			if is_instance_valid(line):
 				line.queue_free())

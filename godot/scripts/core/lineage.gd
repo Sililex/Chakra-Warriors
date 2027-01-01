@@ -225,7 +225,7 @@ static func graduate_all(now: float, grow: float) -> Array:
 			m["fid"] = nid
 			Friends.log_event(n, "Akademiden mezun oldu")
 			Friends.log_event(f, "%s akademiden mezun oldu" % String(m["name"]))
-			names.append("%s (%s)" % [String(m["name"]), "torunun" if g == 1 else "soyundan"])
+			names.append("%s (%s)" % [String(m["name"]), LazyFx.g("Lang").t("torunun" if g == 1 else "soyundan")])
 	return names
 
 

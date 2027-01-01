@@ -4,6 +4,8 @@ extends Node3D
 const DAY_LENGTH := 1800.0  # saniye (30 dk = 1 gün); 2026-12-12 oyuncu: "gün döngüsü daha uzun olsun" (eski 20 dk)
 
 var time_of_day = 0.35  # 0=gece yarısı, .25 şafak, .5 öğle, .75 gün batımı
+## Kapalı mağaraların sabit dolgu ışığı: [renk, güç]
+const MAGARA_ISIK := {"akatsuki_cave": [Color(0.60, 0.55, 0.70), 1.5], "lair_cave": [Color(0.55, 0.47, 0.40), 0.45], "lair_yuva": [Color(0.55, 0.47, 0.40), 0.45], "rogue_hideout": [Color(0.55, 0.47, 0.40), 0.45], "lair_lab": [Color(0.44, 0.52, 0.48), 0.5], "snake_lab": [Color(0.44, 0.52, 0.48), 0.5], "kok_lab": [Color(0.46, 0.54, 0.50), 0.55]}
 var env: Environment
 var sun: DirectionalLight3D
 var sky_mat: ShaderMaterial
@@ -20,8 +22,13 @@ var shake = 0.0
 var flash = 0.0
 var tint = Color(0, 0, 0, 0)
 var tint_target = Color(0, 0, 0, 0)
+var _shade := 1.0
+var _sky_pay := 0.75
 var fog_k := 0.0004   # açık havada uzak pus yoğunluğu (görüş mesafesine bölünür)
 var _shaft_weight := 0.0
+var huzme_isit := 0   # yükleme ekranı: kaç kare boyunca huzme zorla açık (ilk açılıştaki takılma perde arkasında olsun)
+var bl_sky := false          # YENİ DÜNYA 1a: Blender gökyüzü + bulut modelleri (use_bl_sky); onaydan sonra varsayılan olacak
+var clouds_bl: Node3D
 
 ## KÖY ATMOSFERİ (2026-12-02 kullanıcı: "köylerde AŞIRI atmosfer eksikliği; animede nasıl tarif ediliyorsa öyle"): her köyün kaynak
 ## kartından (anime kareleri) ışık / renk / pus. Oyuncu köye yaklaştıkça (yarıçapın 1.25 -> 0.85'i) harmanlanır; iç mekânda yok.
@@ -29,30 +36,50 @@ var _shaft_weight := 0.0
 const VILLAGE_ATMO := {
 	# Kusa (kusa-card: ep 431 + Kakashi Gaiden): boğuk zeytin yeşili, yıpranmış beton, gece koyu teal; ormanda nemli hafif pus
 	# Ame (Narutopedia + anime ep 127-129): hep yağmurlu, sanayileşmiş, gri tek renk, koyu kuleler, yoğun pus
-	"ame": {"sat": 0.62, "amb": Color(0.36, 0.4, 0.46), "night_amb": Color(0.12, 0.15, 0.22), "fog": Color(0.42, 0.45, 0.5), "fog_add": 0.0035, "sun": Color(0.72, 0.76, 0.82)},
 	# Tetsu (ref LandofIron.png: hiç dinmeyen kar, koyu gri gök, soğuk loşluk)
-	"tetsu": {"sat": 0.7, "amb": Color(0.48, 0.5, 0.56), "night_amb": Color(0.12, 0.14, 0.2), "fog": Color(0.62, 0.64, 0.7), "fog_add": 0.0012, "sun": Color(0.8, 0.84, 0.92)},
+	"tetsu": {"sat": 0.7, "amb": Color(0.48, 0.5, 0.56), "night_amb": Color(0.12, 0.14, 0.2), "fog": Color(0.62, 0.64, 0.7), "fog_add": 0.0001, "sun": Color(0.8, 0.84, 0.92)},
 	# Nami (deniz kasabası: tuzlu, sisli deniz havası, sıcak akşam ışığı — ref Land_of_Waves.png)
-	"nami": {"sat": 0.95, "amb": Color(0.54, 0.54, 0.54), "night_amb": Color(0.16, 0.18, 0.22), "fog": Color(0.8, 0.84, 0.86), "fog_add": 0.0010, "sun": Color(1.0, 0.9, 0.78)},
+	# Kirigakure (refs/koyler/kirigakure.png): kapalı gök, soğuk mavi gri sis; "yer" yere yakın sisin koyuluğu
+	"kiri": {"sat": 0.86, "amb": Color(0.5, 0.56, 0.63), "night_amb": Color(0.13, 0.17, 0.25), "fog": Color(0.5, 0.58, 0.65), "fog_add": -0.0021, "sun": Color(0.7, 0.74, 0.8), "yer": 0.0015},
+	# Iwa (Iwagakure_no_Sato.png anime karesi: gri kaya, sisle yarı örtülü dağlar, yarıklarda pus; 2026-12-21 "atmosferik hiçbir şey yok"):
+	# tozlu sıcak gri hava, yarık diplerinde alçak toz pusu (yer_h: köy merkezine göre pus tavanı)
+	"iwa": {"sat": 0.86, "amb": Color(0.58, 0.55, 0.5), "night_amb": Color(0.15, 0.15, 0.2), "fog": Color(0.76, 0.72, 0.64), "fog_add": 0.0011, "sun": Color(1.0, 0.9, 0.76), "yer": 0.006, "yer_h": 6.0},
+	# Kumo (anime: bulutların üstündeki dağ tepeleri, fırtınalı soğuk ışık, aşağıda bulut denizi, sık şimşek): soğuk mavi gri ışık,
+	# yarıkları dolduran bulut denizi (pus tavanı köy merkezinin altında), uzak şimşek çakması (_kumo_simsek)
+	"kumo": {"sat": 0.88, "amb": Color(0.5, 0.54, 0.62), "night_amb": Color(0.12, 0.14, 0.22), "fog": Color(0.82, 0.86, 0.92), "fog_add": 0.0009, "sun": Color(0.86, 0.9, 1.0), "yer": 0.018, "yer_h": -18.0, "gok": 0.25},
+	"ame": {"sat": 0.86, "amb": Color(0.44, 0.42, 0.55), "night_amb": Color(0.12, 0.13, 0.19), "fog": Color(0.45, 0.45, 0.57), "fog_add": 0.0003, "sun": Color(0.56, 0.54, 0.66), "gok": 0.72, "alcak": 0.0075, "alcak_h": 11.0, "alcak_yakin": 34.0},
+	"nami": {"sat": 0.95, "amb": Color(0.54, 0.54, 0.54), "night_amb": Color(0.16, 0.18, 0.22), "fog": Color(0.8, 0.84, 0.86), "fog_add": 0.0004, "sun": Color(1.0, 0.9, 0.78)},
 	# Tani (kanyon: sıcak kumtaşı ışığı, nehirden hafif pus)
 	"tani": {"sat": 1.0, "amb": Color(0.56, 0.5, 0.44), "night_amb": Color(0.18, 0.15, 0.14), "fog": Color(0.82, 0.74, 0.64), "fog_add": 0.0006, "sun": Color(1.0, 0.92, 0.8)},
 	# Shimo (Ayaz Ülkesi: kırağı, soğuk mavi ışık, alçak buz sisi)
-	"shimo": {"sat": 0.82, "amb": Color(0.5, 0.56, 0.64), "night_amb": Color(0.14, 0.18, 0.28), "fog": Color(0.76, 0.84, 0.92), "fog_add": 0.0009, "sun": Color(0.86, 0.92, 1.0)},
+	"shimo": {"sat": 0.82, "amb": Color(0.5, 0.56, 0.64), "night_amb": Color(0.14, 0.18, 0.28), "fog": Color(0.76, 0.84, 0.92), "fog_add": 0.0004, "sun": Color(0.86, 0.92, 1.0)},
 	# Yu (ref: kaplıca buharı her yerde, sıcak gün batımı tonları): sıcak, süt beyazı pus
-	"yu": {"sat": 1.0, "amb": Color(0.56, 0.52, 0.48), "night_amb": Color(0.2, 0.17, 0.16), "fog": Color(0.86, 0.82, 0.76), "fog_add": 0.0009, "sun": Color(1.0, 0.92, 0.8)},
+	"yu": {"sat": 1.0, "amb": Color(0.56, 0.52, 0.48), "night_amb": Color(0.2, 0.17, 0.16), "fog": Color(0.86, 0.82, 0.76), "fog_add": 0.0005, "sun": Color(1.0, 0.92, 0.8)},
 	# Oto (ref: kasvetli kayalık sığınaklar ülkesi; Ses Ülkesi): soluk, mora çalan gri sis, düşük doygunluk
 	"oto": {"sat": 0.78, "amb": Color(0.44, 0.42, 0.5), "night_amb": Color(0.14, 0.12, 0.22), "fog": Color(0.56, 0.54, 0.62), "fog_add": 0.0006, "sun": Color(0.9, 0.88, 0.92)},
 	# Taki (ref: göl + dev ağaç, tacın altında yeşil-turkuaz loşluk, ışık huzmeleri, nemli hava)
-	"taki": {"sat": 1.0, "amb": Color(0.42, 0.56, 0.52), "night_amb": Color(0.12, 0.26, 0.28), "fog": Color(0.5, 0.68, 0.64), "fog_add": 0.0008, "sun": Color(0.92, 1.0, 0.9)},
-	"kusa": {"sat": 1.06, "amb": Color(0.5, 0.56, 0.47), "night_amb": Color(0.16, 0.3, 0.34), "fog": Color(0.58, 0.66, 0.6), "fog_add": 0.0009, "sun": Color(1.0, 0.95, 0.84)},
+	"taki": {"sat": 1.0, "amb": Color(0.42, 0.56, 0.52), "night_amb": Color(0.12, 0.26, 0.28), "fog": Color(0.5, 0.68, 0.64), "fog_add": 0.0004, "sun": Color(0.92, 1.0, 0.9)},
+	# Konoha (anime gündüz kareleri refs/konoha_kat + arena ep: doygunluk ~0.3, değer ~0.55): sıcak altın güneş, pastel yumuşak renk,
+	# kalkık gölgeler (sert kontrast yok), uzakta süt beyazı-açık yeşil hava perspektifi, hafif sıcak pus
+	"konoha": {"sat": 1.2, "amb": Color(0.95, 0.84, 0.74), "night_amb": Color(0.16, 0.2, 0.3), "fog": Color(0.6, 0.77, 0.93), "fog_add": -0.00012, "sun": Color(1.0, 0.95, 0.84), "day_amb": 0.6, "day_sky": 0.15, "day_shade": 0.75, "day_exp": 0.98},   # + kullanıcı ref refs/konoha_stil: altın güneş, sıcak pus
+	# Suna (kullanıcı hedefi refs/sokak/suna_sokak2.png, 2026-12-23): turuncu-kahve toz pusu, uzak binalar tozda kaybolur, gök de tozlu
+	"suna": {"sat": 0.86, "amb": Color(0.78, 0.63, 0.49), "night_amb": Color(0.2, 0.15, 0.14), "fog": Color(0.79, 0.61, 0.42), "fog_add": 0.0036, "sun": Color(1.0, 0.88, 0.71), "gok": 0.95, "pus": 0.97, "day_amb": 0.55, "day_sky": 0.12, "day_shade": 0.6, "day_exp": 1.0},
+	"kusa": {"sat": 1.06, "amb": Color(0.5, 0.56, 0.47), "night_amb": Color(0.16, 0.3, 0.34), "fog": Color(0.58, 0.66, 0.6), "fog_add": 0.0004, "sun": Color(1.0, 0.95, 0.84)},
 }
 var atmo_k := 0.0   # şu anki köy atmosferi ağırlığı (0..1)
 var atmo_id := ""
+var koy_uz := 9.0      # en yakın köyün merkezine uzaklık (köy yarıçapı cinsinden)
+var yagis := 0.0
+const ALCAK_KOY := ["ame"]
+var sis_kat: MeshInstance3D
+var sis_mat: ShaderMaterial
+const NEMLI := {"kiri": 0.8, "ame": 1.0, "taki": 0.35, "yu": 0.45}
 
 
 func _atmo_weight() -> void:
 	var best := 0.0
 	var bid := ""
+	koy_uz = 9.0
 	if Game.player != null and not space:
 		var pp: Vector3 = Game.player.global_position
 		if pp.y < Game.terrain_height(pp.x, pp.z) + 800.0:   # iç mekân (dünyanın üstünde kurulu) değil
@@ -62,7 +89,9 @@ func _atmo_weight() -> void:
 				if v.is_empty():
 					continue
 				var r: float = float(v["r"])
-				var k := 1.0 - smoothstep(r * 0.85, r * 1.25, m.distance_to(Vector2(float(v["x"]), float(v["y"]))))
+				var uz := m.distance_to(Vector2(float(v["x"]), float(v["y"])))
+				koy_uz = minf(koy_uz, uz / r)
+				var k := 1.0 - smoothstep(r * 0.85, r * 1.25, uz)
 				if k > best:
 					best = k
 					bid = vid
@@ -71,23 +100,177 @@ func _atmo_weight() -> void:
 	atmo_k = move_toward(atmo_k, best, get_process_delta_time() * 0.6)
 
 
+## ülkenin kendi havası (köy dışı): [pus rengi, pus ekle, doygunluk çarpanı, güneş tonu]
+const ULKE_HAVA := {
+	"rain": [Color(0.42, 0.47, 0.5), 0.0034, 0.72, Color(0.72, 0.78, 0.84)],
+	"water": [Color(0.62, 0.7, 0.72), 0.0046, 0.86, Color(0.86, 0.92, 0.95)],
+	"waves": [Color(0.66, 0.75, 0.8), 0.0012, 1.0, Color(1.0, 0.98, 0.94)],
+	"lightning": [Color(0.6, 0.66, 0.76), 0.0012, 0.94, Color(0.94, 0.96, 1.0)],
+	"wind": [Color(0.86, 0.74, 0.54), 0.0011, 1.0, Color(1.0, 0.95, 0.84)],
+	"earth": [Color(0.76, 0.66, 0.54), 0.0008, 0.98, Color(1.0, 0.96, 0.9)],
+	"iron": [Color(0.74, 0.79, 0.86), 0.0018, 0.88, Color(0.9, 0.95, 1.0)],
+	"frost": [Color(0.76, 0.81, 0.88), 0.0012, 0.94, Color(0.95, 0.97, 1.0)],
+	"north": [Color(0.7, 0.75, 0.82), 0.0018, 0.82, Color(0.9, 0.94, 1.0)],
+	"hotwater": [Color(0.84, 0.76, 0.66), 0.001, 1.0, Color(1.0, 0.95, 0.88)],
+}
+var ulke_id := ""
+var ulke_k := 0.0
+var _ulke_t := 0.0
+var _ulke_yeni := ""
+func _ulke_havasi(night: float) -> void:
+	var dt := get_process_delta_time()
+	_ulke_t -= dt
+	if _ulke_t <= 0.0 and Game.player != null and is_instance_valid(Game.player):
+		_ulke_t = 1.0
+		var p: Vector3 = Game.player.global_position
+		var en := 1e9
+		for c in Game.world_info["countries"]:
+			var d := Vector2(p.x - float(c["x"]), p.z + float(c["y"])).length() / float(c["r"])
+			if d < en:
+				en = d
+				_ulke_yeni = String(c["id"])
+	var ayni: bool = ulke_id == _ulke_yeni
+	ulke_k = move_toward(ulke_k, 1.0 if ayni else 0.0, dt * 0.25)
+	if not ayni and ulke_k <= 0.0:
+		ulke_id = _ulke_yeni
+	if not ULKE_HAVA.has(ulke_id):
+		return
+	var a: Array = ULKE_HAVA[ulke_id]
+	var k := ulke_k * (1.0 - atmo_k)
+	var r: Color = a[0]
+	env.fog_density += float(a[1]) * k
+	env.fog_light_color = env.fog_light_color.lerp(r.lerp(r.darkened(0.78), night), 0.65 * k)
+	env.adjustment_saturation *= lerpf(1.0, float(a[2]), k)
+	sun.light_color = sun.light_color * Color(1, 1, 1).lerp(a[3], k)
+
+
+## ormanın içindeki hava: yeşil pus, uzak gövdeler silinir, ortalık hafif loş; çıkınca göz alışır
+const OLUM := Vector2(-1500.0, 580.0)   # Ölüm Ormanı ortası
+var orman_k := 0.0
+func _orman_havasi(night: float) -> void:
+	var c := get_viewport().get_camera_3d()
+	if c == null:
+		return
+	var p := c.global_position
+	var hd := 0.0
+	var P = load("res://scripts/world/parsel.gd")
+	for o in [Vector2.ZERO, Vector2(14, 0), Vector2(-14, 0), Vector2(0, 14), Vector2(0, -14)]:
+		hd += smoothstep(0.4, 0.8, P.orman(p.x + o.x, p.z + o.y)) * 0.2
+	var alcak := 1.0 - smoothstep(14.0, 34.0, p.y - Game.terrain_height(p.x, p.z))   # ağaç tepesinin üstünde hava açık
+	hd *= alcak
+	hd *= smoothstep(0.98, 1.12, koy_uz)   # şehrin içi orman değil: arazi maskesi binaların altında sürüyor, cadde yeşil pusa gömülüyordu
+	# Ölüm Ormanı köy planıyla kurulu: orman maskesinde yok, göz alışması orada hiç çalışmıyordu (zifiri gece, simsiyah gövde)
+	hd = maxf(hd, (1.0 - smoothstep(170.0, 215.0, maxf(absf(p.x - OLUM.x), absf(p.z - OLUM.y)))) * alcak)
+	orman_k = move_toward(orman_k, hd, get_process_delta_time() * 0.45)
+	sun.shadow_opacity = 1.0 - 0.4 * orman_k   # tacın altı baştan başa gölge: yapraktan süzülen ışık payı (kullanıcı 2026-12-23: "atmosferik olsun dedik karartmışın")
+	if orman_k < 0.01:
+		return
+	env.fog_density += lerpf(0.0022, 0.005, night) * orman_k   # gece mavi-yeşil pus: gövdeler siluet olarak okunur
+	env.fog_light_color = env.fog_light_color.lerp(Color(0.66, 0.8, 0.58).lerp(Color(0.13, 0.21, 0.24), night), 0.6 * orman_k)
+
+
+## Büyük Naruto Köprüsü'nün ortasına çöken beyaz-nane sis: uçlarda hava açık, dövüş yerine yürüdükçe kapanır, köprüden uzakta yok
+var _kopru := PackedVector2Array()
+var _kopru_bak := false
+func _kopru_sisi(night: float) -> void:
+	if not _kopru_bak:
+		_kopru_bak = true
+		for yol in JSON.parse_string(FileAccess.get_file_as_string("res://data/world/kopruler.json")):
+			if (yol as Array).size() > 12:
+				for q in yol:
+					_kopru.append(Vector2(q[0], -q[1]))
+	var c := get_viewport().get_camera_3d()
+	if c == null or _kopru.size() < 3:
+		return
+	var p := Vector2(c.global_position.x, c.global_position.z)
+	if p.distance_squared_to(_kopru[_kopru.size() / 2]) > 1000000.0:
+		return
+	var en := 1e9
+	var t := 0.0
+	for i in _kopru.size() - 1:
+		var y := Geometry2D.get_closest_point_to_segment(p, _kopru[i], _kopru[i + 1])
+		var u := y.distance_to(p)
+		if u < en:
+			en = u
+			t = float(i) / (_kopru.size() - 1)
+	var k := (1.0 - smoothstep(0.14, 0.38, absf(t - 0.5))) * (1.0 - smoothstep(40.0, 220.0, en)) * (1.0 - smoothstep(45.0, 120.0, c.global_position.y))
+	if k < 0.005:
+		return
+	env.fog_density = lerpf(env.fog_density, 0.021, k * k)
+	env.fog_light_color = env.fog_light_color.lerp(Color(0.80, 0.90, 0.87).lerp(Color(0.10, 0.14, 0.16), night), k)
+	env.fog_sky_affect = maxf(env.fog_sky_affect, 0.94 * k)
+	env.fog_aerial_perspective = lerpf(env.fog_aerial_perspective, 0.0, k)
+	env.fog_sun_scatter *= 1.0 - k
+
+
+## Alçak sis tabakası (2026-12-24 oyuncu isteği: Ame'nin aşağısında orta-ağır sis, gökdelen tepeleri sisin üstünde): derinlikten
+## hesaplanan ayrı katman. Göle yaklaşırken yavaşça koyulur; iç mekânda yoktur (koy_uz orada 9).
+func _alcak_sis(night: float) -> void:
+	if sis_kat == null:
+		return
+	var k := 0.0
+	if koy_uz < 9.0 and Game.player != null:
+		var m := Game.to_map(Game.player.global_position)
+		for vid in ALCAK_KOY:
+			var av: Dictionary = Game.village(vid)
+			if av.is_empty():
+				continue
+			var r: float = float(av["r"])
+			k = 1.0 - smoothstep(r * 1.35, r * 2.2, m.distance_to(Vector2(float(av["x"]), float(av["y"]))))
+			if k <= 0.0:
+				continue
+			var a: Dictionary = VILLAGE_ATMO[vid]
+			var c: Color = (a["fog"] as Color).lightened(0.16).lerp((a["fog"] as Color).darkened(0.72), night)
+			var d := Vector4(float(a["alcak"]) * k, float(av.get("base", 0.0)), float(a["alcak_h"]), float(a["alcak_yakin"]))
+			sis_mat.set_shader_parameter("alcak_renk", Vector3(c.r, c.g, c.b))
+			sis_mat.set_shader_parameter("alcak", d)
+			post_mat.set_shader_parameter("alcak", d)
+			break
+	if sis_kat.visible != (k > 0.0):
+		sis_kat.visible = k > 0.0
+		if k <= 0.0:
+			post_mat.set_shader_parameter("alcak", Vector4.ZERO)
+
+
 func _apply_atmo(night: float) -> void:
+	env.fog_height_density = 0.0
+	env.fog_sky_affect = 0.0
+	env.fog_aerial_perspective = 0.5
+	_ulke_havasi(night)
+	_orman_havasi(night)
+	_alcak_sis(night)
 	if atmo_k <= 0.001 or not VILLAGE_ATMO.has(atmo_id):
 		return
 	var a: Dictionary = VILLAGE_ATMO[atmo_id]
 	var k := atmo_k
 	env.adjustment_saturation = lerpf(env.adjustment_saturation, float(a["sat"]), k)
 	var amb: Color = (a["amb"] as Color).lerp(a["night_amb"], night)
-	env.ambient_light_color = env.ambient_light_color.lerp(amb, k * 0.65)
+	env.ambient_light_color = env.ambient_light_color.lerp(amb, k * lerpf(1.0 if a.has("day_sky") else 0.65, 0.65, night))
 	var regional_fog: Color = a["fog"]
 	regional_fog = regional_fog.lerp(regional_fog.darkened(0.76), night)
-	env.fog_light_color = env.fog_light_color.lerp(regional_fog, k * 0.7)
+	env.fog_light_color = env.fog_light_color.lerp(regional_fog, k * float(a.get("pus", 0.7)))
 	env.fog_density += float(a["fog_add"]) * k
+	env.fog_sky_affect = float(a.get("gok", 0.0)) * k   # kapalı hava: pus göğü de örter
+	env.fog_aerial_perspective *= 1.0 - float(a.get("gok", 0.0)) * k   # tozlu / kapalı köyde uzak pus gök mavisine değil kendi rengine döner
+	if a.has("yer"):
+		var av: Dictionary = Game.village(atmo_id)
+		env.fog_height = Game.terrain_height(float(av["x"]), -float(av["y"])) + float(a.get("yer_h", 34.0))
+		env.fog_height_density = float(a["yer"]) * k
 	sun.light_color = sun.light_color * Color(1, 1, 1).lerp(a["sun"], k)
+	if a.has("day_amb"):   # gündüz gölgesi açık, hava berrak (onaylı Konoha görseli); gece aynı
+		var kd := k * (1.0 - night)
+		env.ambient_light_energy = lerpf(env.ambient_light_energy, float(a["day_amb"]), kd)
+		env.tonemap_exposure = lerpf(env.tonemap_exposure, float(a["day_exp"]), kd)
+		_sky_pay = lerpf(0.75, float(a["day_sky"]), kd)   # gölge gök mavisi değil, kum sıcağı
+		env.ambient_light_sky_contribution = _sky_pay
+		RenderingServer.global_shader_parameter_set("g_shade", lerpf(_shade, float(a["day_shade"]), kd))
 
 
 const DAY_SHADE := 0.17  # gündüz güneş gölgesi tabanının çarpanı (1 = eski soluk gölge)
 const DAY_AMB := 0.13     # gündüz ortam ışığı (eski 0.3)
+const NIGHT_MOON := 1.6   # gece aydınlatması payı başına: ay ışığı artışı
+const NIGHT_SHADE := 0.29  # ay gölgesinin açılması
+const NIGHT_AMB := 4.0    # ortam ışığı (gök payı %75 olduğundan rengin yalnız dörtte biri görünür)
 const PAL := {
 	# zaman: [zenith, horizon, sun color, sun energy, ambient]
 	"night": [Color(0.012, 0.022, 0.065), Color(0.045, 0.065, 0.13), Color(0.67, 0.77, 1.0), 0.20, Color(0.13, 0.19, 0.32)],   # serin ay ışığı, koyu fakat okunur gece
@@ -168,8 +351,13 @@ func _ready() -> void:
 
 	# anime çizgi + renk post-efekti (kameraya yapışık tam ekran quad)
 	post_mat = ShaderMaterial.new()
-	post_mat.shader = load("res://shaders/outline_post.gdshader")
+	post_mat.shader = load("res://shaders/outline_post_mobile.gdshader" if Game.dx11 else "res://shaders/outline_post.gdshader")
 	post_mat.render_priority = 120
+	if Game.dx11:
+		var lines := ShaderMaterial.new()
+		lines.shader = load("res://shaders/outline_lines_dx11.gdshader")
+		lines.render_priority = 121
+		post_mat.next_pass = lines
 	post = MeshInstance3D.new()
 	var q = QuadMesh.new()
 	q.size = Vector2(2, 2)
@@ -179,7 +367,38 @@ func _ready() -> void:
 	post.extra_cull_margin = 16384
 	post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+	# alçak sis katmanı: su -3, sis -2, saydam efektler 0 ve üstü
+	sis_mat = ShaderMaterial.new()
+	sis_mat.shader = load("res://shaders/alcak_sis.gdshader")
+	sis_mat.render_priority = -2
+	sis_kat = post.duplicate()
+	sis_kat.material_override = sis_mat
+	sis_kat.visible = false
+
 	_make_rain()
+	if OS.get_environment("OLD_SKY") == "":
+		use_bl_sky.call_deferred()   # yeni dünya: Blender gökyüzü + bulutlar varsayılan (2026-12-16)
+	if Game.dx11:
+		RenderingServer.frame_pre_draw.connect(_dx11_globals)
+
+
+## DirectX 11: güneş katmanının toplam düzeltmesi (scripts/core/dx11.gd) ortam ışığını ve pusu bilmek ister
+const DX_SKY_AMB := 6.0   # Vulkan görüntüsüyle ölçülerek ayarlandı (gölgede çimen / gövde, güneşte çimen)
+func _dx11_globals() -> void:
+	if not is_instance_valid(sun) or not sun.is_inside_tree():
+		return
+	var amb: Color = env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy   # gök payı enerjiyle çarpılmaz
+	var fog: Color = env.fog_light_color.srgb_to_linear()
+	if env.background_mode == Environment.BG_SKY:
+		var zen: Color = Color(sky_mat.get_shader_parameter("zenith")) if sky_mat.get_shader_parameter("zenith") != null else Color(0.16, 0.45, 0.95)
+		var hor: Color = Color(sky_mat.get_shader_parameter("horizon")) if sky_mat.get_shader_parameter("horizon") != null else Color(0.62, 0.82, 1.0)
+		var sky_avg := zen.srgb_to_linear().lerp(hor.srgb_to_linear(), 0.5)
+		amb = amb.lerp(sky_avg, env.ambient_light_sky_contribution) * 0.45
+		fog = fog.lerp(hor.srgb_to_linear(), env.fog_aerial_perspective)
+	if is_instance_valid(Interiors.inst) and Interiors.inst.inside != "":
+		amb += Color(0.13, 0.12, 0.1)   # evde gölgesiz lambalar da tabanda: gölgeli lambanın katmanı ona göre hesaplansın
+	RenderingServer.global_shader_parameter_set("g_dx_amb", Vector4(amb.r, amb.g, amb.b, 1.0 if sun.visible and sun.shadow_enabled else 0.0))
+	RenderingServer.global_shader_parameter_set("g_dx_fog", Vector4(fog.r, fog.g, fog.b, env.fog_density if env.fog_enabled else 0.0))
 
 
 func _make_rain() -> void:
@@ -322,6 +541,10 @@ func attach_post(cam: Camera3D) -> void:
 	cam.add_child(post)
 	post.position = Vector3(0, 0, -0.5)
 	post.visible = Game.settings["outline"]
+	if sis_kat.get_parent():
+		sis_kat.get_parent().remove_child(sis_kat)
+	cam.add_child(sis_kat)
+	sis_kat.position = Vector3(0, 0, -0.5)
 
 
 func get_time_of_day() -> float:
@@ -339,6 +562,31 @@ func _pal(t: float) -> Array:
 			var A: Array = PAL[a[1]]; var B: Array = PAL[b[1]]
 			return [A[0].lerp(B[0], k), A[1].lerp(B[1], k), A[2].lerp(B[2], k), lerpf(A[3], B[3], k), A[4].lerp(B[4], k)]
 	return PAL["day"]
+
+
+## Oyuncunun parlaklık ayarı (Ayarlar > Görüntü): pozlama çarpanı; ton eşlemeden önce uygulandığı için parlak yerler patlamaz
+func _bright() -> float:
+	return clampf(float(Game.settings.get("brightness", 1.0)), 0.5, 1.8)
+
+
+## Gecenin temel ay ışığı payı. Zifiri seçiliyse 0.
+func _night_lift(night: float) -> float:
+	return 0.0 if bool(Game.settings.get("dark_night", false)) else night
+
+
+## Oyuncunun gece aydınlığı ayarı: -0.5 = en karanlık (%50), 0 = varsayılan (%100), 1.7 = en aydınlık (%200)
+func _night_extra() -> float:
+	var v := clampf(float(Game.settings.get("night_light", 1.0)), 0.5, 2.0)
+	return (v - 1.0) * (1.7 if v > 1.0 else 1.0)
+
+
+## Duraklatmada _process durur: ayar değişince görünümü zamanı ilerletmeden bir kez yenile
+func refresh_look() -> void:
+	# zihin dünyasının kendi görünümü var (oyuncu kamerasında)
+	if Game.player and is_instance_valid(Game.player) and Game.player.cam and Game.player.cam.environment:
+		Game.player.cam.environment.tonemap_exposure = _bright()
+	if is_node_ready() and is_inside_tree() and get_tree().paused:
+		_process(0.0)
 
 
 func _process(dt: float) -> void:
@@ -376,13 +624,16 @@ func _process(dt: float) -> void:
 	var warm = clampf((0.78 - p[2].b / maxf(p[2].r, 0.01)) / 0.32, 0.0, 1.0)
 	env.adjustment_saturation = lerpf(1.35, 1.05, warm)
 	sun.light_energy = float(p[3]) * horizon_fade * (1.0 - overcast * lerpf(0.4, 0.72, night))
+	var lift := _night_lift(night)   # gece ay ışığı + ortam ışığı (oyuncu: "geceler çok karanlık")
+	sun.light_energy *= 1.0 + NIGHT_MOON * lift
 	# gündüz gölgesi: öğle ışığında gölge tabanı açık kaldığından gölgeler seçilmiyordu ("gündüz gölge yok gibi"); güneş güçlendikçe
 	# gölge tabanı kısılır ve ortam ışığı düşer. Akşam / gece (beğenilen görünüş) aynı kalır.
 	var dayk = smoothstep(1.0, 1.5, float(p[3])) * (1.0 - overcast * 0.5)
 	var shade: float = lerpf(1.0, DAY_SHADE, dayk)
-	RenderingServer.global_shader_parameter_set("g_shade", shade if space else lerpf(shade, 0.42, night))
+	_shade = shade if space else lerpf(shade, minf(0.42 + NIGHT_SHADE * lift, 1.0), night)
+	RenderingServer.global_shader_parameter_set("g_shade", _shade)
 	if not space:
-		env.ambient_light_energy = lerpf(lerpf(0.3, DAY_AMB, dayk), 0.12, night)
+		env.ambient_light_energy = lerpf(lerpf(0.3, DAY_AMB, dayk), 0.12, night) + NIGHT_AMB * lift
 	var storm_amb := Color(0.5, 0.52, 0.58).lerp(Color(0.09, 0.12, 0.19), night)
 	env.ambient_light_color = p[4].lerp(storm_amb, overcast * 0.35)
 	var fog_tint := Color(0.45, 0.65, 0.95).lerp(Color(0.045, 0.07, 0.14), night)
@@ -410,15 +661,18 @@ func _process(dt: float) -> void:
 	# Temas gölgesini küçük alana toplar; SSAO kapalıysa açmaz, atlas/bölme sayısı değişmez.
 	env.ssao_radius = lerpf(1.5, 1.2, cinema_day)
 	env.ssao_intensity = lerpf(2.0, 1.85, cinema_day)
-	sun.shadow_blur = lerpf(SUN_BLUR, SUN_BLUR + 0.12, golden)   # keskin gölge profili tabanı (apply_sun_shadow_profile)
+	sun.shadow_blur = lerpf(sun_blur_base, sun_blur_base + 0.05, golden)   # keskin gölge profili tabanı (apply_sun_shadow_profile)
 	# Uzak renk perspektifi: ön plandaki karakteri sis içinde yıkamak yerine uzak siluetleri ayırır.
 	hor = hor.lerp(Color(0.92, 0.70, 0.47), golden * 0.19)
 	env.fog_light_color = env.fog_light_color.lerp(hor, cinema_day * clear_sky * 0.22)
 	env.fog_density *= 1.0 + cinema_day * clear_sky * 0.26
 	env.fog_aerial_perspective = lerpf(0.5, 0.72, cinema_day)
 	env.fog_sun_scatter = cinema_day * clear_sky * lerpf(0.055, 0.17, golden_hour)
+	_sky_pay = 0.75
+	env.ambient_light_sky_contribution = 0.75
 	_atmo_weight()
 	_apply_atmo(night)
+	_kopru_sisi(night)
 	_update_sun_shafts(dt, cinema_level, cinema_outdoor, cinema_day, golden_hour, clear_sky)
 	sky_mat.set_shader_parameter("cinematic_day", cinema_day)
 	sky_mat.set_shader_parameter("golden_hour", golden)
@@ -431,6 +685,43 @@ func _process(dt: float) -> void:
 		env.ambient_light_energy = lerpf(env.ambient_light_energy, minf(env.ambient_light_energy, 0.11), dark_night)
 		env.ambient_light_color = env.ambient_light_color.lerp(Color(0.08, 0.095, 0.14), dark_night)
 		env.fog_light_color = env.fog_light_color.lerp(Color(0.02, 0.028, 0.045), dark_night)
+	if bl_sky and dark_night <= 0.0 and not indoors:
+		# anime gecesi: zifiri değil, mavi ay ışığı (siluetler okunur, gölgeler lacivert)
+		env.ambient_light_energy = maxf(env.ambient_light_energy, lerpf(0.0, 0.55, night))
+		env.ambient_light_color = env.ambient_light_color.lerp(Color(0.36, 0.46, 0.72), night * 0.8)
+		env.ambient_light_sky_contribution = lerpf(_sky_pay, 0.15, night)   # gece kara gök ortamı söndürmesin
+		sun.light_energy = maxf(sun.light_energy, 0.35 * night)   # ay ışığı (güneş ışığı gece ayın yönünde)
+		sun.light_color = sun.light_color.lerp(Color(0.62, 0.72, 1.0), night)
+	if indoors and MAGARA_ISIK.has(Interiors.inst.inside):
+		# kapalı mağara: dışarının saati içeriyi karartmaz / aydınlatmaz (2026-12-25 Discord: Akatsuki ini gece zifiri karanlıktı)
+		var mi: Array = MAGARA_ISIK[Interiors.inst.inside]
+		env.ambient_light_color = mi[0]
+		env.ambient_light_energy = mi[1]
+		env.ambient_light_sky_contribution = 0.0
+	elif indoors:
+		# oda ışığı gökten değil lambadan: yağmurlu / sisli köylerde bütün iç mekân laciverte boğuluyor, gece kararıyordu (2026-12-25)
+		env.ambient_light_color = env.ambient_light_color.lerp(Color(0.70, 0.66, 0.60), 0.8)
+		env.ambient_light_energy = maxf(env.ambient_light_energy, 0.42)
+		env.ambient_light_sky_contribution = 0.2
+		env.adjustment_saturation = minf(env.adjustment_saturation, 1.15)
+		if Interiors.inst.kapali_oda and Interiors.inst._views.is_empty():
+			sun.light_energy = 0.0   # güneş tavandan / duvardan sızıyordu: saat ilerledikçe gölgeler odada sürünüp titriyordu (2026-12-30)
+	if orman_k > 0.01 and dark_night <= 0.0 and not indoors:
+		# taç altında göz alışması (kullanıcı 2026-12-23: "atmosferik olsun dedik karartmışın"): bütün ışık ayarlarından SONRA, tek yerde;
+		# gündüz yaprak yeşili dolgu, gece ay mavisi dolgu: gövde ve kök kara leke değil, rengi okunur
+		RenderingServer.global_shader_parameter_set("g_shade", lerpf(_shade, maxf(_shade, lerpf(0.75, 0.8, night)), orman_k))
+		env.ambient_light_energy = lerpf(env.ambient_light_energy, lerpf(0.9, 2.8, night), orman_k)
+		env.ambient_light_color = env.ambient_light_color.lerp(Color(0.86, 0.95, 0.78).lerp(Color(0.42, 0.58, 0.72), night), 0.9 * orman_k)
+		env.ambient_light_sky_contribution = lerpf(env.ambient_light_sky_contribution, lerpf(0.3, 0.05, night), orman_k)
+		env.tonemap_exposure = lerpf(env.tonemap_exposure, lerpf(0.88, 1.0, night), orman_k)
+	# Ayarlar > Görüntü parlaklık / gece aydınlığı: köy, orman ve iç mekân ışığından SONRA tek yerde; varsayılanda hiçbir değere dokunulmaz
+	var gece_ek := _night_extra()
+	if gece_ek != 0.0 and dark_night <= 0.0 and not space and not (indoors and MAGARA_ISIK.has(Interiors.inst.inside)):
+		env.ambient_light_energy *= 1.0 + gece_ek * night
+		env.tonemap_exposure *= 1.0 + gece_ek * 0.35 * night
+		if not indoors:
+			sun.light_energy *= 1.0 + gece_ek * 0.5 * night
+	env.tonemap_exposure *= _bright()
 	# Tonemap/ekrana karartma uygulama: meşale, fener ve jutsu ışıkları karanlığı gerçekten delmeli.
 	RenderingServer.global_shader_parameter_set("g_dark_night", dark_night)
 	sky_mat.set_shader_parameter("dark_night", dark_night)
@@ -440,7 +731,14 @@ func _process(dt: float) -> void:
 	sky_mat.set_shader_parameter("night", night)
 	RenderingServer.global_shader_parameter_set("g_night", smoothstep(0.35, 0.9, night))   # toon (pencere/fener) + fener dizileri
 	sky_mat.set_shader_parameter("overcast", overcast)
+	if bl_sky:
+		_bl_sky_update(night, golden_hour, solar_dir, p[2], hor)
 
+	if Game.dx11 and not space and not indoors:
+		# DirectX 11'de gökten gelen ortam ışığı eksik (gök haritası sRGB'de süzülüyor, pozlama iki kez): gölgeler Vulkan'dan koyu ve sarıydı
+		var sky_c := zen.srgb_to_linear().lerp(hor.srgb_to_linear(), 0.5)
+		env.ambient_light_energy += sky_c.get_luminance() * DX_SKY_AMB * (1.0 - dark_night)
+	_kumo_simsek(dt)
 	# efekt uniform'ları
 	flash = maxf(0.0, flash - dt * 3.0)
 	tint = tint.lerp(tint_target, minf(1.0, dt * 5.0))
@@ -460,6 +758,12 @@ func _process(dt: float) -> void:
 ## Gerçek yönden gelen gölge/ışık, sabit ikinci bir DirectionalLight veya screen-space radial blur yok.
 func _update_sun_shafts(dt: float, level: int, outdoor: bool, day: float, golden_hour: float, clear_sky: float) -> void:
 	var supported: bool = level == 2 and outdoor and RenderingServer.get_current_rendering_method() == "forward_plus"
+	if huzme_isit > 0:
+		huzme_isit -= 1
+		if level == 2 and RenderingServer.get_current_rendering_method() == "forward_plus":
+			env.volumetric_fog_density = 0.002
+			env.volumetric_fog_enabled = true
+			return
 	if not supported or day <= 0.001:
 		_shaft_weight = 0.0
 		if env.volumetric_fog_enabled:
@@ -500,6 +804,9 @@ func _update_weather(dt: float) -> void:
 	overcast = move_toward(overcast, target_overcast, dt * 0.08)
 	var indoor = Game.player != null and Game.player.global_position.y > Game.terrain_height(Game.player.global_position.x, Game.player.global_position.z) + 800.0
 	rain.emitting = weather == "yağmur" and overcast > 0.4 and not indoor
+	# ıslak zemin: yağmur yarım dakikada ıslatır, dinince iki dakikada kurur; sisli / yağmurlu köyün taşı hep nemlidir
+	yagis = move_toward(yagis, 1.0 if weather == "yağmur" and overcast > 0.4 else 0.0, dt * (0.035 if weather == "yağmur" else 0.008))
+	RenderingServer.global_shader_parameter_set("g_wet", maxf(yagis, float(NEMLI.get(atmo_id, 0.0)) * atmo_k))
 	splash.emitting = rain.emitting
 	snow.emitting = weather == "kar" and overcast > 0.3 and not indoor
 
@@ -511,21 +818,27 @@ var space := false
 
 ## Keskin anime gölgesi (ChatGPT yaması, GitHub issue #1, 2026-12-13): yarı gölgeli PCSS kapalı (açısal boyut 0), ilk kademe
 ## 16 / 26 / 35 m (eskiden ~17 m, gerisi kaba kademede bulanıyordu), süzgeç orta. Yalnız kurulumda ve ayar değişince çağrılır.
-const SUN_BLUR := 0.35
+const SUN_BLUR := 1.0   # 0.05 iken eğik güneşte gölge kenarı testere dişi gibiydi (TAA gizliyordu)
+var sun_blur_base := SUN_BLUR   # gölge kenar yumuşaklığı tabanı (Konoha gezisi yaprak gölgesi titremesi için yükseltir)
 func apply_sun_shadow_profile(quality: int, enabled: bool) -> void:
 	if not is_instance_valid(sun):
 		return
 	var q := clampi(quality, 0, 2)
 	sun.shadow_enabled = enabled and not space
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_2 = 0.3
+	sun.directional_shadow_split_3 = 0.6
 	sun.directional_shadow_max_distance = [65.0, 100.0, 140.0][q]
-	sun.directional_shadow_split_1 = [0.25, 0.26, 0.25][q]
+	sun.directional_shadow_split_1 = [0.25, 0.26, 0.1][q]
 	sun.directional_shadow_blend_splits = true
 	sun.directional_shadow_fade_start = 0.82
 	sun.light_angular_distance = 0.0
 	sun.shadow_blur = SUN_BLUR
-	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if q >= 1 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
-	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 2048][q], true)
+	if Game.dx11:   # bu çizicide güneşli eğimli zeminde basamak basamak kendi gölgesi düşüyordu
+		sun.shadow_normal_bias = 4.0
+		sun.shadow_bias = 0.15
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW if q >= 1 else RenderingServer.SHADOW_QUALITY_HARD)
+	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096][q], true)
 
 
 func set_space(on: bool) -> void:
@@ -552,7 +865,7 @@ func _space_look() -> void:
 	env.fog_sun_scatter = 0.0
 	env.volumetric_fog_enabled = false
 	_shaft_weight = 0.0
-	env.tonemap_exposure = 0.9
+	env.tonemap_exposure = 0.9 * _bright()
 	env.adjustment_saturation = 1.0
 	sun.light_color = Color(0.8, 0.88, 1.0)
 	sun.light_energy = 0.7
@@ -572,6 +885,25 @@ func add_shake(a: float) -> void:
 	shake = maxf(shake, a)
 
 
+## Kumo: dağların ardında uzak şimşek (çift çakma) ve birkaç saniye sonra gelen gök gürültüsü. Yalnız köyün içindeyken, açık havada.
+var _simsek_t := 12.0
+var _gurleme_t := -1.0
+func _kumo_simsek(dt: float) -> void:
+	if _gurleme_t > 0.0:
+		_gurleme_t -= dt
+		if _gurleme_t <= 0.0:
+			Sfx.play("thunder", null, randf_range(0.8, 0.95), 0.45)
+	if atmo_id != "kumo" or atmo_k < 0.6:
+		return
+	_simsek_t -= dt
+	if _simsek_t > 0.0:
+		return
+	_simsek_t = randf_range(18.0, 45.0)
+	flash = maxf(flash, 0.16)
+	get_tree().create_timer(0.11).timeout.connect(func(): flash = maxf(flash, 0.22))
+	_gurleme_t = randf_range(1.5, 3.5)
+
+
 func screen_flash(a: float) -> void:
 	flash = maxf(flash, a)
 
@@ -584,3 +916,38 @@ func set_tint(c: Color) -> void:
 func flash_tint(c: Color, dur: float) -> void:
 	tint_target = c
 	get_tree().create_timer(dur).timeout.connect(set_tint.bind(Color(0, 0, 0, 0)))
+
+
+## YENİ DÜNYA 1a: eski yordamsal göğü (sky.gdshader) Blender'da boyanmış göğe çevirir, Blender bulut modellerini kurar.
+func use_bl_sky() -> void:
+	if bl_sky:
+		return
+	bl_sky = true
+	sky_mat.shader = load("res://shaders/sky_bl.gdshader")
+	for k in ["day", "dawn", "golden", "dusk", "night", "storm"]:
+		sky_mat.set_shader_parameter("g_" + k, load("res://assets/sky/sky_%s.png" % k))
+	sky_mat.set_shader_parameter("stars_tex", load("res://assets/sky/stars.png"))
+	clouds_bl = (load("res://scripts/world/cloud_field.gd") as GDScript).new()
+	add_child(clouds_bl)
+
+
+func _bl_sky_update(night: float, golden_hour: float, solar_dir: Vector3, sun_col: Color, hor: Color) -> void:
+	# an ağırlıkları: gece -> şafak -> gündüz -> altın saat -> akşam -> gece
+	var t: float = time_of_day
+	var keys := [[0.0, "night"], [0.21, "night"], [0.27, "dawn"], [0.34, "day"], [0.62, "day"], [0.69, "golden"], [0.745, "dusk"], [0.8, "night"], [1.0, "night"]]
+	var w := {"day": 0.0, "dawn": 0.0, "golden": 0.0, "dusk": 0.0, "night": 0.0}
+	for i in keys.size() - 1:
+		var a: Array = keys[i]
+		var b: Array = keys[i + 1]
+		if t >= a[0] and t <= b[0]:
+			var k: float = (t - a[0]) / maxf(0.0001, b[0] - a[0])
+			k = k * k * (3.0 - 2.0 * k)
+			w[a[1]] += 1.0 - k
+			w[b[1]] += k
+			break
+	for n in w:
+		sky_mat.set_shader_parameter("w_" + n, w[n])
+	if clouds_bl:
+		clouds_bl.tint(solar_dir if solar_dir.y > -0.05 else Vector3(0.2, 1, 0.1), sun_col, hor, night, overcast, w["golden"] + w["dusk"] + w["dawn"] * 0.7)
+		var toz := float(VILLAGE_ATMO.get(atmo_id, {}).get("gok", 0.0)) * atmo_k     # göğü pus kaplayan köyde bulut da pusun ardında kalır
+		clouds_bl.pus(clampf((toz - 0.6) / 0.35, 0.0, 1.0), env.fog_light_color)

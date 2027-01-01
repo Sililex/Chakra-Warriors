@@ -161,6 +161,18 @@ func busy() -> bool:
 	return building > 0 or not _queue.is_empty() or not _poi_q.is_empty() or not _road_job.is_empty()
 
 
+## Işınlanma yalnız bunu bekler: oyuncunun bu kadar yakınındaki bölgeler ve yerleri kuruldu mu (uzaktakiler oyun akarken gelir)
+func yakin_mesgul(mesafe: float) -> bool:
+	if building > 0:
+		return true
+	var m := _focus()
+	for q in _queue + _poi_q:
+		var k: Vector2i = q[1] if q[0] is float else q[0]
+		if Rect2(Vector2(k) * REGION, Vector2.ONE * REGION).grow(mesafe).has_point(m):
+			return true
+	return false
+
+
 func _build(k: Vector2i, with_pois: bool) -> void:
 	building += 1
 	await _build_body(k, with_pois)

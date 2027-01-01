@@ -8,7 +8,7 @@ extends RefCounted
 ##   0.60-1.00 araştırıyor: yürüyerek üstüne gelir, seslenir ("Kimsin sen?"); yanına varırsa sorguya çeker
 ##   1.00      düşman: saldırır, yakındaki arkadaşlarını uyarır (takviye)
 ## Gerileme: görüşten çıkmak, Lay Low (eğilip sinmek), kıyafet (o tarafın kıyafeti), sorguda doğru cevap.
-## Fark edilmeden arkasına sokulursan [F] sessiz suikast; çok güçlü hedef direnir (Combat.cap_one_shot), fark eder.
+## Sinerek (Lay Low, Z) fark edilmeden arkasına sokulursan [F] sessiz suikast; çok güçlü hedef direnir (Combat.cap_one_shot), fark eder.
 ## Yalnız oyuncuyu algılamada geçerli; NPC'ler birbirini eskisi gibi görür. Canavarlar, savaş cephesi, düello kapsam dışı.
 
 const SUSP := 0.25
@@ -109,6 +109,7 @@ static func _seek_watch(es: Array, guess: Vector3, leave := true) -> void:
 
 static var td_target: Node = null   # [F] suikast edilebilecek düşman (her karede Player'dan güncellenir)
 static var _td_shown: Node = null
+static var _td_low := false
 
 
 ## Bu düşman oyuncuyu kademeli mi fark eder
@@ -174,7 +175,7 @@ static func low_speed() -> float:
 
 static func _sees(e: Node, pl: Node3D) -> bool:
 	var from: Vector3 = e.global_position + Vector3.UP * 1.55
-	var to: Vector3 = pl.global_position + Vector3.UP * 1.1
+	var to: Vector3 = pl.global_position + Vector3.UP * (0.5 if bool(pl.get("lay_low")) else 1.1)   # sinince masa, çit, alçak duvar ardı da saklar
 	var q = PhysicsRayQueryParameters3D.create(from, to, 1)
 	q.exclude = [e.get_rid(), pl.get_rid()]
 	return (e.get_world_3d().direct_space_state.intersect_ray(q) as Dictionary).is_empty()
@@ -396,11 +397,16 @@ static func scan(pl: Node3D) -> void:
 			continue   # yüzü sana dönük: arkasında değilsin
 		best = d
 		td_target = f
-	if td_target != null and td_target != _td_shown:
-		_td_shown = td_target
-		Combat.popup_text(td_target.global_position + Vector3.UP * 2.2, Lang.t("[F] Sessiz suikast"), Color(0.9, 0.9, 1.0))
-	elif td_target == null:
+	var gor = td_target   # sinmeden de ipucu çıkar ama F yalnız sinerken (Lay Low) öldürür
+	# 2026-12-27 Discord: "düşman kişiyle F'ye basıp konuşunca ölüyor, köyde suçlu oluyorum" — ayakta F konuşma / etkileşimdir
+	if not bool(pl.get("lay_low")):
+		td_target = null
+	if gor == null:
 		_td_shown = null
+	elif gor != _td_shown or bool(pl.get("lay_low")) != _td_low:
+		_td_shown = gor
+		_td_low = bool(pl.get("lay_low"))
+		Combat.popup_text(gor.global_position + Vector3.UP * 2.2, Lang.t("[F] Sessiz suikast") if _td_low else Lang.t("[Z] Sin: sessiz suikast"), Color(0.9, 0.9, 1.0))
 
 
 ## Arkadan sessiz öldürme: kısa sokulma + kunai darbesi. Ustalık / dövüş dalı hasarı belirler; çok güçlü hedef direnir.

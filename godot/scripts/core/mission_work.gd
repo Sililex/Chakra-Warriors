@@ -7,6 +7,7 @@ extends ScenePoser
 ## · Görev veren de çalışır: busy(npc, tür) — çapalar, süpürür; konuşunca bırakır. Teslim: give(npc, eşya) elden ele.
 ## Missions adımları "work" anahtarıyla bunu kullanır (collect / points).
 
+const SiteFit := preload("res://scripts/world/site_fit.gd")
 const RM = preload("res://scripts/world/road_map.gd")
 
 static var inst: MissionWork
@@ -104,7 +105,7 @@ func make(kind: String, pos: Vector3, yaw: float, idx: int, label: String, extra
 			_build_clue(root, idx, rng, String(extra.get("ck", "prints")))
 	if kind == "book" and extra.has("look"):
 		_restyle_doc(root, String(extra["look"]))
-	if kind in ["clue", "sack", "scroll", "item", "trace"]:
+	if kind in ["clue", "sack", "scroll", "item", "trace", "book", "spot", "crate"]:
 		# çimen izin üstünü örtmesin
 		var lane = [Vector2(pos.x - 0.6, pos.z), Vector2(pos.x + 0.6, pos.z), 1.5, true]
 		RM.lanes.append(lane)
@@ -149,7 +150,7 @@ func clear_spot(c: Vector3, hx: float, hz: float, max_r := 60.0) -> Vector3:
 				q.y = Game.ground_height(q.x, q.z)
 				return q
 		r += 4.0
-	return Missions.open_ground(c, 30.0)
+	return SiteFit.place(c, Rect2(-hx - 0.6, -hz - 0.6, hx * 2.0 + 1.2, hz * 2.0 + 1.2), 0.0, 120.0, {"village": not Missions._poi_outside(Game.to_map(c))})
 
 
 func _part(parent: Node3D, b: MB, at := Vector3.ZERO, m: Material = null) -> MeshInstance3D:
@@ -164,72 +165,21 @@ func _part(parent: Node3D, b: MB, at := Vector3.ZERO, m: Material = null) -> Mes
 
 ## Yabani ot: yere yayılmış tırtıklı yapraklar + uzun sap + sarı çiçek başı; kök toprağın altında
 func _build_weed(root: Node3D, rng: RandomNumberGenerator) -> void:
-	var b = MB.new()
-	var g1 = Color(0.36, 0.52, 0.2)
-	var g2 = Color(0.48, 0.62, 0.24)
-	var n = rng.randi_range(7, 9)
-	for k in n:
-		var a = TAU * k / n + rng.randf_range(-0.2, 0.2)
-		var L = rng.randf_range(0.26, 0.4)
-		var tilt = rng.randf_range(18.0, 38.0)
-		var dir = Vector3(cos(a), 0, sin(a))
-		# yaprak: iki parça (dip dar, uç geniş ve sarkık)
-		b.add("box", dir * L * 0.28 + Vector3.UP * (0.05 + L * 0.2), Vector3(L * 0.6, 0.012, 0.07), g1.lerp(g2, rng.randf()), Vector3(0, -rad_to_deg(a), tilt))
-		b.add("box", dir * L * 0.72 + Vector3.UP * (0.07 + L * 0.3), Vector3(L * 0.55, 0.012, 0.1), g1.lerp(g2, rng.randf()), Vector3(0, -rad_to_deg(a), tilt * 0.3))
-	for k in rng.randi_range(1, 3):
-		var off = Vector3(rng.randf_range(-0.06, 0.06), 0, rng.randf_range(-0.06, 0.06))
-		var h = rng.randf_range(0.36, 0.58)
-		b.add("cyl", off + Vector3.UP * h * 0.5, Vector3(0.022, h, 0.022), Color(0.42, 0.56, 0.22), Vector3(rng.randf_range(-6, 6), 0, rng.randf_range(-6, 6)), 5)
-		b.add("sphere", off + Vector3.UP * (h + 0.03), Vector3(0.1, 0.07, 0.1), Color(0.96, 0.82, 0.2), Vector3.ZERO, 7)
-		b.add("sphere", off + Vector3.UP * (h + 0.045), Vector3(0.05, 0.04, 0.05), Color(0.85, 0.6, 0.12), Vector3.ZERO, 6)
-	var top = _part(root, b)
+	var top := gv(["gv_ot_a", "gv_ot_b"][rng.randi() % 2], root, Vector3.ZERO, rng.randf() * TAU)
+	top.scale = Vector3.ONE * rng.randf_range(0.9, 1.15)
 	top.name = "top"
-	var r = MB.new()
-	r.add("cone", Vector3(0, -0.12, 0), Vector3(0.07, 0.24, 0.07), Color(0.62, 0.5, 0.34), Vector3(180, 0, 0), 6)
-	for k in 4:
-		var a2 = TAU * k / 4.0 + 0.4
-		r.add("box", Vector3(cos(a2) * 0.05, -0.1 - k * 0.025, sin(a2) * 0.05), Vector3(0.12, 0.012, 0.012), Color(0.55, 0.44, 0.3), Vector3(0, -rad_to_deg(a2), -35))
-	r.add("sphere", Vector3(0, -0.03, 0), Vector3(0.13, 0.08, 0.13), Color(0.32, 0.24, 0.16), Vector3.ZERO, 6)   # köke yapışık toprak
-	var rt = _part(top, r)
+	var rt := gv("gv_ot_kok", top)
 	rt.name = "root"
 	rt.visible = false
-	# toprak kabarığı (yerde kalır)
-	var s = MB.new()
-	s.add("sphere", Vector3(0, 0.0, 0), Vector3(0.3, 0.07, 0.3), Color(0.36, 0.28, 0.19), Vector3.ZERO, 8)
-	_part(root, s).name = "soil"
+	gv("gv_ot_toprak", root).name = "soil"   # toprak kabarığı (yerde kalır)
 
 
 ## Şifalı ot: geniş yapraklı demet + mor / beyaz çiçek salkımı; kesilince kökü kalır
 func _build_herb(root: Node3D, rng: RandomNumberGenerator) -> void:
-	var b = MB.new()
-	var lf = [Color(0.2, 0.5, 0.3), Color(0.26, 0.58, 0.34), Color(0.18, 0.44, 0.3)]
-	var fl = [Color(0.7, 0.5, 0.9), Color(0.96, 0.95, 0.9), Color(0.55, 0.7, 0.95)][rng.randi() % 3]
-	var stems = rng.randi_range(4, 6)
-	for k in stems:
-		var a = TAU * k / stems + rng.randf_range(-0.3, 0.3)
-		var lean = rng.randf_range(8.0, 22.0)
-		var h = rng.randf_range(0.34, 0.5)
-		var dir = Vector3(cos(a), 0, sin(a))
-		var tip = dir * h * sin(deg_to_rad(lean)) + Vector3.UP * (0.08 + h * cos(deg_to_rad(lean)))
-		var base = dir * 0.03 + Vector3.UP * 0.08
-		b.add("cyl", (base + tip) * 0.5, Vector3(0.018, h, 0.018), Color(0.3, 0.5, 0.26), Vector3(sin(a) * lean, 0, -cos(a) * lean), 5)
-		for j in 3:   # karşılıklı oval yapraklar
-			var p = base.lerp(tip, 0.3 + j * 0.25)
-			for sd in [-1.0, 1.0]:
-				var la = a + sd * 1.3
-				b.add("sphere", p + Vector3(cos(la), 0.15, sin(la)) * 0.07, Vector3(0.12, 0.016, 0.065), lf[(k + j) % 3], Vector3(0, -rad_to_deg(la), 24), 6)
-		for j in 4:   # çiçek salkımı
-			b.add("sphere", tip + Vector3(rng.randf_range(-0.03, 0.03), 0.02 + j * 0.028, rng.randf_range(-0.03, 0.03)), Vector3.ONE * (0.06 - j * 0.008), fl, Vector3.ZERO, 6)
-	var top = _part(root, b)
+	var top := gv("gv_sifa_%d" % (rng.randi() % 3), root, Vector3.ZERO, rng.randf() * TAU)
+	top.scale = Vector3.ONE * rng.randf_range(0.9, 1.12)
 	top.name = "top"
-	var s = MB.new()
-	for k in stems:
-		var a = TAU * k / stems
-		s.add("cyl", Vector3(cos(a) * 0.03, 0.04, sin(a) * 0.03), Vector3(0.02, 0.08, 0.02), Color(0.3, 0.46, 0.24), Vector3.ZERO, 5)
-	for k in 3:
-		var a = TAU * k / 3.0 + 0.5
-		s.add("sphere", Vector3(cos(a) * 0.09, 0.025, sin(a) * 0.09), Vector3(0.13, 0.014, 0.07), lf[k], Vector3(0, -rad_to_deg(a), 6), 6)
-	_part(root, s).name = "stub"
+	gv("gv_sifa_kok", root).name = "stub"
 
 
 ## Bahçe: çitle çevrili çiçek / sebze tarhı. Çit panelleri boyanacak iş nesneleridir (her panel 3 tahta).
@@ -264,7 +214,6 @@ func garden(c: Vector3, n: int) -> Dictionary:
 	for k in front:
 		if k != front / 2:   # arkada küçük kapı boşluğu
 			slots.append([Vector3(-half + W * (k + 0.5), 0, depth * 0.5 - W * 3.0), PI, false])
-	var fixed = MB.new()
 	var out = []
 	var idx := 0
 	for sl in slots:
@@ -272,14 +221,7 @@ func garden(c: Vector3, n: int) -> Dictionary:
 		var yaw: float = sl[1]
 		var g: float = gy.call(p.x, p.z)
 		var nrm = Vector3(sin(yaw), 0, cos(yaw))
-		var tan = Vector3(cos(yaw), 0, -sin(yaw))
-		# direkler + iki kuşak (boyanmaz)
-		for sd in [-1.0, 1.0]:
-			var q = p + tan * W * 0.5 * sd
-			fixed.add("box", q + Vector3(0, g + 0.6, 0), Vector3(0.11, 1.2, 0.11), Color(0.4, 0.3, 0.2))
-			fixed.add("prism", q + Vector3(0, g + 1.25, 0), Vector3(0.15, 0.1, 0.15), Color(0.36, 0.27, 0.18))
-		for hh in [0.35, 0.9]:
-			fixed.add("box", p - nrm * 0.045 + Vector3(0, g + hh, 0), Vector3(W, 0.07, 0.04), Color(0.42, 0.32, 0.22), Vector3(0, rad_to_deg(yaw), 0))
+		gv("gv_cit_goz", root, p + Vector3(0, g, 0), yaw)   # direkler + iki kuşak (boyanmaz)
 		var cs = CollisionShape3D.new()
 		var sh = BoxShape3D.new()
 		sh.size = Vector3(W, 1.15, 0.12)
@@ -293,33 +235,29 @@ func garden(c: Vector3, n: int) -> Dictionary:
 		panel.rotation.y = yaw
 		var boards = []
 		for j in 3:
-			var bb = MB.new()
-			var bw = W / 3.0 - 0.05
-			var bh = 1.05 + (0.04 if j == 1 else 0.0)
-			bb.add("box", Vector3(0, bh * 0.5 + 0.06, 0), Vector3(bw, bh, 0.035), Color.WHITE)
-			bb.add("prism", Vector3(0, bh + 0.06 + 0.06, 0), Vector3(bw, 0.12, 0.035), Color.WHITE)
 			var done: bool = not sl[2]
 			var mm = LazyFx.g("Props").toon_color(paint_col.darkened(0.04 * (j % 2)) if done else raw.darkened(0.06 * j), 0.15)
-			var mi = _part(panel, bb, Vector3((j - 1) * W / 3.0, 0, 0), mm)
-			boards.append(mi)
+			boards.append(boya(gv("gv_cit_tahta", panel, Vector3((j - 1) * W / 3.0, 0, 0)), mm))
 		if sl[2]:
 			panel.set_meta("boards", boards)
 			panel.set_meta("nrm", nrm)
 			out.append(panel)
 			idx += 1
 	# tarhlar: toprak sırtlar + lahana / çiçek sıraları
+	var sirt := []
+	var ekin := {"gv_lahana": [], "gv_cicek_0": [], "gv_cicek_1": [], "gv_cicek_2": []}
 	for row in 3:
 		var z = depth * 0.5 - 1.1 - row * 1.15
-		fixed.add("box", Vector3(0, gy.call(0, z) + 0.07, z), Vector3(half * 2.0 - 0.9, 0.14, 0.7), Color(0.36, 0.27, 0.18))
+		for k in int(half * 2.0 - 0.9):
+			var sx = (k - (int(half * 2.0 - 0.9) - 1) * 0.5) * 1.02
+			sirt.append(Transform3D(Basis.IDENTITY, Vector3(sx, gy.call(sx, z) - 0.02, z)))
 		for k in int(half * 2.0 / 0.62) - 1:
 			var x = -half + 0.75 + k * 0.62
-			if row == 1:
-				fixed.add("sphere", Vector3(x, gy.call(x, z) + 0.22, z), Vector3(0.36, 0.26, 0.36), Color(0.5, 0.7, 0.36), Vector3.ZERO, 7)
-				fixed.add("sphere", Vector3(x, gy.call(x, z) + 0.27, z), Vector3(0.22, 0.2, 0.22), Color(0.66, 0.8, 0.46), Vector3.ZERO, 6)
-			else:
-				fixed.add("cyl", Vector3(x, gy.call(x, z) + 0.28, z), Vector3(0.02, 0.3, 0.02), Color(0.3, 0.5, 0.25), Vector3.ZERO, 4)
-				fixed.add("sphere", Vector3(x, gy.call(x, z) + 0.45, z), Vector3(0.16, 0.12, 0.16), [Color(0.95, 0.55, 0.6), Color(0.96, 0.85, 0.3), Color(0.9, 0.9, 0.95)][(k + row) % 3], Vector3.ZERO, 6)
-	_part(root, fixed)
+			var ea: String = "gv_lahana" if row == 1 else "gv_cicek_%d" % ((k + row) % 3)
+			ekin[ea].append(Transform3D(Basis(Vector3.UP, k * 2.1 + row), Vector3(x, gy.call(x, z) + 0.13, z)))
+	cok("gv_sirt", root, sirt)
+	for ea in ekin:
+		cok(ea, root, ekin[ea])
 	# boya kovası (ön tarafta, çitin dışında durur)
 	var bk = _bucket()
 	root.add_child(bk)
@@ -387,8 +325,8 @@ func field(c: Vector3) -> Dictionary:
 	root.tree_exiting.connect(func():
 		RM.lanes.erase(lane)
 		RM.lanes_dirty = true)
-	var b = MB.new()
-	var soil = Color(0.37, 0.27, 0.18)
+	var sirt := []
+	var fide := []
 	var rng = RandomNumberGenerator.new()
 	rng.seed = hash(key) + 3
 	var spots = []
@@ -398,52 +336,39 @@ func field(c: Vector3) -> Dictionary:
 		for k in 13:
 			var x = -HX + (k + 0.5) * (HX * 2.0 / 13.0)
 			var g: float = gy.call(x, z)
-			b.add("sphere", Vector3(x, g + 0.03, z), Vector3(1.15, 0.36, 0.78), soil.lightened(0.05 * ((k + r) % 2)), Vector3.ZERO, 6)
-			# ekin: yapraklı fide (turp / lahana fidesi)
+			sirt.append(Transform3D(Basis(Vector3.UP, PI * ((k + r) % 2)), Vector3(x, g - 0.01, z)))
+			# ekin: yapraklı fide (turp)
 			if (k + r) % 2 == 0 or rng.randf() < 0.6:
 				var px = x + rng.randf_range(-0.12, 0.12)
-				for j in 5:
-					var a = TAU * j / 5.0 + rng.randf() * 0.6
-					b.add("sphere", Vector3(px + cos(a) * 0.1, g + 0.3, z + sin(a) * 0.1), Vector3(0.24, 0.03, 0.11), Color(0.3, 0.6, 0.26).lerp(Color(0.44, 0.7, 0.3), rng.randf()), Vector3(0, -rad_to_deg(a), 32), 6)
-				b.add("sphere", Vector3(px, g + 0.24, z), Vector3(0.1, 0.09, 0.1), Color(0.93, 0.92, 0.86), Vector3.ZERO, 6)
+				fide.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.85, 1.15)), Vector3(px, g, z)))
 		# karık (sırtların arası): ot yerleri
 		if r < ROWS - 1:
 			for k in 3:
 				spots.append(c + Vector3(rng.randf_range(-HX + 0.8, HX - 0.8), 0, z + GAP * 0.5))
 	# sınır: alçak tahta kazıklar + ip
-	for k in 10:
+	cok("gv_sirt", root, sirt)
+	cok("gv_fide", root, fide)
+	var ip := []
+	var adim = (HX * 2.0 + 1.2) / 9.0
+	for k in 9:
 		for sd in [-1.0, 1.0]:
-			var x = -HX - 0.6 + k * ((HX * 2.0 + 1.2) / 9.0)
+			var x = -HX - 0.6 + k * adim
 			var z = sd * (HZ + 0.6)
-			b.add("cyl", Vector3(x, gy.call(x, z) + 0.3, z), Vector3(0.07, 0.6, 0.07), Color(0.45, 0.33, 0.2), Vector3.ZERO, 5)
-			if k < 9:
-				b.add("box", Vector3(x + (HX * 2.0 + 1.2) / 18.0, gy.call(x, z) + 0.5, z), Vector3((HX * 2.0 + 1.2) / 9.0, 0.015, 0.015), Color(0.78, 0.7, 0.5))
-	# korkuluk
+			var y0: float = gy.call(x, z)
+			ip.append(Transform3D(Basis(Vector3(adim / 1.61, (gy.call(x + adim, z) - y0) / 1.61, 0), Vector3.UP, Vector3.BACK), Vector3(x, y0, z)))
+	cok("gv_ip_cit", root, ip)
 	var sp = Vector3(HX - 1.5, 0, -HZ + GAP)
-	var sg: float = gy.call(sp.x, sp.z)
-	b.add("cyl", sp + Vector3(0, sg + 1.0, 0), Vector3(0.07, 2.0, 0.07), Color(0.45, 0.33, 0.2), Vector3.ZERO, 5)
-	b.add("box", sp + Vector3(0, sg + 1.5, 0), Vector3(1.5, 0.07, 0.07), Color(0.45, 0.33, 0.2))
-	b.add("box", sp + Vector3(0, sg + 1.25, 0), Vector3(0.62, 0.7, 0.2), Color(0.56, 0.3, 0.24))
-	for sd in [-1.0, 1.0]:
-		b.add("box", sp + Vector3(sd * 0.55, sg + 1.47, 0), Vector3(0.55, 0.2, 0.16), Color(0.56, 0.3, 0.24))
-		b.add("box", sp + Vector3(sd * 0.86, sg + 1.45, 0), Vector3(0.14, 0.05, 0.3), Color(0.85, 0.74, 0.4), Vector3(0, 0, sd * 20))
-	b.add("sphere", sp + Vector3(0, sg + 1.85, 0), Vector3(0.38, 0.4, 0.38), Color(0.86, 0.78, 0.6), Vector3.ZERO, 8)
-	b.add("cone", sp + Vector3(0, sg + 2.1, 0), Vector3(0.85, 0.3, 0.85), Color(0.8, 0.66, 0.34), Vector3.ZERO, 9)
-	_part(root, b)
+	gv("gv_korkuluk_adam", root, sp + Vector3(0, gy.call(sp.x, sp.z), 0))
 	var pile_at = c + Vector3(-HX - 1.3, 0, HZ - 0.8)
 	field_d = {"key": key, "root": root, "spots": spots, "pile_at": pile_at, "farmer_at": c + Vector3(-HX + 1.6, 0, -HZ + GAP * 1.0), "face": c + Vector3(HX, 0, -HZ + GAP * 1.0)}
 	return field_d
 
 
-func _bucket() -> MeshInstance3D:
-	var b = MB.new()
-	b.add("cyl", Vector3(0, 0.14, 0), Vector3(0.3, 0.28, 0.3), Color(0.5, 0.42, 0.32), Vector3.ZERO, 10)
-	b.add("cyl", Vector3(0, 0.05, 0), Vector3(0.315, 0.03, 0.315), Color(0.3, 0.3, 0.32), Vector3.ZERO, 10)
-	b.add("cyl", Vector3(0, 0.24, 0), Vector3(0.315, 0.03, 0.315), Color(0.3, 0.3, 0.32), Vector3.ZERO, 10)
-	b.add("cyl", Vector3(0, 0.275, 0), Vector3(0.27, 0.012, 0.27), paint_col, Vector3.ZERO, 10)
-	var mi = MeshInstance3D.new()
-	mi.mesh = b.build(mat)
-	return mi
+func _bucket() -> Node3D:
+	var k := Node3D.new()
+	gv("gv_kova", k)
+	boya(gv("gv_kova_sivi", k), LazyFx.g("Props").toon_color(paint_col, 0.1))
+	return k
 
 
 ## Yığın: işten çıkanların atıldığı yer (sökülen otlar)
@@ -454,14 +379,7 @@ func pile(key: String, at: Vector3) -> Node3D:
 	var p = Node3D.new()
 	get_tree().current_scene.add_child(p)
 	p.global_position = at
-	# hasır sepet: otlar buna atılır
-	var b = MB.new()
-	b.add("cyl", Vector3(0, 0.16, 0), Vector3(0.62, 0.32, 0.62), Color(0.72, 0.58, 0.34), Vector3.ZERO, 10)
-	b.add("cyl", Vector3(0, 0.33, 0), Vector3(0.66, 0.04, 0.66), Color(0.6, 0.47, 0.27), Vector3.ZERO, 10)
-	b.add("cyl", Vector3(0, 0.31, 0), Vector3(0.54, 0.03, 0.54), Color(0.3, 0.24, 0.16), Vector3.ZERO, 10)
-	for k in 3:
-		b.add("cyl", Vector3(0, 0.08 + k * 0.08, 0), Vector3(0.635, 0.012, 0.635), Color(0.56, 0.44, 0.25), Vector3.ZERO, 10)
-	_part(p, b)
+	gv("gv_sepet", p)   # hasır sepet: otlar buna atılır
 	piles[key] = p
 	_own(p, true)
 	return p
@@ -975,27 +893,14 @@ func _make(n: Node3D, s: Dictionary) -> Dictionary:
 
 
 ## İş aletleri (uçları +z yönünde)
-func _wprop(s: Dictionary, name: String) -> MeshInstance3D:
+func _wprop(s: Dictionary, name: String) -> Node3D:
 	if not s.has("props"):
 		s["props"] = {}
 	if s["props"].has(name) and is_instance_valid(s["props"][name]):
 		return s["props"][name]
-	var b = MB.new()
-	match name:
-		"kunai":
-			b.add("cyl", Vector3(0, 0, -0.02), Vector3(0.02, 0.09, 0.02), Color(0.86, 0.84, 0.78), Vector3(90, 0, 0), 6)
-			b.add("cyl", Vector3(0, 0, -0.085), Vector3(0.045, 0.012, 0.045), Color(0.25, 0.25, 0.28), Vector3(90, 0, 0), 8)
-			b.add("box", Vector3(0, 0, 0.045), Vector3(0.05, 0.012, 0.05), Color(0.25, 0.25, 0.28), Vector3(0, 45, 0))
-			b.add("cone", Vector3(0, 0, 0.13), Vector3(0.05, 0.14, 0.014), Color(0.3, 0.3, 0.33), Vector3(90, 0, 0), 4)
-		"brush":
-			b.add("cyl", Vector3(0, 0, 0.08), Vector3(0.022, 0.2, 0.022), Color(0.62, 0.45, 0.25), Vector3(90, 0, 0), 6)
-			b.add("box", Vector3(0, 0, 0.19), Vector3(0.09, 0.02, 0.04), Color(0.7, 0.7, 0.72))
-			b.add("box", Vector3(0, 0, 0.235), Vector3(0.085, 0.022, 0.07), paint_col)
-		"hoe":
-			b.add("cyl", Vector3(0, 0, 0.7), Vector3(0.03, 1.4, 0.03), Color(0.6, 0.45, 0.27), Vector3(90, 0, 0), 6)
-			b.add("box", Vector3(0, -0.1, 0.02), Vector3(0.16, 0.22, 0.02), Color(0.35, 0.35, 0.38))
-			b.add("box", Vector3(0, -0.005, 0.03), Vector3(0.05, 0.05, 0.06), Color(0.3, 0.3, 0.32))
-	var m = _mesh(b)
+	var m := gm({"kunai": "gv_kunai_el", "brush": "gv_firca", "hoe": "gv_capa"}[name])
+	if name == "brush":
+		boya(gv("gv_firca_uc", m), LazyFx.g("Props").toon_color(paint_col, 0.1))
 	s["props"][name] = m
 	return m
 
@@ -1077,7 +982,7 @@ func give(npc: Node3D, kind: String) -> void:
 		from = item.global_position
 		t = 0.0
 		_clear_pose(npc)
-		npc.model.play("pickup", 0.15, 1.0, true)
+		_oyna(npc, "pickup", 0.15, 1.0, true)
 		while t < 0.6:
 			t += get_process_delta_time()
 			item.global_position = from.lerp(dn, smoothstep(0.0, 0.6, t))
@@ -1095,39 +1000,15 @@ func give(npc: Node3D, kind: String) -> void:
 
 
 func _item(kind: String) -> Node3D:
-	var b = MB.new()
 	match kind:
-		"herb_basket":
-			b.add("cyl", Vector3(0, 0.07, 0), Vector3(0.3, 0.14, 0.3), Color(0.72, 0.58, 0.34), Vector3.ZERO, 10)
-			b.add("cyl", Vector3(0, 0.145, 0), Vector3(0.32, 0.02, 0.32), Color(0.58, 0.45, 0.26), Vector3.ZERO, 10)
-			for k in 7:
-				var a = TAU * k / 7.0
-				b.add("sphere", Vector3(cos(a) * 0.08, 0.17 + (k % 2) * 0.02, sin(a) * 0.08), Vector3(0.13, 0.03, 0.07), [Color(0.2, 0.5, 0.3), Color(0.26, 0.58, 0.34)][k % 2], Vector3(0, -rad_to_deg(a), 14), 6)
-			for k in 4:
-				b.add("sphere", Vector3(cos(k * 1.7) * 0.06, 0.2, sin(k * 1.7) * 0.06), Vector3.ONE * 0.045, Color(0.7, 0.5, 0.9), Vector3.ZERO, 6)
-		"book":
-			_book_parts(b, Vector3(0, 0.03, 0))
-		"scroll":
-			_scroll_parts(b, Vector3(0, 0.07, 0))
-		"letter":
-			b.add("cyl", Vector3(0, 0.03, 0), Vector3(0.06, 0.3, 0.06), Color(0.93, 0.89, 0.78), Vector3(0, 0, 90), 8)
-			for sd in [-1.0, 1.0]:
-				b.add("cyl", Vector3(sd * 0.15, 0.03, 0), Vector3(0.075, 0.025, 0.075), Color(0.3, 0.2, 0.14), Vector3(0, 0, 90), 8)
-			b.add("cyl", Vector3(0, 0.03, 0), Vector3(0.068, 0.05, 0.068), Color(0.75, 0.15, 0.13), Vector3(0, 0, 90), 8)
-			b.add("cyl", Vector3(0, 0.03, 0.036), Vector3(0.05, 0.012, 0.05), Color(0.85, 0.7, 0.25), Vector3(90, 0, 0), 8)
-		"band":
-			_band_parts(b, Vector3(0, 0.02, 0))
-		"pouch":
-			b.add("sphere", Vector3(0, 0.06, 0), Vector3(0.18, 0.14, 0.16), Color(0.55, 0.42, 0.22), Vector3.ZERO, 10)
-			b.add("cyl", Vector3(0, 0.135, 0), Vector3(0.065, 0.05, 0.065), Color(0.5, 0.38, 0.2), Vector3.ZERO, 8)
-			b.add("cyl", Vector3(0, 0.125, 0), Vector3(0.085, 0.014, 0.085), Color(0.75, 0.2, 0.18), Vector3.ZERO, 8)
-		"dango":
-			b.add("cyl", Vector3(0, 0.1, 0), Vector3(0.012, 0.3, 0.012), Color(0.75, 0.62, 0.4), Vector3.ZERO, 5)
-			for k in 3:
-				b.add("sphere", Vector3(0, 0.08 + k * 0.07, 0), Vector3.ONE * 0.075, [Color(0.95, 0.7, 0.75), Color(0.96, 0.95, 0.9), Color(0.62, 0.8, 0.5)][k], Vector3.ZERO, 8)
-		_:
-			b.add("box", Vector3(0, 0.08, 0), Vector3(0.3, 0.16, 0.22), Color(0.6, 0.45, 0.28))
-	return _mesh(b)
+		"herb_basket": return gm("gv_ot_sepeti")
+		"book": return gm("gv_kitap", Vector3(0, 0.03, 0))
+		"scroll": return gm("gv_tomar", Vector3(0, 0.07, 0))
+		"letter": return gm("gv_muhurlu")
+		"band": return gm("gv_bant", Vector3(0, 0.02, 0))
+		"pouch": return gm("gv_kese")
+		"dango": return gm("gv_dango")
+	return gm("gv_yuk", Vector3.ZERO, 0.45)
 
 
 ## Ödül / teşekkür: NPC eşyayı uzatır, oyuncu alır (kese cebe girer)
@@ -1235,6 +1116,7 @@ func catch_cat(cat: Node3D) -> void:
 		await get_tree().process_frame
 	rider = vis
 	rider_kind = "cat"
+	LazyFx.g("TownAnimals").cal(vis.get_meta("hay", {}), "otur")   # omuzda oturur
 	rider_yaw = PI * 0.5
 	rider_off = Vector3(0.19, 1.38, -0.03)
 	Missions.pickups.append(vis)
@@ -1247,10 +1129,7 @@ func catch_cat(cat: Node3D) -> void:
 # ====================================================================== bakıcılık: çocukla top + düşüp ağlama
 ## Bakıcılık adımı başlarken: çocuğun oyunu kurulur (top). Olaylar: top sana gelir ([F] geri vur), çocuk düşer ([F] teselli et)
 func kid_begin(kid: Node3D) -> void:
-	var b = MB.new()
-	b.add("sphere", Vector3.ZERO, Vector3.ONE * 0.34, Color(0.92, 0.3, 0.26), Vector3.ZERO, 10)
-	b.add("sphere", Vector3.ZERO, Vector3(0.345, 0.1, 0.345), Color(0.96, 0.92, 0.82), Vector3.ZERO, 10)
-	var ball = _mesh(b)
+	var ball = gm("gv_top")
 	ball.global_position = kid.global_position + Vector3(1.2, 0.17, 0.6)
 	_own(ball)
 	kid_play = {"kid": kid, "ball": ball, "vel": Vector3.ZERO, "state": "chase", "t": 0.0, "n": 0, "it": {}}
@@ -1260,6 +1139,36 @@ func _ball_it(label: String, kind: String, at: Vector3, node: Node3D) -> void:
 	var it = {"pos": at, "radius": 2.6, "kind": "quest", "label": label, "qkey": Missions._key(), "qi": 0, "work": kind, "node": node, "silent": true}
 	Interact.add(it)
 	kid_play["it"] = it
+
+
+## Yolun önünde duvar / bina var mı (kişiler sayılmaz): çarpma yoksa boş sözlük
+func _kid_duvar(a: Vector3, b: Vector3) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(a, b, 1)
+	var h: Dictionary = Game.player.get_world_3d().direct_space_state.intersect_ray(q)
+	if h.is_empty() or h["collider"] is CharacterBody3D or absf((h["normal"] as Vector3).y) > 0.6:
+		return {}
+	return h
+
+
+## Çocuk uzakta kurulurken binalar yüklü değildi, evin içine düşebiliyordu (Discord 2026-12-27: "says find student, no one here").
+## Oyuncu yaklaşıp yapılar yüklenince yeri bir kez denetlenir; oyun ancak ondan sonra başlar.
+func _kid_yerles(kid: Node3D, ball: Node3D, pl: Node3D) -> bool:
+	if kid_play.get("yer", false):
+		return true
+	if kid.global_position.distance_to(pl.global_position) > 60.0:
+		return false
+	kid_play["yer"] = true
+	if not Missions._og_ok(kid.global_position, pl.get_world_3d().direct_space_state):
+		var q: Vector3 = Missions.open_ground(kid.global_position, 25.0)
+		kid.global_position = q
+		kid.home = q
+		var s: Dictionary = Missions._cur()
+		if s.has("at"):
+			var mq = Game.to_map(q)
+			s["at"] = [mq.x, mq.y]
+	ball.global_position = kid.global_position + Vector3(0.7, 0.17, 0.4)
+	kid_play["vel"] = Vector3.ZERO
+	return true
 
 
 func _kid_tick(dt: float) -> void:
@@ -1276,9 +1185,20 @@ func _kid_tick(dt: float) -> void:
 		kid_play = {}
 		return
 	var pl = Game.player
+	if not _kid_yerles(kid, ball, pl):
+		kid.mode = "idle"
+		return
 	# top fiziği: yuvarlanır, yavaşlar
 	var v: Vector3 = kid_play["vel"]
 	if v.length() > 0.05:
+		var yat := Vector3(v.x, 0, v.z)
+		if yat.length() > 0.3:   # duvardan geçmez, seker
+			var dv := _kid_duvar(ball.global_position + Vector3.UP * 0.15, ball.global_position + Vector3.UP * 0.15 + yat * dt + yat.normalized() * 0.25)
+			if not dv.is_empty():
+				var nr: Vector3 = dv["normal"]
+				nr = Vector3(nr.x, 0, nr.z).normalized()
+				yat = yat.bounce(nr) * 0.45
+				v = Vector3(yat.x, v.y, yat.z)
 		ball.global_position += v * dt
 		var g = Game.ground_height(ball.global_position.x, ball.global_position.z) + 0.17
 		if ball.global_position.y <= g:
@@ -1300,9 +1220,21 @@ func _kid_tick(dt: float) -> void:
 			to.y = 0
 			if to.length() > 0.7:
 				_turn(kid, atan2(-to.x, -to.z), dt * 10.0)
-				kid.global_position += to.normalized() * minf(5.0 * dt, to.length())
+				var adim: Vector3 = to.normalized() * minf(5.0 * dt, to.length())
+				var bel: Vector3 = kid.global_position + Vector3.UP * 0.6
+				var kd := _kid_duvar(bel, bel + adim + to.normalized() * 0.35)
+				if not kd.is_empty():   # evin içinden geçmez: duvar boyunca kayar, top öte yanda kaldıysa ayağının dibine gelir
+					adim = adim.slide(Vector3(kd["normal"].x, 0, kd["normal"].z).normalized())
+					if adim.length() > 0.001 and not _kid_duvar(bel, bel + adim + adim.normalized() * 0.35).is_empty():
+						adim = Vector3.ZERO
+					kid_play["takil"] = float(kid_play.get("takil", 0.0)) + dt
+					if float(kid_play["takil"]) > 1.5:
+						kid_play["takil"] = 0.0
+						kid_play["vel"] = Vector3.ZERO
+						ball.global_position = kid.global_position - to.normalized() * 0.5 + Vector3.UP * 0.17
+				kid.global_position += adim
 				kid.global_position.y = Game.ground_height(kid.global_position.x, kid.global_position.z)
-				kid.model.play("run", 0.2, 0.9)
+				_oyna(kid, "run", 0.2, 0.9)
 			elif v.length() < 0.6:
 				# vuruş: üçüncü vuruşta ayağı takılır, düşer
 				if int(kid_play["n"]) >= 2 + int(kid_play.get("falls", 0)) * 3:   # ilk düşüş 3. vuruşta, sonrakiler seyrekleşir
@@ -1335,7 +1267,7 @@ func _kid_tick(dt: float) -> void:
 			if float(kid_play["t"]) > 1.0:
 				kid_play["state"] = "cry"
 				kid_play["t"] = 0.0
-				kid.model.play("idle", 0.3)
+				_oyna(kid, "idle", 0.3)
 				_pose(kid, "cry", {"anim": "idle", "sit": "agura"})
 				_say(kid, "Uwaaaaah! Dizim!", 3.5)
 				_ball_it("[F] Teselli et", "comfort", kid.global_position + Vector3.UP * 0.3, kid)
@@ -1418,51 +1350,22 @@ func _snack(kind: int) -> Dictionary:
 	add_child(root)
 	root.top_level = true
 	var bits: Array = []
-	var part = func(b: MB) -> MeshInstance3D:
-		var mi = MeshInstance3D.new()
-		mi.mesh = b.build(mat)
-		root.add_child(mi)
-		return mi
 	match kind:
 		2:   # hanami dango: bambu şişte pembe, beyaz, yeşil
-			var st0 = MB.new()
-			st0.add("box", Vector3(0, 0.035, 0), Vector3(0.006, 0.19, 0.006), Color(0.86, 0.74, 0.5))
-			part.call(st0)
-			var cols = [Color(1.0, 0.68, 0.76), Color(0.97, 0.95, 0.9), Color(0.56, 0.8, 0.45)]
+			gv("gv_dango_sis", root)
 			for i in 3:
-				var bb = MB.new()
-				bb.add("sphere", Vector3(0, 0.115 - i * 0.04, 0), Vector3(0.044, 0.042, 0.044), cols[i], Vector3.ZERO, 10)
-				bits.append(part.call(bb))
-		1:   # şişte ızgara balık: baş yukarıda, gövde üç parça, kuyruk altta, ızgara izleri
-			var st1 = MB.new()
-			st1.add("box", Vector3(0, 0.03, 0), Vector3(0.006, 0.26, 0.006), Color(0.86, 0.74, 0.5))
-			st1.add("box", Vector3(0, -0.012, 0), Vector3(0.05, 0.035, 0.006), Color(0.4, 0.3, 0.2), Vector3(0, 0, 0))   # kuyruk yüzgeci
-			part.call(st1)
-			var fc = [Color(0.66, 0.5, 0.3), Color(0.72, 0.55, 0.32), Color(0.6, 0.44, 0.27)]
+				bits.append(gv("gv_dango_top%d" % i, root))
+		1:   # şişte ızgara balık: gövde üç lokma, kuyruk şişte kalır
+			gv("gv_sisbalik", root)
 			for i in 3:
-				var fb = MB.new()
-				fb.add("sphere", Vector3(0, 0.13 - i * 0.048, 0), Vector3(0.05 - absf(i - 1) * 0.008, 0.062, 0.03), fc[i], Vector3.ZERO, 10)
-				fb.add("box", Vector3(0, 0.13 - i * 0.048, 0.0), Vector3(0.052, 0.006, 0.032), Color(0.22, 0.15, 0.1), Vector3(0, 0, 24))   # ızgara izi
-				if i == 0:
-					fb.add("sphere", Vector3(0.012, 0.145, 0.012), Vector3(0.009, 0.009, 0.006), Color(0.95, 0.95, 0.9), Vector3.ZERO, 6)   # göz
-				bits.append(part.call(fb))
-		_:   # elma: kırmızı gövde, sap, yaprak; ısırıldıkça açık renk ısırık oyukları görünür, sonunda koçan kalır
-			var ab = MB.new()
-			ab.add("sphere", Vector3(0, 0.04, 0), Vector3(0.078, 0.072, 0.078), Color(0.84, 0.13, 0.12), Vector3.ZERO, 12)
-			ab.add("sphere", Vector3(0, 0.07, 0), Vector3(0.03, 0.012, 0.03), Color(0.6, 0.1, 0.08), Vector3.ZERO, 8)
-			var body = part.call(ab)
-			var sb = MB.new()
-			sb.add("box", Vector3(0, 0.086, 0), Vector3(0.005, 0.024, 0.005), Color(0.36, 0.24, 0.12))
-			sb.add("sphere", Vector3(0.014, 0.09, 0), Vector3(0.03, 0.006, 0.016), Color(0.3, 0.6, 0.25), Vector3(0, 0, 20), 6)
-			part.call(sb)
-			var core = MB.new()
-			core.add("cyl", Vector3(0, 0.04, 0), Vector3(0.026, 0.066, 0.026), Color(0.95, 0.9, 0.72), Vector3.ZERO, 8)
-			var cm = part.call(core)
+				bits.append(gv("gv_sisbalik%d" % i, root))
+		_:   # elma: ısırıldıkça oyuklar görünür, sonunda koçan kalır
+			var body = gv("gv_elma", root)
+			gv("gv_elma_sap", root)
+			var cm = gv("gv_elma_kocan", root)
 			cm.visible = false
 			for i in 2:
-				var sc0 = MB.new()
-				sc0.add("sphere", Vector3(0.0, 0.052 - i * 0.026, -0.027 + i * 0.004), Vector3(0.05, 0.04, 0.034), Color(0.97, 0.93, 0.76), Vector3.ZERO, 8)
-				var sm0 = part.call(sc0)
+				var sm0 = gv("gv_elma_isirik%d" % i, root)
 				sm0.visible = false
 				bits.append(sm0)
 			bits.append([body, cm])   # son lokma: gövde gider, koçan kalır
@@ -1509,10 +1412,7 @@ func buy_snack(v: Node3D, kind: int) -> void:
 		return
 	_look_at(pl, v.global_position)
 	# para: oyuncu parayı parmağıyla fırlatır, satıcı havada kapar (tezgâh arada: elden ele uzanılmaz)
-	var cb = MB.new()
-	cb.add("cyl", Vector3.ZERO, Vector3(0.05, 0.008, 0.05), Color(0.95, 0.78, 0.25), Vector3.ZERO, 10)
-	cb.add("box", Vector3(0, 0.001, 0), Vector3(0.014, 0.01, 0.014), Color(0.3, 0.22, 0.1))
-	var coin = _mesh(cb)
+	var coin = gm("gv_sikke")
 	_pose(pl, "reach", {"anim": "idle", "at": pl.global_position + _fd(pl) * 0.42 + Vector3.UP * 1.12 * pl.model.age_scale})
 	var t := 0.0
 	while t < 0.45:
@@ -1558,7 +1458,7 @@ func buy_snack(v: Node3D, kind: int) -> void:
 	Sfx.play("pickup", item.global_position, 0.6, 1.3)
 	if is_instance_valid(v):
 		_clear_pose(v)
-		v.model.play("yes", 0.2)
+		_oyna(v, "yes", 0.2)
 		v.wait = 6.0
 	# yer: üç lokma
 	var per := 1.3
@@ -1583,7 +1483,7 @@ func buy_snack(v: Node3D, kind: int) -> void:
 				bt[0].visible = false
 				bt[1].visible = true
 				for o in bits:
-					if o is MeshInstance3D:
+					if o is Node3D:
 						o.visible = false
 			elif kind == 0:
 				bt.visible = true
@@ -1695,8 +1595,8 @@ func site(kind: String, c: Vector3) -> Dictionary:
 					break
 			if found:
 				break
-	if not kind in ["fish_dock", "ambush"] and not Missions.active().get("fixed_site", false):   # iskele kıyıda, pusu yolun üstünde kalır; yeniden kurulan yapı eski yerinde
-		c = clear_spot(c, hx, hz) if kind != "checkpoint" else Missions.open_ground(c, 40.0)
+	if not kind in ["fish_dock", "ambush", "bridge"] and not Missions.active().get("fixed_site", false):   # iskele kıyıda, pusu yolun üstünde kalır; yeniden kurulan yapı eski yerinde
+		c = clear_spot(c, hx, hz) if kind != "checkpoint" else SiteFit.place(c, Rect2(-hx - 0.5, -hz - 0.5, hx * 2.0 + 1.0, hz * 2.0 + 1.0), 0.0, 120.0)
 	c.y = Game.ground_height(c.x, c.z)
 	if kind == "build_lot" and String(Missions.active().get("rjob", "")) == "hut":
 		Missions.active()["hut_at"] = [Game.to_map(c).x, Game.to_map(c).y]
@@ -1707,189 +1607,42 @@ func site(kind: String, c: Vector3) -> Dictionary:
 	var body = StaticBody3D.new()
 	root.add_child(body)
 	var gy = func(x: float, z: float) -> float: return Game.ground_height(c.x + x, c.z + z) - c.y
-	var solid = func(p: Vector3, size: Vector3) -> void:
-		var cs = CollisionShape3D.new()
-		var sh = BoxShape3D.new()
-		sh.size = size
-		cs.shape = sh
-		cs.position = p
-		body.add_child(cs)
-	var b = MB.new()
-	var wood = Color(0.48, 0.35, 0.22)
 	var d = {"root": root, "npc_at": c + Vector3(0, 0, 1.6), "face": c + Vector3(0, 0, 5.0)}
 	match kind:
-		"stall_wrecked", "bakery":
-			var g0: float = gy.call(0, 0)
-			# tezgâh + dört direk + tente
-			b.add("box", Vector3(0, g0 + 0.82, 0), Vector3(2.6, 0.1, 1.0), wood.lightened(0.08))
-			b.add("box", Vector3(0, g0 + 0.4, 0.45), Vector3(2.6, 0.8, 0.06), wood)
-			for sx in [-1.0, 1.0]:
-				b.add("box", Vector3(sx * 1.27, g0 + 0.4, 0), Vector3(0.06, 0.8, 1.0), wood)
-				for sz in [-1.0, 1.0]:
-					b.add("box", Vector3(sx * 1.25, g0 + 1.15, sz * 0.48), Vector3(0.09, 2.3, 0.09), wood.darkened(0.15))
-			solid.call(Vector3(0, g0 + 0.45, 0), Vector3(2.6, 0.9, 1.0))
-			if kind == "bakery":
-				b.add("box", Vector3(0, g0 + 2.35, 0.1), Vector3(2.9, 0.06, 1.5), Color(0.85, 0.75, 0.5), Vector3(-10, 0, 0))
-				b.add("box", Vector3(0, g0 + 2.25, 0.85), Vector3(2.9, 0.3, 0.03), Color(0.8, 0.45, 0.25))
-				# hamur, un, somunlar
-				b.add("sphere", Vector3(0, g0 + 0.92, -0.05), Vector3(0.5, 0.14, 0.38), Color(0.95, 0.9, 0.78), Vector3.ZERO, 10)
-				b.add("cyl", Vector3(0, g0 + 0.875, -0.05), Vector3(0.8, 0.01, 0.6), Color(0.97, 0.96, 0.93), Vector3.ZERO, 10)
-				for k in 4:
-					b.add("sphere", Vector3(-0.95 + k * 0.24, g0 + 0.93, 0.25), Vector3(0.22, 0.13, 0.14), Color(0.78, 0.55, 0.3), Vector3(0, 20, 0), 8)
-				b.add("cyl", Vector3(0.95, g0 + 0.98, -0.2), Vector3(0.24, 0.22, 0.24), Color(0.82, 0.75, 0.6), Vector3.ZERO, 8)
-				# taş fırın (arkada)
-				b.add("box", Vector3(0, g0 + 0.6, -1.6), Vector3(1.6, 1.2, 1.2), Color(0.6, 0.56, 0.5))
-				b.add("hemi", Vector3(0, g0 + 1.2, -1.6), Vector3(1.6, 0.8, 1.2), Color(0.56, 0.52, 0.46), Vector3.ZERO, 10)
-				b.add("box", Vector3(0, g0 + 0.75, -0.99), Vector3(0.6, 0.45, 0.04), Color(0.1, 0.08, 0.07))
-				b.add("box", Vector3(0, g0 + 0.6, -0.985), Vector3(0.45, 0.14, 0.04), Color(0.95, 0.5, 0.15))
-				b.add("box", Vector3(0.5, g0 + 2.0, -1.8), Vector3(0.3, 1.0, 0.3), Color(0.5, 0.47, 0.42))
-				solid.call(Vector3(0, g0 + 0.8, -1.6), Vector3(1.6, 1.6, 1.2))
-				d["npc_at"] = c + Vector3(0, 0, -0.78)   # tezgâhın arkasında, hamurun başında
-				d["face"] = c + Vector3(0, 0, 3.0)
-			else:
-				# tente yırtık, bir yanı sarkmış
-				b.add("box", Vector3(-0.55, g0 + 2.3, 0.1), Vector3(1.7, 0.05, 1.5), Color(0.3, 0.45, 0.62), Vector3(-10, 0, 6))
-				b.add("box", Vector3(0.95, g0 + 1.75, 0.2), Vector3(1.0, 0.05, 1.3), Color(0.3, 0.45, 0.62), Vector3(-6, 0, -62))
-				# devrilmiş sandıklar, kırık testi, saçılmış mallar, açık boş kasa
-				b.add("box", Vector3(1.9, gy.call(1.9, 0.9) + 0.25, 0.9), Vector3(0.6, 0.5, 0.6), wood.lightened(0.05), Vector3(0, 25, 90))
-				b.add("box", Vector3(-1.7, gy.call(-1.7, 1.2) + 0.2, 1.2), Vector3(0.55, 0.4, 0.55), wood, Vector3(18, -30, 0))
-				for k in 7:
-					var a = k * 0.9
-					var q = Vector3(cos(a) * (0.7 + k * 0.16), 0, 1.1 + sin(a) * 0.5)
-					b.add("sphere", q + Vector3(0, gy.call(q.x, q.z) + 0.07, 0), Vector3.ONE * 0.14, [Color(0.9, 0.35, 0.2), Color(0.95, 0.75, 0.25), Color(0.5, 0.7, 0.3)][k % 3], Vector3.ZERO, 7)
-				b.add("hemi", Vector3(-0.6, gy.call(-0.6, 1.5) + 0.02, 1.5), Vector3(0.36, 0.3, 0.36), Color(0.62, 0.42, 0.3), Vector3(120, 30, 0), 8)
-				b.add("box", Vector3(0.3, g0 + 0.93, 0.05), Vector3(0.42, 0.12, 0.3), Color(0.25, 0.2, 0.16))
-				b.add("box", Vector3(0.3, g0 + 1.08, -0.1), Vector3(0.42, 0.3, 0.03), Color(0.3, 0.24, 0.18), Vector3(-25, 0, 0))
-				b.add("box", Vector3(0.3, g0 + 0.975, 0.05), Vector3(0.36, 0.01, 0.24), Color(0.08, 0.07, 0.06))
-				b.add("box", Vector3(-0.7, g0 + 0.89, 0.1), Vector3(0.5, 0.02, 0.3), Color(0.9, 0.88, 0.8), Vector3(0, 20, 0))
-				d["npc_at"] = c + Vector3(-0.2, 0, 1.9)
-				d["face"] = c + Vector3(0.3, 0, 0)
+		"stall_wrecked":
+			gv("gv_tezgah_kirik", root, Vector3(0, gy.call(0, 0), 0))
+			d["npc_at"] = c + Vector3(-0.2, 0, 1.9)
+			d["face"] = c + Vector3(0.3, 0, 0)
+		"bakery":
+			gv("gv_firin_tezgah", root, Vector3(0, gy.call(0, 0), 0))
+			d["npc_at"] = c + Vector3(0, 0, -0.78)   # tezgâhın arkasında, hamurun başında
+			d["face"] = c + Vector3(0, 0, 3.0)
 		"well_poisoned":
-			# zehirlenen kuyu: taş bilezik, çatı, mor su, çapraz çakılmış tahtalar, devrik kova
-			var g2: float = gy.call(0, 0)
-			var stone = Color(0.58, 0.56, 0.52)
-			for k in 12:
-				var a7 = TAU * k / 12.0
-				b.add("box", Vector3(cos(a7) * 0.9, g2 + 0.4, sin(a7) * 0.9), Vector3(0.5, 0.8, 0.3), stone.darkened((k % 3) * 0.06), Vector3(0, -rad_to_deg(a7) + 90.0, 0))
-			b.add("cyl", Vector3(0, g2 + 0.5, 0), Vector3(1.6, 0.04, 1.6), Color(0.45, 0.22, 0.55), Vector3.ZERO, 12)
-			for sx in [-1.0, 1.0]:
-				b.add("box", Vector3(sx * 1.05, g2 + 1.3, 0), Vector3(0.12, 2.6, 0.12), wood.darkened(0.15))
-			b.add("prism", Vector3(0, g2 + 2.85, 0), Vector3(2.6, 0.6, 1.6), Color(0.35, 0.26, 0.2))
-			b.add("cyl", Vector3(0, g2 + 2.2, 0), Vector3(0.12, 2.0, 0.12), wood, Vector3(0, 0, 90), 6)
-			b.add("box", Vector3(0, g2 + 0.86, 0), Vector3(2.3, 0.05, 0.2), wood.lightened(0.1), Vector3(0, 35, 0))
-			b.add("box", Vector3(0, g2 + 0.9, 0), Vector3(2.3, 0.05, 0.2), wood.lightened(0.05), Vector3(0, -35, 0))
-			b.add("cyl", Vector3(1.7, gy.call(1.7, 0.8) + 0.16, 0.8), Vector3(0.34, 0.36, 0.34), wood, Vector3(0, 0, 85), 8)
-			b.add("sphere", Vector3(2.1, gy.call(2.1, 0.8) + 0.01, 0.8), Vector3(0.9, 0.03, 0.6), Color(0.45, 0.22, 0.55), Vector3.ZERO, 9)
-			solid.call(Vector3(0, g2 + 0.45, 0), Vector3(2.0, 0.9, 2.0))
+			gv("gv_kuyu_zehir", root, Vector3(0, gy.call(0, 0), 0))
 			d["npc_at"] = c + Vector3(-1.2, 0, 1.9)
 			d["face"] = c
 		"barn_robbed":
-			# soyulan ambar: direkler üstünde küçük kiler, kapısı açık, kilidi kırık, içi boş; yerde dökülmüş pirinç
-			var g3: float = gy.call(0, 0)
-			for sx in [-1.0, 1.0]:
-				for sz in [-1.0, 1.0]:
-					b.add("cyl", Vector3(sx * 1.3, g3 + 0.3, sz * 1.0 - 0.6), Vector3(0.22, 0.6, 0.22), stone_c(), Vector3.ZERO, 6)
-			b.add("box", Vector3(0, g3 + 0.66, -0.6), Vector3(3.2, 0.14, 2.6), wood.darkened(0.1))
-			b.add("box", Vector3(0, g3 + 1.7, -1.75), Vector3(3.0, 2.0, 0.12), Color(0.86, 0.82, 0.72))
-			for sx in [-1.0, 1.0]:
-				b.add("box", Vector3(sx * 1.45, g3 + 1.7, -0.6), Vector3(0.12, 2.0, 2.4), Color(0.86, 0.82, 0.72))
-				b.add("box", Vector3(sx * 1.05, g3 + 1.7, 0.55), Vector3(0.9, 2.0, 0.12), Color(0.86, 0.82, 0.72))
-			b.add("box", Vector3(0, g3 + 1.7, -0.5), Vector3(2.7, 1.9, 2.1), Color(0.07, 0.06, 0.05))   # karanlık iç
-			b.add("box", Vector3(0, g3 + 2.5, 0.56), Vector3(1.3, 0.4, 0.12), Color(0.86, 0.82, 0.72))
-			b.add("prism", Vector3(0, g3 + 3.15, -0.6), Vector3(3.8, 0.9, 3.2), Color(0.3, 0.26, 0.24))
-			b.add("box", Vector3(0.95, g3 + 1.55, 1.0), Vector3(0.08, 1.6, 0.9), wood, Vector3(0, -25, 0))   # açık kapı kanadı
-			b.add("box", Vector3(0.3, gy.call(0.3, 1.5) + 0.04, 1.5), Vector3(0.14, 0.08, 0.1), Color(0.3, 0.3, 0.33), Vector3(0, 30, 20))   # kırık kilit
-			b.add("box", Vector3(0, g3 + 0.36, 1.0), Vector3(1.2, 0.12, 0.5), wood.darkened(0.15))   # basamak
-			b.add("sphere", Vector3(-0.3, g3 + 0.95, 0.1), Vector3(0.6, 0.4, 0.5), Color(0.72, 0.62, 0.42), Vector3(0, 0, 20), 8)   # kalan tek çuval
-			for k in 16:
-				b.add("sphere", Vector3(-0.5 + k * 0.1 + sin(k * 2.1) * 0.1, gy.call(0, 1.6) + 0.02, 1.4 + k * 0.08), Vector3(0.07, 0.02, 0.05), Color(0.97, 0.96, 0.9), Vector3.ZERO, 5)
-			solid.call(Vector3(0, g3 + 1.4, -0.6), Vector3(3.2, 2.8, 2.6))
+			gv("gv_ambar", root, Vector3(0, gy.call(0, 0), 0))
 			d["npc_at"] = c + Vector3(-1.3, 0, 2.0)
 			d["face"] = c + Vector3(0, 0, 0.5)
 		"stable_burnt":
-			# kundaklanan ahır: kömürleşmiş direkler, çökmüş kirişler, kül, yarı yanmış saman, su kovaları
-			var g4: float = gy.call(0, 0)
-			var burnt = Color(0.11, 0.1, 0.09)
-			b.add("cyl", Vector3(0, g4 + 0.015, -0.4), Vector3(4.2, 0.03, 3.6), Color(0.26, 0.25, 0.24), Vector3.ZERO, 12)
-			var hs = [2.4, 1.5, 2.0, 0.9]
-			for q in 4:
-				var px = (q % 2 - 0.5) * 3.4
-				var pz = (q / 2 - 0.5) * 2.6 - 0.4
-				b.add("box", Vector3(px, gy.call(px, pz) + hs[q] * 0.5, pz), Vector3(0.2, hs[q], 0.2), burnt, Vector3(0, 0, (q - 1.5) * 3.0))
-				solid.call(Vector3(px, gy.call(px, pz) + hs[q] * 0.5, pz), Vector3(0.2, hs[q], 0.2))
-			b.add("box", Vector3(-0.4, g4 + 1.2, -1.7), Vector3(3.6, 0.18, 0.18), burnt, Vector3(0, 0, -15))
-			b.add("box", Vector3(0.6, g4 + 0.5, -0.2), Vector3(0.18, 0.18, 3.0), burnt.lightened(0.04), Vector3(22, 14, 0))
-			b.add("box", Vector3(-0.9, g4 + 0.12, 0.3), Vector3(2.2, 0.16, 0.18), burnt, Vector3(0, 40, 0))
-			for k in 5:
-				b.add("box", Vector3(-1.2 + k * 0.6, g4 + 0.03, -0.6 + sin(k * 1.7) * 0.6), Vector3(0.5, 0.04, 0.14), Color(0.85, 0.4, 0.12).darkened(0.3 + (k % 2) * 0.2), Vector3(0, k * 40.0, 0))
-			b.add("sphere", Vector3(1.3, g4 + 0.3, -1.2), Vector3(1.1, 0.6, 0.9), Color(0.78, 0.66, 0.3), Vector3.ZERO, 8)
-			b.add("sphere", Vector3(1.0, g4 + 0.34, -1.0), Vector3(0.8, 0.5, 0.7), Color(0.16, 0.14, 0.1), Vector3.ZERO, 7)
-			for k in 2:
-				b.add("cyl", Vector3(-2.2 + k * 0.45, gy.call(-2.2, 1.6) + 0.18, 1.6 + k * 0.2), Vector3(0.34, 0.36, 0.34), wood, Vector3.ZERO, 8)
+			gv("gv_ahir_yanik", root, Vector3(0, gy.call(0, 0), 0))
 			d["npc_at"] = c + Vector3(0.6, 0, 2.2)
 			d["face"] = c + Vector3(0, 0, -0.4)
 		"workbench":
-			# soyulan atölye: sundurma altında tezgâh, arkada alet panosu (boş askılar), açık boş parça sandığı, talaş
-			var g5: float = gy.call(0, 0)
-			b.add("box", Vector3(0, g5 + 0.84, 0), Vector3(2.6, 0.1, 0.9), wood.lightened(0.08))
-			for sx in [-1.0, 1.0]:
-				for sz in [-1.0, 1.0]:
-					b.add("box", Vector3(sx * 1.2, g5 + 0.4, sz * 0.38), Vector3(0.1, 0.8, 0.1), wood.darkened(0.1))
-			b.add("box", Vector3(0, g5 + 1.5, -0.75), Vector3(2.8, 1.6, 0.08), wood.darkened(0.2))
-			for sx in [-1.0, 1.0]:
-				b.add("box", Vector3(sx * 1.4, g5 + 1.3, -0.75), Vector3(0.12, 2.6, 0.12), wood.darkened(0.25))
-				b.add("box", Vector3(sx * 1.4, g5 + 1.2, 0.9), Vector3(0.1, 2.4, 0.1), wood.darkened(0.25))
-			b.add("box", Vector3(0, g5 + 2.6, 0.1), Vector3(3.2, 0.06, 2.0), Color(0.4, 0.3, 0.24), Vector3(-8, 0, 0))
-			for k in 8:
-				b.add("cyl", Vector3(-1.05 + k * 0.3, g5 + 1.9, -0.68), Vector3(0.03, 0.1, 0.03), Color(0.3, 0.3, 0.33), Vector3(90, 0, 0), 4)
-			b.add("box", Vector3(-1.05, g5 + 1.62, -0.69), Vector3(0.06, 0.5, 0.03), Color(0.3, 0.3, 0.33))   # kalan tek alet
-			b.add("box", Vector3(-1.05, g5 + 1.4, -0.69), Vector3(0.16, 0.12, 0.05), Color(0.3, 0.3, 0.33))
-			for k in 3:   # çalınan aletlerin panodaki soluk izi
-				b.add("box", Vector3(-0.45 + k * 0.6, g5 + 1.6, -0.705), Vector3(0.1, 0.5, 0.01), wood.lightened(0.12))
-			b.add("box", Vector3(1.8, gy.call(1.8, 0.3) + 0.25, 0.3), Vector3(0.8, 0.5, 0.6), wood)
-			b.add("box", Vector3(1.8, gy.call(1.8, 0.3) + 0.46, 0.3), Vector3(0.7, 0.1, 0.5), Color(0.07, 0.06, 0.05))
-			b.add("box", Vector3(1.8, gy.call(1.8, 0.3) + 0.4, -0.2), Vector3(0.8, 0.06, 0.6), wood.lightened(0.05), Vector3(-70, 0, 0))
-			b.add("box", Vector3(0.4, g5 + 0.9, 0.0), Vector3(0.5, 0.02, 0.36), Color(0.9, 0.87, 0.78), Vector3(0, 12, 0))   # çizim kâğıdı
-			for k in 10:
-				b.add("box", Vector3(sin(k * 2.3) * 1.2, gy.call(0, 0.9) + 0.012, 0.8 + cos(k * 1.9) * 0.4), Vector3(0.1, 0.01, 0.03), wood.lightened(0.25), Vector3(0, k * 37.0, 0))
-			solid.call(Vector3(0, g5 + 0.45, 0), Vector3(2.6, 0.9, 0.9))
-			solid.call(Vector3(0, g5 + 1.3, -0.75), Vector3(2.8, 2.6, 0.12))
+			gv("gv_atolye", root, Vector3(0, gy.call(0, 0), 0))
 			d["npc_at"] = c + Vector3(-0.3, 0, 1.4)
 			d["face"] = c + Vector3(0.3, 0, 0)
 		"notice":
-			# kayıp ilanı panosu: saçaklı tahta pano, üstünde yüz çizimli ilanlar, altında adak mumu
-			var g6: float = gy.call(0, 0)
-			for sx in [-1.0, 1.0]:
-				b.add("box", Vector3(sx * 1.1, g6 + 1.2, 0), Vector3(0.12, 2.4, 0.12), wood.darkened(0.2))
-				solid.call(Vector3(sx * 1.1, g6 + 1.2, 0), Vector3(0.12, 2.4, 0.12))
-			b.add("box", Vector3(0, g6 + 1.5, 0), Vector3(2.1, 1.3, 0.06), wood)
-			b.add("prism", Vector3(0, g6 + 2.5, 0), Vector3(2.7, 0.4, 0.7), Color(0.3, 0.25, 0.22))
-			for k in 5:
-				var q6 = Vector3(-0.72 + (k % 3) * 0.72 + (0.36 if k >= 3 else 0.0), g6 + (1.78 if k < 3 else 1.24), 0.04)
-				b.add("box", q6, Vector3(0.44, 0.52, 0.01), Color(0.92, 0.89, 0.78), Vector3(0, 0, sin(k * 3.1) * 5.0))
-				b.add("sphere", q6 + Vector3(0, 0.08, 0.008), Vector3(0.2, 0.22, 0.01), Color(0.3, 0.27, 0.25), Vector3.ZERO, 8)
-				b.add("box", q6 + Vector3(0, -0.17, 0.008), Vector3(0.3, 0.03, 0.005), Color(0.6, 0.15, 0.12))
-			b.add("cyl", Vector3(0.5, g6 + 0.1, 0.5), Vector3(0.1, 0.2, 0.1), Color(0.95, 0.93, 0.85), Vector3.ZERO, 6)
-			b.add("cone", Vector3(0.5, g6 + 0.26, 0.5), Vector3(0.05, 0.1, 0.05), Color(1.0, 0.7, 0.25), Vector3.ZERO, 5)
-			b.add("hemi", Vector3(0.2, g6 + 0.0, 0.55), Vector3(0.22, 0.1, 0.22), Color(0.3, 0.2, 0.15), Vector3(180, 0, 0), 8)
-			solid.call(Vector3(0, g6 + 1.5, 0), Vector3(2.1, 1.3, 0.1))
+			gv("gv_ilan", root, Vector3(0, gy.call(0, 0), 0))
 			d["npc_at"] = c + Vector3(-0.4, 0, 1.4)
 			d["face"] = c + Vector3(-0.4, 0, 0)
 		"checkpoint":
 			# yolu kesen bariyer + nöbetçi kulübesi + gözetleme kulesi + bayrak
 			var g1: float = gy.call(0, 0)
-			for sx in [-1.0, 1.0]:
-				b.add("box", Vector3(sx * 3.2, gy.call(sx * 3.2, 0) + 0.6, 0), Vector3(0.22, 1.2, 0.22), wood.darkened(0.2))
-				solid.call(Vector3(sx * 3.2, gy.call(sx * 3.2, 0) + 0.6, 0), Vector3(0.22, 1.2, 0.22))
-			var bar = Node3D.new()
-			root.add_child(bar)
-			bar.position = Vector3(-3.2, g1 + 1.1, 0)
-			var bb = MB.new()
-			bb.add("box", Vector3(3.2, 0, 0), Vector3(6.6, 0.14, 0.14), Color(0.85, 0.82, 0.75))
-			for k in 4:
-				bb.add("box", Vector3(0.9 + k * 1.6, 0, 0), Vector3(0.7, 0.15, 0.15), Color(0.75, 0.2, 0.16))
-			bb.add("box", Vector3(-0.5, 0, 0), Vector3(0.6, 0.3, 0.3), Color(0.35, 0.33, 0.32))
-			_part(bar, bb)
+			for sx in [-3.2, 3.2]:
+				gv("gv_bariyer_dikme", root, Vector3(sx, gy.call(sx, 0), 0))
+			var bar = gv("gv_bariyer_kol", root, Vector3(-3.2, g1 + 1.1, 0))
 			var bcs = CollisionShape3D.new()
 			var bsh = BoxShape3D.new()
 			bsh.size = Vector3(6.4, 1.2, 0.3)
@@ -1898,33 +1651,18 @@ func site(kind: String, c: Vector3) -> Dictionary:
 			body.add_child(bcs)
 			d["bar"] = bar
 			d["bar_cs"] = bcs
-			# kulübe
-			var hp = Vector3(5.2, gy.call(5.2, -1.5), -1.5)
-			b.add("box", hp + Vector3(0, 1.1, 0), Vector3(2.2, 2.2, 2.2), Color(0.8, 0.74, 0.6))
-			b.add("prism", hp + Vector3(0, 2.6, 0), Vector3(2.8, 0.9, 2.8), Color(0.3, 0.25, 0.22))
-			b.add("box", hp + Vector3(-1.11, 1.3, 0), Vector3(0.04, 0.8, 1.0), Color(0.15, 0.13, 0.12))
-			solid.call(hp + Vector3(0, 1.1, 0), Vector3(2.2, 2.2, 2.2))
-			# kule
-			var tp = Vector3(-5.6, gy.call(-5.6, -2.0), -2.0)
-			for q in 4:
-				b.add("cyl", tp + Vector3((q % 2 - 0.5) * 2.0, 2.8, (q / 2 - 0.5) * 2.0), Vector3(0.22, 5.6, 0.22), wood, Vector3.ZERO, 6)
-			b.add("box", tp + Vector3(0, 5.6, 0), Vector3(2.8, 0.2, 2.8), wood)
-			for q in 4:
-				var a2 = q * PI * 0.5
-				b.add("box", tp + Vector3(cos(a2) * 1.35, 6.1, sin(a2) * 1.35), Vector3(0.08, 0.8, 2.7), wood.darkened(0.1), Vector3(0, -rad_to_deg(a2), 0))
-			b.add("prism", tp + Vector3(0, 7.4, 0), Vector3(3.4, 1.0, 3.4), Color(0.3, 0.22, 0.16))
-			solid.call(tp + Vector3(0, 2.8, 0), Vector3(2.2, 5.6, 2.2))
-			# bayrak
-			b.add("cyl", Vector3(4.0, gy.call(4.0, 1.2) + 2.2, 1.2), Vector3(0.08, 4.4, 0.08), wood.darkened(0.2), Vector3.ZERO, 6)
-			b.add("box", Vector3(4.7, gy.call(4.0, 1.2) + 3.9, 1.2), Vector3(1.3, 0.8, 0.03), Color(0.2, 0.35, 0.6))
+			gv("gv_nobet_kulube", root, Vector3(5.2, gy.call(5.2, -1.5), -1.5))
+			gv("gv_gozetleme", root, Vector3(-5.6, gy.call(-5.6, -2.0), -2.0))
+			gv("gv_flama", root, Vector3(4.0, gy.call(4.0, 1.2), 1.2))
 			d["npc_at"] = c + Vector3(1.4, 0, 1.4)
 			d["face"] = c + Vector3(1.4, 0, 8.0)
-	_site_more(kind, root, b, d, c, gy, solid)
-	_site_jobs(kind, root, b, d, c, gy, solid)
-	_site_rogue(kind, root, b, d, c, gy, solid)
+	_site_more(kind, root, d, c, gy)
+	_site_jobs(kind, root, d, c, gy)
+	_site_rogue(kind, root, d, c, gy)
+	if kind == "bridge":
+		_site_bridge(root, d)
 	if kind == "depot":
-		_site_depot(root, b, d, c, gy, solid)
-	_part(root, b)
+		_site_depot(root, d, c, gy)
 	sites[key] = d
 	return d
 
@@ -1944,141 +1682,14 @@ func open_barrier() -> void:
 
 
 # ====================================================================== ipuçları (soruşturma)
-func _build_clue(root: Node3D, idx: int, rng: RandomNumberGenerator, ck := "") -> void:
-	var b = MB.new()
-	if ck == "":
+const IZ_MODEL := {"prints": "ayak", "ash": "ates", "bandana": "bandana", "rice": "pirinc", "vial": "sise", "rag": "bez", "bag": "canta", "puppet": "kukla",
+	"clay": "kil", "receipt": "makbuz", "sandal": "sandalet", "skin": "gomlek", "needle": "senbon"}
+
+
+func _build_clue(root: Node3D, idx: int, _rng: RandomNumberGenerator, ck := "") -> void:
+	if not IZ_MODEL.has(ck):
 		ck = ["prints", "ash", "bandana"][idx % 3]
-	if not ck in ["prints", "ash", "bandana"]:
-		_build_clue2(root, b, ck, rng)
-		_part(root, b)
-		return
-	match ["prints", "ash", "bandana"].find(ck):
-		0:   # çamurlu sandal izleri: ıslak toprağa basılmış bir sıra iz
-			for k in 6:
-				var z = -0.9 + k * 0.36
-				var x = 0.12 if k % 2 == 0 else -0.12
-				b.add("sphere", Vector3(x, 0.045, z), Vector3(0.15, 0.03, 0.32), Color(0.17, 0.12, 0.08), Vector3(0, rng.randf_range(-8, 8), 0), 8)
-				b.add("sphere", Vector3(x, 0.05, z - 0.11), Vector3(0.11, 0.03, 0.11), Color(0.12, 0.085, 0.06), Vector3.ZERO, 6)
-			for k in 5:
-				b.add("sphere", Vector3(rng.randf_range(-0.15, 0.15), 0.0, -0.8 + k * 0.4), Vector3(rng.randf_range(0.8, 1.1), 0.07, rng.randf_range(0.7, 0.9)), Color(0.36, 0.27, 0.17).darkened(rng.randf() * 0.1), Vector3.ZERO, 9)
-		1:   # sönmüş ateş: kül halkası, kömürleşmiş odunlar, kemirilmiş kemik
-			b.add("cyl", Vector3(0, 0.015, 0), Vector3(1.0, 0.03, 1.0), Color(0.3, 0.29, 0.28), Vector3.ZERO, 10)
-			for k in 7:
-				var a = TAU * k / 7.0
-				b.add("sphere", Vector3(cos(a) * 0.56, 0.07, sin(a) * 0.56), Vector3(0.24, 0.16, 0.22), Color(0.45, 0.43, 0.4), Vector3.ZERO, 6)
-			for k in 4:
-				b.add("cyl", Vector3(cos(k * 1.6) * 0.14, 0.09, sin(k * 1.6) * 0.14), Vector3(0.09, 0.6, 0.09), Color(0.1, 0.09, 0.08), Vector3(80, k * 47, 0), 6)
-			b.add("cyl", Vector3(0.75, 0.03, 0.3), Vector3(0.035, 0.26, 0.035), Color(0.92, 0.9, 0.82), Vector3(90, 40, 0), 6)
-			for sd in [-1.0, 1.0]:
-				b.add("sphere", Vector3(0.75 + sd * 0.085, 0.03, 0.3 - sd * 0.1), Vector3.ONE * 0.06, Color(0.92, 0.9, 0.82), Vector3.ZERO, 6)
-		2:   # kırık dala takılmış yırtık bandana
-			b.add("cyl", Vector3(0, 0.35, 0), Vector3(0.05, 0.7, 0.05), Color(0.36, 0.26, 0.16), Vector3(0, 0, 8), 5)
-			b.add("cyl", Vector3(0.12, 0.6, 0), Vector3(0.03, 0.34, 0.03), Color(0.36, 0.26, 0.16), Vector3(0, 0, -55), 5)
-			b.add("box", Vector3(0.24, 0.6, 0.0), Vector3(0.26, 0.2, 0.012), Color(0.62, 0.14, 0.12), Vector3(0, 0, -20))
-			b.add("box", Vector3(0.36, 0.47, 0.01), Vector3(0.1, 0.24, 0.012), Color(0.58, 0.12, 0.1), Vector3(0, 0, 12))
-			b.add("box", Vector3(0.2, 0.45, -0.01), Vector3(0.07, 0.16, 0.012), Color(0.6, 0.13, 0.11), Vector3(0, 0, -8))
-	_part(root, b)
-
-
-## Soruşturmaya özgü ipuçları (olayın kendi eşyası) ve S görevlerinin izleri
-func _build_clue2(root: Node3D, b: MB, ck: String, rng: RandomNumberGenerator) -> void:
-	var mud = Color(0.36, 0.27, 0.17)
-	match ck:
-		"rice":   # yırtık çuval köşesi + dökülmüş pirinç izi
-			b.add("sphere", Vector3(-0.5, 0.1, 0), Vector3(0.5, 0.2, 0.36), Color(0.72, 0.62, 0.42), Vector3(0, 20, 0), 8)
-			b.add("box", Vector3(-0.3, 0.06, 0.1), Vector3(0.26, 0.02, 0.2), Color(0.66, 0.56, 0.38), Vector3(0, 35, 12))
-			for k in 26:
-				var z = -0.1 + k * 0.07
-				b.add("sphere", Vector3(-0.25 + k * 0.05 + rng.randf_range(-0.06, 0.06), 0.02, z * 0.4 + rng.randf_range(-0.07, 0.07)), Vector3(0.05, 0.02, 0.03), Color(0.97, 0.96, 0.9), Vector3(0, rng.randf() * 180.0, 0), 5)
-			b.add("sphere", Vector3(-0.15, 0.03, 0.02), Vector3(0.3, 0.05, 0.22), Color(0.97, 0.96, 0.9), Vector3.ZERO, 8)
-		"vial":   # devrik boş şişe, mantarı, mor tortu, kurumuş otlar
-			b.add("sphere", Vector3(0.1, 0.012, 0.05), Vector3(0.7, 0.02, 0.5), Color(0.42, 0.2, 0.5), Vector3.ZERO, 10)
-			b.add("cyl", Vector3(0, 0.07, 0), Vector3(0.13, 0.24, 0.13), Color(0.55, 0.75, 0.6), Vector3(90, 25, 0), 8)
-			b.add("cyl", Vector3(0.07, 0.07, -0.15), Vector3(0.06, 0.1, 0.06), Color(0.55, 0.75, 0.6), Vector3(90, 25, 0), 6)
-			b.add("cyl", Vector3(0.3, 0.03, -0.28), Vector3(0.06, 0.06, 0.06), Color(0.6, 0.45, 0.28), Vector3(70, 0, 0), 6)
-			for k in 7:
-				var a = TAU * k / 7.0
-				b.add("box", Vector3(cos(a) * 0.38, 0.08, sin(a) * 0.3), Vector3(0.02, 0.2, 0.012), Color(0.5, 0.42, 0.2), Vector3(rng.randf_range(30, 60), rad_to_deg(a), 0))
-		"rag":   # yağlı yanık bezler + devrik yağ testisi
-			b.add("sphere", Vector3(0.25, 0.012, 0.1), Vector3(0.8, 0.02, 0.6), Color(0.12, 0.1, 0.08), Vector3.ZERO, 10)
-			for k in 3:
-				var q = Vector3(-0.3 + k * 0.28, 0.05, rng.randf_range(-0.2, 0.2))
-				b.add("sphere", q, Vector3(0.3, 0.08, 0.24), Color(0.16, 0.13, 0.11), Vector3(0, rng.randf() * 90.0, 0), 7)
-				b.add("box", q + Vector3(0.1, 0.03, 0.06), Vector3(0.16, 0.015, 0.1), Color(0.75, 0.68, 0.5), Vector3(8, rng.randf() * 90.0, 10))
-				b.add("box", q + Vector3(0.02, 0.045, 0.0), Vector3(0.12, 0.012, 0.03), Color(0.85, 0.4, 0.12), Vector3(0, rng.randf() * 90.0, 0))
-			b.add("sphere", Vector3(0.55, 0.14, -0.2), Vector3(0.3, 0.28, 0.28), Color(0.55, 0.36, 0.24), Vector3(0, 0, 80), 8)
-			b.add("cyl", Vector3(0.38, 0.14, -0.2), Vector3(0.14, 0.1, 0.14), Color(0.5, 0.32, 0.22), Vector3(0, 0, 80), 7)
-		"bag":   # yırtık yolcu çantası, saçılmış eşyalar
-			b.add("sphere", Vector3(0, 0.13, 0), Vector3(0.55, 0.26, 0.4), Color(0.58, 0.48, 0.32), Vector3(0, 15, 0), 8)
-			b.add("box", Vector3(0.05, 0.2, 0.0), Vector3(0.3, 0.015, 0.04), Color(0.1, 0.08, 0.07), Vector3(0, 40, 0))   # yırtık
-			b.add("box", Vector3(-0.35, 0.03, 0.2), Vector3(0.6, 0.02, 0.05), Color(0.4, 0.3, 0.2), Vector3(0, -30, 0))   # kopuk askı
-			b.add("hemi", Vector3(0.5, 0.0, 0.25), Vector3(0.2, 0.1, 0.2), Color(0.3, 0.2, 0.15), Vector3(180, 0, 0), 8)   # çanak
-			b.add("box", Vector3(0.42, 0.02, -0.25), Vector3(0.2, 0.02, 0.06), Color(0.75, 0.62, 0.4), Vector3(0, 55, 0))   # tarak
-			b.add("box", Vector3(-0.1, 0.02, 0.45), Vector3(0.24, 0.025, 0.11), Color(0.7, 0.6, 0.4), Vector3(0, -20, 0))   # hasır sandal
-			b.add("box", Vector3(-0.1, 0.045, 0.45), Vector3(0.02, 0.02, 0.11), Color(0.3, 0.3, 0.6), Vector3(0, -20, 0))
-			b.add("box", Vector3(0.2, 0.02, 0.5), Vector3(0.22, 0.01, 0.16), Color(0.92, 0.9, 0.8), Vector3(0, 25, 0))   # yol izni kâğıdı
-		"puppet":   # kopmuş kukla kolu: eklem zorlanmış, chakra ipi kesik
-			var pw = Color(0.72, 0.6, 0.42)
-			b.add("cyl", Vector3(-0.2, 0.06, 0), Vector3(0.1, 0.42, 0.1), pw, Vector3(90, 70, 0), 7)
-			b.add("sphere", Vector3(0.02, 0.06, 0.08), Vector3.ONE * 0.12, pw.darkened(0.2), Vector3.ZERO, 7)
-			b.add("box", Vector3(0.16, 0.05, 0.13), Vector3(0.14, 0.05, 0.11), pw, Vector3(0, -20, 0))
-			for k in 4:
-				b.add("cyl", Vector3(0.27 + k * 0.004, 0.05, 0.12 + (k - 1.5) * 0.03), Vector3(0.022, 0.12, 0.022), pw.lightened(0.05), Vector3(90, 70 - k * 8, 0), 5)
-			b.add("cyl", Vector3(-0.42, 0.06, -0.08), Vector3(0.05, 0.05, 0.05), Color(0.35, 0.33, 0.33), Vector3(90, 70, 0), 6)   # kırık mil
-			for k in 5:
-				b.add("box", Vector3(-0.1 + k * 0.16, 0.012, -0.3 + sin(k * 1.3) * 0.08), Vector3(0.17, 0.006, 0.012), Color(0.6, 0.85, 1.0), Vector3(0, k * 22.0 - 40.0, 0))
-			for k in 6:
-				b.add("box", Vector3(rng.randf_range(-0.5, 0.5), 0.01, rng.randf_range(-0.4, 0.4)), Vector3(0.06, 0.008, 0.02), pw.lightened(0.1), Vector3(0, rng.randf() * 180.0, 0))
-		"clay":   # kil topakları, biri parmak izli; kumdan sararmış eldiven
-			for k in 5:
-				var q2 = Vector3(rng.randf_range(-0.4, 0.4), 0.06, rng.randf_range(-0.3, 0.3))
-				b.add("sphere", q2, Vector3(rng.randf_range(0.14, 0.24), 0.12, rng.randf_range(0.14, 0.22)), Color(0.86, 0.84, 0.8).darkened(rng.randf() * 0.08), Vector3.ZERO, 7)
-			b.add("sphere", Vector3(0, 0.1, 0), Vector3(0.3, 0.16, 0.26), Color(0.86, 0.84, 0.8), Vector3.ZERO, 8)
-			for k in 4:
-				b.add("sphere", Vector3(-0.06 + k * 0.04, 0.175, 0.02), Vector3(0.03, 0.02, 0.07), Color(0.6, 0.58, 0.55), Vector3.ZERO, 5)
-			b.add("box", Vector3(0.5, 0.025, 0.25), Vector3(0.16, 0.04, 0.22), Color(0.8, 0.68, 0.3), Vector3(0, 30, 0))
-			for k in 4:
-				b.add("box", Vector3(0.44 + k * 0.035, 0.025, 0.4 + k * 0.012), Vector3(0.03, 0.035, 0.12), Color(0.8, 0.68, 0.3), Vector3(0, 30 - k * 6, 0))
-		"receipt":   # taşın altına sıkışmış ıslak makbuzlar, su birikintisi
-			b.add("sphere", Vector3(0.1, 0.01, 0.0), Vector3(0.9, 0.018, 0.7), Color(0.4, 0.5, 0.58), Vector3.ZERO, 10)
-			for k in 4:
-				var yw = rng.randf_range(-40, 40)
-				var q3 = Vector3(-0.2 + k * 0.14, 0.022 + k * 0.004, rng.randf_range(-0.1, 0.1))
-				b.add("box", q3, Vector3(0.2, 0.004, 0.3), Color(0.88, 0.85, 0.74).darkened(k * 0.04), Vector3(0, yw, 0))
-				for j in 3:
-					b.add("box", q3 + Vector3(0, 0.004, -0.08 + j * 0.07).rotated(Vector3.UP, deg_to_rad(yw)), Vector3(0.14, 0.003, 0.012), Color(0.2, 0.2, 0.3), Vector3(0, yw, 0))
-				b.add("cyl", q3 + Vector3(0.05, 0.005, 0.1).rotated(Vector3.UP, deg_to_rad(yw)), Vector3(0.05, 0.003, 0.05), Color(0.7, 0.15, 0.12), Vector3.ZERO, 7)
-			b.add("sphere", Vector3(-0.25, 0.08, -0.05), Vector3(0.26, 0.16, 0.22), Color(0.5, 0.5, 0.48), Vector3.ZERO, 7)
-		"sandal":   # küçük çocuk sandaleti + sürüklenme izi + düşmüş fırıldak
-			for sx in [-0.1, 0.1]:
-				b.add("box", Vector3(sx, 0.012, 0.6), Vector3(0.05, 0.012, 2.2), mud.darkened(0.25), Vector3(0, sx * 12.0, 0))
-			b.add("box", Vector3(0.2, 0.03, -0.5), Vector3(0.11, 0.03, 0.2), Color(0.8, 0.7, 0.45), Vector3(0, 35, 0))
-			b.add("box", Vector3(0.2, 0.05, -0.53), Vector3(0.11, 0.025, 0.03), Color(0.8, 0.2, 0.2), Vector3(0, 35, 0))
-			b.add("cyl", Vector3(-0.3, 0.02, -0.3), Vector3(0.02, 0.4, 0.02), Color(0.5, 0.38, 0.25), Vector3(90, 60, 0), 5)
-			for k in 4:
-				b.add("box", Vector3(-0.47, 0.03, -0.4) + Vector3(cos(k * PI * 0.5), 0, sin(k * PI * 0.5)) * 0.06, Vector3(0.1, 0.01, 0.06), [Color(0.9, 0.3, 0.3), Color(0.95, 0.85, 0.3)][k % 2], Vector3(0, -k * 90.0, 20))
-		"skin":   # dev yılanın attığı gömlek: S çizen, yer yer çökmüş soluk tüp; pul halkaları, ağız kısmı yırtık
-			var sc2 = Color(1.0, 0.95, 0.74)
-			for k in 30:
-				var t = k / 29.0
-				var q4 = Vector3(sin(t * TAU) * 0.6, 0.0, -1.7 + t * 3.4)
-				var yw4 = rad_to_deg(atan2(cos(t * TAU) * 0.6 * TAU / 3.4, 1.0))
-				var r = 0.3 * (0.45 + 0.55 * sin(clampf(t * 1.15, 0.0, 1.0) * PI)) * (0.8 + 0.2 * sin(k * 2.3))
-				b.add("sphere", q4 + Vector3(0, r * 0.45, 0), Vector3(r * 2.0, r * 1.1, 0.26), sc2.darkened(0.05 * (k % 2)), Vector3(0, yw4, 0), 8)
-				if k % 2 == 0:
-					b.add("box", q4 + Vector3(0, r * 0.98, 0), Vector3(r * 1.5, 0.02, 0.04), Color(0.7, 0.58, 0.36), Vector3(0, yw4, 0))
-			for sx in [-1.0, 1.0]:   # yırtık ağız: iki yana açılmış ince zar
-				b.add("box", Vector3(sx * 0.22, 0.03, 1.85), Vector3(0.3, 0.012, 0.5), sc2.lightened(0.06), Vector3(0, sx * 28.0, sx * -10.0))
-		"needle":   # parçalanmış kapı tahtasına saplı zehirli senbonlar
-			b.add("box", Vector3(0, 0.04, 0), Vector3(0.9, 0.06, 0.4), Color(0.45, 0.33, 0.2), Vector3(0, 12, 4))
-			b.add("box", Vector3(0.5, 0.03, 0.3), Vector3(0.4, 0.05, 0.14), Color(0.42, 0.3, 0.18), Vector3(0, -30, 0))
-			for k in 6:
-				var q5 = Vector3(-0.32 + k * 0.13, 0.2, rng.randf_range(-0.1, 0.1))
-				var tilt = Vector3(rng.randf_range(-28, 28), 0, rng.randf_range(-28, 28))
-				b.add("cyl", q5, Vector3(0.014, 0.34, 0.014), Color(0.78, 0.8, 0.84), tilt, 4)
-				b.add("sphere", q5 - Vector3(0, 0.13, 0), Vector3(0.05, 0.03, 0.05), Color(0.5, 0.25, 0.6), Vector3.ZERO, 5)
-	if not ck in ["sandal", "skin"]:
-		b.add("sphere", Vector3(0, -0.02, 0), Vector3(1.2, 0.05, 1.0), mud.lightened(0.05), Vector3.ZERO, 9)
+	gv("gv_iz_" + String(IZ_MODEL[ck]), root)
 
 
 ## Soruşturmada aranan eşyanın ipucu türü
@@ -2127,16 +1738,8 @@ func _act_examine(it: Dictionary) -> void:
 
 # ====================================================================== ganimet (çalınan mallar)
 func _build_loot(root: Node3D) -> void:
-	var b = MB.new()
-	b.add("sphere", Vector3(0, 0.22, 0), Vector3(0.6, 0.48, 0.52), Color(0.72, 0.62, 0.42), Vector3.ZERO, 10)
-	b.add("sphere", Vector3(0, 0.5, 0), Vector3(0.2, 0.16, 0.2), Color(0.68, 0.58, 0.4), Vector3.ZERO, 8)
-	b.add("cyl", Vector3(0, 0.44, 0), Vector3(0.21, 0.03, 0.21), Color(0.4, 0.3, 0.2), Vector3.ZERO, 8)
-	var top = _part(root, b)
-	top.name = "top"
-	var c2 = MB.new()
-	c2.add("box", Vector3(0.55, 0.14, 0.1), Vector3(0.42, 0.28, 0.3), Color(0.25, 0.2, 0.16))
-	c2.add("box", Vector3(0.55, 0.29, 0.1), Vector3(0.44, 0.03, 0.32), Color(0.5, 0.42, 0.2))
-	_part(root, c2)
+	gv("gv_cuval", root).name = "top"
+	gv("gv_cuval_y", root)
 
 
 ## Çuvalı omuzla: çök, kavra, sırtına at (teslim edene kadar sırtında)
@@ -2191,33 +1794,14 @@ func cart_begin(npc: Node3D) -> void:
 	var od: Dictionary = LazyFx.g("TownAnimals").ox()
 	var ox: Node3D = od["root"]
 	get_tree().current_scene.add_child(ox)
-	var cart = MeshInstance3D.new()
-	var cb = MB.new()
-	var wood = Color(0.52, 0.38, 0.24)
-	cb.add("box", Vector3(0, 1.1, 0), Vector3(2.0, 0.25, 3.2), wood)
-	for sx in [-1.0, 1.0]:
-		cb.add("box", Vector3(sx * 0.97, 1.45, 0), Vector3(0.07, 0.5, 3.2), wood.darkened(0.12))
-		cb.add("cyl", Vector3(1.05 * sx, 0.7, 0), Vector3(1.4, 0.15, 1.4), wood.darkened(0.3), Vector3(0, 0, 90), 10)
-		cb.add("cyl", Vector3(1.14 * sx, 0.7, 0), Vector3(0.3, 0.06, 0.3), Color(0.3, 0.3, 0.32), Vector3(0, 0, 90), 8)
-	cb.add("box", Vector3(0, 1.45, 1.57), Vector3(2.0, 0.5, 0.07), wood.darkened(0.12))
-	cb.add("box", Vector3(0, 0.95, -2.3), Vector3(0.12, 0.12, 1.8), wood)
-	# yük: sandıklar, çuvallar, testi, üstü yarı örtülü
-	cb.add("box", Vector3(-0.42, 1.52, 0.9), Vector3(0.8, 0.6, 0.8), Color(0.6, 0.45, 0.28))
-	cb.add("box", Vector3(0.45, 1.47, 0.95), Vector3(0.75, 0.5, 0.75), Color(0.56, 0.42, 0.26), Vector3(0, 12, 0))
-	cb.add("box", Vector3(-0.1, 2.02, 0.92), Vector3(0.7, 0.42, 0.7), Color(0.63, 0.48, 0.3), Vector3(0, -15, 0))
-	for k in 3:
-		cb.add("sphere", Vector3(-0.5 + k * 0.5, 1.5, -0.2), Vector3(0.56, 0.44, 0.5), Color(0.75, 0.68, 0.5).darkened(0.05 * k), Vector3.ZERO, 8)
-	cb.add("sphere", Vector3(0.0, 1.85, -0.25), Vector3(0.5, 0.4, 0.46), Color(0.72, 0.64, 0.46), Vector3.ZERO, 8)
-	cb.add("cyl", Vector3(0.6, 1.5, -1.1), Vector3(0.4, 0.55, 0.4), Color(0.6, 0.38, 0.26), Vector3.ZERO, 9)
-	cb.add("box", Vector3(0, 2.3, 0.9), Vector3(1.9, 0.04, 1.2), Color(0.3, 0.42, 0.55), Vector3(4, 0, 3))
-	cart.mesh = cb.build(mat)
+	var cart: Node3D = LazyFx.g("TownAnimals").araba("tuccar")   # açık kasa: örtülü sandıklar, çuvallar, küpler
 	get_tree().current_scene.add_child(cart)
 	_own(ox, true)
 	_own(cart, true)
 	var back = -_fd(npc)
 	ox.global_position = npc.global_position + back * 2.4
 	cart.global_position = npc.global_position + back * 6.0
-	cart_d = {"npc": npc, "ox": ox, "cart": cart, "legs": od["legs"], "trail": [npc.global_position + back * 8.0, npc.global_position + back * 4.0, npc.global_position], "ph": 0.0}
+	cart_d = {"npc": npc, "ox": ox, "cart": cart, "od": od, "v": 0.0, "trail": [npc.global_position + back * 8.0, npc.global_position + back * 4.0, npc.global_position], "ph": 0.0}
 	_cart_place(0.0, true)
 
 
@@ -2251,13 +1835,11 @@ func _cart_place(moved: float, snap := false) -> void:
 		n.global_position = p if snap else n.global_position.lerp(p, 0.5)
 		if Vector2(dir.x, dir.z).length() > 0.01:
 			n.rotation.y = lerp_angle(n.rotation.y, atan2(-dir.x, -dir.z), 1.0 if snap else 0.15)
-	cart_d["ph"] = float(cart_d["ph"]) + moved * 2.6
-	var legs: Array = cart_d["legs"]
-	for i in legs.size():
-		(legs[i] as Node3D).rotation.x = sin(float(cart_d["ph"]) + (PI if i in [1, 2] else 0.0)) * (0.4 if moved > 0.0005 else 0.0)
+	LazyFx.g("TownAnimals").egim(ox, 0.9)
+	LazyFx.g("TownAnimals").araba_git(cart)
 
 
-func _cart_tick(_dt: float) -> void:
+func _cart_tick(dt: float) -> void:
 	if cart_d.is_empty():
 		return
 	var npc = cart_d["npc"]
@@ -2275,7 +1857,11 @@ func _cart_tick(_dt: float) -> void:
 		moved = d
 		if tr.size() > 60:
 			tr.pop_front()
+	var once: Vector3 = (cart_d["ox"] as Node3D).global_position
 	_cart_place(moved)
+	var v := once.distance_to((cart_d["ox"] as Node3D).global_position) / maxf(dt, 0.001)
+	cart_d["v"] = lerpf(float(cart_d["v"]), v, minf(1.0, dt * 3.0))
+	LazyFx.g("TownAnimals").yuru(cart_d["od"], float(cart_d["v"]) if float(cart_d["v"]) > 0.12 else 0.0)
 
 
 ## Pusuda tüccar siner (eller başında, çömelir)
@@ -2302,7 +1888,7 @@ func dog_begin(prints: Array) -> void:
 	_own(dog)
 	var p0: Vector3 = prints[0]
 	dog.global_position = p0
-	dog_d = {"dog": dog, "legs": od["legs"], "tail": od.get("tail"), "i": 0, "t": 0.0, "ph": 0.0, "bark": 3.0, "prints": prints}
+	dog_d = {"dog": dog, "od": od, "i": 0, "t": 0.0, "ph": 0.0, "bark": 3.0, "prints": prints}
 
 
 func _dog_tick(dt: float) -> void:
@@ -2332,11 +1918,7 @@ func _dog_tick(dt: float) -> void:
 			moving = true
 			dog_d["ph"] = float(dog_d["ph"]) + spd * dt * 2.4
 	dog.global_position.y = Game.ground_height(dog.global_position.x, dog.global_position.z)
-	var legs: Array = dog_d["legs"]
-	for k in legs.size():
-		(legs[k] as Node3D).rotation.x = sin(float(dog_d["ph"]) + (PI if k in [1, 2] else 0.0)) * (0.6 if moving else 0.0)
-	if is_instance_valid(dog_d.get("tail")):
-		(dog_d["tail"] as Node3D).rotation.z = sin(Time.get_ticks_msec() * 0.012) * 0.4
+	LazyFx.g("TownAnimals").yuru(dog_d["od"], 0.0 if not moving else (8.5 if want - i > 2 else 5.0))
 	if not moving:
 		# bekliyor: burnu yerde koklar; oyuncu geride kalırsa dönüp havlar
 		dog_d["t"] = float(dog_d["t"]) + dt
@@ -2357,58 +1939,14 @@ func _dog_tick(dt: float) -> void:
 
 
 # ====================================================================== alınacak eşya (şifre kitabı, parşömen)
-func _book_parts(b: MB, at: Vector3) -> void:
-	b.add("box", at, Vector3(0.24, 0.06, 0.32), Color(0.16, 0.2, 0.36))
-	b.add("box", at + Vector3(0.012, 0, 0), Vector3(0.23, 0.045, 0.3), Color(0.93, 0.9, 0.8))
-	b.add("box", at + Vector3(0, 0.032, 0), Vector3(0.24, 0.006, 0.32), Color(0.16, 0.2, 0.36))
-	b.add("box", at + Vector3(0, 0.037, 0), Vector3(0.1, 0.004, 0.16), Color(0.85, 0.75, 0.4))
-	b.add("box", at + Vector3(0, 0.0, 0.0), Vector3(0.245, 0.062, 0.04), Color(0.7, 0.16, 0.14))
-
-
-func _scroll_parts(b: MB, at: Vector3) -> void:
-	b.add("cyl", at, Vector3(0.15, 0.5, 0.15), Color(0.3, 0.5, 0.36), Vector3(0, 0, 90), 10)
-	b.add("cyl", at, Vector3(0.155, 0.12, 0.155), Color(0.9, 0.86, 0.72), Vector3(0, 0, 90), 10)
-	b.add("cyl", at, Vector3(0.16, 0.035, 0.16), Color(0.75, 0.16, 0.14), Vector3(0, 0, 90), 10)
-	for sd in [-1.0, 1.0]:
-		b.add("cyl", at + Vector3(sd * 0.27, 0, 0), Vector3(0.18, 0.045, 0.18), Color(0.82, 0.68, 0.3), Vector3(0, 0, 90), 10)
-		b.add("cyl", at + Vector3(sd * 0.31, 0, 0), Vector3(0.07, 0.05, 0.07), Color(0.3, 0.2, 0.14), Vector3(0, 0, 90), 8)
-
-
 ## Kaçakçıların masası: sandık masa, fener, üstünde şifre kitabı
 func _build_book(root: Node3D) -> void:
-	var b = MB.new()
-	var wood = Color(0.46, 0.34, 0.22)
-	b.add("box", Vector3(0, 0.26, 0), Vector3(0.9, 0.52, 0.62), wood)
-	for sx in [-1.0, 1.0]:
-		b.add("box", Vector3(sx * 0.42, 0.26, 0), Vector3(0.07, 0.54, 0.64), wood.darkened(0.2))
-	b.add("box", Vector3(0, 0.53, 0), Vector3(0.94, 0.03, 0.66), wood.lightened(0.08))
-	# fener + açık harita + mürekkep
-	b.add("cyl", Vector3(0.3, 0.63, -0.15), Vector3(0.13, 0.18, 0.13), Color(0.95, 0.8, 0.4), Vector3.ZERO, 6)
-	b.add("cyl", Vector3(0.3, 0.74, -0.15), Vector3(0.15, 0.03, 0.15), Color(0.2, 0.18, 0.17), Vector3.ZERO, 6)
-	b.add("cyl", Vector3(0.3, 0.55, -0.15), Vector3(0.15, 0.03, 0.15), Color(0.2, 0.18, 0.17), Vector3.ZERO, 6)
-	b.add("box", Vector3(-0.2, 0.548, -0.12), Vector3(0.4, 0.004, 0.3), Color(0.88, 0.82, 0.66), Vector3(0, 14, 0))
-	b.add("cyl", Vector3(0.05, 0.57, 0.2), Vector3(0.05, 0.06, 0.05), Color(0.1, 0.1, 0.12), Vector3.ZERO, 6)
-	_part(root, b)
-	var tb = MB.new()
-	_book_parts(tb, Vector3.ZERO)
-	var top = _part(root, tb, Vector3(-0.18, 0.575, 0.12))
-	top.name = "top"
-	top.rotation.y = 0.3
-	var body = StaticBody3D.new()
-	root.add_child(body)
-	var cs = CollisionShape3D.new()
-	var sh = BoxShape3D.new()
-	sh.size = Vector3(0.9, 0.55, 0.62)
-	cs.shape = sh
-	cs.position = Vector3(0, 0.27, 0)
-	body.add_child(cs)
+	gv("gv_defter_masa", root)
+	gv("gv_kitap", root, Vector3(-0.18, 0.575, 0.12), 0.3).name = "top"
 
 
 func _build_scroll(root: Node3D) -> void:
-	var tb = MB.new()
-	_scroll_parts(tb, Vector3.ZERO)
-	var top = _part(root, tb, Vector3(0, 0.08, 0))
-	top.name = "top"
+	gv("gv_tomar", root, Vector3(0, 0.08, 0)).name = "top"
 
 
 ## Eşyayı al: sin, uzan, kavra, yeleğinin içine sok
@@ -2446,24 +1984,8 @@ func _act_take(it: Dictionary) -> void:
 
 
 # ====================================================================== sabotaj: ikmal sandıkları + patlayıcı mühür
-func _build_crates(root: Node3D, rng: RandomNumberGenerator) -> void:
-	var b = MB.new()
-	var wood = Color(0.5, 0.38, 0.24)
-	var crate = func(at: Vector3, sz: float, yaw: float, col: Color) -> void:
-		b.add("box", at, Vector3(sz, sz, sz), col, Vector3(0, yaw, 0))
-		for e in [-1.0, 1.0]:
-			b.add("box", at + Vector3(0, e * sz * 0.44, 0), Vector3(sz * 1.04, sz * 0.1, sz * 1.04), col.darkened(0.22), Vector3(0, yaw, 0))
-	crate.call(Vector3(0, 0.45, 0), 0.9, 0.0, wood)
-	crate.call(Vector3(0.95, 0.4, -0.1), 0.8, 12.0, wood.lightened(0.06))
-	crate.call(Vector3(0.4, 1.22, -0.05), 0.7, -9.0, wood.darkened(0.05))
-	b.add("cyl", Vector3(-0.85, 0.5, 0.05), Vector3(0.7, 1.0, 0.7), Color(0.44, 0.3, 0.2), Vector3.ZERO, 10)
-	for h in [0.2, 0.8]:
-		b.add("cyl", Vector3(-0.85, h, 0.05), Vector3(0.73, 0.06, 0.73), Color(0.25, 0.25, 0.27), Vector3.ZERO, 10)
-	# çuval + üstü yarım örtü
-	b.add("sphere", Vector3(1.0, 0.98, -0.1), Vector3(0.6, 0.4, 0.5), Color(0.74, 0.66, 0.48), Vector3.ZERO, 8)
-	b.add("box", Vector3(0.4, 1.6, -0.25), Vector3(1.0, 0.03, 0.6), Color(0.32, 0.36, 0.28), Vector3(-12, 0, 4))
-	var body = _part(root, b)
-	body.name = "body"
+func _build_crates(root: Node3D, _rng: RandomNumberGenerator) -> void:
+	gv("gv_ikmal", root).name = "body"
 	var sb = StaticBody3D.new()
 	sb.name = "col"
 	root.add_child(sb)
@@ -2475,18 +1997,10 @@ func _build_crates(root: Node3D, rng: RandomNumberGenerator) -> void:
 	sb.add_child(cs)
 
 
-func _tag_mesh() -> MeshInstance3D:
-	var b = MB.new()
-	b.add("box", Vector3.ZERO, Vector3(0.16, 0.34, 0.008), Color(0.93, 0.88, 0.72))
-	b.add("box", Vector3(0, 0.0, 0.005), Vector3(0.12, 0.3, 0.004), Color(0.93, 0.88, 0.72).darkened(0.08))
-	# mühür yazısı: ortada daire + üst alt çizgiler
-	b.add("cyl", Vector3(0, 0.0, 0.008), Vector3(0.09, 0.004, 0.09), Color(0.8, 0.14, 0.1), Vector3(90, 0, 0), 8)
-	b.add("cyl", Vector3(0, 0.0, 0.01), Vector3(0.05, 0.004, 0.05), Color(0.93, 0.88, 0.72), Vector3(90, 0, 0), 8)
-	for y in [-0.12, -0.09, 0.09, 0.12]:
-		b.add("box", Vector3(0, y, 0.008), Vector3(0.09, 0.012, 0.004), Color(0.8, 0.14, 0.1))
-	var m = MeshInstance3D.new()
-	m.mesh = b.build(mat)
-	return m
+func _tag_mesh() -> Node3D:
+	var k := Node3D.new()
+	gv("gv_muhur_kagit", k)
+	return k
 
 
 ## Patlayıcı mührü sandığa yapıştır: kese → avuç → sandığın yüzü
@@ -2533,16 +2047,7 @@ func blow() -> void:
 		FX.burst(p + Vector3.UP * 0.8, {"amount": 14, "life": 1.1, "size": 0.22, "vmin": 4.0, "vmax": 9.0, "gravity": Vector3(0, -14, 0), "colors": [Color(0.4, 0.28, 0.16, 1), Color(0.15, 0.1, 0.07, 1)]})
 		for ch in w.get_children():
 			ch.queue_free()
-		var b = MB.new()
-		var rng = RandomNumberGenerator.new()
-		rng.seed = hash(p)
-		b.add("cyl", Vector3(0, 0.02, 0), Vector3(4.2, 0.03, 3.6), Color(0.09, 0.08, 0.07), Vector3.ZERO, 12)
-		for k in 11:
-			var a = rng.randf() * TAU
-			var r = rng.randf_range(0.2, 1.7)
-			b.add("box", Vector3(cos(a) * r, rng.randf_range(0.06, 0.3), sin(a) * r), Vector3(rng.randf_range(0.5, 1.0), 0.07, 0.16), Color(0.14, 0.11, 0.09).lerp(Color(0.34, 0.24, 0.15), rng.randf() * 0.5), Vector3(rng.randf_range(-30, 30), rng.randf() * 360.0, rng.randf_range(-25, 25)))
-		b.add("cyl", Vector3(-0.6, 0.18, 0.2), Vector3(0.66, 0.36, 0.66), Color(0.13, 0.1, 0.09), Vector3(14, 0, 8), 9)
-		_part(w, b)
+		gv("gv_enkaz", w, Vector3.ZERO, fmod(absf(p.x + p.z), TAU))
 		await _wait(0.28)
 
 
@@ -2558,19 +2063,8 @@ func bind(npc: Node3D, flat := false) -> void:
 	pp.y = npc.global_position.y if flat else Game.ground_height(pp.x, pp.z)   # iç mekânda zemin = odanın tabanı
 	post.global_position = pp
 	post.rotation.y = npc.facing
-	var b = MB.new()
-	b.add("cyl", Vector3(0, 0.85, 0), Vector3(0.17, 1.7, 0.17), Color(0.4, 0.3, 0.2), Vector3.ZERO, 7)
-	b.add("cone", Vector3(0, 1.78, 0), Vector3(0.17, 0.16, 0.17), Color(0.5, 0.4, 0.28), Vector3.ZERO, 7)
-	_part(post, b)
-	# ip: gövdeyi ve kazığı saran üç kat
-	var rb = MB.new()
-	var rc = Color(0.72, 0.62, 0.42)
-	for y in [0.5, 0.58, 0.66]:
-		rb.add("box", Vector3(0, y, -0.52), Vector3(0.44, 0.035, 0.035), rc)
-		rb.add("box", Vector3(0, y, 0.1), Vector3(0.24, 0.035, 0.035), rc)
-		for sx in [-1.0, 1.0]:
-			rb.add("box", Vector3(sx * 0.17, y, -0.21), Vector3(0.035, 0.035, 0.66), rc, Vector3(0, sx * 9.0, 0))
-	var rope = _part(post, rb)
+	gv("gv_rehine_kazik", post)
+	var rope = gv("gv_rehine_ip", post)   # gövdeyi ve kazığı saran ip
 	if npc.get("model") != null and npc.model.age_scale < 0.9:
 		rope.scale = Vector3.ONE * npc.model.age_scale   # çocuk: ip gövdesine göre
 	bound_d[npc] = {"post": post, "rope": rope}
@@ -2675,7 +2169,6 @@ func barricade(c: Vector3) -> Dictionary:
 	root.global_position = c
 	_own(root, true)
 	var space = Game.world.get_world_3d().direct_space_state if Game.world and Game.world.is_inside_tree() else null
-	var wood = Color(0.44, 0.32, 0.2)
 	var a0 = randf() * TAU
 	for i in 5:
 		var a = a0 + TAU * i / 5.0
@@ -2683,33 +2176,23 @@ func barricade(c: Vector3) -> Dictionary:
 		if not Missions._og_ok(q, space):
 			continue
 		q.y = Game.ground_height(q.x, q.z)
-		var piece = StaticBody3D.new()
-		root.add_child(piece)
+		var piece := gv("gv_barikat", root)
 		piece.global_position = q
 		piece.rotation.y = -a + PI * 0.5   # kütük çembere teğet
-		var b = MB.new()
-		b.add("cyl", Vector3(0, 0.62, 0), Vector3(0.2, 3.0, 0.2), wood, Vector3(0, 0, 90), 7)
-		for k in 6:
-			var x = -1.25 + k * 0.5
-			for sd in [-1.0, 1.0]:
-				b.add("cyl", Vector3(x + sd * 0.06, 0.62, 0), Vector3(0.1, 1.9, 0.1), wood.lightened(0.07), Vector3(sd * 42.0, 0, 0), 6)
-				b.add("cone", Vector3(x + sd * 0.06, 0.62 + 0.74, sd * 0.67), Vector3(0.1, 0.22, 0.1), Color(0.8, 0.72, 0.55), Vector3(sd * 42.0, 0, 0), 6)
-		_part(piece, b)
-		var cs = CollisionShape3D.new()
-		var sh = BoxShape3D.new()
-		sh.size = Vector3(3.0, 1.3, 0.9)
-		cs.shape = sh
-		cs.position = Vector3(0, 0.65, 0)
-		piece.add_child(cs)
 	# ortada: saman balyaları + devrilmiş el arabası (köylüler arkasına siner)
-	var hb = MB.new()
-	for k in 3:
-		var hx = -1.1 + k * 1.1
-		hb.add("box", Vector3(hx, Game.ground_height(c.x + hx, c.z - 1.4) - c.y + 0.4, -1.4), Vector3(1.0, 0.8, 0.7), Color(0.85, 0.72, 0.38).darkened(0.06 * k), Vector3(0, k * 7.0 - 6.0, 0))
-	hb.add("box", Vector3(-0.5, Game.ground_height(c.x - 0.5, c.z - 1.4) - c.y + 1.15, -1.4), Vector3(1.0, 0.7, 0.7), Color(0.82, 0.69, 0.36), Vector3(0, 12, 0))
-	hb.add("box", Vector3(2.4, 0.55, -0.6), Vector3(1.4, 0.12, 1.0), wood.lightened(0.1), Vector3(0, 20, 62))
-	hb.add("cyl", Vector3(2.75, 0.95, -0.5), Vector3(0.8, 0.1, 0.8), wood.darkened(0.2), Vector3(0, 20, 62), 9)
-	_part(root, hb)
+	var bg := StaticBody3D.new()
+	root.add_child(bg)
+	for bl in [[-1.1, 0.0, -0.1], [0.0, 0.0, 0.02], [1.1, 0.0, 0.14], [-0.5, 0.78, 0.2]]:
+		var bp := Vector3(bl[0], Game.ground_height(c.x + bl[0], c.z - 1.4) - c.y + bl[1], -1.4)
+		gv("gv_balya", root, bp, bl[2])
+		var bc := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(1.0, 0.8, 0.8)
+		bc.shape = bs
+		bc.position = bp + Vector3(0, 0.4, 0)
+		bc.rotation.y = bl[2]
+		bg.add_child(bc)
+	gv("gv_araba_devrik", root, Vector3(2.9, Game.ground_height(c.x + 2.9, c.z - 0.6) - c.y, -0.6), 0.35)
 	var hide = []
 	for k in 3:
 		hide.append(c + Vector3(-1.0 + k * 1.0, 0, -0.5))
@@ -2728,7 +2211,7 @@ func cheer(list: Array) -> void:
 			n.mode = "idle"
 			n.set_physics_process(false)
 		_look_at(n, Game.player.global_position)
-		n.model.play("idle", 0.2)
+		_oyna(n, "idle", 0.2)
 		_pose(n, "cheer", {"anim": "idle", "ph": i * 1.7})
 		if i == 0:
 			_say(n, "Kaçtılar! Köy kurtuldu!", 3.0)
@@ -2765,214 +2248,31 @@ static func item_label(name: String) -> String:
 	return ("[F] %s %s" % [vb, nm.to_lower()]) if L.is_en() else ("[F] %s %s" % [nm, vb])   # İngilizcede fiil önce
 
 
+## sınıf -> [alınan parça, yerde kalan ("" yok), alınanın yeri]
+const ESYA_MODEL := {
+	"mushroom": ["mantar", "mantar_y", Vector3.ZERO], "honey": ["pete", "pete_y", Vector3.ZERO], "stone": ["nehirtas", "nehirtas_y", Vector3.ZERO],
+	"eggs": ["yumurta", "yumurta_y", Vector3(0, 0.07, 0)], "nest": ["yuva", "", Vector3.ZERO], "toy": ["kokeshi", "kokeshi_y", Vector3.ZERO],
+	"band": ["bant", "bant_y", Vector3(0.12, 0.05, 0.05)], "kunai": ["kunai_yer", "kunai_yer_y", Vector3(0, 0.07, 0)],
+	"crystal": ["kristal", "kristal_y", Vector3(0, 0.14, 0)], "bottle": ["sise_mavi", "sise_mavi_y", Vector3.ZERO], "vial": ["sise_kirmizi", "", Vector3.ZERO],
+	"scroll": ["tomar", "", Vector3(0, 0.08, 0)], "map": ["harita_acik", "", Vector3.ZERO], "tagpaper": ["muhur_kagit", "muhur_y", Vector3(0.02, 0.42, 0)],
+	"letter": ["mektup", "mektup_y", Vector3.ZERO], "clay": ["kil", "kil_y", Vector3.ZERO], "puppet": ["kukla_kol", "", Vector3.ZERO],
+	"crane": ["turna", "", Vector3.ZERO], "frog": ["kurbaga", "kurbaga_y", Vector3.ZERO], "skin": ["pul", "", Vector3.ZERO],
+	"ore": ["cevher", "cevher_y", Vector3.ZERO], "cargo": ["yuk", "", Vector3.ZERO], "wood": ["odun", "odun_y", Vector3.ZERO], "net": ["ag", "", Vector3.ZERO],
+	"lantern": ["kfener", "", Vector3.ZERO], "rice": ["basak", "basak_y", Vector3.ZERO], "hen": ["tavuk", "", Vector3.ZERO]}
+
+
 func _build_item(root: Node3D, name: String, rng: RandomNumberGenerator) -> void:
 	var k = item_class(name)
 	if k == "herb":
 		_build_herb(root, rng)
 		return
-	var t = MB.new()    # alınan parça ("top")
-	var r = MB.new()    # yerde kalan
-	var top_at = Vector3.ZERO
-	var wood = Color(0.5, 0.37, 0.23)
-	match k:
-		"mushroom":
-			for i in 3:
-				var a = TAU * i / 3.0 + rng.randf()
-				var q = Vector3(cos(a), 0, sin(a)) * 0.07
-				var h = 0.1 + 0.05 * i
-				t.add("cyl", q + Vector3(0, h * 0.5, 0), Vector3(0.045, h, 0.045), Color(0.95, 0.92, 0.84), Vector3.ZERO, 6)
-				t.add("hemi", q + Vector3(0, h, 0), Vector3(0.15 - i * 0.02, 0.08, 0.15 - i * 0.02), Color(0.66, 0.4, 0.24).lerp(Color(0.8, 0.55, 0.3), i * 0.3), Vector3.ZERO, 8)
-			r.add("cyl", Vector3(0.25, 0.09, 0.05), Vector3(0.24, 0.5, 0.24), Color(0.36, 0.28, 0.2), Vector3(0, 30, 82), 7)
-			r.add("sphere", Vector3(0.18, 0.2, 0.05), Vector3(0.2, 0.05, 0.16), Color(0.3, 0.5, 0.28), Vector3.ZERO, 6)
-		"honey":
-			t.add("box", Vector3(0, 0.07, 0), Vector3(0.26, 0.1, 0.2), Color(0.95, 0.72, 0.2))
-			for i in 6:
-				t.add("cyl", Vector3(-0.09 + (i % 3) * 0.09, 0.122, -0.045 + (i / 3) * 0.09), Vector3(0.07, 0.01, 0.07), Color(0.8, 0.52, 0.1), Vector3.ZERO, 6)
-			t.add("sphere", Vector3(0.1, 0.03, 0.09), Vector3(0.14, 0.04, 0.1), Color(1.0, 0.8, 0.3), Vector3.ZERO, 6)
-			# devrilmiş hasır kovan
-			r.add("hemi", Vector3(-0.4, 0.0, -0.1), Vector3(0.5, 0.5, 0.5), Color(0.78, 0.66, 0.4), Vector3(0, 0, 70), 9)
-			for i in 3:
-				r.add("cyl", Vector3(-0.4 + i * 0.06, 0.13 + i * 0.05, -0.1), Vector3(0.52 - i * 0.1, 0.03, 0.52 - i * 0.1), Color(0.66, 0.54, 0.32), Vector3(0, 0, 70), 9)
-		"stone":
-			t.add("sphere", Vector3(0, 0.035, 0), Vector3(0.3, 0.07, 0.22), Color(0.58, 0.6, 0.62), Vector3(0, 20, 0), 8)
-			for i in 3:
-				r.add("sphere", Vector3(0.22 + i * 0.12, 0.03, -0.12 + i * 0.13), Vector3(0.2 + 0.05 * i, 0.06, 0.16), Color(0.5, 0.52, 0.55).darkened(0.08 * i), Vector3(0, i * 40.0, 0), 7)
-			top_at = Vector3(0, 0.0, 0)
-		"eggs", "nest":
-			var nb = t if k == "nest" else r
-			nb.add("torus", Vector3(0, 0.06, 0), Vector3(0.34, 0.12, 0.34), Color(0.5, 0.4, 0.26), Vector3.ZERO, 9)
-			nb.add("cyl", Vector3(0, 0.03, 0), Vector3(0.26, 0.04, 0.26), Color(0.44, 0.35, 0.22), Vector3.ZERO, 9)
-			for i in 6:
-				nb.add("cyl", Vector3(cos(i * 1.05) * 0.15, 0.08, sin(i * 1.05) * 0.15), Vector3(0.012, 0.26, 0.012), Color(0.6, 0.5, 0.3), Vector3(70, i * 60.0, 0), 4)
-			if k == "eggs":
-				for i in 3:
-					t.add("sphere", Vector3(cos(i * 2.1) * 0.05, 0.03, sin(i * 2.1) * 0.05), Vector3(0.075, 0.1, 0.075), Color(0.75, 0.88, 0.9), Vector3(20, 0, i * 15.0), 7)
-				top_at = Vector3(0, 0.07, 0)
-			else:
-				t.add("sphere", Vector3(0.05, 0.1, 0.0), Vector3(0.1, 0.02, 0.05), Color(0.9, 0.9, 0.88), Vector3(0, 30, 10), 5)   # tüy
-		"toy":
-			# kokeshi bebek + topaç
-			t.add("cyl", Vector3(0, 0.09, 0), Vector3(0.09, 0.18, 0.09), Color(0.85, 0.3, 0.25), Vector3.ZERO, 8)
-			t.add("sphere", Vector3(0, 0.22, 0), Vector3.ONE * 0.12, Color(0.93, 0.8, 0.62), Vector3.ZERO, 8)
-			t.add("hemi", Vector3(0, 0.23, 0), Vector3(0.125, 0.07, 0.125), Color(0.12, 0.1, 0.1), Vector3.ZERO, 8)
-			t.add("cyl", Vector3(0, 0.09, 0), Vector3(0.094, 0.03, 0.094), Color(0.95, 0.85, 0.4), Vector3.ZERO, 8)
-			r.add("cone", Vector3(0.22, 0.05, 0.1), Vector3(0.14, 0.1, 0.14), Color(0.3, 0.5, 0.75), Vector3(180, 0, 25), 8)
-			r.add("cyl", Vector3(0.24, 0.12, 0.1), Vector3(0.02, 0.08, 0.02), wood, Vector3(0, 0, 25), 5)
-			top_at = Vector3(0, 0.0, 0)
-		"band":
-			# düştüğü yerde: toprağa saplı kırık kunai, sapına dolanmış alın bandı; çevrede dövüş izleri
-			_band_parts(t, Vector3(0, 0.0, 0))
-			top_at = Vector3(0.12, 0.05, 0.05)
-			r.add("cone", Vector3(0, 0.02, 0), Vector3(0.07, 0.2, 0.025), Color(0.3, 0.3, 0.33), Vector3(180, 0, 12), 4)
-			r.add("cyl", Vector3(0.02, 0.17, 0), Vector3(0.026, 0.13, 0.026), Color(0.78, 0.74, 0.62), Vector3(0, 0, -12), 6)
-			r.add("sphere", Vector3(0.1, 0.0, 0.1), Vector3(0.9, 0.03, 0.7), Color(0.3, 0.24, 0.17), Vector3.ZERO, 8)
-			for i in 3:
-				r.add("cyl", Vector3(-0.3 + i * 0.25, 0.012, 0.35 - i * 0.2), Vector3(0.012, 0.22, 0.012), Color(0.75, 0.76, 0.8), Vector3(90, 30 + i * 50, 0), 4)
-			r.add("box", Vector3(0.45, 0.02, -0.25), Vector3(0.16, 0.012, 0.08), Color(0.15, 0.2, 0.4), Vector3(0, 40, 0))
-		"kunai":
-			# toprağa saplı, halkası yukarıda; yanında eskimiş hedef kütüğü
-			t.add("cone", Vector3(0, 0.0, 0), Vector3(0.07, 0.18, 0.025), Color(0.3, 0.3, 0.33), Vector3(180, 0, 0), 4)
-			t.add("cyl", Vector3(0, 0.15, 0), Vector3(0.026, 0.13, 0.026), Color(0.78, 0.74, 0.62), Vector3.ZERO, 6)
-			t.add("torus", Vector3(0, 0.245, 0), Vector3(0.075, 0.02, 0.075), Color(0.3, 0.3, 0.33), Vector3(90, 0, 0), 8)
-			top_at = Vector3(0, 0.07, 0)
-			r.add("sphere", Vector3(0, 0.0, 0), Vector3(0.2, 0.04, 0.2), Color(0.34, 0.26, 0.17), Vector3.ZERO, 7)
-		"crystal":
-			for i in 4:
-				var a = TAU * i / 4.0
-				t.add("cone", Vector3(cos(a) * 0.05, 0.12 + 0.03 * i, sin(a) * 0.05), Vector3(0.07, 0.24 + 0.06 * i, 0.07), Color(0.55, 0.8, 1.0).lerp(Color(1.0, 0.95, 0.5), i * 0.25), Vector3(cos(a) * 16.0, 0, -sin(a) * 16.0), 5)
-			r.add("sphere", Vector3(0, 0.02, 0), Vector3(0.6, 0.3, 0.5), Color(0.34, 0.33, 0.36), Vector3.ZERO, 7)
-			r.add("sphere", Vector3(0.25, 0.02, 0.2), Vector3(0.3, 0.2, 0.3), Color(0.3, 0.29, 0.32), Vector3.ZERO, 6)
-			r.add("box", Vector3(-0.05, 0.16, 0.1), Vector3(0.3, 0.004, 0.02), Color(0.1, 0.1, 0.12), Vector3(0, 35, 0))   # yıldırım yanığı
-			top_at = Vector3(0, 0.14, 0)
-		"bottle", "vial":
-			var liq = Color(0.4, 0.8, 0.95) if k == "bottle" else Color(0.65, 0.08, 0.1)
-			t.add("sphere", Vector3(0, 0.09, 0), Vector3(0.15, 0.17, 0.15), liq, Vector3.ZERO, 8)
-			t.add("cyl", Vector3(0, 0.2, 0), Vector3(0.05, 0.08, 0.05), liq.lightened(0.3), Vector3.ZERO, 6)
-			t.add("cyl", Vector3(0, 0.25, 0), Vector3(0.06, 0.035, 0.06), wood, Vector3.ZERO, 6)
-			t.add("cyl", Vector3(0, 0.18, 0), Vector3(0.07, 0.012, 0.07), Color(0.85, 0.8, 0.6), Vector3.ZERO, 6)
-			if k == "bottle":   # kutsal ağacın kökü
-				r.add("cyl", Vector3(-0.3, 0.1, -0.1), Vector3(0.16, 0.9, 0.16), Color(0.4, 0.3, 0.2), Vector3(0, 20, 78), 6)
-				r.add("cyl", Vector3(0.1, 0.06, -0.3), Vector3(0.1, 0.6, 0.1), Color(0.37, 0.28, 0.19), Vector3(0, -50, 82), 6)
-		"scroll":
-			_scroll_parts(t, Vector3(0, 0.08, 0))
-		"map":
-			t.add("cyl", Vector3(0, 0.05, 0), Vector3(0.09, 0.46, 0.09), Color(0.88, 0.8, 0.6), Vector3(0, 0, 90), 8)
-			t.add("cyl", Vector3(0, 0.05, 0), Vector3(0.095, 0.03, 0.095), Color(0.3, 0.4, 0.65), Vector3(0, 0, 90), 8)
-			t.add("box", Vector3(0.0, 0.012, 0.13), Vector3(0.44, 0.004, 0.2), Color(0.9, 0.84, 0.66))
-			t.add("box", Vector3(-0.05, 0.016, 0.13), Vector3(0.2, 0.002, 0.012), Color(0.3, 0.4, 0.65), Vector3(0, 25, 0))
-		"tagpaper":
-			# kırık mızrağa takılı kalmış mühür kâğıdı
-			r.add("cyl", Vector3(0.0, 0.3, -0.03), Vector3(0.035, 0.7, 0.035), wood, Vector3(0, 0, 14), 5)
-			r.add("box", Vector3(0.25, 0.03, 0.2), Vector3(0.4, 0.03, 0.3), Color(0.35, 0.33, 0.32), Vector3(0, 30, 0))
-			t.add("box", Vector3(0, 0.0, 0), Vector3(0.14, 0.3, 0.008), Color(0.93, 0.88, 0.72))
-			t.add("cyl", Vector3(0, 0.0, 0.006), Vector3(0.08, 0.004, 0.08), Color(0.8, 0.14, 0.1), Vector3(90, 0, 0), 8)
-			for y in [-0.11, 0.11]:
-				t.add("box", Vector3(0, y, 0.006), Vector3(0.08, 0.012, 0.004), Color(0.8, 0.14, 0.1))
-			top_at = Vector3(0.02, 0.42, 0.0)
-		"letter":
-			t.add("box", Vector3(0, 0.012, 0), Vector3(0.26, 0.012, 0.17), Color(0.95, 0.92, 0.84), Vector3(0, 12, 0))
-			t.add("prism", Vector3(0, 0.02, 0), Vector3(0.26, 0.004, 0.1), Color(0.86, 0.82, 0.72), Vector3(0, 12, 0))
-			t.add("cyl", Vector3(0, 0.022, 0), Vector3(0.04, 0.008, 0.04), Color(0.75, 0.15, 0.13), Vector3.ZERO, 7)
-			r.add("box", Vector3(0.22, 0.006, 0.12), Vector3(0.2, 0.004, 0.27), Color(0.92, 0.9, 0.82), Vector3(0, -25, 0))
-			r.add("box", Vector3(-0.2, 0.006, -0.14), Vector3(0.2, 0.004, 0.27), Color(0.9, 0.88, 0.8), Vector3(0, 40, 0))
-		"clay":
-			t.add("sphere", Vector3(0, 0.07, 0), Vector3(0.24, 0.15, 0.2), Color(0.9, 0.88, 0.84), Vector3.ZERO, 7)
-			t.add("sphere", Vector3(0.08, 0.13, 0.03), Vector3(0.13, 0.1, 0.12), Color(0.85, 0.83, 0.8), Vector3.ZERO, 6)
-			r.add("sphere", Vector3(-0.2, 0.01, 0.1), Vector3(0.14, 0.04, 0.12), Color(0.82, 0.8, 0.76), Vector3.ZERO, 6)
-		"puppet":
-			t.add("cyl", Vector3(-0.12, 0.04, 0), Vector3(0.07, 0.26, 0.07), Color(0.72, 0.56, 0.36), Vector3(0, 0, 90), 7)
-			t.add("sphere", Vector3(0.02, 0.04, 0), Vector3.ONE * 0.085, Color(0.3, 0.26, 0.24), Vector3.ZERO, 7)
-			t.add("cyl", Vector3(0.14, 0.04, 0.03), Vector3(0.06, 0.24, 0.06), Color(0.72, 0.56, 0.36), Vector3(0, 20, 90), 7)
-			t.add("box", Vector3(0.28, 0.04, 0.08), Vector3(0.09, 0.03, 0.08), Color(0.66, 0.5, 0.32), Vector3(0, 20, 0))
-			for i in 3:
-				t.add("box", Vector3(0.34, 0.04, 0.07 + i * 0.03), Vector3(0.07, 0.02, 0.018), Color(0.66, 0.5, 0.32), Vector3(0, 20 + i * 8.0, 0))
-			top_at = Vector3(0, 0.0, 0)
-		"crane":
-			t.add("prism", Vector3(0, 0.08, 0), Vector3(0.1, 0.1, 0.22), Color(0.97, 0.96, 0.94))
-			for sd in [-1.0, 1.0]:
-				t.add("prism", Vector3(sd * 0.13, 0.13, 0), Vector3(0.24, 0.012, 0.14), Color(0.94, 0.93, 0.9), Vector3(0, 0, sd * 28.0))
-			t.add("cone", Vector3(0, 0.17, 0.13), Vector3(0.03, 0.16, 0.03), Color(0.97, 0.96, 0.94), Vector3(35, 0, 0), 4)
-			t.add("cone", Vector3(0, 0.15, -0.14), Vector3(0.04, 0.16, 0.02), Color(0.97, 0.96, 0.94), Vector3(-50, 0, 0), 4)
-		"frog":
-			t.add("sphere", Vector3(0, 0.07, 0), Vector3(0.2, 0.13, 0.24), Color(0.4, 0.66, 0.3), Vector3(-12, 0, 0), 8)
-			t.add("sphere", Vector3(0, 0.045, 0.02), Vector3(0.17, 0.08, 0.2), Color(0.9, 0.9, 0.7), Vector3.ZERO, 7)
-			for sd in [-1.0, 1.0]:
-				t.add("sphere", Vector3(sd * 0.06, 0.14, 0.08), Vector3.ONE * 0.06, Color(0.4, 0.66, 0.3), Vector3.ZERO, 6)
-				t.add("sphere", Vector3(sd * 0.065, 0.15, 0.1), Vector3.ONE * 0.03, Color(0.1, 0.1, 0.1), Vector3.ZERO, 5)
-				t.add("sphere", Vector3(sd * 0.11, 0.035, -0.07), Vector3(0.09, 0.07, 0.15), Color(0.34, 0.58, 0.26), Vector3(0, sd * 25.0, 0), 6)
-				t.add("sphere", Vector3(sd * 0.09, 0.02, 0.1), Vector3(0.05, 0.04, 0.08), Color(0.34, 0.58, 0.26), Vector3.ZERO, 5)
-			r.add("cyl", Vector3(0, 0.005, 0), Vector3(0.5, 0.01, 0.46), Color(0.25, 0.5, 0.26), Vector3.ZERO, 9)   # nilüfer yaprağı
-		"skin":
-			for i in 6:
-				var a = i * 0.55
-				t.add("cyl", Vector3(cos(a) * 0.12 + i * 0.03, 0.03 + i * 0.004, sin(a) * 0.12), Vector3(0.07 - i * 0.006, 0.13, 0.07 - i * 0.006), Color(0.9, 0.88, 0.74).lerp(Color(0.75, 0.78, 0.6), i * 0.12), Vector3(0, -rad_to_deg(a), 90), 6)
-		"ore":
-			t.add("sphere", Vector3(0, 0.12, 0), Vector3(0.36, 0.26, 0.32), Color(0.38, 0.36, 0.36), Vector3(10, 30, 0), 6)
-			for i in 5:
-				t.add("box", Vector3(cos(i * 1.3) * 0.13, 0.14 + sin(i * 2.0) * 0.07, sin(i * 1.3) * 0.12), Vector3(0.07, 0.05, 0.06), Color(0.72, 0.42, 0.25), Vector3(i * 30.0, i * 50.0, 0))
-			r.add("sphere", Vector3(0.3, 0.03, 0.2), Vector3(0.24, 0.12, 0.2), Color(0.33, 0.32, 0.32), Vector3.ZERO, 6)
-		"cargo":
-			t.add("box", Vector3(0, 0.22, 0), Vector3(0.5, 0.44, 0.44), Color(0.6, 0.45, 0.28))
-			for e in [-1.0, 1.0]:
-				t.add("box", Vector3(0, 0.22 + e * 0.19, 0), Vector3(0.52, 0.05, 0.46), Color(0.46, 0.34, 0.2))
-			t.add("box", Vector3(0, 0.22, 0.223), Vector3(0.2, 0.16, 0.004), Color(0.92, 0.88, 0.76))
-			t.add("box", Vector3(0, 0.22, 0.226), Vector3(0.12, 0.02, 0.004), Color(0.7, 0.16, 0.14))
-		"wood":
-			for i in 4:
-				t.add("cyl", Vector3(0, 0.07 + (i / 2) * 0.12, -0.065 + (i % 2) * 0.13), Vector3(0.13, 0.6, 0.13), Color(0.5, 0.36, 0.22).darkened(0.05 * i), Vector3(0, 0, 90), 6)
-				t.add("cyl", Vector3(0.301, 0.07 + (i / 2) * 0.12, -0.065 + (i % 2) * 0.13), Vector3(0.11, 0.004, 0.11), Color(0.82, 0.7, 0.5), Vector3(0, 0, 90), 6)
-			for x in [-0.16, 0.16]:
-				t.add("box", Vector3(x, 0.13, 0), Vector3(0.025, 0.28, 0.3), Color(0.75, 0.66, 0.45))
-			r.add("cyl", Vector3(-0.5, 0.03, 0.2), Vector3(0.05, 0.5, 0.05), Color(0.44, 0.33, 0.2), Vector3(0, 40, 88), 5)
-		"net":
-			t.add("sphere", Vector3(0, 0.1, 0), Vector3(0.6, 0.22, 0.5), Color(0.42, 0.5, 0.46), Vector3.ZERO, 7)
-			for i in 5:
-				t.add("box", Vector3(-0.22 + i * 0.11, 0.2, 0), Vector3(0.012, 0.03, 0.46), Color(0.25, 0.3, 0.28), Vector3(0, i * 7.0 - 14.0, 0))
-				t.add("box", Vector3(0, 0.2, -0.2 + i * 0.1), Vector3(0.54, 0.03, 0.012), Color(0.25, 0.3, 0.28), Vector3(0, i * 5.0 - 10.0, 0))
-			for i in 4:
-				t.add("sphere", Vector3(cos(i * 1.6) * 0.27, 0.14, sin(i * 1.6) * 0.22), Vector3.ONE * 0.09, Color(0.85, 0.5, 0.2), Vector3.ZERO, 6)   # şamandıra
-		"lantern":
-			t.add("sphere", Vector3(0, 0.2, 0), Vector3(0.34, 0.36, 0.34), Color(0.9, 0.3, 0.22), Vector3.ZERO, 9)
-			for e in [-1.0, 1.0]:
-				t.add("cyl", Vector3(0, 0.2 + e * 0.17, 0), Vector3(0.18, 0.04, 0.18), Color(0.12, 0.1, 0.1), Vector3.ZERO, 8)
-			for i in 3:
-				t.add("cyl", Vector3(0, 0.11 + i * 0.09, 0), Vector3(0.345 - absf(i - 1.0) * 0.05, 0.008, 0.345 - absf(i - 1.0) * 0.05), Color(0.7, 0.2, 0.15), Vector3.ZERO, 9)
-			t.add("cyl", Vector3(0, 0.42, 0), Vector3(0.012, 0.1, 0.012), Color(0.12, 0.1, 0.1), Vector3.ZERO, 4)
-		"rice":
-			for i in 7:
-				var a = TAU * i / 7.0
-				t.add("cyl", Vector3(cos(a) * 0.04, 0.3, sin(a) * 0.04), Vector3(0.025, 0.6, 0.025), Color(0.82, 0.72, 0.36), Vector3(cos(a) * 7.0, 0, -sin(a) * 7.0), 4)
-				t.add("sphere", Vector3(cos(a) * 0.11, 0.6, sin(a) * 0.11), Vector3(0.07, 0.2, 0.07), Color(0.9, 0.8, 0.42), Vector3(cos(a) * 30.0, 0, -sin(a) * 30.0), 5)
-			t.add("cyl", Vector3(0, 0.26, 0), Vector3(0.13, 0.03, 0.13), Color(0.6, 0.5, 0.3), Vector3.ZERO, 7)
-			for i in 5:
-				r.add("cyl", Vector3(cos(i * 1.3) * 0.3, 0.04, sin(i * 1.3) * 0.3), Vector3(0.03, 0.08, 0.03), Color(0.75, 0.66, 0.34), Vector3.ZERO, 4)
-		"hen":
-			t.add("sphere", Vector3(0, 0.2, 0), Vector3(0.26, 0.24, 0.34), Color(0.96, 0.95, 0.92), Vector3(-10, 0, 0), 8)
-			t.add("sphere", Vector3(0, 0.36, 0.14), Vector3.ONE * 0.13, Color(0.96, 0.95, 0.92), Vector3.ZERO, 7)
-			t.add("cone", Vector3(0, 0.35, 0.22), Vector3(0.05, 0.07, 0.05), Color(0.95, 0.7, 0.2), Vector3(90, 0, 0), 5)
-			t.add("box", Vector3(0, 0.44, 0.13), Vector3(0.02, 0.06, 0.09), Color(0.85, 0.15, 0.12))
-			t.add("sphere", Vector3(0, 0.3, 0.2), Vector3(0.03, 0.05, 0.03), Color(0.85, 0.15, 0.12), Vector3.ZERO, 5)
-			t.add("cone", Vector3(0, 0.32, -0.2), Vector3(0.14, 0.2, 0.05), Color(0.9, 0.89, 0.86), Vector3(-40, 0, 0), 5)
-			for sd in [-1.0, 1.0]:
-				t.add("sphere", Vector3(sd * 0.05, 0.4, 0.2), Vector3.ONE * 0.022, Color(0.08, 0.08, 0.08), Vector3.ZERO, 4)
-				t.add("cyl", Vector3(sd * 0.06, 0.05, 0), Vector3(0.02, 0.1, 0.02), Color(0.95, 0.7, 0.2), Vector3.ZERO, 4)
-		_:
-			t.add("box", Vector3(0, 0.08, 0), Vector3(0.3, 0.16, 0.22), Color(0.6, 0.45, 0.28))
-	var top = _part(root, t, top_at)
+	var e: Array = ESYA_MODEL.get(k, ["yuk", "", Vector3.ZERO])
+	var top := gv("gv_" + String(e[0]), root, e[2])
 	top.name = "top"
-	_part(root, r)
-
-
-## Alın bandı: lacivert kumaş şerit (uçları sarkık) + çelik levha
-func _band_parts(b: MB, at: Vector3) -> void:
-	var cloth = Color(0.14, 0.2, 0.42)
-	b.add("box", at + Vector3(0, 0.02, 0), Vector3(0.34, 0.012, 0.07), cloth)
-	b.add("box", at + Vector3(-0.23, 0.014, 0.04), Vector3(0.16, 0.01, 0.05), cloth.darkened(0.1), Vector3(0, 35, 0))
-	b.add("box", at + Vector3(0.23, 0.014, -0.05), Vector3(0.18, 0.01, 0.05), cloth.darkened(0.1), Vector3(0, 25, 0))
-	b.add("box", at + Vector3(0, 0.03, 0), Vector3(0.17, 0.012, 0.062), Color(0.74, 0.76, 0.8))
-	for sx in [-1.0, 1.0]:
-		b.add("cyl", at + Vector3(sx * 0.07, 0.037, 0), Vector3(0.012, 0.006, 0.012), Color(0.4, 0.4, 0.44), Vector3.ZERO, 5)
-	b.add("cyl", at + Vector3(0, 0.037, 0), Vector3(0.04, 0.004, 0.04), Color(0.45, 0.46, 0.5), Vector3.ZERO, 8)
+	if not ESYA_MODEL.has(k):
+		top.scale = Vector3.ONE * 0.5
+	if e[1] != "":
+		gv("gv_" + String(e[1]), root)
 
 
 # ====================================================================== yangın: yanan ev + kuyu + su taşıma
@@ -2989,48 +2289,10 @@ func fire_site(c: Vector3, label: String) -> Dictionary:
 	get_tree().current_scene.add_child(root)
 	root.global_position = c
 	_own(root, true)
-	var body = StaticBody3D.new()
-	root.add_child(body)
-	var solid = func(p: Vector3, size: Vector3) -> void:
-		var cs = CollisionShape3D.new()
-		var sh = BoxShape3D.new()
-		sh.size = size
-		cs.shape = sh
-		cs.position = p
-		body.add_child(cs)
-	var b = MB.new()
-	var wall = Color(0.86, 0.82, 0.72)
-	var beam = Color(0.36, 0.26, 0.18)
-	var soot = Color(0.1, 0.09, 0.08)
-	# gövde + ahşap çatkı + kapı + pencere + çatı
-	b.add("box", Vector3(-1.0, 1.2, 0), Vector3(4.0, 2.4, 3.2), wall)
-	for sx in [-3.0, -1.0, 1.0]:
-		b.add("box", Vector3(sx, 1.2, 1.61), Vector3(0.14, 2.4, 0.06), beam)
-	b.add("box", Vector3(-1.0, 2.36, 1.61), Vector3(4.1, 0.14, 0.06), beam)
-	b.add("box", Vector3(-1.0, 0.07, 1.61), Vector3(4.1, 0.14, 0.06), beam)
-	b.add("box", Vector3(0.0, 1.0, 1.62), Vector3(0.9, 1.9, 0.05), Color(0.2, 0.14, 0.1))
-	b.add("box", Vector3(-2.0, 1.45, 1.62), Vector3(0.9, 0.75, 0.05), Color(0.08, 0.07, 0.06))
-	b.add("box", Vector3(-2.0, 1.45, 1.64), Vector3(0.06, 0.75, 0.03), beam)
-	b.add("prism", Vector3(-1.0, 3.05, 0), Vector3(4.8, 1.3, 4.0), Color(0.5, 0.26, 0.2))
-	# is lekeleri (alevlerin yaladığı yerler)
-	b.add("box", Vector3(-2.0, 2.05, 1.615), Vector3(1.1, 0.5, 0.05), soot)
-	b.add("box", Vector3(0.6, 1.9, 1.615), Vector3(0.7, 0.9, 0.05), soot)
-	b.add("box", Vector3(-1.9, 3.2, 0.9), Vector3(1.6, 0.06, 1.2), soot, Vector3(33, 0, 0))
-	b.add("box", Vector3(0.1, 3.2, -0.9), Vector3(1.4, 0.06, 1.2), soot, Vector3(-33, 0, 0))
-	solid.call(Vector3(-1.0, 1.2, 0), Vector3(4.0, 2.4, 3.2))
-	# kuyu
+	gv("gv_yanan_ev", root)
 	var wp = Vector3(4.6, 0.0, 2.2)
 	wp.y = Game.ground_height(c.x + wp.x, c.z + wp.z) - c.y
-	for k in 10:
-		var a = TAU * k / 10.0
-		b.add("box", wp + Vector3(cos(a) * 0.7, 0.35, sin(a) * 0.7), Vector3(0.46, 0.7, 0.26), Color(0.58, 0.56, 0.52).darkened((k % 3) * 0.06), Vector3(0, -rad_to_deg(a) + 90.0, 0))
-	b.add("cyl", wp + Vector3(0, 0.5, 0), Vector3(1.2, 0.04, 1.2), Color(0.25, 0.45, 0.62), Vector3.ZERO, 10)
-	for sx in [-1.0, 1.0]:
-		b.add("box", wp + Vector3(sx * 0.85, 1.1, 0), Vector3(0.1, 2.2, 0.1), beam)
-	b.add("prism", wp + Vector3(0, 2.4, 0), Vector3(2.1, 0.5, 1.3), Color(0.35, 0.26, 0.2))
-	b.add("cyl", wp + Vector3(0, 1.9, 0), Vector3(0.1, 1.7, 0.1), beam.lightened(0.1), Vector3(0, 0, 90), 6)
-	solid.call(wp + Vector3(0, 0.4, 0), Vector3(1.6, 0.8, 1.6))
-	_part(root, b)
+	gv("gv_kuyu", root, wp)
 	# alevler
 	var flames = []
 	var spots = [Vector3(-1.9, 3.2, 1.0), Vector3(0.1, 3.3, -0.6), Vector3(-2.0, 1.6, 1.8), Vector3(0.7, 1.5, 1.8)]
@@ -3038,15 +2300,8 @@ func fire_site(c: Vector3, label: String) -> Dictionary:
 		var f = Node3D.new()
 		root.add_child(f)
 		f.position = spots[i]
-		# tek top değil: boyu ve yeri farklı birkaç alev dili (akış yukarı)
-		var big = 1.0 if i < 2 else 0.75
-		for k in 4:
-			var fb = VFX.fireball(big * [0.75, 0.6, 0.5, 0.42][k])
-			f.add_child(fb)
-			fb.rotation.x = deg_to_rad(-90.0)
-			fb.rotation.z = [0.0, 0.25, -0.3, 0.12][k]
-			fb.scale = Vector3(1.0, 1.0, [2.0, 2.4, 1.8, 2.8][k])
-			fb.position = Vector3([0.0, 0.45, -0.5, 0.15][k], [0.0, 0.1, -0.05, 0.5][k], [0.0, -0.15, 0.1, 0.05][k]) * big
+		for k in 3:   # yan yana üç ateş: ortadaki büyük
+			LazyFx.g("CampKit").fire_fx(f, f.global_position + Vector3([0.0, 0.5, -0.45][k], [-0.35, -0.3, -0.25][k], [0.0, -0.1, 0.05][k]), (1.5 if i < 2 else 1.15) * [1.0, 0.7, 0.6][k])
 		var l = OmniLight3D.new()
 		l.light_color = Color(1.0, 0.55, 0.2)
 		l.light_energy = 2.2
@@ -3115,22 +2370,10 @@ func _restyle_doc(root: Node3D, look: String) -> void:
 	var old = root.get_node_or_null("top")
 	if old == null:
 		return
-	var b = MB.new()
-	match k:
-		"map":
-			b.add("cyl", Vector3(0, 0.05, 0), Vector3(0.09, 0.46, 0.09), Color(0.88, 0.8, 0.6), Vector3(0, 0, 90), 8)
-			b.add("cyl", Vector3(0, 0.05, 0), Vector3(0.095, 0.03, 0.095), Color(0.3, 0.4, 0.65), Vector3(0, 0, 90), 8)
-		"letter":
-			for i in 3:
-				b.add("box", Vector3(0, 0.008 + i * 0.012, 0), Vector3(0.26, 0.01, 0.17), Color(0.95, 0.92, 0.84).darkened(0.04 * i), Vector3(0, i * 9.0 - 6.0, 0))
-			b.add("box", Vector3(0, 0.022, 0), Vector3(0.03, 0.045, 0.2), Color(0.75, 0.15, 0.13))
-			b.add("box", Vector3(0, 0.022, 0), Vector3(0.28, 0.045, 0.03), Color(0.75, 0.15, 0.13))
-		"scroll":
-			_scroll_parts(b, Vector3(0, 0.08, 0))
 	var at = old.position
 	root.remove_child(old)
 	old.queue_free()
-	var top = _part(root, b, at)
+	var top := gv({"map": "gv_harita", "letter": "gv_mektup_deste", "scroll": "gv_tomar"}[k], root, at + (Vector3(0, 0.08, 0) if k == "scroll" else Vector3.ZERO))
 	top.name = "top"
 
 
@@ -3144,23 +2387,7 @@ func load_begin() -> void:
 	var fr = Node3D.new()
 	add_child(fr)
 	fr.top_level = true
-	var b = MB.new()
-	var wood = Color(0.5, 0.37, 0.23)
-	var cane = Color(0.78, 0.66, 0.42)
-	# sepet gövdesi (arkası ve yanları örgü, üstü açık)
-	b.add("box", Vector3(0, 0.02, -0.02), Vector3(0.46, 0.03, 0.3), wood)
-	b.add("box", Vector3(0, 0.28, -0.17), Vector3(0.46, 0.5, 0.025), cane)
-	for sx in [-1.0, 1.0]:
-		b.add("box", Vector3(sx * 0.23, 0.28, -0.02), Vector3(0.025, 0.5, 0.3), cane.darkened(0.06))
-		b.add("box", Vector3(sx * 0.21, 0.4, 0.13), Vector3(0.035, 0.9, 0.035), wood)
-		b.add("box", Vector3(sx * 0.13, 0.45, 0.16), Vector3(0.05, 0.5, 0.015), Color(0.3, 0.26, 0.22))   # omuz askısı
-	b.add("box", Vector3(0, 0.2, 0.13), Vector3(0.44, 0.03, 0.03), wood)
-	b.add("box", Vector3(0, 0.82, 0.13), Vector3(0.46, 0.035, 0.035), wood)
-	for i in 4:
-		b.add("box", Vector3(0, 0.1 + i * 0.12, -0.185), Vector3(0.46, 0.012, 0.012), cane.darkened(0.2))
-	var m = MeshInstance3D.new()
-	m.mesh = b.build(mat)
-	fr.add_child(m)
+	gv("gv_kufe", fr, Vector3.ZERO, PI)   # askıları oyuncunun sırtına bakar
 	fr.scale = Vector3.ONE * 0.92
 	rider = fr
 	rider_kind = "load"
@@ -3276,8 +2503,7 @@ func _glow_mat(col: Color) -> StandardMaterial3D:
 	return m
 
 
-func _build_spot(root: Node3D, style: String, rng: RandomNumberGenerator) -> void:
-	var b = MB.new()
+func _build_spot(root: Node3D, style: String, _rng: RandomNumberGenerator) -> void:
 	var body = StaticBody3D.new()
 	root.add_child(body)
 	var cs = CollisionShape3D.new()
@@ -3286,67 +2512,23 @@ func _build_spot(root: Node3D, style: String, rng: RandomNumberGenerator) -> voi
 	body.add_child(cs)
 	match style:
 		"chest":
-			var wood = Color(0.42, 0.3, 0.2)
-			var iron = Color(0.3, 0.3, 0.33)
-			b.add("box", Vector3(0, 0.2, 0), Vector3(0.8, 0.4, 0.5), wood)
-			for x in [-0.3, 0.3]:
-				b.add("box", Vector3(x, 0.2, 0), Vector3(0.07, 0.42, 0.52), iron)
-			b.add("box", Vector3(0, 0.36, 0.255), Vector3(0.12, 0.14, 0.02), Color(0.8, 0.68, 0.3))
-			# içi: sikke kesesi + tomar
-			b.add("box", Vector3(0, 0.39, 0), Vector3(0.72, 0.02, 0.42), Color(0.12, 0.1, 0.09))
-			for i in 7:
-				b.add("cyl", Vector3(-0.2 + (i % 4) * 0.12, 0.41 + (i / 4) * 0.012, -0.05 + (i % 3) * 0.06), Vector3(0.08, 0.012, 0.08), Color(0.92, 0.78, 0.3), Vector3(rng.randf_range(-10, 10), 0, rng.randf_range(-10, 10)), 7)
-			var lid = Node3D.new()
-			lid.name = "lid"
-			root.add_child(lid)
-			lid.position = Vector3(0, 0.4, -0.25)
-			var lb = MB.new()
-			lb.add("box", Vector3(0, 0.06, 0.25), Vector3(0.82, 0.12, 0.52), wood.lightened(0.05))
-			for x in [-0.3, 0.3]:
-				lb.add("box", Vector3(x, 0.06, 0.25), Vector3(0.07, 0.13, 0.54), iron)
-			_part(lid, lb)
+			gv("gv_sandik", root)   # içi: sikke + tomar
+			gv("gv_sandik_kapak", root, Vector3(0, 0.4, -0.25)).name = "lid"
 			sh.size = Vector3(0.8, 0.5, 0.5)
 			cs.position = Vector3(0, 0.25, 0)
 		"scrollstand":
 			# alçak taş kaide + üstünde mühür bandıyla bağlı parşömen
-			b.add("box", Vector3(0, 0.2, 0), Vector3(0.6, 0.4, 0.45), Color(0.52, 0.5, 0.47))
-			b.add("box", Vector3(0, 0.42, 0), Vector3(0.7, 0.05, 0.52), Color(0.46, 0.44, 0.42))
-			b.add("box", Vector3(0, 0.45, 0), Vector3(0.5, 0.012, 0.3), Color(0.5, 0.12, 0.12))
-			var sb = MB.new()
-			_scroll_parts(sb, Vector3.ZERO)
-			var top = _part(root, sb, Vector3(0, 0.54, 0))
-			top.name = "top"
-			var pb = MB.new()   # açılınca görünen kâğıt
-			pb.add("box", Vector3(0, 0, 0.22), Vector3(0.44, 0.006, 0.44), Color(0.93, 0.89, 0.76))
-			for i in 4:
-				pb.add("box", Vector3(-0.12 + i * 0.08, 0.005, 0.22), Vector3(0.02, 0.004, 0.32), Color(0.15, 0.13, 0.12))
-			pb.add("cyl", Vector3(0, 0.006, 0.22), Vector3(0.16, 0.004, 0.16), Color(0.75, 0.15, 0.13), Vector3.ZERO, 10)
-			var paper = _part(root, pb, Vector3(0, 0.47, 0.02))
+			gv("gv_kaide", root)
+			gv("gv_tomar", root, Vector3(0, 0.54, 0)).name = "top"
+			var paper := gv("gv_acik_kagit", root, Vector3(0, 0.47, 0.02))   # açılınca görünen kâğıt
 			paper.name = "paper"
 			paper.scale = Vector3(1, 1, 0.02)
 			sh.size = Vector3(0.7, 0.46, 0.52)
 			cs.position = Vector3(0, 0.23, 0)
 		"pod":
 			# hücre kabı: demir kaide, cam tüp içinde yeşil sıvıda soluk doku, üstte vanalı kapak, yanda borular
-			var iron2 = Color(0.3, 0.31, 0.34)
-			b.add("cyl", Vector3(0, 0.15, 0), Vector3(1.1, 0.3, 1.1), iron2, Vector3.ZERO, 12)
-			b.add("cyl", Vector3(0, 0.33, 0), Vector3(0.95, 0.06, 0.95), iron2.lightened(0.12), Vector3.ZERO, 12)
-			for k in 4:
-				var a3 = TAU * k / 4.0 + 0.78
-				b.add("cyl", Vector3(cos(a3) * 0.44, 1.05, sin(a3) * 0.44), Vector3(0.05, 1.4, 0.05), iron2, Vector3.ZERO, 5)
-			b.add("cyl", Vector3(-0.62, 0.7, -0.2), Vector3(0.09, 1.4, 0.09), iron2.darkened(0.1), Vector3.ZERO, 6)
-			b.add("cyl", Vector3(-0.42, 1.42, -0.14), Vector3(0.09, 0.5, 0.09), iron2.darkened(0.1), Vector3(0, 0, 70), 6)
-			b.add("box", Vector3(0, 0.2, 0.56), Vector3(0.34, 0.2, 0.03), Color(0.85, 0.8, 0.6))   # etiket
-			b.add("box", Vector3(0, 0.2, 0.578), Vector3(0.26, 0.03, 0.005), Color(0.15, 0.13, 0.12))
-			# doku: soluk yumru + kök gibi uzantılar
-			var tb = MB.new()
-			tb.add("sphere", Vector3(0, 0, 0), Vector3(0.3, 0.36, 0.28), Color(0.9, 0.86, 0.72), Vector3.ZERO, 9)
-			for k in 6:
-				var a4 = TAU * k / 6.0
-				tb.add("cyl", Vector3(cos(a4) * 0.12, -0.24, sin(a4) * 0.12), Vector3(0.035, 0.36, 0.035), Color(0.62, 0.5, 0.34), Vector3(sin(a4) * 24.0, 0, -cos(a4) * 24.0), 4)
-			tb.add("sphere", Vector3(0.08, 0.1, 0.1), Vector3(0.12, 0.1, 0.08), Color(0.8, 0.72, 0.56), Vector3.ZERO, 6)
-			var tis = _part(root, tb, Vector3(0, 1.05, 0))
-			tis.name = "tissue"
+			gv("gv_hucre", root)
+			gv("gv_hucre_doku", root, Vector3(0, 1.05, 0)).name = "tissue"
 			var liq = MeshInstance3D.new()
 			liq.name = "glow"
 			var lm = CylinderMesh.new()
@@ -3362,62 +2544,17 @@ func _build_spot(root: Node3D, style: String, rng: RandomNumberGenerator) -> voi
 			liq.material_override = gm2
 			root.add_child(liq)
 			liq.position = Vector3(0, 1.05, 0)
-			var cap = Node3D.new()
+			var cap := gv("gv_hucre_kapak", root, Vector3(0, 1.76, 0))
 			cap.name = "lid"
-			root.add_child(cap)
-			cap.position = Vector3(0, 1.76, 0)
-			var cb = MB.new()
-			cb.add("cyl", Vector3(0, 0.06, 0), Vector3(1.0, 0.14, 1.0), iron2.lightened(0.08), Vector3.ZERO, 12)
-			cb.add("cyl", Vector3(0, 0.17, 0), Vector3(0.5, 0.1, 0.5), iron2, Vector3.ZERO, 10)
-			_part(cap, cb)
-			var valve = Node3D.new()
-			valve.name = "valve"
-			cap.add_child(valve)
-			valve.position = Vector3(0, 0.3, 0)
-			var vb = MB.new()
-			vb.add("cyl", Vector3(0, -0.04, 0), Vector3(0.06, 0.14, 0.06), iron2.darkened(0.2), Vector3.ZERO, 6)
-			for k in 3:
-				vb.add("box", Vector3.ZERO, Vector3(0.5, 0.035, 0.05), Color(0.7, 0.2, 0.16), Vector3(0, k * 60.0, 0))
-			for k in 12:
-				var a5 = TAU * k / 12.0
-				vb.add("box", Vector3(cos(a5) * 0.25, 0, sin(a5) * 0.25), Vector3(0.14, 0.04, 0.05), Color(0.7, 0.2, 0.16), Vector3(0, -rad_to_deg(a5) + 90.0, 0))
-			_part(valve, vb)
+			gv("gv_hucre_vana", cap, Vector3(0, 0.3, 0)).name = "valve"
 			sh.size = Vector3(1.0, 1.9, 1.0)
 			cs.position = Vector3(0, 0.95, 0)
 		"peak":
-			# zirve işareti: üst üste dizilmiş yassı taşlar, tepesinde rüzgârda yıpranmış bez şerit
-			var rk = Color(0.52, 0.5, 0.47)
-			var y0 = 0.0
-			for k in 6:
-				var w6 = 0.95 - k * 0.12
-				var h6 = rng.randf_range(0.16, 0.24)
-				b.add("sphere", Vector3(rng.randf_range(-0.04, 0.04), y0 + h6 * 0.5, rng.randf_range(-0.04, 0.04)), Vector3(w6, h6 * 1.25, w6 * rng.randf_range(0.8, 1.0)), rk.darkened(rng.randf() * 0.18), Vector3(0, rng.randf() * 90.0, 0), 7)
-				y0 += h6 * 0.92
-			b.add("cyl", Vector3(0, y0 + 0.35, 0), Vector3(0.035, 0.8, 0.035), Color(0.4, 0.3, 0.2), Vector3(0, 0, 4), 5)
-			b.add("box", Vector3(0.17, y0 + 0.66, 0), Vector3(0.32, 0.1, 0.01), Color(0.8, 0.25, 0.18), Vector3(0, 0, -14))
-			b.add("box", Vector3(0.14, y0 + 0.52, 0), Vector3(0.24, 0.08, 0.01), Color(0.92, 0.9, 0.84), Vector3(0, 0, -24))
-			for k in 5:
-				var a6 = TAU * k / 5.0 + rng.randf()
-				b.add("sphere", Vector3(cos(a6) * 0.75, 0.08, sin(a6) * 0.75), Vector3(0.36, 0.2, 0.3), rk.darkened(0.12), Vector3(0, rng.randf() * 90.0, 0), 6)
-			sh.size = Vector3(0.9, y0, 0.9)
-			cs.position = Vector3(0, y0 * 0.5, 0)
+			gv("gv_zirve", root)   # üst üste yassı taşlar, tepesinde yıpranmış bez şerit
+			sh.size = Vector3(0.8, 1.15, 0.8)
+			cs.position = Vector3(0, 0.57, 0)
 		_:
-			# dikili mühür taşı: yosunlu kaba kaya, beline kutsal ip, önünde oyulmuş mühür dairesi
-			var rock = Color(0.5, 0.5, 0.48)
-			b.add("box", Vector3(0, 0.55, 0), Vector3(0.62, 1.1, 0.42), rock, Vector3(0, 0, 2))
-			b.add("box", Vector3(0.02, 1.16, 0), Vector3(0.5, 0.22, 0.36), rock.lightened(0.05), Vector3(0, 0, -4))
-			b.add("sphere", Vector3(0, 0.03, 0), Vector3(0.95, 0.16, 0.75), rock.darkened(0.15), Vector3.ZERO, 8)
-			for i in 5:
-				b.add("sphere", Vector3(rng.randf_range(-0.28, 0.28), rng.randf_range(0.1, 0.5), rng.randf_range(-0.2, 0.0)), Vector3(0.22, 0.12, 0.1), Color(0.3, 0.48, 0.26), Vector3.ZERO, 6)
-			# shimenawa: ip + kâğıt şeritler
-			b.add("box", Vector3(0, 0.95, 0.0), Vector3(0.68, 0.06, 0.48), Color(0.8, 0.72, 0.5))
-			for x in [-0.2, 0.0, 0.2]:
-				b.add("box", Vector3(x, 0.84, 0.245), Vector3(0.06, 0.16, 0.008), Color(0.96, 0.95, 0.92), Vector3(0, 0, x * 40.0))
-			# oyma mühür (sönük)
-			b.add("cyl", Vector3(0, 0.55, 0.212), Vector3(0.34, 0.008, 0.34), Color(0.22, 0.22, 0.23), Vector3(90, 0, 0), 12)
-			b.add("cyl", Vector3(0, 0.55, 0.215), Vector3(0.26, 0.008, 0.26), rock, Vector3(90, 0, 0), 12)
-			for i in 4:
-				b.add("box", Vector3(0, 0.55, 0.218), Vector3(0.22, 0.03, 0.006), Color(0.22, 0.22, 0.23), Vector3(0, 0, i * 45.0))
+			gv("gv_muhurtas", root)   # dikili mühür taşı, önünde oyulmuş mühür dairesi
 			# parlayan mühür (uyanınca)
 			var gb = MB.new()
 			gb.add("cyl", Vector3(0, 0, 0), Vector3(0.345, 0.006, 0.345), Color.WHITE, Vector3(90, 0, 0), 12)
@@ -3432,7 +2569,6 @@ func _build_spot(root: Node3D, style: String, rng: RandomNumberGenerator) -> voi
 			glow.visible = false
 			sh.size = Vector3(0.62, 1.2, 0.42)
 			cs.position = Vector3(0, 0.6, 0)
-	_part(root, b)
 
 
 ## Noktadaki iş: taşta avuç bas / vur / otur; sandığın kapağını aç; parşömeni çöz
@@ -3562,61 +2698,33 @@ func _act_spot(it: Dictionary) -> void:
 
 # ====================================================================== 5. adım: av, nöbet, haber zinciri
 ## Yeni mekânlar: avcı kampı (askı, çardak, ateş), nöbet kulübesi, işaret ateşi kulesi
-func _site_more(kind: String, root: Node3D, b: MB, d: Dictionary, c: Vector3, gy: Callable, solid: Callable) -> void:
-	var wood = Color(0.46, 0.33, 0.21)
-	var dark = wood.darkened(0.3)
-	var stone = Color(0.56, 0.54, 0.5)
+## Taş çevreli ocak: model + yanan ateş + ışığı
+func _ates(root: Node3D, at: Vector3) -> void:
+	gv("gv_ates_tasi", root, at)
+	LazyFx.g("CampKit").fire_fx(root, root.global_position + at, 0.8)
+
+
+## Saklanılacak çalılık: dünyadaki çalının kendisi
+func _calilik(root: Node3D) -> Node3D:
+	var hn := Node3D.new()
+	root.add_child(hn)
+	for k in 5:
+		var q: Node3D = (load("res://assets/world_bl/common/%s.glb" % ["bush_a", "bush_b"][k % 2]) as PackedScene).instantiate()
+		hn.add_child(q)
+		q.position = Vector3((k - 2) * 0.75, 0, 0.3 if k % 2 else -0.25)
+		q.rotation.y = k * 1.3
+		q.scale = Vector3.ONE * (1.35 + 0.12 * (k % 3))
+	return hn
+
+
+func _site_more(kind: String, root: Node3D, d: Dictionary, c: Vector3, gy: Callable) -> void:
 	if kind == "hunt_camp":
-		# askı: iki çatal ayak + üstte yatay sırık
 		var rc = Vector3(-1.9, 0, -0.5)
 		var rg: float = gy.call(rc.x, rc.z)
-		for sx in [-1.25, 1.25]:
-			for sz in [-1.0, 1.0]:
-				b.add("cyl", Vector3(rc.x + sx, rg + 1.05, rc.z + sz * 0.38), Vector3(0.09, 2.3, 0.09), wood, Vector3(sz * 20.0, 0, 0), 6)
-			b.add("cyl", Vector3(rc.x + sx, rg + 2.02, rc.z), Vector3(0.13, 0.1, 0.13), Color(0.75, 0.68, 0.5), Vector3(0, 0, 90), 6)   # bağ ipi
-			solid.call(Vector3(rc.x + sx, rg + 1.0, rc.z), Vector3(0.2, 2.0, 0.8))
-		b.add("cyl", Vector3(rc.x, rg + 2.08, rc.z), Vector3(0.08, 3.0, 0.08), wood.lightened(0.08), Vector3(0, 0, 90), 6)
-		for k in 3:
-			b.add("cyl", Vector3(rc.x - 0.8 + k * 0.8, rg + 1.98, rc.z), Vector3(0.025, 0.2, 0.025), Color(0.3, 0.3, 0.32), Vector3.ZERO, 4)   # kanca
-		# çardak: iki direk + eğik post örtü
-		var lc = Vector3(2.4, 0, -1.3)
-		var lg: float = gy.call(lc.x, lc.z)
-		for sx in [-1.1, 1.1]:
-			b.add("cyl", Vector3(lc.x + sx, lg + 0.85, lc.z + 0.8), Vector3(0.09, 1.7, 0.09), wood, Vector3.ZERO, 6)
-		b.add("cyl", Vector3(lc.x, lg + 1.7, lc.z + 0.8), Vector3(0.07, 2.5, 0.07), wood, Vector3(0, 0, 90), 6)
-		b.add("box", Vector3(lc.x, lg + 0.9, lc.z - 0.25), Vector3(2.4, 0.06, 2.7), Color(0.5, 0.4, 0.28), Vector3(-38, 0, 0))
-		b.add("box", Vector3(lc.x - 0.5, lg + 0.93, lc.z - 0.2), Vector3(0.7, 0.07, 1.3), Color(0.42, 0.33, 0.24), Vector3(-38, 0, 0))   # yama
-		b.add("box", Vector3(lc.x, lg + 0.1, lc.z - 0.1), Vector3(1.7, 0.12, 0.8), Color(0.55, 0.5, 0.42))   # yatak
-		solid.call(Vector3(lc.x, lg + 0.5, lc.z - 0.6), Vector3(2.2, 1.0, 1.2))
-		# ateş çukuru
-		var fc = Vector3(1.0, gy.call(1.0, 1.2), 1.2)
-		for k in 8:
-			var a = TAU * k / 8.0
-			b.add("sphere", fc + Vector3(cos(a) * 0.42, 0.06, sin(a) * 0.42), Vector3(0.24, 0.18, 0.2), stone.darkened((k % 3) * 0.07), Vector3(0, k * 40.0, 0), 6)
-		for k in 3:
-			b.add("cyl", fc + Vector3(0, 0.1, 0), Vector3(0.09, 0.6, 0.09), Color(0.2, 0.15, 0.12), Vector3(78, k * 60.0, 0), 5)
-		var fb = VFX.fireball(0.42)
-		root.add_child(fb)
-		fb.position = fc + Vector3(0, 0.32, 0)
-		fb.rotation.x = deg_to_rad(-90.0)
-		fb.scale = Vector3(1, 1, 1.9)
-		var fl = OmniLight3D.new()
-		fl.light_color = Color(1.0, 0.6, 0.25)
-		fl.light_energy = 1.4
-		fl.omni_range = 6.0
-		fl.position = fc + Vector3(0, 0.7, 0)
-		root.add_child(fl)
-		# kütük + saplı balta, yay ve ok kılıfı çardağa dayalı
-		var sc2 = Vector3(-0.3, gy.call(-0.3, 1.9), 1.9)
-		b.add("cyl", sc2 + Vector3(0, 0.22, 0), Vector3(0.5, 0.44, 0.5), wood.darkened(0.1), Vector3.ZERO, 9)
-		b.add("cyl", sc2 + Vector3(0, 0.445, 0), Vector3(0.46, 0.01, 0.46), Color(0.74, 0.62, 0.42), Vector3.ZERO, 9)
-		b.add("cyl", sc2 + Vector3(0.05, 0.7, 0.0), Vector3(0.04, 0.6, 0.04), wood.lightened(0.1), Vector3(0, 0, -24), 5)
-		b.add("box", sc2 + Vector3(-0.07, 0.5, 0.0), Vector3(0.16, 0.12, 0.03), Color(0.5, 0.5, 0.54), Vector3(0, 0, -24))
-		solid.call(sc2 + Vector3(0, 0.22, 0), Vector3(0.5, 0.44, 0.5))
-		b.add("cyl", Vector3(lc.x + 1.3, lg + 0.7, lc.z + 0.9), Vector3(0.03, 1.4, 0.03), dark, Vector3(8, 0, 6), 5)   # yay
-		b.add("cyl", Vector3(lc.x + 1.5, lg + 0.4, lc.z + 0.95), Vector3(0.14, 0.7, 0.14), Color(0.4, 0.26, 0.18), Vector3(0, 0, 10), 7)   # ok kılıfı
-		for k in 4:
-			b.add("cyl", Vector3(lc.x + 1.44 + k * 0.03, lg + 0.86, lc.z + 0.93 + (k % 2) * 0.04), Vector3(0.012, 0.3, 0.012), Color(0.85, 0.8, 0.7), Vector3(0, 0, 10), 4)
+		gv("gv_av_aski", root, Vector3(rc.x, rg, rc.z))
+		gv("gv_av_cardak", root, Vector3(2.4, gy.call(2.4, -1.3), -1.3))
+		_ates(root, Vector3(1.0, gy.call(1.0, 1.2), 1.2))
+		gv("gv_kutuk_balta", root, Vector3(-0.3, gy.call(-0.3, 1.9), 1.9))
 		d["rack"] = c + Vector3(rc.x, rg + 2.08, rc.z)
 		d["rack_front"] = c + Vector3(rc.x, 0, rc.z + 1.0)
 		d["npc_at"] = c + Vector3(0.1, 0, 0.6)
@@ -3624,60 +2732,17 @@ func _site_more(kind: String, root: Node3D, b: MB, d: Dictionary, c: Vector3, gy
 		d["hung"] = 0
 		hunt_d = d
 	elif kind == "guard_post":
-		# nöbet kulübesi: önü açık ahşap kabin, içinde tezgâh, yanında mızraklık ve tabela
-		var g0: float = gy.call(0, 0)
-		var wl = Color(0.6, 0.47, 0.32)
-		b.add("box", Vector3(0, g0 + 1.1, -0.95), Vector3(2.4, 2.2, 0.1), wl)
-		for sx in [-1.0, 1.0]:
-			b.add("box", Vector3(sx * 1.15, g0 + 1.1, -0.2), Vector3(0.1, 2.2, 1.6), wl.darkened(0.06))
-			b.add("box", Vector3(sx * 1.15, g0 + 1.1, 0.62), Vector3(0.14, 2.2, 0.14), dark)
-		b.add("box", Vector3(0, g0 + 0.95, 0.5), Vector3(2.3, 0.1, 0.5), wood.lightened(0.1))   # tezgâh
-		b.add("box", Vector3(0, g0 + 0.47, 0.7), Vector3(2.3, 0.94, 0.08), wl.darkened(0.1))
-		b.add("prism", Vector3(0, g0 + 2.55, -0.1), Vector3(3.0, 0.75, 2.4), Color(0.28, 0.33, 0.3))
-		b.add("box", Vector3(-0.5, g0 + 1.02, 0.5), Vector3(0.42, 0.04, 0.3), Color(0.92, 0.9, 0.82))   # kayıt defteri
-		b.add("cyl", Vector3(0.6, g0 + 1.08, 0.45), Vector3(0.1, 0.16, 0.1), Color(0.75, 0.75, 0.7), Vector3.ZERO, 7)   # çay bardağı
-		solid.call(Vector3(0, g0 + 1.1, -0.2), Vector3(2.4, 2.2, 1.9))
-		var sp = Vector3(1.9, gy.call(1.9, -0.4), -0.4)
-		b.add("box", sp + Vector3(0, 0.5, 0), Vector3(0.9, 0.08, 0.3), dark)
-		b.add("box", sp + Vector3(0, 1.3, 0), Vector3(0.9, 0.08, 0.3), dark)
-		for sx in [-0.4, 0.4]:
-			b.add("box", sp + Vector3(sx, 0.7, 0), Vector3(0.08, 1.4, 0.28), dark)
-		for k in 3:
-			var mx = -0.25 + k * 0.25
-			b.add("cyl", sp + Vector3(mx, 1.2, 0), Vector3(0.035, 2.4, 0.035), wood.lightened(0.15), Vector3.ZERO, 5)
-			b.add("cone", sp + Vector3(mx, 2.52, 0), Vector3(0.09, 0.3, 0.03), Color(0.7, 0.72, 0.76), Vector3.ZERO, 4)
-		solid.call(sp + Vector3(0, 0.7, 0), Vector3(0.9, 1.4, 0.3))
-		var tp = Vector3(-2.0, gy.call(-2.0, 0.6), 0.6)
-		b.add("cyl", tp + Vector3(0, 0.8, 0), Vector3(0.08, 1.6, 0.08), dark, Vector3.ZERO, 6)
-		b.add("box", tp + Vector3(0, 1.45, 0.02), Vector3(0.9, 0.55, 0.05), Color(0.86, 0.8, 0.64))
-		for k in 3:
-			b.add("box", tp + Vector3(0, 1.58 - k * 0.14, 0.05), Vector3(0.62 - k * 0.12, 0.035, 0.01), Color(0.15, 0.13, 0.12))
+		gv("gv_nobet_kabin", root, Vector3(0, gy.call(0, 0), 0))
+		gv("gv_mizraklik", root, Vector3(1.9, gy.call(1.9, -0.4), -0.4))
+		gv("gv_yon_tabela", root, Vector3(-2.0, gy.call(-2.0, 0.6), 0.6))
 		d["npc_at"] = c + Vector3(0.9, 0, 1.5)
 		d["face"] = c + Vector3(0.9, 0, 8.0)
 		d["stand"] = c + Vector3(-0.4, 0, 2.4)
 	elif kind.begins_with("beacon"):
-		# işaret ateşi: taş kaide + demir mangal + odun; yanında odun istifi, basamak
 		var g1: float = gy.call(0, 0)
-		for ring in 3:
-			var rr = 1.25 - ring * 0.12
-			for k in 10:
-				var a = TAU * (k + ring * 0.5) / 10.0
-				b.add("box", Vector3(cos(a) * rr, g1 + 0.22 + ring * 0.42, sin(a) * rr), Vector3(0.78 - ring * 0.06, 0.42, 0.34), stone.darkened(((k + ring) % 3) * 0.07), Vector3(0, -rad_to_deg(a) + 90.0, 0))
-		b.add("cyl", Vector3(0, g1 + 0.65, 0), Vector3(2.2, 1.3, 2.2), stone.darkened(0.25), Vector3.ZERO, 10)
-		b.add("cyl", Vector3(0, g1 + 1.5, 0), Vector3(1.5, 0.34, 1.5), Color(0.16, 0.15, 0.15), Vector3.ZERO, 10)   # mangal
-		b.add("cyl", Vector3(0, g1 + 1.68, 0), Vector3(1.3, 0.04, 1.3), Color(0.08, 0.07, 0.07), Vector3.ZERO, 10)
-		for k in 3:
-			b.add("cyl", Vector3(cos(k * 2.1) * 0.55, g1 + 1.36, sin(k * 2.1) * 0.55), Vector3(0.06, 0.3, 0.06), Color(0.16, 0.15, 0.15), Vector3.ZERO, 5)
-		for k in 6:
-			b.add("cyl", Vector3(0, g1 + 1.82 + (k / 3) * 0.14, 0), Vector3(0.13, 1.05, 0.13), Color(0.4, 0.28, 0.18).darkened((k % 2) * 0.12), Vector3(84, k * 60.0 + (k / 3) * 30.0, 0), 6)
-		solid.call(Vector3(0, g1 + 0.85, 0), Vector3(2.3, 1.7, 2.3))
-		var wp = Vector3(-2.2, gy.call(-2.2, 0.4), 0.4)
-		for k in 7:
-			b.add("cyl", wp + Vector3(0, 0.12 + (k / 4) * 0.22, (k % 4) * 0.24 - 0.36 + (k / 4) * 0.12), Vector3(0.22, 1.1, 0.22), Color(0.42, 0.3, 0.2).darkened((k % 3) * 0.08), Vector3(0, 0, 90), 6)
-		solid.call(wp + Vector3(0, 0.25, 0), Vector3(1.1, 0.5, 1.0))
-		b.add("cyl", Vector3(2.2, gy.call(2.2, -1.6) + 2.4, -1.6), Vector3(0.08, 4.8, 0.08), dark, Vector3.ZERO, 6)
-		var vc = Color(0.78, 0.2, 0.16)
-		b.add("box", Vector3(2.85, gy.call(2.2, -1.6) + 4.3, -1.6), Vector3(1.2, 0.75, 0.03), vc)
+		gv("gv_isaret_ates", root, Vector3(0, g1, 0))
+		gv("gv_odun_istif", root, Vector3(-2.2, gy.call(-2.2, 0.4), 0.4))
+		gv("gv_flama", root, Vector3(2.2, gy.call(2.2, -1.6), -1.6))
 		d["fire_at"] = c + Vector3(0, g1 + 1.9, 0)
 		d["torch_at"] = c + Vector3(0.0, 0, 1.75)
 		d["npc_at"] = c + Vector3(1.9, 0, 2.2)
@@ -3709,13 +2774,10 @@ func light_beacon(d: Dictionary, npc: Node3D) -> void:
 		stop_busy(npc)
 		if npc is QuestNPC:
 			npc.set_physics_process(false)
-		var tb = MB.new()
-		tb.add("cyl", Vector3(0, 0, 0), Vector3(0.045, 0.7, 0.045), Color(0.4, 0.28, 0.18), Vector3.ZERO, 5)
-		tb.add("cyl", Vector3(0, 0.38, 0), Vector3(0.09, 0.14, 0.09), Color(0.2, 0.17, 0.14), Vector3.ZERO, 6)
 		torch = Node3D.new()
 		npc.model.add_child(torch)
 		torch.position = Vector3(0.24, 1.2, -0.34)
-		_part(torch, tb)
+		gv("gv_mesale", torch)
 		var tf = VFX.fireball(0.2)
 		torch.add_child(tf)
 		tf.position.y = 0.52
@@ -3953,19 +3015,7 @@ func _act_rack(it: Dictionary) -> void:
 # ---------------------------------------------------------------------- nöbet: fenerler
 ## Yol feneri: direk + kol + kâğıt fener (sönük). Yakılınca ışır ve gece boyu yanar.
 func _build_lamp(root: Node3D) -> void:
-	var b = MB.new()
-	var wood = Color(0.3, 0.22, 0.16)
-	b.add("cyl", Vector3(0, 1.2, 0), Vector3(0.11, 2.4, 0.11), wood, Vector3.ZERO, 6)
-	b.add("box", Vector3(0, 0.08, 0), Vector3(0.36, 0.16, 0.36), Color(0.5, 0.48, 0.45))
-	b.add("box", Vector3(0.28, 2.3, 0), Vector3(0.7, 0.07, 0.07), wood)
-	b.add("box", Vector3(0.16, 2.12, 0), Vector3(0.05, 0.4, 0.05), wood, Vector3(0, 0, 40))
-	b.add("cyl", Vector3(0.55, 2.2, 0), Vector3(0.012, 0.16, 0.012), Color(0.15, 0.15, 0.15), Vector3.ZERO, 4)
-	b.add("box", Vector3(0.55, 2.11, 0), Vector3(0.3, 0.04, 0.3), Color(0.12, 0.1, 0.09))
-	b.add("box", Vector3(0.55, 1.67, 0), Vector3(0.26, 0.04, 0.26), Color(0.12, 0.1, 0.09))
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			b.add("box", Vector3(0.55 + sx * 0.125, 1.89, sz * 0.125), Vector3(0.02, 0.42, 0.02), Color(0.12, 0.1, 0.09))
-	_part(root, b)
+	gv("gv_sokak_fener", root)
 	var pm = StandardMaterial3D.new()
 	pm.albedo_color = Color(0.62, 0.58, 0.5)
 	pm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
@@ -4035,20 +3085,12 @@ func search_pack(npc: Node3D, what: String) -> void:
 	var pack = Node3D.new()
 	get_tree().current_scene.add_child(pack)
 	_own(pack, true)
-	var cloth = Color(0.32, 0.42, 0.55) if what != "tags" else Color(0.3, 0.3, 0.34)
-	var b = MB.new()
-	b.add("sphere", Vector3(0, 0.2, 0), Vector3(0.62, 0.42, 0.56), cloth, Vector3.ZERO, 10)
-	var knot = Node3D.new()
-	pack.add_child(knot)
-	var kb = MB.new()
-	kb.add("sphere", Vector3(0, 0.44, 0), Vector3(0.16, 0.12, 0.16), cloth.lightened(0.12), Vector3.ZERO, 7)
-	for sx in [-1.0, 1.0]:
-		kb.add("cone", Vector3(sx * 0.12, 0.5, 0), Vector3(0.1, 0.2, 0.04), cloth.lightened(0.12), Vector3(0, 0, -50.0 * sx), 4)
-	_part(knot, kb)
-	_part(pack, b)
+	var rk := "mavi" if what != "tags" else "gri"
+	gv("gv_bohca_" + rk, pack)
+	var knot := gv("gv_bohca_dugum_" + rk, pack)
 	# npc sırtından indirir
 	pack.global_position = npc.global_position + Vector3.UP * 1.1 - _fd(npc) * 0.25
-	npc.model.play("pickup", 0.15, 1.0, true)
+	_oyna(npc, "pickup", 0.15, 1.0, true)
 	var from = pack.global_position
 	var t := 0.0
 	while t < 0.6:
@@ -4066,22 +3108,8 @@ func search_pack(npc: Node3D, what: String) -> void:
 	# içindekiler: bohça açılır, mallar görünür
 	var inside = Node3D.new()
 	pack.add_child(inside)
-	var ib = MB.new()
-	match what:
-		"tags":
-			pass
-		"fish":
-			for k in 3:
-				ib.add("sphere", Vector3(-0.12 + k * 0.12, 0.42, 0.02 * k), Vector3(0.1, 0.07, 0.34), Color(0.62, 0.68, 0.74).darkened(k * 0.06), Vector3(0, 12.0 * k - 10.0, 0), 7)
-				ib.add("cone", Vector3(-0.12 + k * 0.12, 0.42, 0.2 + 0.02 * k), Vector3(0.1, 0.1, 0.02), Color(0.5, 0.56, 0.62), Vector3(90, 0, 0), 4)
-		"cloth":
-			for k in 3:
-				ib.add("cyl", Vector3(-0.14 + k * 0.14, 0.44, 0), Vector3(0.13, 0.4, 0.13), [Color(0.75, 0.25, 0.3), Color(0.9, 0.8, 0.5), Color(0.3, 0.5, 0.45)][k], Vector3(90, 0, 0), 8)
-		_:
-			for k in 2:
-				ib.add("sphere", Vector3(-0.1 + k * 0.2, 0.44, 0), Vector3(0.24, 0.2, 0.3), Color(0.88, 0.84, 0.72), Vector3.ZERO, 8)
-				ib.add("cyl", Vector3(-0.1 + k * 0.2, 0.55, 0), Vector3(0.07, 0.06, 0.07), Color(0.7, 0.6, 0.4), Vector3.ZERO, 6)
-	_part(inside, ib)
+	if what != "tags":
+		gv({"fish": "gv_ic_balik", "cloth": "gv_ic_kumas"}.get(what, "gv_ic_pirinc"), inside)
 	if what == "tags":
 		for k in 5:
 			var tg = _tag_mesh()
@@ -4099,7 +3127,7 @@ func search_pack(npc: Node3D, what: String) -> void:
 	await _wait(0.6)
 	_clear_pose(pl)
 	pl.model.play("idle", 0.25)
-	if npc is QuestNPC and is_instance_valid(npc):
+	if is_instance_valid(npc) and npc is QuestNPC:
 		npc.set_physics_process(true)
 	_release_player()
 	busy_run = false
@@ -4109,9 +3137,7 @@ func search_pack(npc: Node3D, what: String) -> void:
 static var test_auto := false   # testte olta kendiliğinden çekilir
 
 
-func _site_jobs(kind: String, root: Node3D, b: MB, d: Dictionary, c: Vector3, gy: Callable, solid: Callable) -> void:
-	var wood = Color(0.5, 0.37, 0.24)
-	var dark = wood.darkened(0.3)
+func _site_jobs(kind: String, root: Node3D, d: Dictionary, c: Vector3, gy: Callable) -> void:
 	if kind == "fish_dock":
 		# iskele suya doğru uzanır (en alçak yön = su)
 		var best_a := 0.0
@@ -4128,35 +3154,10 @@ func _site_jobs(kind: String, root: Node3D, b: MB, d: Dictionary, c: Vector3, gy
 		piv.rotation.y = atan2(-dir.x, -dir.z)   # yerel -Z = su
 		var wl = maxf(Game.water_level(c.x + dir.x * 7.0, c.z + dir.z * 7.0), 0.0)
 		var dy = maxf(wl + 0.5 - c.y, 0.14)
-		var pb = MB.new()
-		for i in 10:
-			pb.add("box", Vector3(0, dy, 1.4 - i * 1.0), Vector3(1.9, 0.08, 0.93), wood.darkened((i % 3) * 0.07))
-		for sx in [-0.88, 0.88]:
-			pb.add("box", Vector3(sx, dy - 0.1, -3.1), Vector3(0.12, 0.14, 10.0), dark)
-			for z in [0.6, -1.8, -4.2, -6.6, -7.9]:
-				pb.add("cyl", Vector3(sx, dy - 0.75, z), Vector3(0.16, 2.3, 0.16), dark, Vector3.ZERO, 6)
-		pb.add("cyl", Vector3(0.75, dy + 0.4, -7.7), Vector3(0.2, 0.8, 0.2), dark.lightened(0.1), Vector3.ZERO, 7)   # bağlama babası
-		pb.add("cyl", Vector3(0.75, dy + 0.3, -7.7), Vector3(0.34, 0.14, 0.34), Color(0.78, 0.7, 0.5), Vector3.ZERO, 8)   # halat
-		# sepet (iskele ucunda) + kova + olta sehpası (kıyıda)
-		var bk = Vector3(-0.6, dy + 0.04, -5.6)
-		pb.add("cyl", bk + Vector3(0, 0.2, 0), Vector3(0.56, 0.4, 0.56), Color(0.72, 0.6, 0.38), Vector3.ZERO, 10)
-		pb.add("cyl", bk + Vector3(0, 0.39, 0), Vector3(0.5, 0.03, 0.5), Color(0.3, 0.24, 0.16), Vector3.ZERO, 10)
-		pb.add("cyl", bk + Vector3(0, 0.1, 0), Vector3(0.6, 0.05, 0.6), Color(0.5, 0.4, 0.25), Vector3.ZERO, 10)
-		var ry = Game.ground_height(c.x, c.z) - c.y
-		for sx in [-0.5, 0.5]:
-			pb.add("cyl", Vector3(2.0 + sx, ry + 0.5, 2.2), Vector3(0.07, 1.0, 0.07), dark, Vector3(0, 0, sx * 30.0), 5)
-		pb.add("cyl", Vector3(2.0, ry + 0.92, 2.2), Vector3(0.05, 1.3, 0.05), dark, Vector3(0, 0, 90), 5)
-		for k in 2:
-			pb.add("cyl", Vector3(1.8 + k * 0.4, ry + 1.5, 1.6), Vector3(0.03, 2.6, 0.03), Color(0.72, 0.62, 0.3), Vector3(28, 0, 0), 5)
-		_part(piv, pb)
-		var body = StaticBody3D.new()
-		piv.add_child(body)
-		var cs = CollisionShape3D.new()
-		var sh = BoxShape3D.new()
-		sh.size = Vector3(1.9, 0.3, 10.0)
-		cs.shape = sh
-		cs.position = Vector3(0, dy - 0.11, -3.1)
-		body.add_child(cs)
+		gv("gv_iskele", piv, Vector3(0, dy + 0.04, 0))
+		var bk = Vector3(-0.6, dy + 0.04, -5.6)   # sepet (modelde)
+		var oy: Vector3 = piv.to_global(Vector3(2.0, 0, 2.2))
+		gv("gv_olta_sehpa", piv, Vector3(2.0, Game.ground_height(oy.x, oy.z) - c.y, 2.2))
 		d["piv"] = piv
 		d["dy"] = dy
 		d["dir"] = dir
@@ -4172,35 +3173,12 @@ func _site_jobs(kind: String, root: Node3D, b: MB, d: Dictionary, c: Vector3, gy
 	elif kind == "repair_house":
 		# fırtınanın hırpaladığı kulübe: ön duvarda kırık tahtalar, yanda kereste istifi
 		var g0: float = gy.call(0, 0)
-		var wall = Color(0.62, 0.5, 0.36)
-		b.add("box", Vector3(0, g0 + 1.2, -1.6), Vector3(4.4, 2.4, 0.12), wall)
-		for sx in [-2.2, 2.2]:
-			b.add("box", Vector3(sx, g0 + 1.2, -0.1), Vector3(0.12, 2.4, 3.0), wall.darkened(0.06))
-		b.add("box", Vector3(0, g0 + 0.06, -0.1), Vector3(4.4, 0.12, 3.0), dark)
-		b.add("prism", Vector3(0, g0 + 2.95, -0.1), Vector3(5.2, 1.1, 3.8), Color(0.34, 0.3, 0.28))
-		for sx in [-2.2, 2.2]:
-			b.add("box", Vector3(sx, g0 + 1.2, 1.4), Vector3(0.18, 2.4, 0.18), dark)
-		b.add("box", Vector3(0, g0 + 2.34, 1.4), Vector3(4.5, 0.16, 0.16), dark)
-		b.add("box", Vector3(0, g0 + 0.1, 1.4), Vector3(4.5, 0.16, 0.16), dark)
-		# ön duvar: 8 tahta, 4'ü kırık (kalan yarım parça + boşluk)
+		gv("gv_onarim_ev", root, Vector3(0, g0, 0))
 		var gaps = []
-		for i in 8:
-			var x = -1.925 + i * 0.55
-			if i in [1, 3, 4, 6]:
-				b.add("box", Vector3(x, g0 + 0.45 + (i % 2) * 0.2, 1.4), Vector3(0.5, 0.7 + (i % 2) * 0.4, 0.07), wall.darkened(0.12), Vector3(0, 0, (i % 3 - 1) * 5.0))
-				gaps.append(c + Vector3(x, g0, 1.4))
-			else:
-				b.add("box", Vector3(x, g0 + 1.2, 1.4), Vector3(0.5, 2.2, 0.07), wall.darkened((i % 3) * 0.05))
-		# yere saçılmış kırık parçalar
-		for k in 5:
-			b.add("box", Vector3(-1.6 + k * 0.8, gy.call(-1.6 + k * 0.8, 2.3) + 0.04, 2.1 + (k % 2) * 0.5), Vector3(0.45, 0.05, 0.14), wall.darkened(0.2), Vector3(0, k * 37.0, 0))
-		solid.call(Vector3(0, g0 + 1.2, -0.1), Vector3(4.4, 2.4, 3.1))
+		for x in [-1.375, -0.275, 0.275, 1.375]:   # modeldeki boşluklar
+			gaps.append(c + Vector3(x, g0, 1.4))
 		var lp = Vector3(4.2, gy.call(4.2, 2.6), 2.6)
-		for k in 6:
-			b.add("box", lp + Vector3((k / 3) * 0.06, 0.05 + (k / 3) * 0.09, (k % 3) * 0.56 - 0.56), Vector3(2.2, 0.07, 0.5), Color(0.8, 0.66, 0.44).darkened((k % 2) * 0.06))
-		for sz in [-0.9, 0.9]:
-			b.add("box", lp + Vector3(0, 0.0, sz * 0.5), Vector3(0.14, 0.1, 0.14), dark)
-		solid.call(lp + Vector3(0, 0.12, 0), Vector3(2.2, 0.24, 1.7))
+		gv("gv_kereste", root, lp)
 		d["gaps"] = gaps
 		d["nrm"] = Vector3(0, 0, 1)
 		d["pile"] = c + lp
@@ -4209,26 +3187,12 @@ func _site_jobs(kind: String, root: Node3D, b: MB, d: Dictionary, c: Vector3, gy
 		d["kind"] = kind
 		job_d = d
 	elif kind == "build_lot":
-		# inşaat alanı: kazıklarla çevrili temel, köşe taşları, tomruk istifi, testere tezgâhı
+		# inşaat alanı: kazıklarla çevrili temel, tomruk istifi, testere sehpası
 		var g1: float = gy.call(0, 0)
-		for sx in [-1.5, 1.5]:
-			for sz in [-1.5, 1.5]:
-				b.add("box", Vector3(sx, g1 + 0.1, sz), Vector3(0.5, 0.22, 0.5), Color(0.58, 0.56, 0.52))
-				b.add("cyl", Vector3(sx * 1.5, gy.call(sx * 1.5, sz * 1.5) + 0.3, sz * 1.5), Vector3(0.05, 0.6, 0.05), dark, Vector3.ZERO, 4)
-		for k in 4:
-			var a = k * PI * 0.5
-			b.add("box", Vector3(cos(a) * 2.25, g1 + 0.5, sin(a) * 2.25), Vector3(0.015, 0.015, 4.5), Color(0.85, 0.8, 0.6), Vector3(0, -rad_to_deg(a), 0))   # ip
+		gv("gv_yapi_temel", root, Vector3(0, g1, 0))
 		var lp2 = Vector3(4.6, gy.call(4.6, 0.5), 0.5)
-		for k in 7:
-			b.add("cyl", lp2 + Vector3(0, 0.14 + (k / 4) * 0.25, (k % 4) * 0.3 - 0.45 + (k / 4) * 0.15), Vector3(0.27, 3.0, 0.27), Color(0.55, 0.4, 0.26).darkened((k % 3) * 0.06), Vector3(0, 0, 90), 7)
-		solid.call(lp2 + Vector3(0, 0.25, 0), Vector3(3.0, 0.5, 1.3))
-		var sp = Vector3(-4.2, gy.call(-4.2, 1.5), 1.5)
-		for sx in [-0.6, 0.6]:
-			for sz in [-1.0, 1.0]:
-				b.add("box", sp + Vector3(sx, 0.35, sz * 0.2), Vector3(0.07, 0.75, 0.07), dark, Vector3(sz * 16.0, 0, 0))
-			b.add("box", sp + Vector3(sx, 0.7, 0), Vector3(0.1, 0.08, 0.7), dark)
-		b.add("box", sp + Vector3(0, 0.78, 0), Vector3(1.9, 0.07, 0.3), Color(0.8, 0.66, 0.44))
-		solid.call(sp + Vector3(0, 0.4, 0), Vector3(1.6, 0.8, 0.6))
+		gv("gv_tomruk_istif", root, lp2)
+		gv("gv_testere_sehpa", root, Vector3(-4.2, gy.call(-4.2, 1.5), 1.5))
 		d["stage"] = 0
 		d["g"] = g1
 		d["pile"] = c + lp2 + Vector3(0, 0, 1.2)
@@ -4242,23 +3206,10 @@ func _site_jobs(kind: String, root: Node3D, b: MB, d: Dictionary, c: Vector3, gy
 		for i in 3:
 			var x = -3.0 + i * 3.0
 			var g2: float = gy.call(x, -4.0)
-			b.add("cyl", Vector3(x, g2 + 0.9, -4.0), Vector3(0.5, 1.8, 0.5), wood, Vector3.ZERO, 9)
-			b.add("cyl", Vector3(x, g2 + 1.81, -4.0), Vector3(0.46, 0.02, 0.46), Color(0.78, 0.66, 0.46), Vector3.ZERO, 9)
-			# hedef tahtası: iç içe halkalar
-			b.add("cyl", Vector3(x, g2 + 1.25, -3.72), Vector3(0.62, 0.05, 0.62), Color(0.92, 0.9, 0.84), Vector3(90, 0, 0), 14)
-			b.add("cyl", Vector3(x, g2 + 1.25, -3.69), Vector3(0.42, 0.05, 0.42), Color(0.15, 0.14, 0.14), Vector3(90, 0, 0), 12)
-			b.add("cyl", Vector3(x, g2 + 1.25, -3.66), Vector3(0.24, 0.05, 0.24), Color(0.92, 0.9, 0.84), Vector3(90, 0, 0), 10)
-			b.add("cyl", Vector3(x, g2 + 1.25, -3.63), Vector3(0.1, 0.05, 0.1), Color(0.8, 0.16, 0.12), Vector3(90, 0, 0), 8)
-			solid.call(Vector3(x, g2 + 0.9, -4.0), Vector3(0.5, 1.8, 0.5))
+			gv("gv_hedef_kutuk", root, Vector3(x, g2, -4.0))
 			tg.append(c + Vector3(x, g2 + 1.25, -3.6))
-		b.add("box", Vector3(0, gy.call(0, 1.5) + 0.02, 1.5), Vector3(8.4, 0.03, 0.14), Color(0.9, 0.88, 0.8))   # atış çizgisi
-		var kp = Vector3(5.0, gy.call(5.0, 1.8), 1.8)
-		b.add("box", kp + Vector3(0, 0.75, 0), Vector3(1.1, 0.07, 0.5), wood)
-		for sx in [-0.45, 0.45]:
-			b.add("box", kp + Vector3(sx, 0.37, 0), Vector3(0.08, 0.74, 0.44), dark)
-		for k in 5:
-			b.add("box", kp + Vector3(-0.36 + k * 0.18, 0.8, 0.02 * (k % 2)), Vector3(0.05, 0.015, 0.3), Color(0.25, 0.25, 0.28), Vector3(0, k * 7.0 - 14.0, 0))
-		solid.call(kp + Vector3(0, 0.4, 0), Vector3(1.1, 0.8, 0.5))
+		gv("gv_atis_cizgi", root, Vector3(0, gy.call(0, 1.5) + 0.02, 1.5))
+		gv("gv_kunai_sehpa", root, Vector3(5.0, gy.call(5.0, 1.8), 1.8))
 		d["targets"] = tg
 		var kids = []
 		var knames = ["Öğrenci Mako", "Öğrenci Tsubame", "Öğrenci Kota", "Öğrenci Hibari", "Öğrenci Nobu"]
@@ -4343,7 +3294,7 @@ func job_begin(work: String, n: int, label: String) -> int:
 				tw.tween_property(ring, "scale", Vector3(2.0, 0.1, 2.0), 1.6).from(Vector3(0.5, 0.1, 0.5))
 				var orb = Node3D.new()
 				sp.add_child(orb)
-				var fm = _fish_mesh(0.42, Color(0.08, 0.12, 0.16))
+				var fm = _fish_mesh(0.42, "gv_balik_golge")
 				orb.add_child(fm)
 				fm.position = Vector3(0.55, -0.14, 0)
 				var tw2 = Game.safe_loops(orb.create_tween())
@@ -4356,7 +3307,7 @@ func job_begin(work: String, n: int, label: String) -> int:
 				var gp = Node3D.new()
 				root.add_child(gp)
 				gp.global_position = gaps[i]
-				add.call(i, gaps[i] + Vector3(0, 0.4, 0.9), gp, {})
+				add.call(i, gaps[i] + (job_d.get("bas", Basis.IDENTITY) as Basis) * Vector3(0, 0.4, 0.9), gp, {})
 		"build":
 			n = 4
 			var st0 = Node3D.new()
@@ -4371,17 +3322,10 @@ func job_begin(work: String, n: int, label: String) -> int:
 	return n
 
 
-func _fish_mesh(len: float, col: Color) -> MeshInstance3D:
-	var b = MB.new()
-	b.add("sphere", Vector3.ZERO, Vector3(len * 0.24, len * 0.3, len), col, Vector3.ZERO, 8)
-	b.add("sphere", Vector3(0, -len * 0.04, 0), Vector3(len * 0.2, len * 0.22, len * 0.9), col.lightened(0.35), Vector3.ZERO, 8)
-	b.add("cone", Vector3(0, 0, len * 0.6), Vector3(len * 0.06, len * 0.34, len * 0.36), col.darkened(0.15), Vector3(-90, 0, 0), 4)
-	b.add("cone", Vector3(0, len * 0.16, 0), Vector3(len * 0.03, len * 0.16, len * 0.3), col.darkened(0.15), Vector3(-20, 0, 0), 4)
-	b.add("sphere", Vector3(len * 0.1, len * 0.04, -len * 0.36), Vector3(len * 0.05, len * 0.05, len * 0.05), Color(0.05, 0.05, 0.05), Vector3.ZERO, 5)
-	b.add("sphere", Vector3(-len * 0.1, len * 0.04, -len * 0.36), Vector3(len * 0.05, len * 0.05, len * 0.05), Color(0.05, 0.05, 0.05), Vector3.ZERO, 5)
-	var m = MeshInstance3D.new()
-	m.mesh = b.build(mat)
-	return m
+func _fish_mesh(ln: float, ad: String) -> Node3D:
+	var k := Node3D.new()
+	gv(ad, k).scale = Vector3.ONE * ln
+	return k
 
 
 func _stretch(mi: Node3D, a: Vector3, b2: Vector3) -> void:
@@ -4421,10 +3365,7 @@ func _act_fish(it: Dictionary) -> void:
 	var rod = Node3D.new()
 	add_child(rod)
 	rod.top_level = true
-	var rb = MB.new()
-	rb.add("cyl", Vector3(0, 0, -1.3), Vector3(0.035, 2.9, 0.035), Color(0.74, 0.64, 0.3), Vector3(90, 0, 0), 5)
-	rb.add("cyl", Vector3(0, 0, 0.0), Vector3(0.05, 0.4, 0.05), Color(0.3, 0.22, 0.16), Vector3(90, 0, 0), 5)
-	_part(rod, rb)
+	gv("gv_olta", rod)
 	var line = MeshInstance3D.new()
 	var lm = BoxMesh.new()
 	lm.size = Vector3(0.008, 0.008, 1.0)
@@ -4438,11 +3379,7 @@ func _act_fish(it: Dictionary) -> void:
 	var bob = Node3D.new()
 	add_child(bob)
 	bob.top_level = true
-	var bb = MB.new()
-	bb.add("sphere", Vector3(0, 0.03, 0), Vector3(0.1, 0.1, 0.1), Color(0.9, 0.16, 0.12), Vector3.ZERO, 7)
-	bb.add("sphere", Vector3(0, -0.02, 0), Vector3(0.1, 0.08, 0.1), Color(0.95, 0.95, 0.92), Vector3.ZERO, 7)
-	bb.add("cyl", Vector3(0, 0.12, 0), Vector3(0.012, 0.12, 0.012), Color(0.9, 0.16, 0.12), Vector3.ZERO, 4)
-	_part(bob, bb)
+	gv("gv_samandira", bob)
 	var rs = {"pitch": 0.6, "tip": Vector3.ZERO}
 	var fd = _fd(pl)
 	var place = func():
@@ -4499,7 +3436,7 @@ func _act_fish(it: Dictionary) -> void:
 	if caught:
 		# asıl: kamış dikilir, balık sudan fırlar, sepete düşer
 		var ln = randf_range(0.34, 0.56)
-		var fish = _fish_mesh(ln, [Color(0.5, 0.58, 0.66), Color(0.62, 0.5, 0.3), Color(0.42, 0.56, 0.5)].pick_random())
+		var fish = _fish_mesh(ln, "gv_balik_%d" % (randi() % 3))
 		add_child(fish)
 		fish.top_level = true
 		fish.global_position = sp
@@ -4544,7 +3481,8 @@ func _act_plank(it: Dictionary) -> void:
 	var gap: Node3D = it["node"]
 	var d = job_d
 	var pile: Vector3 = d["pile"]
-	var pp = pile + Vector3(0, 0, 1.3)
+	var bas: Basis = d.get("bas", Basis.IDENTITY)
+	var pp = pile + bas * Vector3(0, 0, 1.3)
 	pp.y = pl.global_position.y
 	await _go_w(pl, pp, 3.0, false, 0.2)
 	_look_at(pl, pile)
@@ -4555,10 +3493,14 @@ func _act_plank(it: Dictionary) -> void:
 	var plank = Node3D.new()
 	add_child(plank)
 	plank.top_level = true
-	var pb = MB.new()
-	pb.add("box", Vector3(0, 1.1, 0), Vector3(0.5, 2.2, 0.07), Color(0.82, 0.68, 0.45))
-	pb.add("box", Vector3(0.1, 1.3, 0.036), Vector3(0.04, 0.5, 0.005), Color(0.7, 0.56, 0.36))
-	_part(plank, pb)
+	var goz: bool = d.has("parca")   # köprü: tek tahta değil, hazır korkuluk gözü
+	if goz:
+		var pn := gv(d["parca"], plank)
+		pn.scale.x = d["olc"]
+		for cs in pn.find_children("*", "CollisionShape3D", true, false):
+			(cs as CollisionShape3D).disabled = true   # taşınırken itmesin; yerine çakılınca katı olur
+	else:
+		gv("gv_tahta", plank)
 	plank.global_position = pile + Vector3.UP * 0.3
 	plank.rotation = Vector3(PI * 0.5, 0, 0)
 	var t := 0.0
@@ -4569,16 +3511,23 @@ func _act_plank(it: Dictionary) -> void:
 		await get_tree().process_frame
 	# kucağında taşı
 	var gp = gap.global_position
-	var front = gp + Vector3(0, 0, 0.75)
+	var front = gp + bas * Vector3(0, 0, 0.75)
 	front.y = pl.global_position.y
 	var carry = {"on": true}
 	var follow = func():
 		while carry["on"] and is_instance_valid(plank):
 			plank.global_position = pl.global_position + Vector3.UP * 0.75 * pl.model.age_scale + _fd(pl) * 0.32 - _fd(pl).cross(Vector3.UP).normalized() * 0.9
-			plank.rotation = Vector3(0, pl.facing + PI * 0.5, PI * 0.5)
+			plank.rotation = Vector3(0, pl.facing + PI * 0.5, PI * 0.5) if not goz else Vector3(0, pl.facing, 0)
+			if goz:
+				plank.global_position = pl.global_position + Vector3.UP * 0.35 * pl.model.age_scale + _fd(pl) * 0.42
 			await get_tree().process_frame
 	follow.call()
 	_clear_pose(pl)
+	if goz:   # önce tabliyenin ortasına çık, sonra kırık göze dön
+		var ort = gp + bas * Vector3(0, 0, 1.25)
+		var ucu: Vector3 = d["ucu"]
+		await _go_w(pl, ucu, 2.6, false, 0.3)
+		await _go_w(pl, ort, 2.6, false, 0.3)
 	await _go_w(pl, front, 2.6, false, 0.12)
 	carry["on"] = false
 	_look_at(pl, gp)
@@ -4590,18 +3539,15 @@ func _act_plank(it: Dictionary) -> void:
 	while t < 0.55:
 		t += get_process_delta_time()
 		var k = smoothstep(0.0, 0.55, t)
-		plank.global_transform = Transform3D(from_b.slerp(Basis.IDENTITY, k), from.lerp(gp + Vector3(0, 0.08, 0.04), k))
+		plank.global_transform = Transform3D(from_b.orthonormalized().slerp(bas, k), from.lerp(gp + bas * Vector3(0, 0.0 if goz else 0.08, 0.04), k))
 		await get_tree().process_frame
 	# çekiç
 	var ham = Node3D.new()
 	pl.model.add_child(ham)
-	var hb = MB.new()
-	hb.add("cyl", Vector3(0, 0, 0), Vector3(0.035, 0.34, 0.035), Color(0.45, 0.32, 0.2), Vector3.ZERO, 5)
-	hb.add("box", Vector3(0, 0.17, 0), Vector3(0.08, 0.08, 0.2), Color(0.35, 0.35, 0.38))
-	_part(ham, hb)
+	gv("gv_cekic", ham)
 	for k in 3:
-		var nail = gp + Vector3([-0.12, 0.1, -0.05][k], [1.7, 1.2, 0.6][k], 0.1)
-		_pose(pl, "slap", {"anim": "idle", "at": nail + Vector3(0, 0, 0.12)})
+		var nail = gp + bas * (Vector3([-0.12, 0.1, -0.05][k], [1.7, 1.2, 0.6][k], 0.1) if not goz else Vector3([-0.36, 0.36, 0.0][k], [0.95, 0.95, 0.5][k], 0.09))
+		_pose(pl, "slap", {"anim": "idle", "at": nail + bas * Vector3(0, 0, 0.12)})
 		t = 0.0
 		while t < 0.46:
 			t += get_process_delta_time()
@@ -4616,8 +3562,8 @@ func _act_plank(it: Dictionary) -> void:
 		nm.height = 0.03
 		nb.mesh = nm
 		plank.add_child(nb)
-		nb.global_position = nail - Vector3(0, 0, 0.055)
-		plank.global_position.z -= 0.012
+		nb.global_position = nail - bas * Vector3(0, 0, 0.055)
+		plank.global_position -= bas * Vector3(0, 0, 0.012)
 		await _wait(0.16)
 	ham.queue_free()
 	plank.top_level = false
@@ -4625,37 +3571,15 @@ func _act_plank(it: Dictionary) -> void:
 	remove_child(plank)
 	d["root"].add_child(plank)
 	plank.global_transform = keep
+	for cs in plank.find_children("*", "CollisionShape3D", true, false):
+		(cs as CollisionShape3D).set_deferred("disabled", false)
 	gap.queue_free()
 
 
 ## İnşaat: her [F] bir aşama — tomruğu omuzla, yerine dik / çat, usta çakarken tut. Yapı aşama aşama yükselir.
 ## İnşaat aşamasının parçaları (0 direk, 1 kiriş + döşeme, 2 duvar, 3 çatı)
-func stage_mesh(b: MB, stage: int, g: float) -> void:
-	var wood = Color(0.6, 0.45, 0.3)
-	var dark = wood.darkened(0.25)
-	match stage:
-		0:
-			for sx in [-1.5, 1.5]:
-				for sz in [-1.5, 1.5]:
-					b.add("cyl", Vector3(sx, g + 1.5, sz), Vector3(0.26, 2.8, 0.26), wood, Vector3.ZERO, 7)
-		1:
-			for k in 4:
-				var a = k * PI * 0.5
-				b.add("box", Vector3(cos(a) * 1.5, g + 2.85, sin(a) * 1.5), Vector3(0.2, 0.2, 3.4), dark, Vector3(0, -rad_to_deg(a), 0))
-				b.add("box", Vector3(cos(a) * 1.5, g + 0.42, sin(a) * 1.5), Vector3(0.16, 0.16, 3.2), dark, Vector3(0, -rad_to_deg(a), 0))
-			b.add("box", Vector3(0, g + 0.5, 0), Vector3(3.0, 0.08, 3.0), Color(0.78, 0.64, 0.44))
-		2:
-			for k in [1, 2, 3]:
-				var a = k * PI * 0.5
-				for j in 5:
-					b.add("box", Vector3(cos(a) * 1.5 - sin(a) * (j - 2) * 0.58, g + 1.65, sin(a) * 1.5 + cos(a) * (j - 2) * 0.58), Vector3(0.06, 2.2, 0.54), Color(0.8, 0.67, 0.46).darkened((j % 2) * 0.06), Vector3(0, -rad_to_deg(a), 0))
-			for sx in [-1.0, 1.0]:
-				b.add("box", Vector3(sx * 1.05, g + 1.65, 1.5), Vector3(0.8, 2.2, 0.06), Color(0.8, 0.67, 0.46))
-		_:
-			b.add("prism", Vector3(0, g + 3.55, 0), Vector3(4.2, 1.3, 4.0), Color(0.36, 0.3, 0.26))
-			for sx in [-1.0, 1.0]:
-				b.add("box", Vector3(sx * 1.05, g + 3.25, 0), Vector3(1.9, 0.05, 4.1), Color(0.3, 0.25, 0.22), Vector3(0, 0, -sx * 31.0))
-			b.add("box", Vector3(0, g + 4.22, 0), Vector3(0.2, 0.14, 4.2), dark)
+func stage_mesh(ust: Node3D, stage: int, g: float) -> void:
+	gv("gv_yapi_%d" % clampi(stage, 0, 3), ust, Vector3(0, g, 0))
 
 
 func _act_build(it: Dictionary) -> void:
@@ -4678,11 +3602,7 @@ func _act_build(it: Dictionary) -> void:
 	var log = Node3D.new()
 	add_child(log)
 	log.top_level = true
-	var lb = MB.new()
-	lb.add("cyl", Vector3.ZERO, Vector3(0.24, 2.8, 0.24), Color(0.56, 0.41, 0.27), Vector3(90, 0, 0), 7)
-	lb.add("cyl", Vector3(0, 0, 1.41), Vector3(0.22, 0.01, 0.22), Color(0.8, 0.68, 0.48), Vector3(90, 0, 0), 7)
-	lb.add("cyl", Vector3(0, 0, -1.41), Vector3(0.22, 0.01, 0.22), Color(0.8, 0.68, 0.48), Vector3(90, 0, 0), 7)
-	_part(log, lb)
+	gv("gv_tomruk", log)
 	var carry = {"on": true}
 	var follow = func():
 		while carry["on"] and is_instance_valid(log):
@@ -4707,9 +3627,7 @@ func _act_build(it: Dictionary) -> void:
 	# aşamanın parçaları yerden yükselir
 	var part = Node3D.new()
 	root.add_child(part)
-	var b = MB.new()
-	stage_mesh(b, stage, g)
-	_part(part, b)
+	stage_mesh(part, stage, g)
 	part.position.y = -3.2 if stage < 3 else 2.5
 	if stage == 3:
 		part.scale = Vector3.ONE * 0.6
@@ -4782,11 +3700,7 @@ func _act_build(it: Dictionary) -> void:
 func _throw_kunai(from: Vector3, to: Vector3, owner_root: Node3D) -> void:
 	var k = Node3D.new()
 	get_tree().current_scene.add_child(k)
-	var kb = MB.new()
-	kb.add("cone", Vector3(0, 0, -0.1), Vector3(0.05, 0.2, 0.014), Color(0.3, 0.3, 0.33), Vector3(-90, 0, 0), 4)
-	kb.add("cyl", Vector3(0, 0, 0.06), Vector3(0.022, 0.12, 0.022), Color(0.85, 0.82, 0.7), Vector3(90, 0, 0), 5)
-	kb.add("cyl", Vector3(0, 0, 0.15), Vector3(0.05, 0.012, 0.05), Color(0.3, 0.3, 0.33), Vector3.ZERO, 6)
-	_part(k, kb)
+	gv("gv_kunai_el", k, Vector3.ZERO, PI)
 	k.global_position = from
 	k.look_at(to, Vector3.UP)
 	Sfx.play("throw", from, 1.2, 0.6)
@@ -4871,10 +3785,10 @@ func _act_teach(it: Dictionary) -> void:
 	await _wait(1.4)
 	kid.set_meta("taught", true)
 	var kd = kid
-	get_tree().create_timer(2.6).timeout.connect(func():
+	get_tree().create_timer(2.6).timeout.connect(Combat.if_alive([kd], func():
 		if is_instance_valid(kd):
 			_clear_pose(kd)
-			kd.model.play("idle", 0.3))
+			_oyna(kd, "idle", 0.3)))
 
 
 # ====================================================================== kaçak işleri: soygun, kafes, kaçak mal
@@ -4900,9 +3814,7 @@ static func road_dir(p: Vector3) -> Vector3:
 	return best if bs >= 4 else Vector3.ZERO
 
 
-func _site_rogue(kind: String, root: Node3D, b: MB, d: Dictionary, c: Vector3, gy: Callable, solid: Callable) -> void:
-	var wood = Color(0.48, 0.35, 0.22)
-	var dark = wood.darkened(0.3)
+func _site_rogue(kind: String, root: Node3D, d: Dictionary, c: Vector3, gy: Callable) -> void:
 	if kind == "ambush":
 		# pusu yeri: yol kenarında devrik kütükler, karşıda saklanılacak çalılık, arkada zula (içi oyuk kütük)
 		var dir = road_dir(c)
@@ -4911,14 +3823,7 @@ func _site_rogue(kind: String, root: Node3D, b: MB, d: Dictionary, c: Vector3, g
 		var side = Vector3(dir.z, 0, -dir.x)
 		var logs = []
 		for i in 2:
-			var lg = Node3D.new()
-			root.add_child(lg)
-			var lb = MB.new()
-			lb.add("cyl", Vector3.ZERO, Vector3(0.46, 5.4, 0.46), Color(0.42, 0.3, 0.2).darkened(i * 0.08), Vector3(90, 0, 0), 8)
-			for e in [-2.71, 2.71]:
-				lb.add("cyl", Vector3(0, 0, e), Vector3(0.42, 0.02, 0.42), Color(0.76, 0.64, 0.44), Vector3(90, 0, 0), 8)
-			lb.add("cyl", Vector3(0.12, 0.2, 0.8), Vector3(0.1, 0.5, 0.1), Color(0.36, 0.26, 0.18), Vector3(0, 0, -35), 5)   # kırık dal
-			_part(lg, lb)
+			var lg = gv("gv_devrik_kutuk", root)
 			var lp = c + side * (6.6 + i * 1.1) + dir * (i * 1.6 - 0.8)
 			lp.y = Game.ground_height(lp.x, lp.z) + 0.23
 			lg.global_position = lp
@@ -4927,14 +3832,7 @@ func _site_rogue(kind: String, root: Node3D, b: MB, d: Dictionary, c: Vector3, g
 		# çalılık
 		var hp = c - side * 8.5 + dir * 3.0
 		hp.y = Game.ground_height(hp.x, hp.z)
-		var hb = MB.new()
-		for k in 9:
-			var a = TAU * k / 9.0
-			hb.add("sphere", Vector3(cos(a) * 1.1, 0.7 + (k % 3) * 0.25, sin(a) * 0.7), Vector3(1.5, 1.4, 1.3), Color(0.2, 0.42, 0.18).darkened((k % 3) * 0.08), Vector3.ZERO, 7)
-		hb.add("sphere", Vector3(0, 1.2, 0), Vector3(2.0, 1.6, 1.4), Color(0.24, 0.48, 0.2), Vector3.ZERO, 8)
-		var hn = Node3D.new()
-		root.add_child(hn)
-		_part(hn, hb)
+		var hn = _calilik(root)
 		hn.global_position = hp
 		hn.rotation.y = atan2(dir.x, dir.z)
 		# zula: içi oyuk koca kütük + üstünde kabuk kapak
@@ -4944,30 +3842,8 @@ func _site_rogue(kind: String, root: Node3D, b: MB, d: Dictionary, c: Vector3, g
 		var sn = Node3D.new()
 		root.add_child(sn)
 		sn.global_position = sp
-		var sb = MB.new()
-		for k in 10:
-			var a = TAU * k / 10.0
-			sb.add("box", Vector3(cos(a) * 0.62, 0.42, sin(a) * 0.62), Vector3(0.44, 0.84 + (k % 3) * 0.1, 0.14), Color(0.36, 0.26, 0.18).darkened((k % 2) * 0.08), Vector3(0, -rad_to_deg(a) + 90.0, 0))
-		sb.add("cyl", Vector3(0, 0.04, 0), Vector3(1.2, 0.06, 1.2), Color(0.12, 0.09, 0.07), Vector3.ZERO, 10)
-		for k in 4:
-			sb.add("cyl", Vector3(cos(k * 1.6) * 0.85, 0.12, sin(k * 1.6) * 0.85), Vector3(0.22, 0.9, 0.22), Color(0.34, 0.25, 0.17), Vector3(70, k * 92.0, 0), 5)   # kökler
-		_part(sn, sb)
-		var lid = Node3D.new()
-		sn.add_child(lid)
-		var lidb = MB.new()
-		lidb.add("cyl", Vector3.ZERO, Vector3(1.5, 0.08, 1.5), Color(0.3, 0.22, 0.15), Vector3.ZERO, 9)
-		lidb.add("sphere", Vector3(0.2, 0.06, 0.1), Vector3(0.7, 0.12, 0.5), Color(0.25, 0.4, 0.2), Vector3.ZERO, 6)   # yosun
-		_part(lid, lidb)
-		lid.position = Vector3(0, 0.95, 0)
-		var sbody = StaticBody3D.new()
-		sn.add_child(sbody)
-		var scs = CollisionShape3D.new()
-		var ssh = CylinderShape3D.new()
-		ssh.radius = 0.72
-		ssh.height = 0.9
-		scs.shape = ssh
-		scs.position.y = 0.45
-		sbody.add_child(scs)
+		gv("gv_zula", sn)
+		var lid = gv("gv_zula_kapak", sn, Vector3(0, 0.95, 0))
 		d["dir"] = dir
 		d["side"] = side
 		d["logs"] = logs
@@ -4982,48 +3858,9 @@ func _site_rogue(kind: String, root: Node3D, b: MB, d: Dictionary, c: Vector3, g
 	elif kind == "jail":
 		# karakol kafesi: kazık parmaklıklı hücre, kapısında asma kilit; yanında nöbet ateşi ve silahlık
 		var g0: float = gy.call(0, 0)
-		for k in 4:
-			var a = k * PI * 0.5
-			var nx = cos(a)
-			var nz = sin(a)
-			if k == 1:
-				continue   # ön yüz (+Z) kapı
-			for j in 9:
-				var o = (j - 4) * 0.36
-				b.add("cyl", Vector3(nx * 1.45 - nz * o, g0 + 1.15, nz * 1.45 + nx * o), Vector3(0.1, 2.3, 0.1), wood.darkened((j % 3) * 0.06), Vector3.ZERO, 5)
-			b.add("box", Vector3(nx * 1.45, g0 + 2.2, nz * 1.45), Vector3(0.14, 0.14, 3.1), dark, Vector3(0, -rad_to_deg(a), 0))
-			b.add("box", Vector3(nx * 1.45, g0 + 0.25, nz * 1.45), Vector3(0.14, 0.14, 3.1), dark, Vector3(0, -rad_to_deg(a), 0))
-			var cs = CollisionShape3D.new()
-			var sh = BoxShape3D.new()
-			sh.size = Vector3(0.2, 2.4, 3.1)
-			cs.shape = sh
-			cs.position = Vector3(nx * 1.45, g0 + 1.2, nz * 1.45)
-			cs.rotation.y = -a
-			(root.get_child(0) as StaticBody3D).add_child(cs)
-		for sx in [-1.45, 1.45]:
-			b.add("cyl", Vector3(sx, g0 + 1.2, 1.45), Vector3(0.18, 2.4, 0.18), dark, Vector3.ZERO, 6)
-		b.add("box", Vector3(0, g0 + 2.36, 0), Vector3(3.2, 0.1, 3.2), dark.lightened(0.05))
-		for j in 5:
-			b.add("box", Vector3((j - 2) * 0.66, g0 + 2.44, 0), Vector3(0.12, 0.08, 3.3), dark)
-		b.add("box", Vector3(0, g0 + 0.03, 0), Vector3(2.8, 0.05, 2.8), Color(0.62, 0.55, 0.36))   # saman
-		# kapı (menteşe solda)
-		var door = Node3D.new()
-		root.add_child(door)
-		door.position = Vector3(-1.4, g0, 1.45)
-		var db = MB.new()
-		for j in 8:
-			db.add("cyl", Vector3(0.2 + j * 0.36, 1.15, 0), Vector3(0.09, 2.2, 0.09), wood.lightened(0.05), Vector3.ZERO, 5)
-		for y in [0.3, 1.2, 2.1]:
-			db.add("box", Vector3(1.4, y, 0), Vector3(2.8, 0.12, 0.12), dark)
-		_part(door, db)
-		var lock = Node3D.new()
-		door.add_child(lock)
-		lock.position = Vector3(2.7, 1.2, 0.1)
-		var kb = MB.new()
-		kb.add("box", Vector3.ZERO, Vector3(0.22, 0.2, 0.09), Color(0.3, 0.3, 0.33))
-		kb.add("cyl", Vector3(0, 0.14, 0), Vector3(0.16, 0.03, 0.16), Color(0.22, 0.22, 0.25), Vector3(90, 0, 0), 8)
-		kb.add("cyl", Vector3(0, -0.02, 0.05), Vector3(0.04, 0.02, 0.04), Color(0.08, 0.08, 0.08), Vector3(90, 0, 0), 6)
-		_part(lock, kb)
+		gv("gv_kafes", root, Vector3(0, g0, 0))
+		var door = gv("gv_kafes_kapi", root, Vector3(-1.4, g0, 1.45))   # menteşe solda
+		var lock = gv("gv_kilit", door, Vector3(2.7, 1.2, 0.1))
 		var dcs = CollisionShape3D.new()
 		var dsh = BoxShape3D.new()
 		dsh.size = Vector3(2.9, 2.4, 0.2)
@@ -5031,22 +3868,8 @@ func _site_rogue(kind: String, root: Node3D, b: MB, d: Dictionary, c: Vector3, g
 		dcs.position = Vector3(0, g0 + 1.2, 1.45)
 		(root.get_child(0) as StaticBody3D).add_child(dcs)
 		# nöbet ateşi + silahlık
-		var fc = Vector3(4.2, gy.call(4.2, 2.6), 2.6)
-		for k in 7:
-			var a2 = TAU * k / 7.0
-			b.add("sphere", fc + Vector3(cos(a2) * 0.4, 0.06, sin(a2) * 0.4), Vector3(0.24, 0.18, 0.2), Color(0.5, 0.48, 0.45), Vector3.ZERO, 6)
-		var fb = VFX.fireball(0.4)
-		root.add_child(fb)
-		fb.position = fc + Vector3(0, 0.3, 0)
-		fb.rotation.x = deg_to_rad(-90.0)
-		fb.scale = Vector3(1, 1, 1.8)
-		var rk = Vector3(-3.6, gy.call(-3.6, 2.2), 2.2)
-		for sx in [-0.4, 0.4]:
-			b.add("box", rk + Vector3(sx, 0.7, 0), Vector3(0.08, 1.4, 0.28), dark)
-		b.add("box", rk + Vector3(0, 1.3, 0), Vector3(0.9, 0.08, 0.3), dark)
-		for k in 3:
-			b.add("cyl", rk + Vector3(-0.25 + k * 0.25, 1.2, 0), Vector3(0.035, 2.4, 0.035), wood.lightened(0.15), Vector3.ZERO, 5)
-			b.add("cone", rk + Vector3(-0.25 + k * 0.25, 2.52, 0), Vector3(0.09, 0.3, 0.03), Color(0.7, 0.72, 0.76), Vector3.ZERO, 4)
+		_ates(root, Vector3(4.2, gy.call(4.2, 2.6), 2.6))
+		gv("gv_mizraklik", root, Vector3(-3.6, gy.call(-3.6, 2.2), 2.2))
 		d["cell"] = c + Vector3(0, 0, -0.2)
 		d["door"] = door
 		d["door_cs"] = dcs
@@ -5059,22 +3882,14 @@ func _site_rogue(kind: String, root: Node3D, b: MB, d: Dictionary, c: Vector3, g
 	elif kind == "contraband":
 		# sığınak ağzında hazırlanan yük: kaçak mal sandığı + pirinç çuvalları
 		var g1: float = gy.call(0, 0)
-		b.add("box", Vector3(0, g1 + 0.3, 0), Vector3(1.0, 0.6, 0.7), wood)
-		for sx in [-0.5, 0.5]:
-			b.add("box", Vector3(sx, g1 + 0.3, 0), Vector3(0.05, 0.64, 0.74), dark)
-		b.add("box", Vector3(0.1, g1 + 0.66, -0.5), Vector3(1.0, 0.05, 0.7), wood.lightened(0.06), Vector3(-62, 0, 0))   # açık kapak
-		solid.call(Vector3(0, g1 + 0.3, 0), Vector3(1.0, 0.6, 0.7))
+		gv("gv_kacak_sandik", root, Vector3(0, g1, 0))
 		var goods = Node3D.new()
 		root.add_child(goods)
 		goods.position = Vector3(0, g1 + 0.62, 0)
 		var top = Node3D.new()
 		top.name = "top"
 		goods.add_child(top)
-		var tb = MB.new()
-		tb.add("box", Vector3(0, 0.1, 0), Vector3(0.5, 0.2, 0.34), Color(0.2, 0.2, 0.23))   # siyah beze sarılı paket
-		tb.add("box", Vector3(0, 0.1, 0), Vector3(0.52, 0.04, 0.36), Color(0.7, 0.6, 0.4))   # ip
-		tb.add("box", Vector3(0, 0.1, 0), Vector3(0.05, 0.22, 0.36), Color(0.7, 0.6, 0.4))
-		_part(top, tb)
+		gv("gv_kacak_paket", top)
 		for k in 3:
 			var tg = _tag_mesh()
 			top.add_child(tg)
@@ -5086,15 +3901,10 @@ func _site_rogue(kind: String, root: Node3D, b: MB, d: Dictionary, c: Vector3, g
 		var rtop = Node3D.new()
 		rtop.name = "top"
 		rice.add_child(rtop)
-		var rb = MB.new()
-		rb.add("sphere", Vector3(0, 0.16, 0), Vector3(0.56, 0.34, 0.44), Color(0.88, 0.84, 0.72), Vector3.ZERO, 8)
-		rb.add("cyl", Vector3(0.24, 0.24, 0), Vector3(0.1, 0.1, 0.1), Color(0.7, 0.6, 0.4), Vector3(0, 0, 70), 6)
-		_part(rtop, rb)
-		rtop.position.y = 0.34
-		var rb2 = MB.new()
-		for k in 2:
-			rb2.add("sphere", Vector3(k * 0.5 - 0.25, 0.16, 0.1 - k * 0.2), Vector3(0.6, 0.34, 0.46), Color(0.88, 0.84, 0.72).darkened(k * 0.06), Vector3(0, k * 40.0, 0), 8)
-		_part(rice, rb2)
+		gv("gv_pirinc_cuval", rtop)
+		rtop.position.y = 0.33
+		gv("gv_pirinc_cuval", rice, Vector3(0, 0, -0.2), 0.12)
+		gv("gv_pirinc_cuval", rice, Vector3(0.05, 0, 0.2), -0.1)
 		d["goods"] = goods
 		d["rice"] = rice
 		d["kind"] = kind
@@ -5149,15 +3959,9 @@ func _caravan_begin(s: Dictionary) -> void:
 		for i in 2:
 			var ch = Node3D.new()
 			cart.add_child(ch)
-			ch.position = Vector3(-0.5 + i * 0.6, 1.23, -1.2 + i * 0.45)
+			ch.position = Vector3(-0.45 + i * 0.75, 1.62, -0.2 + i * 0.1)   # çuvalların üstünde
 			ch.rotation.y = i * 0.3
-			var cb = MB.new()
-			cb.add("box", Vector3(0, 0.2, 0), Vector3(0.7, 0.4, 0.46), Color(0.4, 0.26, 0.16))
-			cb.add("box", Vector3(0, 0.44, 0), Vector3(0.72, 0.1, 0.48), Color(0.34, 0.22, 0.14))
-			for sx in [-0.26, 0.26]:
-				cb.add("box", Vector3(sx, 0.24, 0), Vector3(0.06, 0.52, 0.5), Color(0.3, 0.3, 0.33))
-			cb.add("box", Vector3(0, 0.3, 0.24), Vector3(0.1, 0.12, 0.03), Color(0.78, 0.64, 0.2))
-			_part(ch, cb)
+			gv("gv_kervan_sandik", ch)
 			chests.append(ch)
 	job_d["chests"] = chests
 	Hud.msg("Kervan yolda göründü. Barikata varana kadar çalılıkta bekle.", Color(1, 0.9, 0.6), 5.0)
@@ -5171,7 +3975,7 @@ func _caravan_tick(dt: float) -> void:
 		caravan = {}
 		return
 	caravan["t"] = float(caravan["t"]) + dt
-	var foes = Missions.step_nodes.filter(func(e): return is_instance_valid(e) and e is Enemy and not e.is_dead())
+	var foes = Missions.step_nodes.filter(func(e): return is_instance_valid(e) and e is Enemy and not Combat.out(e))
 	var pl = Game.player
 	var hidden = pl != null and pl.global_position.distance_to(job_d.get("hide", Vector3.INF)) < 3.2
 	if not caravan["halted"]:
@@ -5455,7 +4259,7 @@ func inspect_load(npc: Node3D) -> bool:
 		Sfx.play("alarm", npc.global_position, 1.0, 0.6)
 		await _wait(0.7)
 	_clear_pose(npc)
-	if npc is QuestNPC and is_instance_valid(npc):
+	if is_instance_valid(npc) and npc is QuestNPC:
 		npc.set_physics_process(true)
 	_release_player()
 	busy_run = false
@@ -5466,48 +4270,11 @@ func inspect_load(npc: Node3D) -> bool:
 var decoy := {}   # {"guards": [QuestNPC], "to": Vector3, "seen": bool, "run": bool}
 
 
-func _site_depot(root: Node3D, b: MB, d: Dictionary, c: Vector3, gy: Callable, solid: Callable) -> void:
-	# erzak deposu: önü açık tahta baraka, raflar, fıçılar, çuval yığını; önünde fener direği
-	var wood = Color(0.48, 0.35, 0.22)
-	var dark = wood.darkened(0.3)
-	var g0: float = gy.call(0, 0)
-	b.add("box", Vector3(0, g0 + 0.06, 0), Vector3(4.6, 0.12, 3.2), wood.darkened(0.15))
-	for sx in [-2.2, 2.2]:
-		for sz in [-1.5, 1.5]:
-			b.add("box", Vector3(sx, g0 + 1.3, sz), Vector3(0.16, 2.6, 0.16), dark)
-		for k in 7:
-			b.add("box", Vector3(sx, g0 + 0.3 + k * 0.34, 0), Vector3(0.06, 0.3, 2.9), wood.darkened((k % 3) * 0.06))
-		solid.call(Vector3(sx, g0 + 1.3, 0), Vector3(0.2, 2.6, 3.0))
-	for k in 7:
-		b.add("box", Vector3(0, g0 + 0.3 + k * 0.34, -1.5), Vector3(4.4, 0.3, 0.06), wood.darkened((k % 2) * 0.07))
-	solid.call(Vector3(0, g0 + 1.3, -1.5), Vector3(4.4, 2.6, 0.2))
-	b.add("box", Vector3(0, g0 + 2.75, 0.15), Vector3(5.0, 0.1, 3.9), dark.lightened(0.04), Vector3(8, 0, 0))   # eğik çatı
-	for k in 6:
-		b.add("box", Vector3(-2.2 + k * 0.88, g0 + 2.83, 0.15), Vector3(0.1, 0.06, 3.95), dark, Vector3(8, 0, 0))
-	# raf: testiler ve kutular
-	b.add("box", Vector3(0, g0 + 1.25, -1.25), Vector3(4.2, 0.06, 0.45), wood.lightened(0.05))
-	b.add("box", Vector3(0, g0 + 1.95, -1.25), Vector3(4.2, 0.06, 0.45), wood.lightened(0.05))
-	for k in 5:
-		b.add("cyl", Vector3(-1.7 + k * 0.5, g0 + 1.48, -1.25), Vector3(0.28, 0.4, 0.28), Color(0.6, 0.38, 0.26).darkened((k % 2) * 0.1), Vector3.ZERO, 8)
-		b.add("cyl", Vector3(-1.7 + k * 0.5, g0 + 1.72, -1.25), Vector3(0.14, 0.08, 0.14), Color(0.5, 0.3, 0.2), Vector3.ZERO, 6)
-	for k in 3:
-		b.add("box", Vector3(0.9 + k * 0.42, g0 + 2.14, -1.25), Vector3(0.36, 0.3, 0.34), Color(0.56, 0.42, 0.26).darkened(k * 0.06), Vector3(0, k * 9.0, 0))
-	# fıçılar
-	for k in 3:
-		var bp = Vector3(-1.6 + (k % 2) * 0.7, g0 + 0.55 + (k / 2) * 0.0, -0.7 + (k / 2) * 0.75)
-		b.add("cyl", bp, Vector3(0.62, 0.86, 0.62), Color(0.45, 0.3, 0.18), Vector3.ZERO, 10)
-		for y in [-0.25, 0.25]:
-			b.add("cyl", bp + Vector3(0, y, 0), Vector3(0.65, 0.05, 0.65), Color(0.25, 0.25, 0.28), Vector3.ZERO, 10)
-	solid.call(Vector3(-1.3, g0 + 0.55, -0.4), Vector3(1.5, 0.9, 1.5))
-	# çuval yığını (arkada); çalınacak çuval önde ayrı durur
-	for k in 5:
-		b.add("sphere", Vector3(1.0 + (k % 3) * 0.48, g0 + 0.3 + (k / 3) * 0.34, -0.9 + (k % 2) * 0.2), Vector3(0.62, 0.38, 0.5), Color(0.75, 0.68, 0.5).darkened((k % 3) * 0.05), Vector3(0, k * 25.0, 0), 8)
-	solid.call(Vector3(1.5, g0 + 0.35, -0.9), Vector3(1.5, 0.6, 0.8))
-	# fener direği
+func _site_depot(root: Node3D, d: Dictionary, c: Vector3, gy: Callable) -> void:
+	# erzak deposu: önü açık tahta baraka; önünde fener direği
+	gv("gv_depo", root, Vector3(0, gy.call(0, 0), 0))
 	var lp = Vector3(2.9, gy.call(2.9, 2.2), 2.2)
-	b.add("box", lp + Vector3(0, 1.1, 0), Vector3(0.1, 2.2, 0.1), dark)
-	b.add("box", lp + Vector3(-0.25, 2.15, 0), Vector3(0.6, 0.07, 0.07), dark)
-	b.add("box", lp + Vector3(-0.5, 1.9, 0), Vector3(0.24, 0.32, 0.24), Color(0.95, 0.85, 0.6))
+	gv("gv_fener_direk", root, lp)
 	var l = OmniLight3D.new()
 	l.light_color = Color(1.0, 0.75, 0.45)
 	l.light_energy = 1.6
@@ -5519,6 +4286,88 @@ func _site_depot(root: Node3D, b: MB, d: Dictionary, c: Vector3, gy: Callable, s
 	d["face"] = c + Vector3(0, 0, 9.0)
 	d["npc_at"] = c + Vector3(-1.6, 0, 2.6)
 	d["kind"] = "depot"
+	job_d = d
+
+
+## Görev modeli (plan/blender/gorev): katı parçası modelin kendi içinde
+static func gv(ad: String, ust: Node3D, at := Vector3.ZERO, yaw := 0.0) -> Node3D:
+	var n: Node3D = (load("res://assets/world_bl/gorev/%s.glb" % ad) as PackedScene).instantiate()
+	ust.add_child(n)
+	n.position = at
+	n.rotation.y = yaw
+	return n
+
+
+## Elde / havada duran görev eşyası: oyuncunun peşinden gitsin diye bağımsız düğüm; kökü tutulan nokta
+func gm(ad: String, at := Vector3.ZERO, sc := 1.0) -> Node3D:
+	var k := Node3D.new()
+	add_child(k)
+	k.top_level = true
+	gv(ad, k, at).scale = Vector3.ONE * sc
+	return k
+
+
+## Beyaz modeli (boya, su, çit tahtası) renklendirir; dönen: rengi değişecek parça
+static func boya(n: Node3D, m: Material) -> MeshInstance3D:
+	var mi: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
+	mi.material_override = m
+	return mi
+
+
+## Aynı modelden çok sayıda (tarla sırtı, fide, ip çit): tek çizimde
+static func cok(ad: String, ust: Node3D, xs: Array) -> void:
+	if xs.is_empty():
+		return
+	var n: Node3D = (load("res://assets/world_bl/gorev/%s.glb" % ad) as PackedScene).instantiate()
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = (mi as MeshInstance3D).mesh
+		mm.instance_count = xs.size()
+		for i in xs.size():
+			mm.set_instance_transform(i, (xs[i] as Transform3D) * (mi as Node3D).transform)
+		var k := MultiMeshInstance3D.new()
+		k.multimesh = mm
+		ust.add_child(k)
+	n.free()
+
+
+## Dere üstünde korkuluğu kırık ahşap köprü (model 26 m, 13 korkuluk gözü; boyu dereye göre uzar kısalır; kırık gözler gorev.py KIRIK ile aynı)
+func _site_bridge(root: Node3D, d: Dictionary) -> void:
+	var k: Array = []
+	for s in Missions.active()["steps"]:
+		if s.has("kopru"):
+			k = s["kopru"]
+	root.global_position.y = float(k[3])
+	root.rotation.y = float(k[2])
+	var olc := float(k[4]) / 26.0
+	gv("gv_kopru", root).scale.x = olc
+	var tz := func(x: float) -> float: return 0.35 * (1.0 - pow(x / (13.0 * olc), 2.0))
+	var uc := []
+	for i in 9:
+		var x := (-13.0 + i * 3.25) * olc
+		uc.append(root.to_global(Vector3(x, tz.call(x), 0)))
+	for i in 8:
+		Game.add_tabliye(uc[i], uc[i + 1], 1.2, true)
+	root.tree_exiting.connect(func():
+		for i in 8:
+			Game.sil_tabliye(uc[i], uc[i + 1]))
+	var gaps := []
+	for i in [4, 5, 7, 9]:
+		var x: float = (-12.0 + i * 2.0) * olc
+		gaps.append(root.to_global(Vector3(x, tz.call(x), 1.25)))
+	var lp := root.to_global(Vector3(-13.0 * olc - 2.6, 0, 2.6))
+	lp.y = Game.ground_height(lp.x, lp.z)
+	gv("gv_kereste", root, root.to_local(lp))
+	d["gaps"] = gaps
+	d["bas"] = Basis(Vector3.UP, root.rotation.y + PI)   # oyuncu tabliyenin içinden dışa bakar
+	d["parca"] = "gv_korkuluk"
+	d["olc"] = olc
+	d["ucu"] = root.to_global(Vector3(-13.0 * olc - 0.8, 0, 0))
+	d["pile"] = lp
+	d["npc_at"] = root.to_global(Vector3(-13.0 * olc - 3.0, 0, -1.4))
+	d["face"] = root.global_position
+	d["kind"] = "bridge"
 	job_d = d
 
 
@@ -5600,9 +4449,7 @@ func haul_begin(label: String) -> void:
 	get_tree().current_scene.add_child(ch)
 	ch.global_position = pos
 	ch.rotation.y = 0.5
-	var b = MB.new()
-	LazyFx.g("RogueHut").chest_mesh(b, Vector3.ZERO)
-	_part(ch, b)
+	gv("gv_kacak_sandik", ch)
 	_own(ch, true)
 	_jitem("loot", label, pos, ch, {"count": true}, 2.8)
 

@@ -12,8 +12,11 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 GODOT = os.path.join(ROOT, 'tools', 'Godot_v4.7.2-stable_win64_console.exe')
 PROJ = os.path.join(ROOT, 'godot')
 mode = sys.argv[1] if len(sys.argv) > 1 else 'test'
-assert mode in ('test', 'main', 'arena')   # arena: bire bir dövüş arenası deneme exe'si (adı ARENA içerince arena kipi açılır)
+assert mode in ('test', 'main', 'arena', 'konoha')   # konoha: yeni Blender Konoha'yı gezme deneme exe'si (adı KONOHA içerir)
+#   # arena: bire bir dövüş arenası deneme exe'si (adı ARENA içerince arena kipi açılır)
 subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'loop_guard.py')], check=True)   # süre harcamayan tekrarlı Tween yayın motorunu kilitler
+if mode == 'main':   # İngilizcesi olmayan yazıyla yayın çıkmasın (Discord 2026-12-30: yarım çeviri)
+    subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'i18n_extract.py'), '--denetle'], check=True)
 
 ver_file = os.path.join(ROOT, 'VERSION')
 version = open(ver_file).read().strip() if os.path.exists(ver_file) else '0.2.0'
@@ -62,13 +65,17 @@ _bdir = os.path.join(ROOT, '_tmp', 'bake_dev')
 _pk = os.path.join(PROJ, 'data', 'bake')
 shutil.rmtree(_pk, ignore_errors=True)
 os.makedirs(_pk, exist_ok=True)
-if mode != 'test':
+if mode not in ('test', 'konoha'):
     # BÜTÜN köyler pakete pişmiş girer (kullanıcı: boyut önemli değil, oyun sırasında köy kurulumu takılması olmasın)
     _vids = [v['id'] for v in json.load(open(os.path.join(PROJ, 'data', 'world', 'world.json'), encoding='utf8'))['villages']]
+    # planlı (yeni) köyler pişirilmez, kendi planından kurulur: bu adım onlar için ~10 dk ve 10 GB bellek harcayıp 0 MB koyuyordu
+    _gm = open(os.path.join(PROJ, 'scripts', 'core', 'game.gd'), encoding='utf8').read()
+    _kurulu = json.loads(re.search(r'const KURULU := (\[[^\]]*\])', _gm).group(1))
+    _vids = [v for v in _vids if v not in _kurulu]
     # build.json'da dünya anahtarı varken oyun kendi kayıt klasörüne (user://bake) pişirir; geliştirme koşusu _tmp/bake_dev'e
     _pj = open(os.path.join(PROJ, 'project.godot'), encoding='utf8').read()
     _cu = re.search(r'custom_user_dir_name="([^"]+)"', _pj)   # oyunun kayıt klasörü (project.godot'ta sabit; yeniden adlandırmada değişir)
-    _ud = os.path.join(os.environ.get('APPDATA', ''), *(_cu.group(1).split('/') if _cu else ['Godot', 'app_userdata', 'Shinobi Yolu']), 'bake')
+    _ud = os.path.join(os.environ.get('APPDATA', ''), *(_cu.group(1).split('/') if _cu else ['Godot', 'app_userdata', 'ChakraWarriors']), 'bake')
     def _find(vid):
         for d in (_bdir, _ud):
             c = [os.path.join(d, '%s_%s.%s' % (vid, _wk, e)) for e in ('scn', 'dat')]
@@ -83,15 +90,11 @@ if mode != 'test':
                         os.path.join(ROOT, '_tmp', 'test_godot.log'), '--path', PROJ, '--resolution', '1280x720', '--',
                         '--test=res://tests/test_bake_villages.gd'], cwd=PROJ, env=_env)
     _mb = 0
-    # içeriği değişmeyen köyün ESKİ dosyası konur: oyuncu güncellemede o köyü yeniden indirmez (tools/bake_keep.py)
-    sys.path.insert(0, os.path.join(ROOT, 'tools'))
-    import bake_keep
-    _kept = bake_keep.pick(ROOT, PROJ, {v: _find(v) for v in _vids if _find(v)})
     for v in _vids:
-        c = _kept.get(v)
+        c = _find(v)
         if c:
-            for p, e in zip(c, ('scn', 'dat')):
-                shutil.copy(p, os.path.join(_pk, '%s_%s.%s' % (v, _wk, e)))
+            for p in c:
+                shutil.copy(p, _pk)
                 _mb += os.path.getsize(p)
         else:
             print('UYARI: %s önbelleği pişirilemedi, pakete konmadı' % v)
@@ -106,7 +109,7 @@ if not (os.path.exists(_elstamp) and open(_elstamp).read().strip() == _elk):
     print('Kıyafetler pişiriliyor (~5-10 dk)...')
     _pj2 = open(os.path.join(PROJ, 'project.godot'), encoding='utf8').read()
     _cu2 = re.search(r'custom_user_dir_name="([^"]+)"', _pj2)
-    _src = os.path.join(os.environ.get('APPDATA', ''), *(_cu2.group(1).split('/') if _cu2 else ['Godot', 'app_userdata', 'Shinobi Yolu']), 'el_prebake')
+    _src = os.path.join(os.environ.get('APPDATA', ''), *(_cu2.group(1).split('/') if _cu2 else ['Godot', 'app_userdata', 'ChakraWarriors']), 'outfits_prebake')
     _psrc = os.path.join(os.path.dirname(_src), 'pb_prebake')
     shutil.rmtree(_src, ignore_errors=True)
     shutil.rmtree(_psrc, ignore_errors=True)
@@ -141,8 +144,8 @@ if not (os.path.exists(_elstamp) and open(_elstamp).read().strip() == _elk):
         open(_elstamp, 'w').write(_elk)
     print('Kıyafet pişirimi pakete: %d set, yeni model saç / kıyafet %d dosya' % (_n, _np))
 
-name = {'test': 'ShinobiYolu_TEST', 'arena': 'ShinobiYolu_ARENA'}.get(mode, 'ChakraWarriors')
-out_dir = os.path.join(ROOT, {'test': 'Test', 'arena': 'Arena'}.get(mode, 'Oyun'))
+name = {'test': 'ShinobiYolu_TEST', 'arena': 'ShinobiYolu_ARENA', 'konoha': 'ShinobiYolu_KONOHA'}.get(mode, 'ChakraWarriors')
+out_dir = os.path.join(ROOT, {'test': 'Test', 'arena': 'Arena', 'konoha': 'KonohaTest'}.get(mode, 'Oyun'))
 os.makedirs(out_dir, exist_ok=True)
 for f in os.listdir(out_dir):  # eski (Python sürümü) exe'leri temizle
     if f.endswith('.exe') or f.endswith('.pck'):
@@ -173,17 +176,48 @@ presets = os.path.join(PROJ, 'export_presets.cfg')
 presets_orig = open(presets, encoding='utf8', newline='').read()
 sf_dir = os.path.join(PROJ, 'assets', 'sketchfab')
 excl = ['tests/*']
+if mode == 'konoha':   # gezme kipi tests/test_konoha_bl.gd içinde: yalnız o pakete girer
+    excl = ['tests/%s' % f for f in sorted(os.listdir(os.path.join(PROJ, 'tests'))) if not f.startswith('test_konoha_bl.gd')]
 if os.path.isdir(sf_dir):
     used = used_sketchfab()
     unused = sorted(d for d in os.listdir(sf_dir) if os.path.isdir(os.path.join(sf_dir, d)) and d not in used)
     excl += ['assets/sketchfab/%s/*' % d for d in unused]
     print(f'Sketchfab: {len(used & set(os.listdir(sf_dir)))} model pakette, {len(unused)} dışarıda')
-_pt = presets_orig.replace('exclude_filter="tests/*"', 'exclude_filter="%s"' % ', '.join(excl), 1)
-_pt = _pt.replace('application/company_name=', 'application/file_version="%s.0"\r\napplication/product_version="%s.0"\r\napplication/company_name=' % (version, version), 1)
-open(presets, 'w', encoding='utf8', newline='').write(_pt)
+# paket 4 GB'ı aştı (2026-12-16, Blender köyleri): Windows exe'ye gömülemiyor -> exe + ayrı .pck (aynı klasörde)
+presets_orig2 = presets_orig.replace('binary_format/embed_pck=true', 'binary_format/embed_pck=false')
+# KARTLI=1: gölgelendiriciler derlenmiş girsin diye dışa aktarma ekran kartıyla yapılır. VARSAYILAN DEĞİL (2026-12-23): bütün modeller karta
+# yükleniyor, kart belleği %65'te doldu (VkResult -2) ve modeller boş kaydedilebiliyordu
+_kartli = os.environ.get('KARTLI') == '1'
+if not _kartli:
+    pass
+elif 'shader_baker/enabled' in presets_orig2:
+    presets_orig2 = presets_orig2.replace('shader_baker/enabled=false', 'shader_baker/enabled=true')
+else:
+    presets_orig2 = presets_orig2.replace('[preset.0.options]\n', '[preset.0.options]\n\nshader_baker/enabled=true\n', 1).replace('[preset.0.options]\r\n', '[preset.0.options]\r\n\r\nshader_baker/enabled=true\r\n', 1)
+# Blender'da iyileştirilen kıyafet (data/el_bl) varsa pişmiş eskisi pakete girmez: oyun hep yenisini okuyor (SetEl.pisik), ikisi birden ~800 MB fazlalıktı
+_blk = os.path.join(PROJ, 'data', 'el_bl')
+_yeni = sorted(f for f in os.listdir(_blk) if f.endswith('.res')) if os.path.isdir(_blk) else []
+excl += ['data/el/' + f for f in _yeni if os.path.exists(os.path.join(_eld, f))]
+print('Kıyafet: %d Blender sürümü pakette, eskileri dışarıda' % len(_yeni))
+# ön ayardaki liste 'tests/*, addons/*': baştaki tests/* yerine bizim liste konur, gerisi (addons) kalır
+# exe özelliklerinde sürüm numarası (Zutuk0, 0.634); satır sonu dosyanınki
+_nl = '\r\n' if '\r\n' in presets_orig2 else '\n'
+presets_orig2 = presets_orig2.replace('application/company_name=', 'application/file_version="%s.0"%sapplication/product_version="%s.0"%sapplication/company_name=' % (version, _nl, version, _nl), 1)
+assert 'exclude_filter="tests/*' in presets_orig2, 'export_presets.cfg dışarıda bırakma satırı değişmiş'
+open(presets, 'w', encoding='utf8', newline='').write(presets_orig2.replace('exclude_filter="tests/*', 'exclude_filter="%s' % ', '.join(excl), 1))
+# Godot çevirdiği malzemeleri (.tres -> .res) saklar ve yalnız .tres değişince yeniler: doku dosyası yokken çevrilen malzeme, doku sonradan
+# gelse de pakete DOKUSUZ giriyordu (2026-12-31: 46 köy malzemesi). Saklanan çeviriler her derlemede baştan yapılır (~60 dosya).
+shutil.rmtree(os.path.join(PROJ, '.godot', 'exported'), ignore_errors=True)
 try:
     subprocess.run([GODOT, '--log-file', os.path.join(ROOT, '_tmp', 'test_godot.log'), '--headless', '--path', PROJ, '--import'], capture_output=True)
-    r = subprocess.run([GODOT, '--log-file', os.path.join(ROOT, '_tmp', 'test_godot.log'), '--headless', '--path', PROJ, '--export-release', 'Windows', exe], capture_output=True, text=True)
+    if _kartli:
+        _cik = os.path.join(ROOT, '_tmp', 'export_cikti.txt')
+        subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'hd.py'), '2400', _cik, '--log-file', os.path.join(ROOT, '_tmp', 'test_godot.log'), '--path', PROJ, '--export-release', 'Windows', exe], cwd=PROJ)
+        r = subprocess.CompletedProcess([], 0, open(_cik, encoding='utf8', errors='replace').read() if os.path.exists(_cik) else '', '')
+        if "Can't create buffer" in r.stdout:
+            sys.exit('EXPORT BASARISIZ: kart belleği doldu, paket bozuk olabilir (KARTLI olmadan derle)')
+    else:
+        r = subprocess.run([GODOT, '--log-file', os.path.join(ROOT, '_tmp', 'test_godot.log'), '--headless', '--path', PROJ, '--export-release', 'Windows', exe], capture_output=True, text=True)
 finally:
     open(presets, 'w', encoding='utf8', newline='').write(presets_orig)
 json.dump({'build': 'dev', 'version': version}, open(build_json, 'w'))
@@ -207,4 +241,6 @@ if mode == 'main':   # beceri deneme exe'si: aynı oyun, adı SKILLTEST içerinc
     sk = os.path.join(ROOT, 'SkillTest')
     os.makedirs(sk, exist_ok=True)
     shutil.copy2(exe, os.path.join(sk, 'ShinobiYolu_SKILLTEST.exe'))
+    if os.path.exists(exe[:-4] + '.pck'):
+        shutil.copy2(exe[:-4] + '.pck', os.path.join(sk, 'ShinobiYolu_SKILLTEST.pck'))
     print('OK -> SkillTest\ShinobiYolu_SKILLTEST.exe')

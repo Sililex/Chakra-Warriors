@@ -10,10 +10,10 @@ var _epic_mats := {}
 func _ready() -> void:
 	mat = ShaderMaterial.new()
 	var sh = Shader.new()
-	sh.code = """
+	sh.code = Game.sh("""
 shader_type spatial;
 render_mode unshaded, cull_disabled;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f);
 	return mix(mix(hash(i), hash(i+vec2(1,0)), u.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), u.x), u.y); }
 void fragment() {
@@ -24,7 +24,7 @@ void fragment() {
 	ALBEDO = c;
 	ALPHA = 0.85;
 }
-"""
+""")
 	mat.shader = sh
 
 
@@ -67,7 +67,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_always;
 uniform float speed = 1.0;
 uniform float streak_x = 40.0;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f);
 	return mix(mix(hash(i), hash(i+vec2(1,0)), u.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), u.x), u.y); }
 void fragment() {
@@ -100,7 +100,7 @@ void fragment() {
 const POOL_SH := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f);
 	return mix(mix(hash(i), hash(i+vec2(1,0)), u.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), u.x), u.y); }
 void fragment() {
@@ -127,7 +127,7 @@ uniform float base_alpha = 0.0; // >0: kendi su yüzeyi (altında su yoksa: üst
 #include "res://shaders/water_ripples.gdshaderinc"
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f);
 	return mix(mix(hash(i), hash(i+vec2(1,0)), u.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), u.x), u.y); }
 void fragment() {
@@ -173,7 +173,7 @@ func _epic_mat(key: String, code: String) -> ShaderMaterial:
 	if _epic_mats.has(key):
 		return _epic_mats[key]
 	var sh = Shader.new()
-	sh.code = code
+	sh.code = Game.sh(code)
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_epic_mats[key] = m
@@ -278,6 +278,163 @@ func _mist(parent: Node3D, pos: Vector3, ext: Vector3, amount: int, life: float,
 	p.emitting = true
 
 
+## hazır şelale modelinin dibi: serpinti + ağır sis + uğultu (dünya konumu, perde genişliği, yön)
+func dip(parent: Node3D, pos: Vector3, gen: float, yaw: float) -> void:
+	var r := Node3D.new()
+	parent.add_child(r)
+	r.global_position = pos
+	r.rotation.y = yaw
+	var k := gen / 22.0
+	_mist(r, Vector3(0, 0.5, 1.0), Vector3(gen * 0.45, 0.5, 1.5 * k), 70, 1.6, Vector2(4, 8) * k, Vector2(2.5, 5.0) * k, 0.8, 0.4, -9.0)
+	_mist(r, Vector3(0, 1.5, 5.0 * k), Vector3(gen * 0.5, 1.0, 5.0 * k), 26, 7.0, Vector2(0.8, 2.2) * k, Vector2(8, 15) * k, 0.4, 0.8)
+	for p: GPUParticles3D in r.get_children():
+		p.visibility_range_end = 450.0
+		var dm := _sis_mat()
+		dm.albedo_color = Color(0.95, 0.98, 1.0, 1.0)
+		(p.draw_pass_1 as QuadMesh).material = dm
+	_ugultu(r, Vector3(0, 3, 0), clampf(gen, 12.0, 60.0))
+
+
+## yalnız düşen suyun uğultusu (köpüğü modelinde olan şelaleler)
+func ses(parent: Node3D, pos: Vector3, gen: float) -> void:
+	var r := Node3D.new()
+	parent.add_child(r)
+	r.global_position = pos
+	_ugultu(r, Vector3.ZERO, clampf(gen, 12.0, 60.0))
+
+
+## kayaya vuran dalga (Crashing Waves kıyısı): birkaç saniyede bir kayanın deniz yüzünde yukarı patlayan köpük + dipte sürekli köpük sisi.
+## pos: dalganın vurduğu yer (deniz yüzü), gen: vuran cephe genişliği, yaw: denize bakan yön (+z denize)
+func kiyi(parent: Node3D, pos: Vector3, gen: float, yaw: float) -> void:
+	var r := Node3D.new()
+	parent.add_child(r)
+	r.global_position = Vector3(pos.x, maxf(pos.y, 0.0), pos.z)
+	r.rotation.y = yaw
+	var k := clampf(gen / 20.0, 0.5, 2.5)
+	var omur := randf_range(3.2, 4.6)   # her kaya kendi ritminde
+	_mist(r, Vector3(0, 0.5, 0), Vector3(gen * 0.5, 0.4, 1.2), int(34 * k), omur, Vector2(9, 17), Vector2(1.6, 4.2) * k, 0.85, 0.22, -9.8)
+	var p: GPUParticles3D = r.get_child(r.get_child_count() - 1)
+	p.explosiveness = 0.88
+	p.preprocess = randf() * omur
+	(p.process_material as ParticleProcessMaterial).spread = 18.0
+	_mist(r, Vector3(0, 0.3, 2.0), Vector3(gen * 0.55, 0.3, 2.5), int(20 * k), 3.0, Vector2(0.4, 1.2), Vector2(3, 6) * k, 0.45, 0.6)
+	for q: GPUParticles3D in r.get_children():
+		q.visibility_range_end = 500.0
+		var dm := _sis_mat()
+		dm.albedo_color = Color(0.96, 0.99, 1.0, 1.0)
+		(q.draw_pass_1 as QuadMesh).material = dm
+	_ugultu(r, Vector3(0, 2, 0), clampf(gen, 10.0, 40.0))
+
+
+## yere yakın yumuşak sis (göl, haliç): rengi gündüz / geceye göre ışır, şafak türü yalnız sabah belirir
+var _sisler: Array = []   # [malzeme, tür, düğüm]
+var _sis_t := 0.0
+
+
+func _sis_mat() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	g.add_point(0.35, Color(1, 1, 1, 0.62))
+	g.add_point(0.7, Color(1, 1, 1, 0.16))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = 128
+	t.height = 128
+	m.albedo_texture = t
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.proximity_fade_enabled = true
+	m.proximity_fade_distance = 3.0
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA   # kameranın içinden geçerken perde olmasın
+	m.distance_fade_min_distance = 2.0
+	m.distance_fade_max_distance = 14.0
+	m.render_priority = 3   # suyun üstünde: su da saydam, sonra çizilince sisi siliyordu
+	return m
+
+
+func sis(parent: Node3D, s: Array) -> void:
+	var rx := float(s[3])
+	var rz := float(s[4])
+	var p := GPUParticles3D.new()
+	p.amount = clampi(int(rx * rz / 190.0), 14, 110)
+	p.lifetime = 26.0
+	p.preprocess = 26.0
+	p.visibility_aabb = AABB(Vector3(-rx - 30, -6, -rz - 30), Vector3(rx * 2 + 60, 30, rz * 2 + 60))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(rx, 0.8, rz)
+	pm.direction = Vector3(1, 0.02, 0.35)
+	pm.spread = 12.0
+	pm.initial_velocity_min = 0.3
+	pm.initial_velocity_max = 0.9
+	pm.gravity = Vector3.ZERO
+	pm.scale_min = 16.0
+	pm.scale_max = 34.0
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0))
+	g.set_color(1, Color(1, 1, 1, 0))
+	g.add_point(0.3, Color(1, 1, 1, 1))
+	g.add_point(0.7, Color(1, 1, 1, 1))
+	var gt := GradientTexture1D.new()
+	gt.gradient = g
+	pm.color_ramp = gt
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(1.0, 0.2)
+	q.material = _sis_mat()
+	p.draw_pass_1 = q
+	p.visibility_range_end = 900.0
+	parent.add_child(p)
+	p.global_position = Vector3(float(s[0]), float(s[2]) + 3.6, float(s[1]))
+	_sisler.append([q.material, int(s[5]), p])
+	_sis_t = 0.0
+
+
+func _process(dt: float) -> void:
+	_sis_t -= dt
+	if _sis_t > 0.0 or _sisler.is_empty() or Game.world == null:
+		return
+	_sis_t = 0.5
+	var tod: float = Game.world.env.time_of_day
+	var gun := smoothstep(0.2, 0.3, tod) * (1.0 - smoothstep(0.7, 0.8, tod))
+	var safak := smoothstep(0.19, 0.25, tod) * (1.0 - smoothstep(0.31, 0.37, tod))
+	for i in range(_sisler.size() - 1, -1, -1):
+		var e: Array = _sisler[i]
+		if not is_instance_valid(e[2]):
+			_sisler.remove_at(i)
+			continue
+		var a := 0.42 if e[1] == 1 else 0.4 * safak
+		var r := Color(0.16, 0.2, 0.3).lerp(Color(0.86, 0.9, 0.94), gun)
+		if e[1] == 0:
+			r = r.lerp(Color(1.0, 0.9, 0.82), safak * 0.5)
+		(e[0] as StandardMaterial3D).albedo_color = Color(r, a)
+		(e[2] as Node3D).visible = a > 0.01
+
+
+func _ugultu(parent: Node3D, yer: Vector3, birim: float) -> void:
+	if not ResourceLoader.exists("res://assets/sfx/waterfall.wav"):
+		return
+	var s: AudioStreamWAV = load("res://assets/sfx/waterfall.wav").duplicate()
+	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	s.loop_end = int(s.get_length() * s.mix_rate)
+	var ap := AudioStreamPlayer3D.new()
+	ap.stream = s
+	ap.unit_size = birim
+	ap.max_distance = birim * 10.0
+	ap.volume_db = linear_to_db(maxf(0.001, float(Game.settings.get("sfx", 1.0)) * 0.5))
+	ap.autoplay = true
+	parent.add_child(ap)
+	ap.position = yer
+
+
 ## Destansı şelale. base: dip (su seviyesi, perdenin önü), height, width; opts:
 ##   throw (öne fırlama m), arch (kavis m), back (kenarın dibe göre geride kalma mesafesi), river_len (aşağı akış yüzeyi),
 ##   river_w, upper_len (kenara akan üst nehir yüzeyi), trickles ([[x, genişlik, yükseklik oranı], ...]), sound
@@ -356,7 +513,7 @@ func add_epic(base: Vector3, height: float, width: float, opts := {}) -> Node3D:
 		ap.stream = s
 		ap.unit_size = 70.0
 		ap.max_distance = 700.0
-		ap.volume_db = linear_to_db(maxf(0.001, float(Game.settings.get("sfx", 1.0)) * 0.8))
+		ap.volume_db = linear_to_db(maxf(0.001, float(Game.settings.get("sfx", 1.0)) * 0.5))
 		ap.autoplay = true
 		root.add_child(ap)
 		ap.position = Vector3(0, height * 0.2, hit_z)

@@ -148,7 +148,7 @@ static func roll(arch: String, village := "") -> Dictionary:
 			L["top_style"] = _p(["uzun", "yakali", "yakali_uzun", "kolsuz", "tek_kol", "ceket"])
 			L["top_pattern"] = _p([0, 0, 1, 4])
 			L["pants_style"] = _p(["ninja", "sargi", "bol", "ninja"])
-			L["band"] = V["band"].darkened(0.2); L["band_style"] = _p(["slashed", "slashed", "slashed", "neck"])
+			L["band"] = V["band"].darkened(0.2); L["band_style"] = "slashed"   # kaçağın bandı her zaman çizik
 			L["wear"] = randf_range(0.35, 0.65)
 			# eski köy yeleği, yıpranmış
 			if _ch(0.35) and V["vest"] != null:
@@ -341,7 +341,7 @@ static func roll(arch: String, village := "") -> Dictionary:
 		if arch == "genin":
 			var grng := RandomNumberGenerator.new()
 			grng.randomize()
-			csid = genin_wear(village, (String(L["gender"]) == "f") if L.has("gender") else null, grng)
+			csid = genin_wear((String(L["gender"]) == "f") if L.has("gender") else null, grng)
 		# köyün kendi sivil kıyafetleri (core/village_wear, köy temasında 10 set): sokak halkının çoğu bunları giyer; kendi renkleriyle kalır
 		var vw: Dictionary = load("res://scripts/core/village_wear.gd").VILLAGE
 		var own := false
@@ -356,7 +356,11 @@ static func roll(arch: String, village := "") -> Dictionary:
 		if csid != "":
 			var clean := wear_set(L, csid)
 			var pal: Array = CIV_DYE.get(arch, [])
-			if not pal.is_empty() and not own:
+			if arch == "genin":
+				var drng := RandomNumberGenerator.new()
+				drng.randomize()
+				clean["set_dye"] = genin_dye(drng)
+			elif not pal.is_empty() and not own:
 				var d1: Color = _p(pal)
 				var d2: Color = _p(pal).darkened(0.35)
 				clean["set_dye"] = [d1.to_html(false), d2.to_html(false)]
@@ -460,45 +464,29 @@ const CIV_WEAR := {
 	"traveler": ["set_tabibito", "set_awa", "set_heimin_m"], "monk": ["set_soryo"], "medic": ["set_iryonin"], "samurai": ["set_samurai"],
 	"bandit": ["set_ronin"], "guard": ["set_samurai"],
 }
-## Genin kıyafeti (2026-12-14 oyuncu: "geninler hep aynı tulumları giyiyor, keşişe benziyor"): yalnız ninja setleri, ağırlıklı;
-## köyünün kendi ninja giysisi olan küçük köylerde o öne çıkar. Klan seti ayrıca (type_set). Çocuk kosodesi çıkarıldı (keşiş gibi duruyordu).
-const GENIN_WEAR := [["set_genin", 3.0], ["set_shinobi", 3.0], ["set_kurenai_kenpo", 2.0], ["set_kage_no", 2.0], ["set_kenpo", 1.5],
-	["set_tabibito", 1.5], ["set_iryonin", 1.0], ["set_taka_kunoichi", 1.5], ["set_yuki_tabi", 0.6], ["set_goken", 0.5]]
-const GENIN_VILLAGE := {"suna": "set_suna", "oto": "set_oto", "taki": "set_taki"}
+## Genin kıyafeti (2026-12-24 kullanıcı: "bunları genin kıyafeti de yap, geninler böyle giyinsin"): bütün köylerin genini başlangıçtaki 10 kıyafetten
+## birini giyer (Gear.START_SETS). Klanının kanon kıyafeti olan genin klanınınkini giyer (type_set).
+## Eski ortak genin kıyafetleri: kayıttaki genin bunlardan birini giyiyorsa yenisi seçilir (WorldPeople.look_of)
+const GENIN_ESKI := ["", "set_kodomo", "set_genin", "set_shinobi", "set_kurenai_kenpo", "set_kage_no", "set_kenpo", "set_tabibito", "set_iryonin",
+	"set_taka_kunoichi", "set_yuki_tabi", "set_goken", "set_suna", "set_oto", "set_taki"]
+## Üst rengi: yarıya yakını kıyafetin kendi rengiyle, kalanı bu soluk kumaş renkleriyle (aynı kesim sokakta tekrar etmesin)
+const GENIN_DYE := ["", "", "", "", "", "3d5a63", "6b4a38", "5b6b45", "7a3b34", "3c4668", "8a6a35", "5a4a68"]
 
 
-## female: null = bilinmiyor (cinsiyete özel setler atlanır)
-static func genin_wear(village: String, female, rng: RandomNumberGenerator) -> String:
-	var pool: Array = []
-	var tot := 0.0
-	var add := func(sid: String, w: float):
-		var it: Dictionary = Gear.item(sid)
-		if it.is_empty() or (it.get("parts", []) as Array).is_empty():
-			return
-		var sx = String(it.get("sex", ""))
-		if sx != "" and (female == null or sx != ("f" if female else "m")):
-			return
-		pool.append([sid, w])
-	for e in GENIN_WEAR:
-		add.call(String(e[0]), float(e[1]))
-	if GENIN_VILLAGE.has(village):
-		add.call(String(GENIN_VILLAGE[village]), 6.0)
-	for e in pool:
-		tot += float(e[1])
-	if pool.is_empty():
-		return "set_genin"
-	var r := rng.randf() * tot
-	for e in pool:
-		r -= float(e[1])
-		if r <= 0.0:
-			return String(e[0])
-	return String(pool[-1][0])
+## female: null = cinsiyet henüz belli değil (karşı cinse denk gelirse model eşini kurar: SetEl.HAZIR)
+static func genin_wear(female, rng: RandomNumberGenerator) -> String:
+	var pool: Array = Gear.START_SETS if female == null else Gear.start_sets("f" if female else "m")
+	return String(pool[rng.randi() % pool.size()])
+
+
+static func genin_dye(rng: RandomNumberGenerator) -> Array:
+	return [GENIN_DYE[rng.randi() % GENIN_DYE.size()], ""]
 
 
 const CIV_DYE := {
 	"civ": SOFT + KIMONO + EARTH, "farmer": EARTH, "worker": [Color(0.18, 0.23, 0.36), Color(0.3, 0.3, 0.33), Color(0.4, 0.3, 0.22)],
 	"merchant": EARTH + KIMONO, "noble": [Color(0.29, 0.16, 0.35), Color(0.55, 0.12, 0.15), Color(0.2, 0.25, 0.5), Color(0.85, 0.82, 0.75)],
-	"elder": [Color(0.35, 0.3, 0.28), Color(0.3, 0.35, 0.3), Color(0.25, 0.25, 0.35)], "kid": VIVID, "student": VIVID, "genin": VIVID,
+	"elder": [Color(0.35, 0.3, 0.28), Color(0.3, 0.35, 0.3), Color(0.25, 0.25, 0.35)], "kid": VIVID, "student": VIVID,
 	"traveler": EARTH, "bandit": RAGS,
 }
 const ANBU_WEAR := ["set_anbu_konoha", "set_anbu_konoha", "set_anbu_yami", "set_anbu_kasumi", "set_anbu_wakate"]
@@ -645,30 +633,30 @@ static func village_near(pos = null) -> String:
 ## sonra kan soyunun / doğasının, sonra eski köyünün setleri; hiçbiri yoksa pelerinli / gezgin kaçak setleri.
 ## Plaj, pijama, eşofman, gelinlik, okul, kostüm gibi setler bu listelerde YOK (kaçağa yakışmaz).
 const ROGUE_CLAN := {
-	"uchiha": ["set_uchiha", "ss_yelpaze", "ss_yelpaze_kolsuz", "ss_yelpaze_takim", "ss_yelpaze_b", "ss_yelpaze_yirtik", "ss_yelpaze_kilic", "ss_yelpaze_zirh",
-		"ss_kizil_fermuar", "ss_kizil_elbise", "ss_karga_tunik", "ss_karga_cubbe", "ss_savas_reisi3", "ss_savas_reisi", "ss_uchiha_tabibito"],
+	"uchiha": ["set_uchiha", "ss_yelpaze", "ss_yelpaze_kolsuz", "ss_yelpaze_takim", "ss_yelpaze_b", "ss_yelpaze_yirtik", "ss_yelpaze_kilic", 
+		"ss_kizil_fermuar", "ss_kizil_elbise", "ss_karga_cubbe", "ss_savas_reisi3", "ss_savas_reisi", "ss_uchiha_tabibito"],
 	"inuzuka": ["ss_inuzuka_ceket"], "nara": ["ss_golge_jonin", "ss_golge_genc"], "akimichi": ["ss_kizil_zirh", "ss_yemek"],
 	"hyuga": ["ss_kader_genc", "ss_mor_uzun", "ss_mor_etek"], "sabaku": ["ss_kizil_palto", "ss_kizil_palto2", "ss_demir_kum", "ss_ruzgar_kimono", "ss_ruzgar_zirh", "ss_ruzgar_elbise2"],
-	"shirogane": ["ss_kukla", "ss_kukla_genc", "ss_kizil_palto"], "momochi": ["ss_iblis"], "kurosuki": ["ss_iblis", "ss_kiri_genin"],
+	"shirogane": ["ss_kukla", "ss_kukla_genc", "ss_kizil_palto"], "momochi": ["ss_iblis"], "kurosuki": ["ss_iblis"],
 	"yuki": ["ss_buz_kimono", "ss_buz_kimono2"], "uzumaki": ["ss_turuncu_maske", "ss_kagit_melek"], "senju": ["ss_orman_zirh", "ss_orman_zirh_genc", "ss_su_zirh", "ss_kumarbaz"],
-	"sarutobi": ["ss_sigara_jonin", "ss_ates_pelerin"], "hatake": ["ss_maskeli_gaiden", "ss_maskeli_jonin", "ss_ic_giysi"], "namikaze": ["ss_sari_simsek", "ss_sari_simsek_genc"],
+	"sarutobi": ["ss_sigara_jonin", "ss_ates_pelerin"], "hatake": ["ss_maskeli_gaiden", "ss_ic_giysi"], "namikaze": ["ss_sari_simsek", "ss_sari_simsek_genc"],
 	"yotsuki": ["set_kumo_uta"], "kaguya": ["set_kaguya", "ss_yilan_kimono"], "yuhi": ["set_genso"], "mitarashi": ["ss_tehlike_ceket"], "shimura": ["ss_kok_reisi", "set_ne"],
 	"karatachi": ["set_kiri_atki"], "terumi": ["ss_su_elbise"], "tsuchigumo": ["set_awa"], "aburame": ["set_aburame", "set_anbu_byakue", "ss_aburame_naga", "ss_kochu_paka"], "gekko": ["set_kenshi"],
-	"hozuki": ["ss_su_zirh", "ss_iblis"], "hoshigaki": ["ss_iblis", "ss_kiri_genin"], "jugo": ["ss_kabuk_yirtik"], "fuma": ["set_kage_no"]}
+	"hozuki": ["ss_su_zirh", "ss_iblis"], "hoshigaki": ["ss_iblis"], "jugo": ["ss_kabuk_yirtik"], "fuma": ["set_kage_no"]}
 const ROGUE_NAT := {"hyoton": ["ss_buz_kimono", "ss_buz_kimono2"], "yoton": ["set_yogan"], "futton": ["set_joki"], "jiton": ["ss_demir_kum"], "mokuton": ["ss_orman_zirh"],
-	"shakuton": ["ss_ates_pelerin"], "ranton": ["ss_simsek_kiyafet"]}
-const ROGUE_EL := {"katon": ["ss_ates_pelerin"], "raiton": ["ss_simsek_kiyafet"], "suiton": ["ss_su_zirh"], "fuuton": ["ss_ruzgar_elbise2"], "doton": ["ss_kaya_paltosu"]}
-const ROGUE_VILLAGE := {"konoha": ["ss_konoha_genin", "ss_son_savas"], "suna": ["ss_suna_genin", "ss_kum_striker", "set_suna"], "kiri": ["ss_kiri_genin", "ss_sis_striker_siyah", "ss_iblis"],
-	"kumo": ["ss_kumo_genin", "set_kumo_uta"], "iwa": ["ss_iwa_genin", "ss_kaya_paltosu", "ss_kaya_striker"], "oto": ["ss_yilan_zirh", "ss_yilan_kimono", "ss_yilan_sanin", "ss_flut"],
+	"shakuton": ["ss_ates_pelerin"]}
+const ROGUE_EL := {"katon": ["ss_ates_pelerin"], "suiton": ["ss_su_zirh"], "fuuton": ["ss_ruzgar_elbise2"], "doton": []}
+const ROGUE_VILLAGE := {"konoha": ["ss_son_savas"], "suna": ["set_suna"], "kiri": ["ss_iblis"],
+	"kumo": ["set_kumo_uta"], "iwa": ["ss_iwa_genin"], "oto": ["ss_yilan_zirh", "ss_yilan_kimono", "ss_yilan_sanin", "ss_flut"],
 	"ame": ["set_ame"]}
-const ROGUE_ANY := ["set_oto", "set_oto", "set_anbu_byakue", "ss_kara_palto", "ss_karga_cubbe", "ss_maske_pelerin", "ss_kurucu_palto", "ss_gezgin_palto", "ss_kabuk_yirtik", "ss_bes_kalp", "ss_yilan_cubbe",
-	"ss_kizil_kayis", "ss_siyah_tulum", "ss_genis_yaka", "set_ronin", "set_tabibito", "set_kage_no", "set_kenshi"]
+const ROGUE_ANY := ["set_oto", "set_oto", "set_anbu_byakue", "ss_karga_cubbe", "ss_maske_pelerin", "ss_kurucu_palto", "ss_gezgin_palto", "ss_kabuk_yirtik", "ss_bes_kalp", 
+	"ss_kizil_kayis", "ss_genis_yaka", "set_ronin", "set_tabibito", "set_kage_no", "set_kenshi"]
 ## Elle yapılmış gezgin / savaşçı setleri (2026-12-10, kullanıcı: kaçak ve görev NPC'leri hep aynı giyiniyor): okul, ev, çocuk kesimleri YOK
-const ROGUE_HAND := ["ss_ao_choshan", "ss_kon_osode", "ss_murasaki_kaji", "ss_fuji_obi", "ss_hai_kunoichi", "ss_midori_dogubukuro", "ss_kuro_udewa", "ss_cha_kunoichi",
-	"ss_midori_hirosode", "ss_aka_kappa", "ss_kon_kosode", "ss_kanazuchi_maedare", "ss_shima_haori", "ss_kuro_sodenashi", "ss_shiro_daikoto", "ss_midori_hanten",
-	"ss_akanawa_munaate", "ss_naname_munaate", "ss_uzu_haori", "ss_kuro_akamaki", "ss_hai_jaketto", "ss_fuji_hansode", "ss_murasaki_tare", "ss_kon_hakama", "ss_tabi_manto"]
+const ROGUE_HAND := ["ss_ao_choshan", "ss_kon_osode", "ss_murasaki_kaji", "ss_fuji_obi", 
+	"ss_kon_kosode", "ss_kanazuchi_maedare", "ss_shima_haori", "ss_shiro_daikoto", "ss_midori_hanten",
+	"ss_akanawa_munaate", "ss_naname_munaate", "ss_uzu_haori", "ss_hai_jaketto", "ss_fuji_hansode", "ss_murasaki_tare", "ss_kon_hakama", "ss_tabi_manto"]
 ## Görünüşün kimlik kısmı (set giyilince korunur)
-const LOOK_SELF := ["gender", "hair", "hair_style", "skin", "eye", "face", "face_id", "face_cut", "face_v", "eye_art", "beard", "face_mark", "face_paint", "face_paint_col",
+const LOOK_SELF := ["yaralar", "gender", "hair", "hair_style", "skin", "eye", "face", "face_id", "face_cut", "face_v", "eye_art", "beard", "face_mark", "face_paint", "face_paint_col", "sac2", "sac2_c", "sac2_n", "sac2_k",
 	"keep_hair", "own_hair", "age", "years", "age_seed", "fat", "mus", "band", "band_style", "band_wear", "village", "eye_l", "eye_r", "size"]
 
 
@@ -738,7 +726,6 @@ const TYPE_WEAR := [
 	{"set": "set_kiri_kunoichi", "village": "kiri", "rank": 2, "p": 0.25},
 	{"set": "set_kumo_kyodai", "village": "kumo", "rank": 3, "p": 0.08},
 	{"set": "set_suna_rojo", "village": "suna", "rank": 3, "p": 0.15},
-	{"set": "set_kazekiri", "village": "suna", "rank": 3, "p": 0.15},
 	{"set": "set_shakunetsu", "village": "suna", "rank": 2, "p": 0.25},
 	{"set": "set_yogan", "village": "iwa", "rank": 3, "p": 0.15},
 	{"set": "set_awa", "village": "kiri", "rank": 1, "p": 0.06},
@@ -755,10 +742,10 @@ const TYPE_WEAR := [
 	{"set": "set_konoha_eski", "village": "konoha", "rank": 3, "p": 0.1},
 	{"set": "set_iwa_eski", "village": "iwa", "rank": 2, "p": 0.15},
 	{"set": "set_oto_yonin", "village": "oto", "rank": 2, "p": 0.35},
-	{"set": "set_oto", "village": "oto", "rank": 0, "p": 0.75},
+	{"set": "set_oto", "village": "oto", "rank": 1, "p": 0.75},
 	{"set": "set_uzushio", "clan": "uzumaki", "rank": 1, "p": 0.3},
 	{"set": "set_jinmon", "village": "konoha", "rank": 2, "p": 0.04},
-	{"set": "set_taki", "village": "taki", "rank": 0, "p": 0.6},
+	{"set": "set_taki", "village": "taki", "rank": 1, "p": 0.6},
 	{"set": "set_rengo", "villages": ["konoha", "suna", "kiri", "kumo", "iwa"], "rank": 2, "p": 0.07},
 ]
 

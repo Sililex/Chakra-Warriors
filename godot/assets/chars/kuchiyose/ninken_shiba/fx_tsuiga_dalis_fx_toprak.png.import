@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://fv311607g3c1"
-path="res://.godot/imported/fx_tsuiga_dalis_fx_toprak.png-c4f032c1ec8ef4a16880fd9da4be3563.ctex"
+path.bptc="res://.godot/imported/fx_tsuiga_dalis_fx_toprak.png-c4f032c1ec8ef4a16880fd9da4be3563.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e7fe895b9316427c94f9e835ee9974a8"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/chars/kuchiyose/ninken_shiba/fx_tsuiga_dalis_fx_toprak.png"
-dest_files=["res://.godot/imported/fx_tsuiga_dalis_fx_toprak.png-c4f032c1ec8ef4a16880fd9da4be3563.ctex"]
+dest_files=["res://.godot/imported/fx_tsuiga_dalis_fx_toprak.png-c4f032c1ec8ef4a16880fd9da4be3563.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

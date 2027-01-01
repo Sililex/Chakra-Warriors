@@ -56,6 +56,11 @@ func face_dir() -> Vector3:
 	return Vector3(-sin(facing), 0, -cos(facing))
 
 
+## köpek durum almaz (teknikler "bağlı mı / sersem mi" diye sorar)
+func has_status(_n: String) -> bool:
+	return false
+
+
 func apply_status(_n: String, _d: float) -> void:
 	pass
 
@@ -65,6 +70,7 @@ func take_hit(info: Dictionary) -> void:
 		return
 	var dmg: float = info.get("dmg", 5.0)
 	hp -= dmg
+	Combat.note_jutsu_dmg(info.get("attacker"), info, dmg)
 	Combat.damage_number(global_position + Vector3.UP * 1.4, dmg, Color(1, 0.6, 0.5))
 	if hp <= 0.0:
 		dead = true
@@ -148,6 +154,8 @@ func _physics_process(dt: float) -> void:
 				global_position = owner_f.global_position + Vector3(2, 0, 0)
 	velocity.x = wish.x; velocity.z = wish.z
 	move_and_slide()
+	if is_on_floor() and velocity.length_squared() > 0.2:
+		LazyFx.g("GroundMarks").yol(self, global_position, 0.3 if velocity.length() < 3.0 else 0.75, 0.08, 0.36, 4)   # pati izi
 	# yürüyüş: hızla orantılı çapraz bacak salınımı, kuyruk sallanır
 	var spd = Vector2(velocity.x, velocity.z).length()
 	gait += dt * (3.0 + spd * 1.2)

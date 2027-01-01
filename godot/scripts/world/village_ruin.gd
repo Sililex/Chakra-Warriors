@@ -8,8 +8,13 @@ extends RefCounted
 ## Bölge küçüldükçe (onarım, dışından içine) dışında kalan örnekler eski hâline döner. Girilebilen / etkileşimli binalar
 ## (dükkân, görev yeri) ayakta kalır.
 
+const MmSleep = preload("res://scripts/world/mm_sleep.gd")
 const GCELL := 12.0
 const VL = preload("res://scripts/world/village_life.gd")
+const K2_DIR := "res://assets/world_bl/konoha2/"   # her binanın kendi yıkık modeli: <ad>_yikik_0 / _1
+const S2 = preload("res://scripts/world/suna_bl.gd")   # Sunagakure: modeller suna2 klasöründe, boya malzeme kopyasıyla
+const KOY_DIR := {"s2": "res://assets/world_bl/suna2/", "ki": "res://assets/world_bl/kiri2/", "ku": "res://assets/world_bl/kumo2/", "iw": "res://assets/world_bl/iwa2/", "am": "res://assets/world_bl/ame2/", "ks": "res://assets/world_bl/kusa2/", "ot": "res://assets/world_bl/oto2/", "yu": "res://assets/world_bl/yu2/", "sm": "res://assets/world_bl/shimo2/", "tk": "res://assets/world_bl/taki2/", "nm": "res://assets/world_bl/nami2/", "tn": "res://assets/world_bl/tani2/", "uz": "res://assets/world_bl/uzushio2/", "tt": "res://assets/world_bl/tetsu2/"}   # model ön eki → klasör (yıkık üreten: plan/blender/yikik/uret.py)
+static var _k2_ps := {}
 const MC = preload("res://scripts/world/mesh_cut.gd")
 const BAND := 18.0       # onarım cephesi: bölge kenarından içeri bu kadar metredeki evler inşa hâlinde (iskele + yükselen duvar)
 const MAX_SITES := 4     # aynı anda işçi çalışan şantiye
@@ -24,13 +29,13 @@ static func _root_of(vid: String) -> Node3D:
 		return null
 	if vid == "konoha":
 		if _kon == null or _kon.get_ref() == null:
-			var n = Game.world.find_child("Konoha", true, false)
+			var n = Game.find_named(Game.world, "Konoha")
 			if n == null:
 				return null
 			_kon = weakref(n)
 		return _kon.get_ref()
 	if _vs == null or _vs.get_ref() == null:
-		var n2 = Game.world.find_child("VillageStream", true, false)
+		var n2 = Game.find_named(Game.world, "VillageStream")
 		if n2 == null:
 			return null
 		_vs = weakref(n2)
@@ -101,6 +106,11 @@ static func tick(dt: float, host: Node) -> void:
 		var id = int(z.get("id", 0))
 		var root = _root_of(String(z["vid"]))
 		var st = _z.get(id)
+		if root != null and st == null and z.get("total", false) and not z.get("live", false):
+			# yok edilmiş ya da yeniden kurulan köy: evleri tek tek yıkık durur, tek tek kalkar (village_blast.gd). Baştan tarama Konoha'yı 3 FPS yapıyordu
+			if not LazyFx.g("VillageBlast").tam_mi(String(z["vid"]), root) and Vector2(pp.x - float(z["x"]), pp.z - float(z["z"])).length() < float(z["r"]) + 1600.0:
+				LazyFx.g("VillageBlast").hepsini_yik(String(z["vid"]), true, WorldAssault.ruin_r(z))
+			continue
 		if root == null:
 			if st != null:
 				_drop(st, false, host)
@@ -136,8 +146,11 @@ static func _hits(ab: AABB, c: Vector2, r: float) -> bool:
 
 
 ## Çarpışma şeklinin dünya kutusu (dışbükey / içbükey şekillerin noktaları dünya uzayında olabilir: konumları 0,0,0)
+static var _kutu := {}   # çarpışma şekli -> yerel kutu: aynı şekil yüzlerce evde ortak, üçgenleri bir kez okunur
 static func _cs_box(ccs: CollisionShape3D) -> AABB:
 	var sh = ccs.shape
+	if sh != null and _kutu.has(sh.get_instance_id()):
+		return ccs.global_transform * (_kutu[sh.get_instance_id()] as AABB)
 	var pts := PackedVector3Array()
 	if sh is ConvexPolygonShape3D:
 		pts = sh.points
@@ -156,6 +169,7 @@ static func _cs_box(ccs: CollisionShape3D) -> AABB:
 	for q in pts:
 		lo = lo.min(q)
 		hi = hi.max(q)
+	_kutu[sh.get_instance_id()] = AABB(lo, hi - lo)
 	return ccs.global_transform * AABB(lo, hi - lo)
 
 
@@ -194,6 +208,13 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 	var begins: Array = []
 	var cells_on: bool = st.get("cells_on", false)
 	var cm: Array = []
+	var koru := {}   # merdiven, köprü, set: altı boş, yıkıntıda da durur (village_blast.gd ALTYAPI)
+	var VB = LazyFx.g("VillageBlast")
+	for kcs in root.find_children("*", "CollisionShape3D", true, false):
+		if kcs.has_meta("altyapi") and kcs.shape != null:
+			var kf: Array = VB._foot(kcs)
+			if not kf.is_empty():
+				VB._izgara(koru, kf, kf)
 	# yok edilmiş köy (total): örnekli evlerin dışında kalan tek parça büyük yapılar (akademi, hastane, kule gibi önemli
 	# binalar) da iner — bölge içindeki bina boyundaki mesh'ler gizlenir (çarpışmaları aşağıdaki kümelemede moloza döner),
 	# bölge kalkınca geri gelir
@@ -284,6 +305,7 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 			var fm: MultiMesh = fmi.multimesh
 			if fm == null or fm.mesh == null or fm.mesh.get_aabb().size.z > 0.05 or fm.mesh.get_aabb().size.y > 2.0:
 				continue
+			MmSleep.wake(fm, true)
 			for fi in fm.instance_count:
 				var fx: Transform3D = fm.get_instance_transform(fi)
 				if fx.basis.get_scale().y < 20.0:
@@ -349,7 +371,7 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 		st["big_g"] = big_g
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		if cells_on:
-			if mi.mesh is ArrayMesh and _hits(mi.global_transform * mi.get_aabb(), c, R):
+			if mi.mesh is ArrayMesh and not mi.has_meta("kesme") and _hits(mi.global_transform * mi.get_aabb(), c, R):
 				cm.append({"mi": mi, "ab": mi.global_transform * mi.get_aabb(), "sig": 0})
 			continue
 		if mi.visibility_range_begin > 1.0 and mi.mesh != null:
@@ -368,9 +390,10 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 			t0 = Time.get_ticks_usec()
 			if st.get("dead", false) or not is_instance_valid(root):
 				return
-		if not is_instance_valid(mmi):
+		if not is_instance_valid(mmi) or mmi.has_meta("golge_bl"):   # binanın gölge düğümü: örnekleri uzak modelle ortak (golge_bl.gd)
 			continue
 		var mm: MultiMesh = mmi.multimesh
+		MmSleep.wake(mm, true)
 		if mm == null or mm.mesh == null or mm.instance_count == 0:
 			continue
 		var gx: Transform3D = mmi.global_transform
@@ -398,9 +421,14 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 			var gxf: Transform3D = gx * xf
 			var o: Vector3 = gxf.origin
 			var dist = Vector2(o.x - c.x, o.z - c.y).length()
-			if dist > R:
+			if mm.mesh.get_meta("k2_ek", "") == "k2_tel":   # tel: iki ucundaki binadan biri yıkılınca kopar (havada asılı kalmaz)
+				var oe: Vector3 = gxf * Vector3.RIGHT
+				dist = minf(dist, Vector2(oe.x - c.x, oe.z - c.y).length())
+			for ue in S2.uc.get(_okey(o), []):   # köprü, korkuluk, tel: bağlı olduğu kulelerden biri gidince o da iner
+				dist = minf(dist, Vector2(ue.x - c.x, ue.z - c.y).length())
+			if dist > R or MC.korunur(koru.get(Vector2i(floori(o.x / VB.CELL), floori(o.z / VB.CELL)), []), o):
 				continue
-			var key = Vector3i(roundi(o.x * 2.0), roundi(o.y * 2.0), roundi(o.z * 2.0))
+			var key = _okey(o)
 			var g = groups.get(key)
 			if g == null:
 				g = {"pos": o, "dist": dist, "items": [], "w": 0.0, "d": 0.0, "h": 0.0, "house": false, "shapes": [], "hidden": false, "prot": false,
@@ -411,13 +439,37 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 			g["w"] = maxf(g["w"], mab.size.x * sc.x)
 			g["d"] = maxf(g["d"], mab.size.z * sc.z)
 			g["h"] = maxf(g["h"], mab.end.y * sc.y)
-			if house_part:
+			if mm.mesh.get_meta("k2_ek", "") == "s2_kopru":   # düşen köprü: tahtaları yere saçılır
+				g["k2"] = "s2_kopru"
+				g["yere"] = true
+			if mm.mesh.has_meta("k2"):
+				g["house"] = true
+				g["k2"] = String(mm.mesh.get_meta("k2"))
+				g["boya"] = mm.get_instance_custom_data(i)
+			elif house_part:
 				g["house"] = true
 				if mm.use_colors:
 					if mab.position.y < 0.6:
 						g["wall"] = col
 					else:
 						g["roof"] = col
+	# yeni Konoha'nın tek tek duran yapıları (dükkân, akademi, hastane, Hokage binası...): yıkık modeli olan hepsi
+	for nd in root.find_children("*", "Node3D", true, false):
+		if not nd.has_meta("kb_nm") or not nd.visible or not _has_ruin(String(nd.get_meta("kb_nm"))):
+			continue
+		var np: Vector3 = nd.global_position
+		var ndist = Vector2(np.x - c.x, np.z - c.y).length()
+		if ndist > R:
+			continue
+		var nab := AABB()
+		var nf := true
+		for nmi in nd.find_children("*", "MeshInstance3D", true, false):
+			if nmi.mesh != null:
+				var b1: AABB = nmi.global_transform * nmi.get_aabb()
+				nab = b1 if nf else nab.merge(b1)
+				nf = false
+		groups[_okey(np)] = {"pos": np, "dist": ndist, "items": [], "w": nab.size.x, "d": nab.size.z, "h": nab.size.y, "house": true, "shapes": [], "hidden": false, "prot": false,
+			"wall": Color(0.8, 0.76, 0.68), "roof": Color(0.55, 0.3, 0.22), "basis": nd.global_basis.orthonormalized(), "k2": String(nd.get_meta("kb_nm")), "node": weakref(nd)}
 	# girilebilen / etkileşimli binalar ayakta kalır
 	var grid := {}
 	for g in groups.values():
@@ -445,7 +497,14 @@ static func _index(st: Dictionary, z: Dictionary, root: Node3D, host: Node) -> v
 			t0 = Time.get_ticks_usec()
 			if st.get("dead", false) or not is_instance_valid(root):
 				return
-		if not is_instance_valid(cs) or cs.shape == null or cs.shape is ConcavePolygonShape3D or cs.disabled:
+		if not is_instance_valid(cs) or cs.shape == null or cs.disabled:
+			continue
+		if cs.has_meta("bina"):   # yeni Konoha: şekil hangi binanın olduğunu bilir
+			var bg2 = groups.get(_okey(cs.get_meta("bina")))
+			if bg2 != null and not bg2["prot"]:
+				bg2["shapes"].append(cs)
+			continue
+		if cs.shape is ConcavePolygonShape3D:
 			continue
 		var gp: Vector3 = cs.global_position
 		if absf(gp.x - c.x) > R or absf(gp.z - c.y) > R:
@@ -491,6 +550,11 @@ static func _apply(st: Dictionary, rr: float, is_live: bool, host: Node) -> void
 			pending = true   # canlı saldırıda yakındaki evler sırayla çöker (dalga): kalanlar sonraki turda
 			continue
 		g["hidden"] = want
+		Lights.bina(g["pos"], not want)
+		if g.has("node"):
+			var nd = g["node"].get_ref()
+			if nd != null and is_instance_valid(nd):
+				nd.visible = not want
 		for it in g["items"]:
 			var mm: MultiMesh = it[0]
 			if not is_instance_valid(mm):
@@ -500,6 +564,8 @@ static func _apply(st: Dictionary, rr: float, is_live: bool, host: Node) -> void
 		for cs in g["shapes"]:
 			if is_instance_valid(cs):
 				cs.set_deferred("disabled", want)
+		if want and g.has("yere"):
+			_rubble(g, host, false)
 		if want and g["house"]:
 			_rubble(g, host, show_fx)
 			if show_fx:
@@ -661,7 +727,73 @@ static func _cells_refresh(st: Dictionary, _host: Node) -> void:
 			MC.cut(mi, -int(st["zid"]), f)
 
 
+static func _okey(o: Vector3) -> Vector3i:
+	return Vector3i(roundi(o.x * 2.0), roundi(o.y * 2.0), roundi(o.z * 2.0))
+
+
+## binanın boyası tek başına duran kopyasına da (Konoha örnek değeri, Suna malzeme kopyası)
+static func _boya(mi: MeshInstance3D, g: Dictionary) -> void:
+	if not String(g["k2"]).begins_with("s2_"):
+		mi.set_instance_shader_parameter("boya", g["boya"])
+		return
+	for si in mi.mesh.get_surface_count():
+		mi.set_surface_override_material(si, S2.boyali(mi.mesh.surface_get_material(si), g["boya"]))
+
+
+static func _has_ruin(nm: String) -> bool:
+	if not _k2_ps.has(nm):
+		var a: Array = []
+		for k in 2:
+			var p := "%s%s_yikik_%d.glb" % [KOY_DIR.get(nm.get_slice("_", 0), K2_DIR), nm, k]
+			if ResourceLoader.exists(p):
+				a.append(p)
+		_k2_ps[nm] = a
+	return not (_k2_ps[nm] as Array).is_empty()
+
+
+## binanın kendi yıkık modeli (Blender): çökmüş köşe, görünen katlar, moloz; çarpışması modelin içinde
+static func _k2_ruin(g: Dictionary, host: Node, grow: bool) -> void:
+	var lst: Array = _k2_ps[g["k2"]]
+	var p: Vector3 = g["pos"]
+	if String(g["k2"]).left(3) in ["k2_", "k3_"] and is_instance_valid(Game.konoha_bl):
+		Game.konoha_bl.occ_sil(p)
+	if g.has("yere"):
+		p.y = Game.terrain_height(p.x, p.z)
+	var rub: Node3D = (load(lst[absi(hash(_okey(p))) % lst.size()]) as PackedScene).instantiate()
+	host.get_tree().current_scene.add_child(rub)
+	rub.global_transform = Transform3D(g["basis"], p)
+	g["rubble"] = rub
+	var src := {}   # eski modellerin yıkığı dokularını sağlam modelden alır (aynı malzeme adı)
+	if not String(g["k2"]).left(3) in ["k2_", "k3_"] and g.has("node") and g["node"].get_ref() != null:
+		for m0 in g["node"].get_ref().find_children("*", "MeshInstance3D", true, false):
+			if m0.mesh != null:
+				for si in m0.mesh.get_surface_count():
+					var mt = m0.mesh.surface_get_material(si)
+					if mt != null:
+						src[mt.resource_name] = mt
+	for mi in rub.find_children("*", "MeshInstance3D", true, false):
+		if g.has("boya") and not String(g["k2"]).begins_with("s2_"):
+			mi.set_instance_shader_parameter("boya", g["boya"])   # çatısı / sıvası hangi renkse yıkığı da
+		if String(mi.name).begins_with("uzak"):
+			mi.visibility_range_begin = 130.0
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			mi.visibility_range_end = 130.0
+		for si in mi.mesh.get_surface_count():
+			var m1 = mi.mesh.surface_get_material(si)
+			if m1 != null and src.has(m1.resource_name):
+				mi.mesh.surface_set_material(si, src[m1.resource_name])
+			if g.has("boya") and String(g["k2"]).begins_with("s2_"):
+				mi.set_surface_override_material(si, S2.boyali(m1, g["boya"]))
+		if grow:   # bina çökerken toz içinde belirir
+			mi.visible = false   # tam boy belirir: yerden uzayınca bina geri kalkıyor gibi görünüyordu
+			mi.create_tween().tween_callback(mi.show).set_delay(0.8)
+
+
 static func _rubble(g: Dictionary, host: Node, grow: bool) -> void:
+	if g.has("k2") and _has_ruin(g["k2"]):
+		_k2_ruin(g, host, grow)
+		return
 	var w = clampf(snappedf(float(g["w"]), 2.0), 4.0, 26.0)
 	var d = clampf(snappedf(float(g["d"]), 2.0), 4.0, 26.0)
 	var wall: Color = (g["wall"] as Color).lerp(host.CHARCOAL, 0.3)
@@ -674,10 +806,8 @@ static func _rubble(g: Dictionary, host: Node, grow: bool) -> void:
 	rub.global_transform = Transform3D(yaw, g["pos"])
 	g["rubble"] = rub
 	if grow:
-		rub.scale = Vector3(1, 0.05, 1)
-		var tw = rub.create_tween()
-		tw.tween_interval(0.9)
-		tw.tween_property(rub, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		rub.visible = false
+		rub.create_tween().tween_callback(rub.show).set_delay(0.8)
 	var cs = CollisionShape3D.new()
 	var bs = BoxShape3D.new()
 	bs.size = Vector3(w * 0.85, 1.6, d * 0.85)
@@ -694,12 +824,15 @@ static func _collapse_fx(g: Dictionary, host: Node) -> void:
 	var foot = maxf(float(g["w"]), float(g["d"]))
 	for it in g["items"]:
 		var mm: MultiMesh = it[0]
-		if not is_instance_valid(mm) or mm.mesh == null or mm.mesh.get_aabb().size.y * (it[3] as Transform3D).basis.get_scale().y < 1.5:
+		if not is_instance_valid(mm) or mm.mesh == null or mm.mesh.get_aabb().size.y * (it[3] as Transform3D).basis.get_scale().y < 1.5 or mm.mesh.get_meta("k2_uzak", false):
 			continue
 		var mi = MeshInstance3D.new()
 		mi.mesh = mm.mesh
 		mi.layers = 2
-		mi.material_override = host._tint_mat(it[4])
+		if not g.has("k2"):
+			mi.material_override = host._tint_mat(it[4])
+		elif g.has("boya"):
+			_boya(mi, g)
 		scene.add_child(mi)
 		mi.global_transform = it[3]
 		var s0: Vector3 = mi.scale
@@ -836,20 +969,22 @@ static func _site_begin(g: Dictionary, host: Node) -> void:
 				wall.layers = 2
 				host.get_tree().current_scene.add_child(wall)
 			wall.mesh = mm.mesh
-			wall.material_override = host._tint_mat(it[4])
+			if not g.has("k2"):
+				wall.material_override = host._tint_mat(it[4])
+			elif g.has("boya"):
+				_boya(wall, g)
 			wall.global_transform = it[3]
-	var sy = 1.0
-	if wall != null:
-		sy = wall.scale.y
-		wall.scale.y = sy * 0.04
-	g["build"] = {"root": root, "wall": wall, "sy": sy}
+	var kat = null
+	if wall != null:   # duvar yerden uzamaz, kat kat örülür
+		kat = load("res://scripts/world/katlar.gd").kur(wall, (g["pos"] as Vector3).y, best_h * wall.scale.y, 0.04)
+	g["build"] = {"root": root, "wall": wall, "kat": kat}
 
 
 static func _site_progress(g: Dictionary, prog: float) -> void:
 	var bd: Dictionary = g["build"]
-	var wall = bd.get("wall")
-	if wall != null and is_instance_valid(wall):
-		wall.create_tween().tween_property(wall, "scale:y", float(bd["sy"]) * maxf(0.04, prog), 5.0)
+	var kat = bd.get("kat")
+	if kat != null and is_instance_valid(kat):
+		kat.oran(maxf(0.04, prog))
 
 
 static func _site_end(g: Dictionary) -> void:

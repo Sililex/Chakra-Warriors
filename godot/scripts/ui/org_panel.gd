@@ -33,7 +33,7 @@ static func open(t := "") -> void:
 	root.add_child(rail)
 	var tabs: Array = []
 	if PO().exists():
-		tabs = [["genel", "info", "Genel Bakış"], ["uye", "person", "Üyeler"], ["ara", "scroll", "Üye Ara"], ["gorev", "flame", "Görev"], ["forma", "cloak", "Forma"]]
+		tabs = [["genel", "info", "Genel Bakış"], ["uye", "person", "Üyeler"], ["ara", "scroll", "Üye Ara"], ["gorev", "flame", "Seferler"], ["forma", "cloak", "Forma"]]
 	else:
 		tabs = [["kur", "star", "Örgüt Kur"]]
 		tab = "kur" if tab != "rehine" else tab
@@ -169,9 +169,25 @@ static func _aka_hint() -> void:
 
 
 # ------------------------------------------------------------------ kur
+static var _ad := ""
+static var _rk := 0
+const RENK := {"kan": "Kan kırmızısı", "gece": "Gece mavisi", "orman": "Orman yeşili", "altin": "Altın sarısı", "mor": "Gece moru"}
+
+
 static func _tab_kur(v: VBoxContainer) -> void:
 	var UI = LazyFx.g("UI")
 	AP()._title(v, "ÖRGÜT KUR", "Amacı ne olacak? Kimleri arayacağın, örgütün dünyada ne yapacağı buna bağlı.")
+	var ust = UI.hbox(18)
+	v.add_child(ust)
+	var le := LineEdit.new()
+	le.placeholder_text = L().t("Örgütünün adı (boş bırakırsan amacın adı)")
+	le.text = _ad
+	le.max_length = 24
+	le.custom_minimum_size = Vector2(420, 44)
+	le.text_changed.connect(func(s): _ad = s)
+	ust.add_child(le)
+	var rk: Array = RENK.keys()
+	_ok_satir(ust, "Sancak rengi", L().t(String(RENK[rk[_rk % rk.size()]])), func(dd): _rk = posmod(_rk + dd, rk.size()), "kur", 160)
 	var g := _grid(v, 2)
 	if Orgs.is_rogue() and not WorldAkatsuki.exists() and int(Game.profile.get("level", 1)) >= int(WorldAkatsuki.FOUND_LV * 0.7):
 		var c = UI.card(Color(0.6, 0.12, 0.12))
@@ -211,13 +227,13 @@ static func _tab_kur(v: VBoxContainer) -> void:
 				_kv = (_kv + 1) % vs.size()
 				lbl.text = WorldPeople.vname(String(vs[_kv])), 48))
 			cv.add_child(UI.primary(L().t("Kur"), func():
-				PO()._create("kakumei", String(vs[_kv % vs.size()]))
+				PO()._create("kakumei", String(vs[_kv % vs.size()]), _ad, String(rk[_rk % rk.size()]))
 				Hud.close_dialog()
 				Menus.clear()
 				open("genel"), 200, "star"))
 		else:
 			cv.add_child(UI.primary(L().t("Kur"), func():
-				PO()._create(k2, "")
+				PO()._create(k2, "", _ad, String(rk[_rk % rk.size()]))
 				Hud.close_dialog()
 				Menus.clear()
 				open("genel"), 200, "star"))
@@ -225,40 +241,136 @@ static func _tab_kur(v: VBoxContainer) -> void:
 
 
 # ------------------------------------------------------------------ genel
+static func OS_():
+	return LazyFx.g("OrgSefer")
+
+
+static func OH():
+	return LazyFx.g("OrgHayat")
+
+
+static func _yenile(t: String) -> void:
+	Menus.clear()
+	open(t)
+
+
+## ◀ yazı ▶ satırı: sec(-1 / +1) çağrılır, pano yenilenir
+static func _ok_satir(v: Control, baslik: String, yazi: String, sec: Callable, sekme: String, en := 300) -> void:
+	var UI = LazyFx.g("UI")
+	var row = UI.hbox(8)
+	v.add_child(row)
+	if baslik != "":
+		var b = UI.label(L().t(baslik), 15, UI.MUTED)
+		b.custom_minimum_size = Vector2(120, 0)
+		row.add_child(b)
+	row.add_child(UI.button("◀", func():
+		sec.call(-1)
+		_yenile(sekme), 44))
+	var lb = UI.label(yazi, 17, UI.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	lb.custom_minimum_size = Vector2(en, 0)
+	row.add_child(lb)
+	row.add_child(UI.button("▶", func():
+		sec.call(1)
+		_yenile(sekme), 44))
+
+
+static var _yp := 0
+
 static func _tab_genel(v: VBoxContainer) -> void:
 	var UI = LazyFx.g("UI")
 	var d: Dictionary = PO().D()
 	var gd: Dictionary = PO().GOALS[String(d["goal"])]
 	AP()._title(v, String(d["name"]).to_upper(), L().t(String(gd["desc"])))
-	var b = AP()._box(v)
-	b.add_child(UI.label(L().t("Amaç: %s") % String(gd["name"]), 20, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
-	if String(d["goal"]) == "kakumei":
-		b.add_child(UI.label(L().t("Hedef: %s") % WorldPeople.vname(String(d.get("target", ""))), 16, UI.ACCENT))
+	var g := _grid(v, 2)
+	var kutu := func() -> VBoxContainer:
+		var c = UI.card(UI.LINE)
+		c.custom_minimum_size = Vector2(600, 0)
+		var cv = UI.vbox(8)
+		c.add_child(cv)
+		g.add_child(c)
+		return cv
+	# durum: ün, üyeler, tehdit
+	var b: VBoxContainer = kutu.call()
+	var r: int = OS_().rutbe()
+	b.add_child(UI.label(L().t("Ün: %d    Gelen işler: %s-rank'a kadar") % [OS_().un(), OS_().RK[r]], 20, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
+	if r + 1 < OS_().UN_ESIK.size():
+		var bar = UI.bar(Color(0.85, 0.55, 0.2), 560, 12)
+		bar.max_value = int(OS_().UN_ESIK[r + 1])
+		bar.value = OS_().un()
+		b.add_child(bar)
 	b.add_child(UI.label(L().t("Üye: %d / %d    Toplam güç: %d") % [PO().members().size(), PO().MAX, PO().power()], 16, UI.TEXT))
-	var k = AP()._box(v)
+	var sk: Dictionary = OH().sagkol()
+	b.add_child(UI.label(L().t("Sağ kolun: %s") % String(sk["name"]) if not sk.is_empty() else L().t("Sağ kolun yok: sığınakta bir üyeyle konuşup seç."), 16, UI.TEXT if not sk.is_empty() else UI.MUTED))
+	if String(d["goal"]) == "kakumei" and String(d.get("target", "")) != "":
+		b.add_child(UI.label(L().t("Hedef: %s    Halkın desteği: %d / 100") % [WorldPeople.vname(String(d["target"])), int(d.get("destek", 0))], 16, UI.ACCENT))
+	if d.has("baskin"):
+		var bs: Dictionary = d["baskin"]
+		b.add_child(UI.label(L().t("BASKIN YOLDA: %s, yaklaşık %d dakika.") % [String(bs["ad"]) if bs.has("ad") else WorldPeople.vname(String(bs["vid"])), maxi(1, int((float(bs["t"]) - Aging.clock()) / 60.0))], 17, Color(0.95, 0.4, 0.3), HORIZONTAL_ALIGNMENT_LEFT, true))
+	if d.has("karar"):
+		b.add_child(UI.primary(L().t("Toplantıya çağır: kararını bekliyorlar"), func():
+			Menus.clear()
+			ExamUI._resume()
+			OH().toplanti(), 420, "person"))
+	# kasa
+	var k: VBoxContainer = kutu.call()
 	var funds := int(d.get("funds", 0))
 	k.add_child(UI.icon_label("coin", L().t("KASA"), 17, Color(0.95, 0.85, 0.65)))
-	k.add_child(UI.label("%s Ryō" % AP()._num(funds), 40, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
-	k.add_child(UI.label(L().t("Örgüt her 5 dakikada bir \"gün\" işler; amaca göre gelir kasada birikir."), 14, UI.MUTED))
+	k.add_child(UI.label("%s Ryō" % AP()._num(funds), 34, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
+	k.add_child(UI.label(L().t("Günlük ücret: %d Ryō (5 dakikada bir). Ödenmezse üyeler küser.") % OH().ucret(), 14, UI.MUTED if funds >= OH().ucret() else Color(0.95, 0.6, 0.45)))
+	_ok_satir(k, "Ganimet", L().t(String(OH().PAY[OH().pay_i()][0])), func(dd): d["pay"] = posmod(OH().pay_i() + dd, OH().PAY.size()), "genel")
+	var ks = UI.hbox(10)
+	k.add_child(ks)
 	if funds > 0:
-		k.add_child(UI.primary(L().t("Kasadan al (%s Ryō)") % AP()._num(funds), func():
+		ks.add_child(UI.button(L().t("Kasadan al (%s Ryō)") % AP()._num(funds), func():
 			Progress.add_ryo(funds)
 			d["funds"] = 0
-			Menus.clear()
-			open("genel"), 320, "coin"))
-	var hb = AP()._box(v)
+			_yenile("genel"), 260))
+	if int(Game.profile.get("ryo", 0)) >= 1000:
+		ks.add_child(UI.button(L().t("Kasaya koy (1000 Ryō)"), func():
+			Progress.add_ryo(-1000)
+			d["funds"] = int(d.get("funds", 0)) + 1000
+			_yenile("genel"), 260))
+	# sığınak
+	var hb: VBoxContainer = kutu.call()
 	hb.add_child(UI.label(L().t("SIĞINAK"), 17, Color(0.95, 0.85, 0.65)))
+	var var_: Array = (d.get("yapi", []) as Array).map(func(x): return L().t(String(OH().YAPI[x][0])))
+	hb.add_child(UI.label(L().t("Kurulu: %s") % (", ".join(PackedStringArray(var_)) if not var_.is_empty() else "—"), 15, UI.TEXT))
+	var kal: Array = OH().YAPI.keys().filter(func(x): return not OH().yapi(String(x)))
+	if not kal.is_empty():
+		_yp = posmod(_yp, kal.size())
+		var ya: Array = OH().YAPI[kal[_yp]]
+		_ok_satir(hb, "Yeni yapı", L().t(String(ya[0])), func(dd): _yp += dd, "genel")
+		hb.add_child(UI.label(L().t(String(ya[2])), 14, UI.MUTED))
+		hb.add_child(UI.primary(L().t("Kur (%d Ryō)") % int(ya[1]), func():
+			var s: String = OH().yapi_kur(String(kal[_yp]))
+			_yenile("genel")
+			Hud.msg(s, Color(0.95, 0.8, 0.5), 6.0), 260, "star"))
 	if d.get("build", false):
 		hb.add_child(UI.label(L().t("Yer seçiliyor: köylerin dışında istediğin yere git, [F] ile kur."), 14, UI.MUTED))
 		hb.add_child(UI.button(L().t("Kurmaktan vazgeç"), func():
 			PO().build_cancel()
-			Menus.clear()
-			open("genel"), 260))
+			_yenile("genel"), 260))
 	else:
-		hb.add_child(UI.label(L().t("Örgütün sığınağını dünyada istediğin yere taşı. Bedel: %d Ryō (önce kasadan).") % PO().BUILD_COST, 14, UI.MUTED))
-		hb.add_child(UI.button(L().t("Yeni sığınak kur"), func():
+		hb.add_child(UI.button(L().t("Sığınağı taşı (%d Ryō)") % PO().BUILD_COST, func():
 			PO().build_start()
 			Menus.clear(), 260))
+	# haberler
+	var hv: VBoxContainer = kutu.call()
+	hv.add_child(UI.label(L().t("GELEN HABERLER"), 17, Color(0.95, 0.85, 0.65)))
+	var hl: Array = d.get("haber", [])
+	if hl.is_empty():
+		hv.add_child(UI.label(L().t("Haber yok. Bir üyeyi Ulak yap ya da köylere ajan yolla."), 14, UI.MUTED))
+	for x in hl:
+		var xx: Dictionary = x
+		hv.add_child(UI.label(OH().haber_yazi(xx), 15, UI.TEXT))
+		var hr = UI.hbox(8)
+		hv.add_child(hr)
+		hr.add_child(UI.button(L().t("Köyü uyar") if String(xx["tur"]) == "savas" else L().t("Haritada işaretle"), func():
+			OH().haber_kullan(xx)
+			_yenile("genel"), 200))
+		hr.add_child(UI.button(L().t("Sat (%d Ryō)") % int(xx["deger"]), func():
+			OH().haber_sat(xx)
+			_yenile("genel"), 180))
 	v.add_child(UI.button(L().t("Örgütü dağıt"), func():
 		Hud.dialog(String(d["name"]), L().t("Örgütü dağıtırsan üyeler kendi yoluna gider. Emin misin?"), [
 			{"label": L().t("Dağıt"), "cb": func():
@@ -288,6 +400,13 @@ static func _tab_uye(v: VBoxContainer) -> void:
 		cv.add_child(UI.label(String(p["name"]), 22, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
 		cv.add_child(UI.label(L().t("Güç %d") % int(p["level"]), 17, Color(0.95, 0.35, 0.3), HORIZONTAL_ALIGNMENT_LEFT, true))
 		cv.add_child(UI.label(L().t("Kökeni: %s") % WorldPeople.vname(String(p["village"])), 15, Color(0.95, 0.85, 0.65)))
+		var bg: int = OS_().bag(p)
+		var hl: String = L().t("yaralı, ranzada") if WorldDay.hurt(p) else (L().t("dışarıda") if pid in OS_()._mesgul_ids() else L().t("sığınakta"))
+		cv.add_child(UI.label(L().t("Bağlılık %d / 100    Şu an: %s") % [bg, hl], 15, Color(0.6, 0.9, 0.6) if bg >= 50 else (Color(0.95, 0.85, 0.5) if bg >= 25 else Color(0.95, 0.4, 0.35))))
+		var gl: Array = OH().GOREV.keys()
+		var pg: Dictionary = p
+		_ok_satir(cv, "Görevi", L().t(String(OH().GOREV[OH().gorev(p)][0])), func(dd): OH().gorev_ver(pg, String(gl[posmod(gl.find(OH().gorev(pg)) + dd, gl.size())])), "uye", 150)
+		cv.add_child(UI.label(L().t(String(OH().GOREV[OH().gorev(p)][1])), 13, UI.MUTED))
 		var wn := String(p.get("weapon", "")) if p.has("given_wpn") else ""
 		if wn != "":
 			cv.add_child(UI.label(L().t("Verdiğin silah: %s") % L().t(String(Gear.item(wn).get("name", wn))), 15, Color(0.7, 0.95, 0.8)))
@@ -298,7 +417,7 @@ static func _tab_uye(v: VBoxContainer) -> void:
 		cv.add_child(UI.button(L().t("Silah ver..."), func():
 			Menus.clear()
 			Friends.weapon_dialog(String(pp["name"]), pp, func(): pass), 200))
-		cv.add_child(UI.button(L().t("Aksesuar ver..."), func():
+		cv.add_child(UI.button(L().t("Kıyafet / aksesuar ver..."), func():
 			Menus.clear()
 			Friends.accessory_dialog(String(pp["name"]), pp, func(): pass), 200))
 		cv.add_child(UI.button(L().t("Örgütten çıkar"), func():
@@ -312,7 +431,8 @@ static func _tab_uye(v: VBoxContainer) -> void:
 # ------------------------------------------------------------------ aday ara
 static func _tab_ara(v: VBoxContainer) -> void:
 	var UI = LazyFx.g("UI")
-	AP()._title(v, "ÜYE ARA", "Amacına uyan adaylar; ulak gönderirsin, kabul edip etmemek onların elinde")
+	AP()._title(v, "ÜYE ARA", "Amacına uyan adaylar; her birinin şartı kartında yazar")
+	v.add_child(UI.label(L().t("İtibarın: %d (Gücün + örgütün ünü + kötü şöhretin)") % LazyFx.g("OrgAlim").itibar(), 15, UI.CREAM))
 	if PO().members().size() >= PO().MAX:
 		v.add_child(UI.label(L().t("Örgüt dolu (%d üye).") % PO().MAX, 16, UI.MUTED))
 		return
@@ -334,49 +454,138 @@ static func _tab_ara(v: VBoxContainer) -> void:
 		cv.add_child(UI.label(String(p["name"]), 18, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
 		cv.add_child(UI.label(L().t("Güç %d") % int(p["level"]), 15, Color(0.95, 0.35, 0.3), HORIZONTAL_ALIGNMENT_LEFT, true))
 		cv.add_child(UI.label(L().t("Kaçak") if WorldPeople.is_rogue(p) else L().t("%s ninjası (köyüne bağı zayıf)") % WorldPeople.vname(String(p["village"])), 13, UI.MUTED))
+		var AL = LazyFx.g("OrgAlim")
+		var tur := String(AL.sart(p)["tur"])
+		var sy = UI.label(AL.sart_yazi(p), 13, Color(0.6, 0.9, 0.6) if tur == "" else Color(0.95, 0.6, 0.45) if tur in ["ad", "koy"] else Color(0.95, 0.85, 0.5))
+		sy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cv.add_child(sy)
 		cv.add_child(UI.button(L().t("Ulak gönder"), func(): _after(func(): PO()._invite(pid), "ara"), 180))
 		g.add_child(c)
 
 
-# ------------------------------------------------------------------ görev (amaca göre)
+# ------------------------------------------------------------------ görev: seferler (OrgSefer)
+static var _secim := {}   # iş kimliği -> [üye kimliği, ...] (en çok üç yer; "" = boş)
+static var _aj := [0, 0]
+
+
 static func _tab_gorev(v: VBoxContainer) -> void:
 	var UI = LazyFx.g("UI")
 	var d: Dictionary = PO().D()
 	var goal := String(d["goal"])
-	AP()._title(v, "GÖREV")
+	AP()._title(v, "SEFERLER", "Bir iş seç, kimlerin gideceğine karar ver. Başlarına geçebilir ya da takımı kendi başına yollayabilirsin.")
+	var ak: Dictionary = OS_().aktif()
+	if not ak.is_empty():
+		var ab = AP()._box(v)
+		ab.add_child(UI.label(L().t("Şu an başındasın: %s, %s") % [OS_().adi(ak["is"]), OS_().bolge(ak["is"])], 18, UI.ACCENT, HORIZONTAL_ALIGNMENT_LEFT, true))
+	for y in d.get("yolda", []):
+		var yb = AP()._box(v)
+		yb.add_child(UI.label(L().t("Yolda: %s (%s), %s. Dönüşe %d dk.") % [OS_().adi(y["is"]), OS_().bolge(y["is"]), ", ".join(PackedStringArray((y["ids"] as Array).map(func(q): return String(WorldPeople.get_p(String(q)).get("name", "?"))))), maxi(1, int((float(y["t1"]) - Aging.clock()) / 60.0))], 16, UI.TEXT))
+		var w: Vector2 = Vector2(float(y["is"]["yer"][0]), float(y["is"]["yer"][1]))
+		var ad: String = OS_().adi(y["is"])
+		yb.add_child(UI.button(L().t("Yerini haritada işaretle"), func():
+			var p3: Vector3 = Game.from_map(w)
+			Game.profile["waypoint"] = [p3.x, p3.y, p3.z, ad]
+			Game.profile["track"] = "waypoint", 240))
+	if goal == "kariudo":
+		var free: Array = [""] + OS_().av_adaylari()
+		var cur := String(d.get("hunt", ""))
+		_ok_satir(v, "Av", TailedBeasts._bname(cur) if cur != "" else L().t("hedef yok"), func(dd):
+			d["hunt"] = String(free[posmod(maxi(0, free.find(cur)) + dd, free.size())])
+			d.erase("isler"), "gorev")
+	if goal == "joho":
+		_ajan_kutu(v)
+	if goal == "kakumei" and OS_().aktif().is_empty():
+		var kl: Array = [""] + (WorldPeople.MAJOR + WorldPeople.MINOR).filter(func(x): return x != Progress.home() and Kage.reign(String(x)).get("puppet", "") == "")
+		var hd := String(d.get("target", ""))
+		_ok_satir(v, "Hedef köy", WorldPeople.vname(hd) if hd != "" else L().t("hedef yok"), func(dd):
+			d["target"] = String(kl[posmod(maxi(0, kl.find(hd)) + dd, kl.size())])   # hedef değişince eski köydeki destek kalmaz
+			d["destek"] = 0
+			d["depo"] = 0
+			d.erase("icerden")
+			d.erase("isler"), "gorev")
+	var bos: Array = OS_().bosta().map(func(p): return String(p["id"]))
+	var g := _grid(v, 2)
+	var l: Array = (OS_().isler() as Array).duplicate()
+	if goal == "kakumei" and String(d.get("target", "")) != "":
+		var dj: Dictionary = OS_().darbe_isi()
+		dj["id"] = "darbe"
+		l.append(dj)
+	for o in l:
+		var oo: Dictionary = o
+		var oid := String(oo["id"])
+		var c = UI.card(UI.LINE)
+		c.custom_minimum_size = Vector2(600, 0)
+		var cv = UI.vbox(7)
+		c.add_child(cv)
+		g.add_child(c)
+		cv.add_child(UI.label("[%s] %s" % [String(oo["rk"]), OS_().adi(oo)], 21, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
+		var mt = UI.label(OS_().yazi(oo), 14, UI.TEXT)
+		mt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		mt.custom_minimum_size = Vector2(560, 0)
+		cv.add_child(mt)
+		cv.add_child(UI.label("%s%s" % [OS_().bolge(oo), L().t("    Ganimet: %d Ryō") % int(oo["kasa"]) if int(oo["kasa"]) > 0 else ""], 14, Color(0.95, 0.85, 0.65)))
+		var sec: Array = _secim.get_or_add(oid, bos.slice(0, 2))
+		sec = sec.filter(func(q): return q in bos)
+		while sec.size() < OS_().EKIP_MAX:
+			sec.append("")
+		_secim[oid] = sec
+		for i in OS_().EKIP_MAX:
+			var i2: int = i
+			var hv2: Array = [""] + bos.filter(func(q): return not q in sec or q == sec[i2])
+			var p: Dictionary = WorldPeople.get_p(String(sec[i]))
+			_ok_satir(cv, "%d. üye" % (i + 1), "%s (%s %d)" % [String(p["name"]), L().t("Güç"), int(p["level"])] if not p.is_empty() else "—", func(dd):
+				sec[i2] = hv2[posmod(hv2.find(sec[i2]) + dd, hv2.size())], "gorev", 280)
+		var ids: Array = sec.filter(func(q): return q != "")
+		var yr: Array = OS_().yargi(OS_().oran(oo, ids))
+		var hr = UI.hbox(10)
+		cv.add_child(hr)
+		hr.add_child(UI.primary(L().t("Başlarına geç"), func():
+			var s: String = OS_().basina_gec(oo, ids)
+			if s != "":
+				Hud.msg(s, Color(1, 0.6, 0.5))
+				return
+			Menus.clear()
+			ExamUI._resume(), 200, "flame"))
+		if not String(oo["tur"]) in ["av", "darbe", "kuskun", "iz", "kapan"]:   # bunlar şefsiz olmaz
+			hr.add_child(UI.button(L().t("Takımı yolla"), func():
+				Hud.msg(OS_().yolla(oo, ids), Color(0.95, 0.8, 0.5), 6.0)
+				_yenile("gorev"), 180))
+			if not ids.is_empty():
+				hr.add_child(UI.label(String(yr[0]), 15, yr[1]))
+		else:
+			hr.add_child(UI.label(L().t("Bu işte ekibin başında olman şart"), 14, Color(0.8, 0.8, 0.85)))
+		if String(oo["tur"]) == "darbe" and int(d.get("destek", 0)) < int(OS_().DARBE_DESTEK):
+			hr.get_child(0).disabled = true
+			cv.add_child(UI.label(L().t("Önce köyde destek topla: %d / %d") % [int(d.get("destek", 0)), OS_().DARBE_DESTEK], 14, Color(0.95, 0.6, 0.45)))
+
+
+static func _ajan_kutu(v: VBoxContainer) -> void:
+	var UI = LazyFx.g("UI")
 	var b = AP()._box(v)
-	match goal:
-		"kariudo":
-			b.add_child(UI.label(L().t("Avcıların hedefi"), 20, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
-			b.add_child(UI.label(L().t("En az 2 üye gerekir; şans üyelerin toplam gücüne bağlı. Yakalanan canavar senin mühür kabına gelir."), 14, UI.MUTED))
-			var free: Array = [""] + WorldAkatsuki._free_beasts()
-			var row = UI.hbox(8)
-			b.add_child(row)
-			var cur := String(d.get("hunt", ""))
-			var lbl = UI.label(TailedBeasts._bname(cur) if cur != "" else L().t("hedef yok"), 18, UI.ACCENT, HORIZONTAL_ALIGNMENT_CENTER, true)
-			lbl.custom_minimum_size = Vector2(300, 0)
-			var step = func(dd: int):
-				var i0: int = maxi(0, free.find(String(d.get("hunt", ""))))
-				var nx: String = String(free[(i0 + dd + free.size()) % free.size()])
-				d["hunt"] = nx
-				lbl.text = TailedBeasts._bname(nx) if nx != "" else L().t("hedef yok")
-			row.add_child(UI.button("◀", func(): step.call(-1), 48))
-			row.add_child(lbl)
-			row.add_child(UI.button("▶", func(): step.call(1), 48))
-		"kakumei":
-			var tgt := String(d.get("target", ""))
-			var need: int = PO()._need(tgt)
-			b.add_child(UI.label(L().t("%s'ye saldırı") % WorldPeople.vname(tgt), 20, UI.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true))
-			b.add_child(UI.label(L().t("Güç %d / gereken %d") % [PO().power(), need], 16, UI.ACCENT))
-			var bar = UI.bar(Color(0.85, 0.2, 0.22), 560, 14)
-			bar.max_value = need
-			bar.value = mini(PO().power(), need)
-			b.add_child(bar)
-			b.add_child(UI.label(L().t("Başarırsan Kage devrilir, en güçlü üyen Kage olur. Başaramazsan üyelerinin bir kısmı ölür."), 14, UI.MUTED))
-			b.add_child(UI.primary(L().t("Saldırı emri ver"), func(): _after(func(): PO()._assault(), "gorev"), 260, "flame"))
-		_:
-			b.add_child(UI.label(L().t(String(PO().GOALS[goal]["desc"])), 17, UI.CREAM))
-			b.add_child(UI.label(L().t("Örgüt bu işi kendi yürütür; gelir kasada birikir."), 14, UI.MUTED))
+	b.add_child(UI.label(L().t("AJANLAR"), 17, Color(0.95, 0.85, 0.65)))
+	var aj: Dictionary = PO().D().get("ajan", {})
+	for vid in aj:
+		var vv: String = vid
+		var a: Dictionary = aj[vid]
+		var row = UI.hbox(10)
+		b.add_child(row)
+		row.add_child(UI.label(L().t("%s: %s    Şüphe %d / 10") % [WorldPeople.vname(vv), String(WorldPeople.get_p(String(a["id"])).get("name", "?")), int(a.get("iz", 0))] if not a.get("yakalandi", false) else L().t("%s: %s YAKALANDI, kurtarma işi aşağıda") % [WorldPeople.vname(vv), String(WorldPeople.get_p(String(a["id"])).get("name", "?"))], 15, UI.TEXT if int(a.get("iz", 0)) < 7 else Color(0.95, 0.6, 0.45)))
+		if not a.get("yakalandi", false):
+			row.add_child(UI.button(L().t("Geri çek"), func():
+				OH().ajan_cek(vv)
+				_yenile("gorev"), 130))
+	var bos: Array = OS_().bosta()
+	var ky: Array = WorldPeople.MAJOR + WorldPeople.MINOR
+	ky = ky.filter(func(x): return not aj.has(x))
+	if bos.is_empty() or ky.is_empty():
+		return
+	var row2 = UI.hbox(10)
+	b.add_child(row2)
+	_ok_satir(row2, "", String(bos[posmod(_aj[0], bos.size())]["name"]), func(dd): _aj[0] += dd, "gorev", 200)
+	_ok_satir(row2, "", WorldPeople.vname(String(ky[posmod(_aj[1], ky.size())])), func(dd): _aj[1] += dd, "gorev", 200)
+	row2.add_child(UI.primary(L().t("Ajan yolla"), func():
+		OH().ajan_yolla(String(bos[posmod(_aj[0], bos.size())]["id"]), String(ky[posmod(_aj[1], ky.size())]))
+		_yenile("gorev"), 180, "person"))
 
 
 # ------------------------------------------------------------------ rehineler (Kidnap)
@@ -408,5 +617,5 @@ static func _tab_rehine(v: VBoxContainer) -> void:
 			cv.add_child(UI.button(L().t("Sorgula"), func(): _after(func(): K._interrogate(rr), "rehine"), 240))
 		if bool(rr["ninja"]):
 			cv.add_child(UI.button(L().t("Yanına geçmeye ikna et"), func(): _after(func(): K._persuade(rr), "rehine"), 240))
-		cv.add_child(UI.button(L().t("Serbest bırak"), func(): _after(func(): K._release(rr, true), "rehine"), 240))
+		cv.add_child(UI.button(L().t("Rehineyi serbest bırak"), func(): _after(func(): K._release(rr, true), "rehine"), 240))
 		g.add_child(c)

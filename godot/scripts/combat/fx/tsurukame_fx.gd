@@ -152,35 +152,43 @@ static func _chain(who: Node3D, tg, aim: Vector3, dmg: float) -> void:
 		return
 	var from = _port(who)
 	var w = MeshInstance3D.new()
+	var w_w = Combat.weak(w)
 	w.mesh = Kit.cached_mesh("tk_weight", Callable(_build_weight))
 	var link = MeshInstance3D.new()
+	var link_w = Combat.weak(link)
 	link.mesh = Kit.cached_mesh("tk_link", Callable(_build_link))
 	link.material_override = LazyFx.g("Props").toon_color(Color(0.2, 0.2, 0.24), 0.3)
 	link.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	link.extra_cull_margin = 20.0
 	var s = {"t": 0.0, "hit": false}
 	var T = 0.62
+	var tg_w = weakref(tg)   # yakalanan düğüm silinince motor her karede uyarı basıyordu
+	var who_w = weakref(who)
 	var fn = func(dt: float) -> bool:
+		var w_ = w_w.get_ref()
+		var link_ = link_w.get_ref()
+		var tg_ = tg_w.get_ref()
+		var who_ = who_w.get_ref()
 		s["t"] += dt
 		var k = float(s["t"]) / T
-		if k >= 1.0 or not is_instance_valid(who):
+		if k >= 1.0 or not is_instance_valid(who_):
 			return true
-		var o = _port_fixed(who)
-		var c: Vector3 = U.chest(tg) if U.alive(tg) else aim
+		var o = _port_fixed(who_)
+		var c: Vector3 = U.chest(tg_) if U.alive(tg_) else aim
 		var p = o.lerp(c, sin(minf(k / 0.8, 1.0) * PI * 0.5)) if k < 0.8 else c.lerp(o, (k - 0.8) / 0.2)
-		w.global_position = p
+		w_.global_position = p
 		var d = p - o
 		var L = maxf(d.length(), 0.03)
 		var y = d / L
 		var x = y.cross(Vector3.UP if absf(y.y) < 0.9 else Vector3.RIGHT).normalized()
-		link.global_transform = Transform3D(Basis(x, y * L, x.cross(y)), (o + p) * 0.5)
+		link_.global_transform = Transform3D(Basis(x, y * L, x.cross(y)), (o + p) * 0.5)
 		if k >= 0.42 and not bool(s["hit"]):
 			s["hit"] = true
-			if U.alive(tg) and p.distance_to(U.chest(tg)) < 1.4:
-				tg.take_hit({"dmg": dmg * 0.7, "knock": 0.0, "kind": "light", "hitstop": 0.05, "melee": true, "attacker": who, "dir": (c - o).normalized()})
-				if tg.has_method("apply_status"):
-					tg.apply_status("bind", 1.1)
-				U.credit(who, tg)
+			if U.alive(tg_) and p.distance_to(U.chest(tg_)) < 1.4:
+				tg_.take_hit({"dmg": dmg * 0.7, "knock": 0.0, "kind": "light", "hitstop": 0.05, "melee": true, "attacker": who_, "dir": (c - o).normalized()})
+				if tg_.has_method("apply_status"):
+					tg_.apply_status("bind", 1.1)
+				U.credit(who_, tg_)
 				Sfx.play("hit_chain", p, 1.0, 0.8)
 		return false
 	var root = Kit.ticker(from, fn)

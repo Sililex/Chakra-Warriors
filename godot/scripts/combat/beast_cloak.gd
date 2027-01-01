@@ -6,9 +6,10 @@ extends Node
 ##   Tam dönüşümde: sol tık canavara özgü pençe, sağ tık Kuyruklu Canavar Topu
 ##   Canavarın kendi teknikleri (BijuuArts): [R] 1. teknik (Sürüm 1), [T] 2. teknik (3+ kuyruk), [C] 3. teknik (Sürüm 2 ve üstü)
 ## Güven (bağ) düşükken üst seviyeler canavarın kontrolü ele geçirmesine (öfke krizi) yol açabilir.
+const BijuBag := preload("res://scripts/core/biju_bag.gd")   # canavarla bağ
 
 const NAMES := ["", "Sürüm 1 — Tek Kuyruk", "Sürüm 1 — İki Kuyruk", "Sürüm 1 — Üç Kuyruk", "Sürüm 1 — Dört Kuyruk", "Sürüm 2", "Tam Dönüşüm"]
-const SAFE_TRUST := [0.0, 0.0, 0.0, 20.0, 35.0, 55.0, 70.0]
+const SAFE_TRUST := [0.0, 0.0, 0.0, 20.0, 40.0, 60.0, 80.0]
 
 var p: Player
 var c: PlayerCombat
@@ -216,7 +217,7 @@ func _ride_stand() -> void:
 ## dönüşümü aklını kaybetmeden, can yakmadan, istediği an kullanır; kademe atlamadan doğrudan dönüşür; canavarın tam dönüşümde
 ## kullandığı teknikleri kısmi dönüşümle (Bubun Bijūka: canavarın başı / kolu / kuyrukları bedenden fışkırır) insan boyunda yapar;
 ## canavar zor anda ortağına kendi chakrasını verir (Kurama -> Naruto, Gyūki -> Bee).
-const PERFECT_TRUST := 90.0
+const PERFECT_TRUST := 80.0
 const AID_CD := 150.0
 var aid_cd := 0.0
 var partial_t := 0.0
@@ -266,13 +267,16 @@ func _partial() -> void:
 ## Canavar ortağına chakrasını verir: can düşükken savaşta, uzun aralıkla
 func _aid_tick(dt: float) -> void:
 	aid_cd = maxf(0.0, aid_cd - dt)
-	if aid_cd > 0.0 or p.is_dead() or p.hp > p.max_hp * 0.3 or not perfect():
+	if aid_cd > 0.0 or p.is_dead() or p.hp > p.max_hp * 0.3 or beast_id() in ["", "raiju"]:
 		return
-	if Combat.nearest_enemy(p, 40.0) == null:
+	var yrd: Array = BijuBag.yardim(TailedBeasts.trust())   # güven 60'tan sonra; bağ güçlendikçe daha çok ve daha sık
+	if yrd.is_empty():
 		return
-	aid_cd = AID_CD
-	p.hp = minf(p.max_hp, p.hp + p.max_hp * 0.2)
-	p.chakra = minf(p.max_chakra, p.chakra + p.max_chakra * 0.4)
+	if not Combat.tehdit_var(p, 40.0):
+		return
+	aid_cd = float(yrd[2])
+	p.hp = minf(p.max_hp, p.hp + p.max_hp * float(yrd[0]))
+	p.chakra = minf(p.max_chakra, p.chakra + p.max_chakra * float(yrd[1]))
 	Hud.msg("%s chakrasını sana veriyor: yaraların kapanıyor." % LazyFx.g("BeastModels").INFO.get(beast_id(), {}).get("name", "").split(" — ")[0], chakra_col(), 3.5)
 	LazyFx.g("BeastFX").cloak_pulse(p.global_position, chakra_col(), 4.0)
 
@@ -288,7 +292,7 @@ func max_level() -> int:
 
 func chakra_col() -> Color:
 	# Kurama ile tam bağ (Sürüm 2+): altın "Kurama Bağı" pelerini
-	if beast_id() == "kurama" and level >= 5 and (TailedBeasts.trust() >= 55.0 or get_meta("link", false)):
+	if beast_id() == "kurama" and level >= 5 and ((TailedBeasts.bound() and TailedBeasts.trust() >= BijuBag.LINK) or get_meta("link", false)):
 		return Color(1.0, 0.82, 0.28)
 	return LazyFx.g("BeastModels").INFO.get(beast_id(), LazyFx.g("BeastModels").INFO["kurama"])["chakra"]
 
@@ -320,7 +324,7 @@ func handle_input(e: InputEvent) -> bool:
 func hold_closed() -> void:
 	if level != 0:
 		return
-	if Combat.nearest_enemy(p, 40.0) != null:
+	if Combat.tehdit_var(p, 40.0):
 		var why6: String = LazyFx.g("Modes").lock_reason("biju")
 		if perfect() and max_level() >= 6 and why6 != "":
 			Hud.msg("Tam Dönüşüm: %s" % why6, chakra_col(), 2.5)
@@ -338,6 +342,16 @@ func _tap() -> void:
 		set_level(next_level(level, beast_tails(beast_id())))
 	else:
 		_bomb()
+
+
+## Kademenin gücü (oyuncu ve düşman ortak). Bağ Modu ve bağla girilen tam beden (2026-12-25 oyuncu: "Bilge Modu ve 5-6. kapının yanında zayıf"):
+## kanonda Bilge Modu'nun ve 6. kapının üstünde, 7-8. kapı ile Baryon'un altında. Chakra kolları uzağa erişir.
+static func guc(l: int, link: bool) -> Dictionary:
+	if link and l >= 5:
+		return {"melee": 2.4 if l == 5 else 2.7, "speed": 1.6 if l == 5 else 1.5, "armor": 0.7, "jutsu": 1.9 if l == 5 else 2.1, "reach": 1.4}
+	if l >= 6:
+		return {"melee": 1.5, "speed": 1.5, "armor": 0.6, "jutsu": 1.2}
+	return {"melee": 1.1 + l * 0.08, "speed": 1.05 + l * 0.04, "armor": maxf(0.6, 1.0 - l * 0.06), "jutsu": 1.05 + l * 0.06}
 
 
 ## Canavarın kuyruk sayısı
@@ -378,6 +392,13 @@ static func level_name(l: int) -> String:
 
 
 func set_level(l: int) -> void:
+	if l >= 6 and max_level() >= 6 and not Interiors.sigar(float(LazyFx.g("BeastModels").INFO[beast_id()]["height"])):
+		Hud.msg(LazyFx.g("Lang").t("Burası çok dar: canavarın tam bedeni sığmaz. Önce dışarı çık."), chakra_col(), 3.0)
+		if has_meta("avatar"):
+			remove_meta("avatar")
+		if level >= 5:
+			return
+		l = 5   # sığan en büyük hâl: Sürüm 2 pelerini
 	if l > 0 and level == 0 and c and c.modes and c.modes.has_method("exclusive"):
 		c.modes.exclusive("beast")   # (etkisiz: modlar artık üst üste açılır, her biri chakra yer)
 	var before = level
@@ -393,15 +414,16 @@ func set_level(l: int) -> void:
 		l = 5   # canavarın kuyruğundan fazla Sürüm 1 kuyruğu yok
 	level = clampi(l, 0, max_level())
 	var tr = TailedBeasts.trust()
+	var kon: bool = TailedBeasts.bound() or ride_id != ""
 	var col = chakra_col()
-	Buffs.add("beast", 9999.0, {"melee": 1.1 + level * 0.08, "speed": 1.05 + level * 0.04, "armor": maxf(0.6, 1.0 - level * 0.06), "jutsu": 1.05 + level * 0.06})
-	Hud.banner("JİNCHŪRİKİ: %s" % level_name(level).to_upper(), "Tam kontrol" if tr >= 100.0 else "Kontrol yok — DİKKAT: canavar kontrolü ele geçirebilir! (zihin dünyasında yen)", col)
+	Buffs.add("beast", 9999.0, guc(level, bool(get_meta("link", false))))
+	Hud.banner("JİNCHŪRİKİ: %s" % level_name(level).to_upper(), "Tam kontrol" if kon else ("Kontrol yok ama sana güveniyor: bu kademede öfke krizi olmaz." if tr >= float(SAFE_TRUST[level]) else "Kontrol yok — DİKKAT: canavar kontrolü ele geçirebilir! (zihin dünyasında yen ya da güvenini kazan)"), col)
 	var hint = tech_hint()
 	if hint != "":
 		Hud.msg(hint, col.lightened(0.3), 6.0)
 	Sfx.play("roar", p.global_position, 1.3 - level * 0.08, 0.7)
 	if level > before:   # yükselişte kademeyle büyüyen açılış patlaması (4. kuyruk = orman ölçeği)
-		LazyFx.g("BeastFX").mode_erupt_hit(p, ERUPT_R[clampi(level, 0, 6)], col)
+		LazyFx.g("BeastFX").mode_erupt_hit(p, ERUPT_R[clampi(level, 0, 6)], col, true, beast_id() if level <= 5 else "")
 	else:
 		LazyFx.g("BeastFX").cloak_pulse(p.global_position, col, 6.0 + level * 3.0)
 	if level == 6:
@@ -537,13 +559,20 @@ func _full_transform() -> void:
 	rig.show_weak(false)
 	# kendi canavarın: kameraya yakın kısımlar (kuyruklar, sırt) noktalı şeffaflaşır, ekranı kapatmaz
 	var fades := {}
+	var nf: float = h * (1.5 if id in ["kurama", "matatabi", "kokuo"] else 1.1)   # yatay uzun gövde: kuyruklar kamerayla gövdenin arasında
+	rig.set_meta("near_fade", nf)
 	for mi in rig.find_children("*", "MeshInstance3D", true, false):
 		var m = mi.material_override
 		if m is ShaderMaterial and (m as ShaderMaterial).shader and String((m as ShaderMaterial).shader.resource_path).ends_with("beast.gdshader"):
 			if not fades.has(m):
 				fades[m] = m.duplicate()
-				fades[m].set_shader_parameter("near_fade", h * 1.1)
+				fades[m].set_shader_parameter("near_fade", nf)
 			mi.material_override = fades[m]
+		elif mi.mesh != null:   # Blender modelinde boya yüzey başına (her canavarın kendi malzemesi): orada hiç şeffaflaşmıyor, kuyruklar ekranı kaplıyordu
+			for si in mi.mesh.get_surface_count():
+				var sm = mi.get_surface_override_material(si)
+				if sm is ShaderMaterial and sm.shader and String(sm.shader.resource_path).ends_with("beast.gdshader"):
+					sm.set_shader_parameter("near_fade", nf)
 	# tam bağdan (Bağ Modu üstüne B) tam dönüşüm: canavar etten değil kendi chakrasından avatar (Naruto'nun altın Kurama'sı gibi;
 	# diğer canavarlar kendi dokusu ve rengiyle — 2026-12-08 kullanıcı kararı)
 	if get_meta("avatar", false):
@@ -562,7 +591,7 @@ func _full_transform() -> void:
 	rig.set_meta("cam_h", h)
 	LazyFx.g("BeastSus").cam(p)   # kamera canavarın boyuna göre: omuz üstünden, tüm gövde ve önündeki alan görünür
 	p.cam.far = maxf(p.cam.far, 6000.0)
-	Buffs.add("beast", 9999.0, {"melee": 1.5, "speed": 1.5, "armor": 0.6, "jutsu": 1.2})
+	Buffs.add("beast", 9999.0, guc(6, bool(get_meta("link", false)) or bool(get_meta("avatar", false))))
 	LazyFx.g("BeastFX").erupt(p.global_position + Vector3.UP * h * 0.4, h, chakra_col())
 	LazyFx.g("BeastSus").sync(p)   # Susanoo açıksa canavar onu zırh olarak giyer
 	Hud.banner("KUYRUKLU CANAVAR", "%s ile tam dönüşüm!  Sol tık: pençe  •  Sağ tık: Kuyruklu Canavar Topu" % LazyFx.g("BeastModels").INFO[id]["name"].split(" — ")[0], chakra_col())
@@ -647,11 +676,42 @@ var combo_t := 0.0
 var combo_busy := 0.0
 
 
+## Dev canavar yürürken önündeki binaları ezer (2026-12-30: "çok takılıyorlar, ezip geçmesi lazım"). Yıkılmayan alçak engel
+## (çit, direk, tezgâh, duvar) onu durdurmaz: üstünden geçer. Yalnız dağ yamacı durdurur.
+var _ez_t := 0.0
+func ez(once: Vector3, v: Vector3, dt: float) -> void:
+	if not is_instance_valid(rig) or v.length() < 0.5:
+		return
+	var h: float = rig.height_m
+	var yon := v.normalized()
+	_ez_t -= dt
+	if _ez_t <= 0.0:
+		_ez_t = 0.15
+		TailedBeasts.ez(p, once + yon * (h * 0.2 + v.length() * 0.5), h)
+	var git := Vector2(p.global_position.x - once.x, p.global_position.z - once.z).dot(Vector2(yon.x, yon.z))   # yürüdüğü yönde (duvarın geri itmesi ilerleme sayılmaz)
+	if git >= v.length() * dt * 0.7:
+		return
+	var y := once + v * dt
+	var yer: float = Game.ground_height(y.x, y.z)
+	if not gecer(once, v):
+		return   # dik yamaç
+	p.global_position = Vector3(y.x, maxf(yer, minf(once.y, yer + 1.0)), y.z)
+	p.velocity.x = v.x; p.velocity.z = v.z   # duvar hızı sıfırlıyordu: dev her karede yeniden kalkıp yerinde sayıyordu
+
+
+## Bu yönde yürüyebilir mi: 6 m'de 7 m'den çok yükselen yer (kaya, uçurum) devi de durdurur; alçak sekiyi üstünden aşar
+func gecer(once: Vector3, v: Vector3) -> bool:
+	if level != 6 or v.length() < 0.5:
+		return false
+	var ileri := once + v.normalized() * 6.0
+	return Game.terrain_height(ileri.x, ileri.z) - Game.terrain_height(once.x, once.z) <= 7.0
+
+
 func _giant_swipe() -> void:
 	if not is_instance_valid(rig) or combo_busy > 0.0:
 		return
 	var now = Time.get_ticks_msec() * 0.001
-	if now - combo_t > 1.1:
+	if now - combo_t > (1.1 if rig.get_node_or_null("BeastSus") == null else 1.7):   # zırhlı vuruşlar daha uzun: kuyruk bitirişine vakit kalsın
 		combo_i = 0
 	combo_t = now
 	var step = combo_i
@@ -664,18 +724,40 @@ func _giant_swipe() -> void:
 		dir.y = 0
 		dir = dir.normalized()
 		p.facing = atan2(-dir.x, -dir.z)
+	else:
+		# kilit yoksa baktığın yarıdaki, pençenin yetiştiği en yakın düşmana döner (40 m'lik gövdeyle elle nişan almak neredeyse imkânsızdı)
+		var nt = Combat.nearest_enemy(p, h * 1.1, dir, 0.2)
+		if nt != null:
+			var nv: Vector3 = nt.global_position - p.global_position
+			nv.y = 0.0
+			if nv.length() > 0.5:
+				dir = nv.normalized()
+		p.facing = atan2(-dir.x, -dir.z)
 	var id = beast_id()
 	var dmg = 60.0 * LazyFx.g("Stats").melee_mult(Game.profile)
 	var acts = ["swipe_l", "swipe_r", "bite" if rig.quadruped else "slam", "tail"]
 	var durs = [0.55, 0.55, 0.85, 0.9]
 	var hit_at = [0.25, 0.25, 0.5 if rig.quadruped else 0.55, 0.3]
+	# Susanoo zırhı giyiliyken: silahlı kol biçer → öbür kol → iki kolla yere → kuyruk. Daha ağır ve güçlü; her vuruş Susanoo chakrası yer
+	# (yetmezse canavar kendi pençesiyle vurmaya devam eder)
+	var bs = rig.get_node_or_null("BeastSus")
+	var zirh := false
+	if bs != null and is_instance_valid(bs.sn):
+		var bedel: float = 6.0 + bs.sn.tier * 3.0
+		if p.chakra >= bedel:
+			p.chakra -= bedel
+			zirh = true
+			acts = ["swipe_r", "swipe_l", "slam", "tail"]
+			durs = [0.85, 0.85, 1.1, 1.05]
+			hit_at = [0.39, 0.39, 0.55, 0.48]
+			dmg *= LazyFx.g("BeastSus").guc(rig)
 	rig.play_action(acts[step], durs[step])
 	combo_busy = durs[step] * 0.7
 	p.input_locked = maxf(p.input_locked, durs[step] * 0.5)
-	get_tree().create_timer(hit_at[step]).timeout.connect(_combo_hit.bind(step, dir, h, id, dmg))
+	get_tree().create_timer(hit_at[step]).timeout.connect(_combo_hit.bind(step, dir, h, id, dmg, zirh))
 
 
-func _combo_hit(step: int, dir: Vector3, h: float, id: String, dmg: float) -> void:
+func _combo_hit(step: int, dir: Vector3, h: float, id: String, dmg: float, zirh := false) -> void:
 	if not is_instance_valid(rig):
 		return
 	match step:
@@ -685,14 +767,17 @@ func _combo_hit(step: int, dir: Vector3, h: float, id: String, dmg: float) -> vo
 			Combat.hit_zone(p, p.global_position, dir, h * 0.85, 60.0, h * 1.1, {"dmg": dmg, "knock": 22.0, "launch": 4.0, "kind": "heavy", "dir": dir}, got)
 			Sfx.play("whoosh", pt, 0.5)
 		2:
-			if rig.quadruped:
+			if rig.quadruped and not zirh:
 				var pt = rig.mouth_pos() + dir * h * 0.15
-				LazyFx.g("BijuuArts").melee(p, id, pt, h * 0.32, dmg * 1.4, dir)
+				var got2 = LazyFx.g("BijuuArts").melee(p, id, pt, h * 0.32, dmg * 1.4, dir)
+				# ağız gövdenin çok önünde (Kurama 50 m): ısırık yalnız orada sayılıyordu; baş öne inerken önündeki alanı da ezer
+				Combat.hit_zone(p, p.global_position, dir, h * 0.85, 50.0, h * 1.1, {"dmg": dmg * 1.4, "knock": 22.0, "launch": 4.0, "kind": "heavy", "dir": dir}, got2)
 				Sfx.play("hit_heavy", pt, 0.6)
 			else:
 				var c2 = p.global_position + dir * h * 0.45
-				c2.y = Game.ground_height(c2.x, c2.z)
-				Combat.hit_sphere(p, c2 + Vector3.UP * 2.0, h * 0.5, {"dmg": dmg * 1.5, "knock": 28.0, "launch": 14.0, "kind": "heavy"})
+				c2.y = Game.ayak_yeri(c2)
+				var got3 = Combat.hit_sphere(p, c2 + Vector3.UP * 2.0, h * 0.5, {"dmg": dmg * 1.5, "knock": 28.0, "launch": 14.0, "kind": "heavy"})
+				Combat.hit_zone(p, p.global_position, dir, h * 0.85, 60.0, h * 1.1, {"dmg": dmg * 1.5, "knock": 28.0, "launch": 14.0, "kind": "heavy", "dir": dir}, got3)
 				LazyFx.g("BijuuArts").melee(p, id, c2 + Vector3.UP * h * 0.05, h * 0.35, dmg * 0.3, dir)
 				LazyFx.g("BeastFX").slam_cracks(c2, h * 0.25)
 				rig.land_fx()
@@ -774,7 +859,7 @@ func _bomb() -> void:
 		var D = rig.height_m * 0.34
 		var T = 2.4 * 0.86
 		rig.play_action("bijudama", 2.4)
-		bomb_cd = 10.0
+		bomb_cd = 25.0   # 2026-12-30: patlama büyüdü, bedeli uzun hazırlık
 		var BL = load("res://scripts/actors/beast_bl.gd")
 		if BL.fx_has(beast_id(), "bijudama_charge"):   # kendi Bijūdama'sı (Blender)
 			BL.fx(beast_id(), "bijudama_charge", rig.mouth.global_position, -rig.global_basis.z, 1.0, D / (18.0 * BL.fx_k(beast_id(), 1.0)), rig.mouth, false, 3.17 / T)
@@ -926,7 +1011,7 @@ func _untamed_tick(dt: float) -> void:
 	var r: float = p.hp / maxf(1.0, p.max_hp)
 	if _leak_chk <= 0.0:
 		_leak_chk = 0.5
-		fight = Combat.nearest_enemy(p, 40.0) != null and not TailedBeasts.mind
+		fight = Combat.tehdit_var(p, 40.0) and not TailedBeasts.mind
 		set_meta("fight", fight)
 		var want := 0
 		if fight:
@@ -935,13 +1020,15 @@ func _untamed_tick(dt: float) -> void:
 				if r < th and want < max_level() and want < 5:
 					want = next_level(want, tails)
 		leak_lvl = want
-		if want > level and level < 6 and rampage_t <= 0.0:
+		if want > level and level < 6 and rampage_t <= 0.0 and Game.now() > _kriz_bek - KRIZ_ARA + 12.0:   # krizden yeni çıkan beden 12 sn sızdırmaz
 			set_level(want)
 			Hud.msg("%s chakrası kontrolsüzce sızıyor!" % LazyFx.g("BeastModels").INFO.get(beast_id(), {}).get("name", "").split(" — ")[0], chakra_col(), 2.5)
-			if want >= 4:   # kanon: dördüncü kuyruktan sonra bilinç gider (Naruto 4 kuyruk / Orochimaru)
+			if want >= 4 and TailedBeasts.trust() < float(SAFE_TRUST[want]):   # kanon: dördüncü kuyruktan sonra bilinç gider (Naruto 4 kuyruk / Orochimaru); güvenen canavar seni ezmez
 				_rampage()
 	fight = bool(get_meta("fight", false))
 	whisper_t -= dt * (2.5 if fight else 1.0) * (1.8 if r < 0.4 else 1.0)
+	if whisper_t <= 0.0 and TailedBeasts.trust() >= 40.0:
+		whisper_t = 200.0   # saygı duyan canavar fısıldayıp kışkırtmaz
 	if whisper_t <= 0.0 and not TailedBeasts.mind:
 		whisper_t = randf_range(150.0, 300.0)
 		var ls: Array = WHISPERS.get(beast_id(), WHISPERS["kurama"])
@@ -957,66 +1044,147 @@ func _untamed_tick(dt: float) -> void:
 ## kontrolü tamamen kaybeder (kademe arttıkça daha uzun), canavar bedeni en yakındaki kişiye koşturup pençeyle saldırır — dost,
 ## köylü, düşman ayırmaz (Combat._hostile "berserk"); dostlar kendini korur. NPC karşılığı EnemyJin öfke krizi.
 func _rampage() -> void:
+	if rampage_t > 0.0 or Game.now() < _kriz_bek:
+		return
 	rampage_t = 6.0 + float(level) * 1.5
+	_kriz_sure = rampage_t
+	_kriz_dir = 0.0
 	p.input_locked = maxf(p.input_locked, rampage_t)
 	p.set_meta("berserk", true)
 	_rage_hit = 0.0
-	TailedBeasts.add_trust(-2.0)
-	Hud.banner("KONTROLÜ KAYBEDİYORSUN!", "Canavarın öfkesi bedenini ele geçirdi...", Color(1, 0.15, 0.1))
+	_av = null
+	_av_t = 0.0
+	_atil_t = 0.6
+	_kukre_t = 0.6
+	_tek_t = 3.0
+	_kriz_dost = {}
+	BijuBag.olay("kriz")
+	Hud.banner("KONTROLÜ KAYBEDİYORSUN!", Lang.t("Canavar bedenini ele geçirdi. Diren: [%s] tuşuna arka arkaya bas!") % Keys.name("jump"), Color(1, 0.15, 0.1))
 	Sfx.play("roar", p.global_position, 0.8)
 	if Game.world:
 		Game.world.env.set_tint(Color(0.8, 0.05, 0.0, 0.25))
-	for i in 4:
-		get_tree().create_timer(0.6 + i * 0.8).timeout.connect(func():
-			if level == 0: return
-			Combat.hit_sphere(p, p.global_position + Vector3.UP, 8.0 + level * 2.0, {"dmg": 30.0 + level * 10.0, "knock": 20.0, "launch": 6.0, "kind": "heavy"})
-			LazyFx.g("BeastFX").cloak_pulse(p.global_position, chakra_col(), 10.0 + level * 3.0)
-			p.hp -= 4.0)
 
 
 var _rage_hit := 0.0
+var _kriz_bek := -99.0     # iki kriz arası en az bu kadar beklenir
+var _kriz_sure := 0.0
+var _kriz_dir := 0.0       # direnerek kısaltılan süre (en çok yarısı)
+var _av: Node3D = null     # canavarın o anki avı
+var _av_t := 0.0
+var _atil_t := 0.0
+var _kukre_t := 0.0
+var _tek_t := 0.0
+var _kriz_dost := {}       # krizde vurulan dostlar (kriz bitince aranız biraz bozulur)
+const KRIZ_ARA := 50.0
 
 
-## Kriz sürerken bedeni canavar yönetir: en yakındaki canlıya koş, yanındaysa pençe kombosu
+## Av: en yakındakiler arasından gelişigüzel, sık sık değişir; yere serilmişi bırakıp ayaktakine döner. Dost, köylü, düşman ayırmaz
+func _kriz_av() -> Node3D:
+	var y := []
+	for f in get_tree().get_nodes_in_group("fighters") + get_tree().get_nodes_in_group("talkers"):
+		if f == p or not is_instance_valid(f) or not f is Node3D or f is Prey or not f.visible or f.is_queued_for_deletion():
+			continue
+		if f is Villager:
+			if f.interior or not f.is_in_group("talkers"):
+				continue
+		elif f.get("hp") == null or f.is_dead() or f.get("team") is String and f.team == "koylu":
+			continue
+		if Game.now() < float(f.get_meta("kriz_yerde", -1.0)):
+			continue
+		var d: float = f.global_position.distance_to(p.global_position)
+		if d < 45.0 and absf(f.global_position.y - p.global_position.y) < 14.0:
+			y.append([d + (6.0 if f == _av else 0.0), f])
+	if y.is_empty():
+		return null
+	y.sort_custom(func(a, b): return a[0] < b[0])
+	return y[randi() % mini(3, y.size())][1]
+
+
+## Kriz sürerken bedeni canavar yönetir: avına koşar, uzaksa atılır, pençeler, kükreyip çevresini savurur, kuyruğu çoksa tekniğini
+## salar. Oyuncu zıplama tuşuna arka arkaya basarak direnir: chakra kontrolü ne kadar iyiyse o kadar çabuk (süre en çok yarıya iner)
 func _rampage_drive(dt: float) -> void:
 	if p.is_dead() or level == 0:
 		rampage_t = 0.0
 		return
 	p.input_locked = maxf(p.input_locked, 0.2)
-	var best: Node3D = null
-	var bd := 35.0
-	for f in get_tree().get_nodes_in_group("fighters"):
-		if f == p or not is_instance_valid(f) or f.is_dead() or f is Prey or f.get("hp") == null:
-			continue
-		var d: float = f.global_position.distance_to(p.global_position)
-		if d < bd:
-			bd = d
-			best = f
-	if best == null:
+	if Input.is_action_just_pressed("jump") and _kriz_dir < _kriz_sure * 0.5:
+		var g := 0.15 + 0.15 * clampf(LazyFx.g("Mastery").get_v(Game.profile, "chakra") / 100.0, 0.0, 1.0)
+		_kriz_dir += g
+		rampage_t = maxf(0.05, rampage_t - g)
+	_kukre_t -= dt
+	if _kukre_t <= 0.0:
+		_kukre_t = randf_range(2.6, 3.6)
+		Sfx.play("roar", p.global_position, randf_range(0.75, 0.95), 0.8)
+		Combat.hit_sphere(p, p.global_position + Vector3.UP, 5.0 + level * 1.2, {"dmg": 24.0 + level * 8.0, "knock": 16.0, "launch": 5.0, "kind": "heavy"})
+		LazyFx.g("BeastFX").cloak_pulse(p.global_position, chakra_col(), 7.0 + level * 2.0)
+		p.hp = maxf(1.0, p.hp - p.max_hp * 0.012)
+		if Game.world:
+			Game.world.env.add_shake(0.3)
+	_av_t -= dt
+	if _av_t <= 0.0 or not is_instance_valid(_av) or not _av.is_inside_tree() or Game.now() < float(_av.get_meta("kriz_yerde", -1.0)) or (not _av is Villager and _av.is_dead()):
+		_av = _kriz_av()
+		_av_t = randf_range(1.6, 3.0)
+	if _av == null:
 		p.forced_wish = Vector3.ZERO
 		return
-	var v: Vector3 = best.global_position - p.global_position
+	var v: Vector3 = _av.global_position - p.global_position
 	v.y = 0.0
-	if v.length() > 0.01:
-		p.facing = atan2(-v.x, -v.z)
-	p.forced_wish = v.normalized() if bd > 1.8 else Vector3.ZERO
+	var bd := v.length()
+	var yon := v.normalized() if bd > 0.01 else p.face_dir()
+	p.facing = atan2(-yon.x, -yon.z)
+	p.forced_wish = yon if bd > 1.8 else Vector3.ZERO
+	var fid := String(_av.get_meta("friend_id", ""))
+	_atil_t -= dt
+	if bd > 5.0 and bd < 24.0 and _atil_t <= 0.0 and p.grounded and c.action == "":   # dört ayak üstünde sıçrayış
+		_atil_t = randf_range(1.6, 2.6)
+		p.velocity = yon * minf(12.0 + bd * 0.9, 28.0) + Vector3.UP * 6.0
+		Sfx.play("dash", p.global_position, 0.8, 0.7)
+		LazyFx.g("BeastFX").cloak_pulse(p.global_position, chakra_col(), 4.0)
+	_tek_t -= dt
+	if level >= 4 and level < 6 and _tek_t <= 0.0 and bd > 6.0 and not _av is Villager:
+		_tek_t = 6.0
+		c.lock_target = _av
+		_tech(randi() % 2)
 	_rage_hit -= dt
 	if bd < 2.6 and _rage_hit <= 0.0:
-		_rage_hit = 0.45
-		c.lock_target = best
-		c.attack()
+		_rage_hit = 0.38
+		if fid != "":
+			_kriz_dost[fid] = true
+		if _av is Villager:
+			p.model.play("slash_b", 0.05, 1.6, true)
+			Combat.hit_sphere(p, _av.global_position + Vector3.UP * 0.9, 1.0, {"dmg": 12.0 + level * 4.0, "knock": 6.0, "kind": "light", "melee": true})
+		else:
+			c.lock_target = _av
+			c.attack()
 
 
 func _rampage_stop() -> void:
 	rampage_t = 0.0
+	_kriz_bek = Game.now() + KRIZ_ARA
 	p.forced_wish = Vector3.ZERO
 	p.remove_meta("berserk")
+	p.set_meta("kriz_son", Game.now())
 	p.input_locked = minf(p.input_locked, 0.3)
-	if c.lock_target != null and is_instance_valid(c.lock_target) and not Combat.hostile(p, c.lock_target):
-		c.lock_target = null
+	c.lock_target = null
 	if Game.world:
 		Game.world.env.set_tint(Color(0, 0, 0, 0))
-	Hud.msg("Kendine geliyorsun... canavarın öfkesi diniyor.", chakra_col(), 3.0)
+	if p.is_dead():
+		return
+	# bedel: pelerin söner, beden bitkin; hemen ardından ikinci kriz gelmez
+	if level > 0 and level < 6:
+		set_level(0)
+	p.chakra = minf(p.chakra, p.max_chakra * 0.35)
+	p.apply_status("slow", 5.0)
+	# kriz yüzünden dövüşe girenler durur: gerçek düşman değilse peşini bırakır
+	for f in get_tree().get_nodes_in_group("fighters"):
+		if f is Enemy and f.target == p and not Combat._hostile_n(f, p):
+			f.target = null
+			if f.state in ["chase", "attack", "guard", "ranged"]:
+				f.state = "idle"
+	for fid in _kriz_dost:
+		if LazyFx.g("Friends").all().has(fid):
+			LazyFx.g("Friends").add_bond(fid, -4, true)
+	Hud.msg("Kendine geldin. Krizde yaptıkların suç sayılmaz; ama bitkinsin.", chakra_col(), 4.0)
 
 
 func _process(dt: float) -> void:
@@ -1061,7 +1229,7 @@ func _process(dt: float) -> void:
 			return
 	elif TailedBeasts.bound() and not free_modes:
 		# kontrollü: canavarın chakrasını kendi iradenle taşırsın — açık kaldıkça chakran erir (Kurama Bağ Modu'nda Kurama kendi chakrasını verir: az)
-		p.chakra -= (1.5 if get_meta("link", false) else 1.0 + level * 0.8) * (0.5 if perfect() else 1.0) * dt
+		p.chakra -= (1.5 if get_meta("link", false) else 1.0 + level * 0.8) * (1.0 if ride_id != "" else BijuBag.bedel(beast_id())) * dt   # güvenen canavar kendi chakrasını da katar
 		if p.chakra <= 0.0:
 			p.chakra = 0.0
 			Hud.msg("Chakran tükendi: pelerin söndü.", chakra_col())
@@ -1074,12 +1242,12 @@ func _process(dt: float) -> void:
 			p.hp -= 0.6 * dt
 	var tr = TailedBeasts.trust()
 	var unbound = bool(TailedBeasts.beasts().get(beast_id(), {}).get("unbound", false))
-	if level >= 5 and tr < 55.0 and not unbound and not free_modes and ride_id == "":
+	if level >= 5 and tr < BijuBag.LINK and not unbound and not free_modes and ride_id == "":
 		p.hp -= 1.5 * dt   # pelerin bedeni yakıyor
 	var risk = maxf(0.0, SAFE_TRUST[level] - tr) / 100.0
-	if unbound or free_modes or ride_id != "":
+	if unbound or free_modes or ride_id != "" or TailedBeasts.bound():   # zihin dünyasında yenip kontrolü alan kriz geçirmez
 		risk = 0.0
-	if risk > 0.0 and rampage_t <= 0.0 and randf() < risk * 0.12 * dt:
+	if risk > 0.0 and rampage_t <= 0.0 and Game.now() > _kriz_bek and randf() < risk * 0.12 * dt:
 		_rampage()
 	# kuyruk dalgası
 	for i in tails.size():

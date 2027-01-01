@@ -1,54 +1,94 @@
-extends Node
-## Ctrl (sıçrama): kısa basış ve basılı tutup şarj — eski davranış
-var main: Node
-func _w(t: float) -> void:
-	await get_tree().create_timer(t).timeout
-func _key(down: bool) -> void:
-	var e = InputEventAction.new()
-	e.action = "leap"
-	e.pressed = down
-	Input.parse_input_event(e)
-func _jump(hold: float, tag: String) -> void:
-	var pl = main.player
-	var p0: Vector3 = pl.global_position
-	_key(true)
-	await _w(hold * 0.5)
-	var ck = pl.leap_charge
-	if tag == "uzun":
-		get_viewport().get_texture().get_image().save_png("D:/Naruto 3D Game/_tmp/ctrl_sarj.png")
-	await _w(hold * 0.5)
-	_key(false)
-	var top := 0.0
-	var k := 0
-	var t := 0.0
-	while t < 6.0:
-		await get_tree().process_frame
-		t += get_process_delta_time()
-		top = maxf(top, pl.global_position.y - p0.y)
-		if k == 0 and t > 0.35:
-			k = 1
-			get_viewport().get_texture().get_image().save_png("D:/Naruto 3D Game/_tmp/ctrl_%s.png" % tag)
-		if t > 0.6 and pl.grounded:
-			break
-	var d = Vector2(pl.global_position.x - p0.x, pl.global_position.z - p0.z).length()
-	print("CTRL ", tag, ": basılı=", hold, " sn, şarj(yarıda)=", snappedf(ck, 0.01), " yükseklik=", snappedf(top, 0.1), " m, uzaklık=", snappedf(d, 0.1), " m, süre=", snappedf(t, 0.1))
+extends "res://tests/dbg_kmod.gd"
+## Ctrl: yerde tut-bırak süper zıplama (havada süre, yol, yerçekimi), havada ikinci sıçrayış, basılı tutunca konup yeniden güç toplama
 func _ready() -> void:
+	process_priority = 200
 	await get_tree().process_frame
-	main.creator_state = {"slot": 96, "name": "Test", "gender": "m", "clan": "none", "element": "katon", "hair_style": "diken", "hair": Color(0.3, 0.2, 0.12), "top": Color(0.9, 0.4, 0.1), "bottom": Color(0.1, 0.15, 0.3), "skin": Color(0.9, 0.75, 0.6), "eye": Color(0.2, 0.2, 0.2), "village": "konoha", "age": "adult"}
+	main.shot_dir = "D:/Naruto 3D Game/_tmp/mod/oyun"
+	main.creator_state = {"slot": 3, "name": "Test", "gender": "m", "clan": "none", "skin": Color(0.95, 0.8, 0.7), "village": "kumo", "element": "katon", "hair_style": "s1", "hair": Color(0.1, 0.1, 0.1), "top": Color(0.2, 0.3, 0.2), "pants": Color(0.15, 0.15, 0.17), "eye": Color(0.2, 0.2, 0.2)}
 	main._start_new_game()
-	await _w(6.0)
-	while main.loading != null:
-		await _w(0.5)
-	Hud.close_dialog()
-	var pl = main.player
-	pl.respawn(Missions.open_ground(pl.global_position + Vector3(0, 0, 400), 40.0))
+	pl = main.player
+	pl.respawn(Game.TEST_BAHCE)
 	await _w(3.0)
-	await _jump(0.06, "kisa")
-	await _w(1.5)
-	await _jump(0.5, "orta")
-	await _w(1.5)
-	await _jump(1.6, "uzun")
-	await _w(1.0)
-	Game.delete_slot(96)
-	Game.profile = {}
+	Hud.close_dialog()
+	Hud.show_game_hud(false)
+	main.world.env.time_of_day = 0.42
+	cc = Camera3D.new()
+	main.add_child(cc)
+	cc.fov = 38.0
+	cc.make_current()
+	_k = [90.0, 7.0, 1.2, 1.0]
+	for sn in [0.05, 0.4, 1.0]:
+		await _bas()
+		_tus("leap", true)
+		await _w(sn)
+		if sn > 0.9:
+			await main.shot("ctrl_h_0")
+		var guc: float = pl.leap_charge
+		var o: Vector3 = pl.global_position
+		_tus("leap", false)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var v0: float = pl.velocity.y
+		var t := 0.0
+		var ust := 0.0
+		var i := 1
+		while t < 5.0 and (t < 0.1 or not pl.grounded):
+			await get_tree().physics_frame
+			t += 1.0 / Engine.physics_ticks_per_second
+			ust = maxf(ust, pl.global_position.y - o.y)
+			if sn > 0.9 and i < 7 and t > [0.0, 0.1, 0.4, 0.8, 1.2, 1.5, 1.68][i]:
+				main.shot("ctrl_h_%d" % i)
+				i += 1
+		print("CT basis=%.2f guc=%.2f havada=%.2f sn yukseklik=%.1f yol=%.0f dal=%s yercekimi=%.0f" % [sn, guc, t, ust, o.distance_to(pl.global_position), pl.dal.ucus, 2.0 * v0 / maxf(t, 0.1)])
+	# zıpla, havada yeniden bas ve basılı tut: konunca güç toplama kendiliğinden başlıyor mu
+	await _bas()
+	_tus("leap", true)
+	await _w(0.5)
+	_tus("leap", false)
+	await _w(0.5)
+	var v1: float = pl.velocity.y
+	_tus("leap", true)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	print("CT durum jumps=%d leaping=%s ucus=%s kilit=%.2f duvar=%s yer=%s dovus=%s basili=%s" % [pl.jumps, pl.leaping, pl.dal.ucus, pl.input_locked, pl.wall_n, pl.grounded, pl.in_fight(), Input.is_action_pressed("leap")])
+	print("CT havada_ikinci once=%.1f sonra=%.1f" % [v1, pl.velocity.y])
+	var t2 := 0.0
+	while t2 < 5.0 and not pl.grounded:
+		await get_tree().physics_frame
+		t2 += 1.0 / Engine.physics_ticks_per_second
+	var t3 := 0.0
+	while t3 < 1.5 and pl.leap_charge < 0.0:
+		await get_tree().physics_frame
+		t3 += 1.0 / Engine.physics_ticks_per_second
+	await _w(0.8)
+	var g2: float = pl.leap_charge
+	_tus("leap", false)
+	await _w(0.15)
+	print("CT konunca_guc gecikme=%.2f guc=%.2f ucuyor=%s poz_kapandi=%s" % [t3, g2, not pl.grounded, not pl._leap_posed])
+	# koşarken: hız korunuyor mu, konunca koşu sürüyor mu
+	await _bas()
+	_tus("forward", true)
+	_tus("dash", true)
+	await _w(0.8)
+	var h0: float = Vector2(pl.velocity.x, pl.velocity.z).length()
+	_tus("leap", true)
+	await _w(0.45)
+	var h1: float = Vector2(pl.velocity.x, pl.velocity.z).length()
+	_tus("leap", false)
+	await _w(0.2)
+	var t4 := 0.0
+	while t4 < 4.0 and not pl.grounded:
+		await get_tree().physics_frame
+		t4 += 1.0 / Engine.physics_ticks_per_second
+	var az := 999.0
+	for _i in 24:
+		await get_tree().physics_frame
+		az = minf(az, Vector2(pl.velocity.x, pl.velocity.z).length())
+	print("CT kosu once=%.1f guc_toplarken=%.1f konunca_en_az=%.1f kilit=%.2f klip=%s" % [h0, h1, az, pl.input_locked, pl.model.current])
 	get_tree().quit()
+
+func _bas() -> void:
+	pl.global_position = Game.TEST_BAHCE + Vector3.UP * 0.3
+	pl.velocity = Vector3.ZERO
+	pl.chakra = pl.max_chakra
+	await _w(1.0)

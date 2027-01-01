@@ -28,8 +28,8 @@ extends RefCounted
 ##   explode(): parçalardan kurulu örnek Bakuton patlaması (başlangıç kompozisyonu; teknikler kendi şeklini kurmalı)
 ##   yardımcılar: put, kill, gi, pf, sp, tp, fuse, pop_in, flap, bone, look, axis_basis, floor_at
 
-const CLAY := Color(0.96, 0.94, 0.88)
-const CLAY_SHADE := Color(0.8, 0.79, 0.77)
+const CLAY := Color(0.90, 0.84, 0.73)
+const CLAY_SHADE := Color(0.70, 0.60, 0.48)
 const EYE := Color(0.09, 0.08, 0.09)
 const LIP := Color(0.74, 0.32, 0.36)
 const TONGUE := Color(0.88, 0.48, 0.52)
@@ -49,11 +49,7 @@ static var _cache := {}
 
 # ================================================================== shader parçaları
 const BNOISE := """
-float bh(vec2 p) {
-	p = fract(p * vec2(233.34, 851.73));
-	p += dot(p, p + 23.45);
-	return fract(p.x * p.y);
-}
+float bh(vec2 p) { uvec2 krm_q = floatBitsToUint(p); uint krm_h = (krm_q.x * 1597334677u) ^ ((krm_q.y ^ (krm_q.y >> 15u)) * 3812015801u); krm_h = (krm_h ^ (krm_h >> 15u)) * 2246822519u; krm_h = (krm_h ^ (krm_h >> 13u)) * 3266489917u; krm_h ^= krm_h >> 16u; return float(krm_h >> 8u) / 16777216.0; }
 
 float bn(vec2 p) {
 	vec2 i = floor(p);
@@ -102,16 +98,15 @@ void vertex() {
 	lp = VERTEX;
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float dep = -VERTEX.z;
 	float vis = smoothstep(near * 0.5, near, dep);
-	if (vis < bdith(FRAGCOORD.xy)) {
-		discard;
-	}
+	{ hd_k *= (clamp(vis, 0.0, 1.0)); }
 	float mn = bf(lp.xy * 3.1 + lp.zx * 2.3);
-	if (melt > 0.001 && mn < melt * 1.05) {
-		discard;
-	}
+	{ hd_k *= ((melt > 0.001) ? hd_ken((mn) - (melt * 1.05)) : 1.0); }
 	vec3 base = pow(COLOR.rgb, vec3(2.2));
 	// el ile yoğrulmuş kil: ince parmak izi gürültüsü (büyük yüzeyde düz plastik görünmesin)
 	float th = bn(lp.xy * 21.0 + lp.zz * 15.0) * 0.6 + bn(lp.zy * 37.0) * 0.4;
@@ -123,7 +118,7 @@ void fragment() {
 	}
 	float me = 0.0;
 	if (melt > 0.001) {
-		me = 1.0 - smoothstep(0.0, 0.07, mn - melt * 1.05);
+		me = 1.0 - hd_sm(0.0, 0.07, mn - melt * 1.05);
 	}
 	float hotk = max(cr, me);
 	ALBEDO = mix(base, vec3(1.0, 0.86, 0.5), hotk);
@@ -131,15 +126,17 @@ void fragment() {
 	SPECULAR = 0.25;
 	vec3 hot = mix(vec3(1.0, 0.7, 0.32), vec3(1.0, 0.98, 0.86), clamp(glow, 0.0, 1.0));
 	EMISSION = hot * (glow * 1.7 + cr * 3.2 + me * 2.4);
+	if (hd_k < 0.5) { discard; }
 }
 
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
-	float band = ndl > 0.3 ? 1.0 : (ndl > -0.12 ? 0.74 : 0.54);
-	DIFFUSE_LIGHT += band * ATTENUATION * LIGHT_COLOR / PI;
+	float band = mix(0.46, 1.0, smoothstep(-0.35, 0.55, ndl));
+	vec3 ton = mix(vec3(0.86, 0.66, 0.50), vec3(1.0, 1.0, 0.97), smoothstep(-0.3, 0.45, ndl));
+	DIFFUSE_LIGHT += band * ton * ATTENUATION * LIGHT_COLOR / PI;
 	vec3 hv = normalize(VIEW + LIGHT);
 	float s = pow(max(dot(NORMAL, hv), 0.0), 48.0);
-	SPECULAR_LIGHT += step(0.55, s) * 0.3 * ATTENUATION * LIGHT_COLOR / PI;
+	SPECULAR_LIGHT += smoothstep(0.35, 0.8, s) * 0.18 * ATTENUATION * LIGHT_COLOR / PI;
 }
 """
 
@@ -158,64 +155,54 @@ void vertex() {
 	vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec3 vn = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL);
 	float d = max(-vp.z, 0.3);
-	vp.xyz += vn * ow * clamp(d * 0.0042, 0.004, 0.07);
+	vp.xyz += vn * ow * 0.38 * clamp(d * 0.0042, 0.004, 0.07);
 	POSITION = PROJECTION_MATRIX * vp;
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float dep = -VERTEX.z;
 	float vis = smoothstep(near * 0.5, near, dep);
-	if (vis < bdith(FRAGCOORD.xy)) {
-		discard;
-	}
-	if (melt > 0.001 && bf(lp.xy * 3.1 + lp.zx * 2.3) < melt * 1.05) {
-		discard;
-	}
-	vec3 ink = vec3(0.31, 0.28, 0.27);
+	{ hd_k *= (clamp(vis, 0.0, 1.0)); }
+	{ hd_k *= ((melt > 0.001) ? hd_ken((bf(lp.xy * 3.1 + lp.zx * 2.3)) - (melt * 1.05)) : 1.0); }
+	vec3 ink = vec3(0.36, 0.26, 0.20);
 	ink = mix(ink, vec3(1.0, 0.78, 0.4), clamp(glow, 0.0, 1.0) * 0.55);
 	ALBEDO = pow(ink, vec3(2.2));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
 ## Patlama renk takımları: h0..h3 sıcak (çekirdek → kenar), s0..s2 soğumuş duman, ink kontur
 const BPAL := """
-void bpal(float p, out vec3 h0, out vec3 h1, out vec3 h2, out vec3 h3, out vec3 s0, out vec3 s1, out vec3 s2, out vec3 ink) {
-	if (p < 0.5) {
-		h0 = vec3(1.0, 1.0, 0.95);
-		h1 = vec3(1.0, 0.94, 0.62);
-		h2 = vec3(1.0, 0.75, 0.44);
-		h3 = vec3(0.93, 0.52, 0.3);
-		s0 = vec3(0.93, 0.9, 0.84);
-		s1 = vec3(0.74, 0.71, 0.68);
-		s2 = vec3(0.55, 0.52, 0.51);
-		ink = vec3(0.3, 0.27, 0.27);
-	} else if (p < 1.5) {
-		h0 = vec3(0.8, 0.79, 0.78);
-		h1 = vec3(0.7, 0.69, 0.69);
-		h2 = vec3(0.6, 0.59, 0.6);
-		h3 = vec3(0.5, 0.49, 0.51);
-		s0 = vec3(0.78, 0.77, 0.76);
-		s1 = vec3(0.6, 0.59, 0.6);
-		s2 = vec3(0.47, 0.46, 0.48);
-		ink = vec3(0.24, 0.23, 0.25);
-	} else if (p < 2.5) {
-		h0 = vec3(1.0, 1.0, 1.0);
-		h1 = vec3(0.9, 0.98, 1.0);
-		h2 = vec3(0.72, 0.92, 0.98);
-		h3 = vec3(0.52, 0.8, 0.92);
-		s0 = vec3(0.86, 0.88, 0.9);
-		s1 = vec3(0.66, 0.68, 0.72);
-		s2 = vec3(0.48, 0.5, 0.55);
-		ink = vec3(0.25, 0.27, 0.32);
-	} else {
-		h0 = vec3(1.0, 1.0, 0.9);
-		h1 = vec3(1.0, 0.96, 0.7);
-		h2 = vec3(0.98, 0.88, 0.56);
-		h3 = vec3(0.92, 0.76, 0.44);
-		s0 = vec3(0.86, 0.84, 0.76);
-		s1 = vec3(0.66, 0.63, 0.58);
-		s2 = vec3(0.45, 0.42, 0.4);
-		ink = vec3(0.32, 0.28, 0.24);
+// çekirdek FFF2A3 · alev DB6034 · koyu 4B3130; duman aynı koyudan açılır
+void bpal(float p, out vec3 h0, out vec3 h1, out vec3 h2, out vec3 h3, out vec3 s0, out vec3 s1, out vec3 s2) {
+	h0 = vec3(1.0, 0.97, 0.76);
+	h1 = vec3(1.0, 0.78, 0.36);
+	h2 = vec3(0.90, 0.42, 0.18);
+	h3 = vec3(0.46, 0.17, 0.15);
+	s0 = vec3(0.80, 0.68, 0.60);
+	s1 = vec3(0.52, 0.41, 0.40);
+	s2 = vec3(0.27, 0.19, 0.21);
+	if (p > 0.5 && p < 1.5) {
+		h0 = vec3(0.80, 0.77, 0.76);
+		h1 = vec3(0.66, 0.62, 0.63);
+		h2 = vec3(0.50, 0.46, 0.49);
+		h3 = vec3(0.33, 0.29, 0.33);
+		s0 = vec3(0.76, 0.73, 0.73);
+		s1 = vec3(0.54, 0.50, 0.53);
+		s2 = vec3(0.32, 0.28, 0.32);
+	} else if (p > 1.5 && p < 2.5) {
+		h0 = vec3(1.0, 1.0, 0.97);
+		h1 = vec3(1.0, 0.95, 0.85);
+		h2 = vec3(0.85, 0.79, 0.67);
+		h3 = vec3(0.60, 0.50, 0.39);
+		s0 = vec3(0.90, 0.84, 0.75);
+		s1 = vec3(0.66, 0.57, 0.48);
+		s2 = vec3(0.38, 0.30, 0.27);
+	} else if (p > 2.5) {
+		h1 = vec3(1.0, 0.90, 0.56);
+		h2 = vec3(0.95, 0.70, 0.34);
 	}
 }
 """
@@ -224,8 +211,9 @@ void bpal(float p, out vec3 h0, out vec3 h1, out vec3 h2, out vec3 h3, out vec3 
 ## heat 1 → 0: sıcak bantlar gürültülü bir cephe ile soğuk cel dumana döner. fade 1 → 0: gürültüyle yenip söner.
 const BLAST_SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_back, depth_draw_opaque, shadows_disabled;
+render_mode unshaded, cull_back, depth_draw_never, shadows_disabled, blend_mix;
 
+// COLOR.r = dil boyunca 0..1 · COLOR.g = lob arası çukur (1 = derin) · COLOR.b = dil mi
 instance uniform float heat = 1.0;
 instance uniform float seed = 0.0;
 instance uniform float fade = 1.0;
@@ -233,29 +221,30 @@ instance uniform float near = 7.0;
 instance uniform float pal = 0.0;
 instance uniform float lump = 1.0;
 varying vec3 lp;
+varying vec3 wn;
 
 BNOISE
 BPAL
 
 void vertex() {
 	lp = VERTEX;
-	float n = bf(VERTEX.xy * 1.3 + VERTEX.zx * 1.1 + vec2(seed * 3.0, -TIME * 0.5));
-	float n2 = bn(VERTEX.yz * 2.6 + vec2(seed * 1.7, TIME * 0.35));
-	VERTEX += NORMAL * ((n - 0.5) * 0.5 + (n2 - 0.5) * 0.16) * lump;
+	float n = bn(VERTEX.xy * 2.1 + VERTEX.zx * 1.7 + vec2(seed * 3.0, -TIME * 0.7));
+	float dil = COLOR.b;
+	// gövde nefes alır; diller sıcakken fırlar, soğurken gövdeye geri çekilir
+	VERTEX += NORMAL * (n - 0.5) * 0.14 * lump * (1.0 - dil);
+	VERTEX *= mix(1.0, mix(0.50, 1.0, clamp(heat * 1.5, 0.0, 1.0)), dil * COLOR.r);
+	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
-	float dep = -VERTEX.z;
-	float vis = smoothstep(near * 0.55, near, dep);
-	float fv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float n = bf(lp.xy * 1.4 + lp.zz * 1.1 + vec2(seed * 5.0, -TIME * 0.7));
-	float fine = bn(lp.xy * 13.0 + lp.zx * 11.0 + vec2(seed, TIME * 0.4));
-	float keep = n * 0.75 + fine * 0.12 + fv * 0.3;
-	float cut = (1.0 - fade) * 1.17;
-	if (keep < cut || vis < bdith(FRAGCOORD.xy)) {
-		discard;
-	}
-	float e = fv * 0.8 + (n - 0.5) * 0.45 + (fine - 0.5) * 0.06;
+	float vis = smoothstep(near * 0.55, near, -VERTEX.z);
+	float fv = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
+	float dil = COLOR.b;
+	float t = COLOR.r;
+	float n = bf(lp.xy * 1.9 + lp.zz * 1.5 + vec2(seed * 5.0, -TIME * 0.5));
+	float firca = bn(vec2(lp.x * 3.0 + lp.z * 3.0 + seed, lp.y * 9.0 - TIME * 1.2));
 	vec3 h0;
 	vec3 h1;
 	vec3 h2;
@@ -263,38 +252,26 @@ void fragment() {
 	vec3 s0;
 	vec3 s1;
 	vec3 s2;
-	vec3 ink;
-	bpal(pal, h0, h1, h2, h3, s0, s1, s2, ink);
-	vec3 hot = h3;
-	if (e > 0.3) {
-		hot = h2;
-	}
-	if (e > 0.5) {
-		hot = h1;
-	}
-	if (e > 0.7) {
-		hot = h0;
-	}
-	vec3 smk = s2;
-	if (e > 0.38) {
-		smk = s1;
-	}
-	if (e > 0.62) {
-		smk = s0;
-	}
-	float hz = heat + (n - 0.5) * 0.6 + (fv - 0.5) * 0.3;
-	vec3 col = hz > 0.55 ? hot : smk;
-	if (abs(hz - 0.55) < 0.035) {
-		col = h2;
-	}
-	float edge = fv + (fine - 0.5) * 0.1;
-	if (edge < 0.22) {
-		col = ink;
-	}
-	if (fade < 0.99 && keep < cut + 0.035) {
-		col = ink;
-	}
-	ALBEDO = pow(col, vec3(2.2)) * (1.0 + max(heat - 0.6, 0.0) * 0.8);
+	bpal(pal, h0, h1, h2, h3, s0, s1, s2);
+	// sıcak: lob sırtı alev, lob arası akkor (ışık içeriden sızar), gövdenin dışı koyuya döner
+	float ic = smoothstep(0.35, 0.95, fv) * 0.55 + COLOR.g * 0.55 + (n - 0.5) * 0.45 + (firca - 0.5) * 0.14 + (heat - 0.7) * 0.55;
+	ic = mix(ic, 1.05 - t * 1.05 + (firca - 0.5) * 0.25 + (heat - 0.8) * 0.4, dil);
+	vec3 hot = mix(h3, h2, smoothstep(0.05, 0.34, ic));
+	hot = mix(hot, h1, smoothstep(0.36, 0.66, ic));
+	hot = mix(hot, h0, smoothstep(0.70, 0.98, ic));
+	// duman: üstten ışık alan lob, çukuru koyu
+	float isik = wn.y * 0.42 + 0.46 + (n - 0.5) * 0.5 - COLOR.g * 0.38;
+	vec3 smk = mix(s2, s1, smoothstep(0.12, 0.50, isik));
+	smk = mix(smk, s0, smoothstep(0.55, 0.92, isik));
+	float hz = heat * 1.15 + (n - 0.5) * 0.7 + COLOR.g * 0.30 - 0.12;
+	float sicak = smoothstep(0.30, 0.62, hz);
+	vec3 col = mix(smk, hot, sicak);
+	col = mix(col, h2, smoothstep(0.18, 0.36, hz) * (1.0 - sicak) * 0.6);
+	float kenar = mix(smoothstep(0.02, 0.34, fv), smoothstep(0.04, 0.45, fv) * smoothstep(0.20, 0.45, t) * smoothstep(0.02, 0.30, heat), dil);
+	float cut = (1.0 - fade) * 1.25;
+	float erime = smoothstep(cut - 0.22, cut + 0.06, n * 0.8 + fv * 0.25 + 0.06);
+	ALBEDO = pow(col, vec3(2.2)) * (1.0 + max(heat - 0.5, 0.0) * 0.9 * sicak);
+	ALPHA = kenar * erime * vis * hd_sm(0.0, 0.12, fade) * 0.97;
 }
 """
 
@@ -321,26 +298,31 @@ instance uniform float warm = 0.0;
 BNOISE
 BILL_VERTEX
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	float r = length(q);
-	float a = atan(q.y, q.x);
-	float sp = pow(abs(cos(a * spikes * 0.5 + seed * 3.0)), 6.0);
-	float jag = bn(vec2(a * 4.0 + seed * 7.0, TIME * 4.0 + seed));
-	float R = 0.4 + 0.52 * sp * (0.5 + 0.5 * jag) + (jag - 0.5) * 0.06;
-	float core = 0.3 + 0.08 * jag;
-	vec3 rim = mix(vec3(1.0, 0.93, 0.56), vec3(1.0, 0.72, 0.52), warm);
-	vec3 col = rim;
-	float al = 0.0;
-	if (r < R) {
-		al = 1.0;
-		col = r < core ? vec3(1.0, 1.0, 0.98) : (r < R * 0.8 ? mix(vec3(1.0, 0.99, 0.9), rim, 0.35) : rim);
-	} else {
-		al = (1.0 - smoothstep(R, 1.0, r)) * 0.32;
-	}
+	float a = atan(q.y, q.x) / 6.2831853 + 0.5;
+	// sivri kamalar: her biri ayrı boy ve kalınlık
+	float x = a * max(spikes, 1.0);
+	float k = floor(x);
+	float boy = 0.45 + 0.50 * bh(vec2(k, floor(seed * 13.0)));
+	float kama = pow(1.0 - abs(fract(x) - 0.5) * 2.0, 1.6);
+	float kamali = ke_ad(0.5, spikes);
+	float R = mix(0.62, 0.20 + boy * kama * 0.78, kamali);
+	float dolu = 1.0 - smoothstep(R * 0.72, R + 0.04, r);
+	float oz = 1.0 - smoothstep(0.10, 0.34, r);
+	vec3 rim = mix(vec3(1.0, 0.72, 0.30), vec3(0.90, 0.42, 0.18), warm * 0.8);
+	vec3 col = mix(rim, vec3(1.0, 0.95, 0.68), 1.0 - smoothstep(0.12, 0.55, r));
+	col = mix(col, vec3(1.0, 1.0, 0.94), oz);
+	float hale = (1.0 - smoothstep(0.05, 1.0, r)) * 0.35;
 	float vis = smoothstep(near * 0.5, near, -VERTEX.z);
-	ALBEDO = pow(col, vec3(2.2)) * (1.0 + heat * 0.7);
-	ALPHA = al * fade * vis;
+	ALBEDO = pow(col, vec3(2.2)) * (1.0 + heat * 0.9);
+	ALPHA = clamp(max(max(dolu, oz), hale), 0.0, 1.0) * fade * vis;
 }
 """
 
@@ -348,7 +330,7 @@ void fragment() {
 ## gray 0 krem, 1 koyu gri; hot alt tarafta sıcak turuncu yansıma; tone.rgb renk, tone.a karışım (toz / toprak)
 const PUFF_SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_opaque, shadows_disabled;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_mix;
 
 instance uniform float seed = 0.0;
 instance uniform float fade = 1.0;
@@ -360,43 +342,53 @@ instance uniform vec4 tone = vec4(0.0, 0.0, 0.0, 0.0);
 BNOISE
 BILL_VERTEX
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
-	float d = length(q) - 0.48;
-	for (int i = 0; i < 5; i++) {
+	float n = bf(q * 2.6 + vec2(seed * 4.0, TIME * 0.22));
+	vec2 qb = q + (vec2(n, bn(q * 3.1 + vec2(seed, 7.0))) - 0.5) * 0.22;
+	// üst üste binen loblar: en öndeki lobun kendi ışığı
+	float oran = 0.0;
+	float isik = 0.0;
+	float yogun = 0.0;
+	for (int i = 0; i < 7; i++) {
 		float fi = float(i);
-		float ang = fi * 1.2566 + seed * 2.3;
-		vec2 c = vec2(cos(ang), sin(ang)) * (0.34 + 0.08 * sin(seed * 5.0 + fi * 2.0));
-		float rr = 0.36 + 0.1 * cos(seed * 3.0 + fi * 1.7);
-		d = min(d, length(q - c) - rr);
+		float ang = fi * 1.047 + seed * 2.3;
+		vec2 c = i == 6 ? vec2(0.0) : vec2(cos(ang), sin(ang)) * (0.36 + 0.07 * sin(seed * 5.0 + fi * 2.0));
+		float rr = (i == 6 ? 0.46 : 0.31) + 0.08 * cos(seed * 3.0 + fi * 1.7);
+		vec2 e = (qb - c) / rr;
+		float h = 1.0 - dot(e, e);
+		if (h > 0.0) {
+			float w = h * h + 0.02;
+			isik += w * (-e.y * 0.42 - e.x * 0.14 + 0.52 - c.y * 0.25);
+			oran += w;
+			yogun = max(yogun, h);
+		}
 	}
-	float n = bf(q * 3.0 + vec2(seed * 4.0, TIME * 0.25));
-	d += (n - 0.5) * 0.12 + (1.0 - fade) * 0.85 * n;
-	if (d > 0.0) {
-		discard;
-	}
-	if (smoothstep(near * 0.5, near, -VERTEX.z) < bdith(FRAGCOORD.xy)) {
-		discard;
-	}
-	vec3 lt = mix(vec3(0.95, 0.93, 0.88), vec3(0.6, 0.58, 0.59), gray);
-	vec3 md = mix(vec3(0.77, 0.75, 0.72), vec3(0.44, 0.42, 0.44), gray);
-	vec3 ink = mix(vec3(0.36, 0.33, 0.32), vec3(0.22, 0.21, 0.23), gray);
-	lt = mix(lt, tone.rgb, tone.a);
-	md = mix(md, tone.rgb * 0.75, tone.a);
-	float sh = -q.y * 0.9 - q.x * 0.3 + (n - 0.5) * 0.5;
-	vec3 col = sh > -0.12 ? lt : md;
-	col = mix(col, vec3(1.0, 0.7, 0.4), hot * smoothstep(-0.1, 0.8, q.y));
-	if (d > -0.075) {
-		col = ink;
-	}
-	ALBEDO = pow(col, vec3(2.2));
+	isik = oran > 0.0 ? isik / oran : 0.0;
+	isik = mix(isik, 0.50 - q.y * 0.42, 0.45) + (n - 0.5) * 0.95;
+	vec3 lt = mix(vec3(0.96, 0.88, 0.76), vec3(0.74, 0.70, 0.70), gray);
+	vec3 md = mix(vec3(0.74, 0.61, 0.50), vec3(0.50, 0.46, 0.49), gray);
+	vec3 dk = mix(vec3(0.44, 0.33, 0.29), vec3(0.28, 0.24, 0.29), gray);
+	lt = mix(lt, tone.rgb * 1.25, tone.a);
+	md = mix(md, tone.rgb * 0.88, tone.a);
+	dk = mix(dk, tone.rgb * 0.52, tone.a);
+	vec3 col = mix(dk, md, smoothstep(0.12, 0.48, isik));
+	col = mix(col, lt, smoothstep(0.52, 0.88, isik));
+	col = mix(col, vec3(1.0, 0.56, 0.24), hot * smoothstep(0.55, 0.05, isik));
+	float cut = (1.0 - fade) * 1.1;
+	float a = smoothstep(0.0, 0.62, yogun + (n - 0.5) * 0.35) * smoothstep(cut - 0.25, cut + 0.05, n * 0.7 + yogun * 0.4 + 0.05);
+	a *= smoothstep(near * 0.5, near, -VERTEX.z) * (1.0 - smoothstep(0.86, 1.0, length(q)));
+	ALBEDO = pow(clamp(col, vec3(0.0), vec3(1.0)), vec3(2.2)) * (1.0 + hot * 0.4);
+	ALPHA = a * 0.93 * hd_sm(0.0, 0.1, fade);
 }
 """
 
 ## Şok halkası (dörtgen düzleminde): dış kenar ince tırtıklı, iç kenar derin yırtık; beyaz bant + kontur
 const RING_SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_opaque, shadows_disabled;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_mix;
 
 instance uniform float seed = 0.0;
 instance uniform float fade = 1.0;
@@ -406,33 +398,25 @@ instance uniform float white = 1.0;
 
 BNOISE
 
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	float r = length(q);
-	float a = atan(q.y, q.x);
-	float j1 = bn(vec2(a * 9.0 + seed * 5.0, seed));
-	float j2 = bn(vec2(a * 4.0 - seed * 3.0, seed * 2.0));
-	float outer = 0.97 - j1 * 0.05;
-	float inner = outer - w * (0.45 + 0.75 * j2);
-	if (r > outer || r < inner) {
-		discard;
-	}
-	float n = bn(vec2(a * 14.0, r * 6.0) + vec2(seed));
-	if (n < (1.0 - fade) * 1.05) {
-		discard;
-	}
-	if (smoothstep(near * 0.5, near, -VERTEX.z) < bdith(FRAGCOORD.xy)) {
-		discard;
-	}
-	vec3 c0 = mix(vec3(0.82, 0.72, 0.58), vec3(1.0, 0.99, 0.95), white);
-	vec3 c1 = mix(vec3(0.62, 0.52, 0.42), vec3(0.86, 0.85, 0.82), white);
-	vec3 ink = mix(vec3(0.3, 0.24, 0.2), vec3(0.32, 0.3, 0.3), white);
-	float mid = (inner + outer) * 0.5;
-	vec3 col = r > mid ? c0 : c1;
-	if (r > outer - 0.022 || r < inner + 0.03) {
-		col = ink;
-	}
-	ALBEDO = pow(col, vec3(2.2));
+	float a = atan(q.y, q.x) / 6.2831853 + 0.5;
+	// dış kenar net ve parlak, içeri doğru fırça lifleri halinde dağılır
+	float dal = bn(vec2(abs(a - 0.5) * 22.0 + seed * 5.0, seed));
+	float dis = 0.96 - dal * 0.05;
+	float gen = w * (0.9 + 1.1 * bn(vec2(abs(a - 0.5) * 12.0 - seed * 3.0, seed * 2.0)));
+	float t = (dis - r) / max(gen, 0.01);      // 0 dış kenar, 1 iç uç
+	float lif = bn(vec2(abs(a - 0.5) * 90.0 + seed, r * 5.0));
+	float al = hd_sm(-0.06, 0.05, t) * (1.0 - smoothstep(0.15 + lif * 0.35, 0.55 + lif * 0.6, t));
+	vec3 c0 = mix(vec3(0.86, 0.72, 0.54), vec3(1.0, 0.95, 0.72), white);
+	vec3 c1 = mix(vec3(0.52, 0.39, 0.32), vec3(0.88, 0.44, 0.20), white);
+	vec3 col = mix(c0, c1, smoothstep(0.05, 0.75, t));
+	al *= smoothstep((1.0 - fade) * 1.1 - 0.2, (1.0 - fade) * 1.1 + 0.05, lif * 0.7 + 0.2);
+	ALBEDO = pow(col, vec3(2.2)) * (1.0 + white * 0.5);
+	ALPHA = clamp(al, 0.0, 1.0) * smoothstep(near * 0.5, near, -VERTEX.z) * 0.92;
 }
 """
 
@@ -449,24 +433,26 @@ instance uniform float cracks = 0.0;
 
 BNOISE
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	float r = length(q);
 	float a = atan(q.y, q.x);
 	float edge = 0.82 + (bn(vec2(a * 3.0 + seed * 4.0, seed)) - 0.5) * 0.3 + (bn(vec2(a * 11.0, seed * 3.0)) - 0.5) * 0.08;
-	if (r > edge) {
-		discard;
-	}
 	float streak = bn(vec2(a * 18.0 + seed * 2.0, r * 1.5));
-	vec3 soot = vec3(0.11, 0.1, 0.09);
-	vec3 col = mix(soot, vec3(0.24, 0.21, 0.18), step(0.62, streak) * smoothstep(0.2, 0.6, r));
+	vec3 soot = vec3(0.17, 0.11, 0.11);
+	vec3 col = mix(soot, vec3(0.36, 0.24, 0.20), smoothstep(0.40, 0.75, streak) * smoothstep(0.2, 0.6, r));
 	float residue = 1.0 - smoothstep(0.1, 0.24, r + (bn(q * 6.0 + vec2(seed)) - 0.5) * 0.1);
-	col = mix(col, vec3(0.86, 0.83, 0.76), residue * 0.85);
-	float al = (1.0 - smoothstep(edge - 0.22, edge, r)) * 0.88;
+	col = mix(col, vec3(0.58, 0.42, 0.33), residue * 0.6);
+	float al = (1.0 - smoothstep(edge * 0.35, edge, r + (streak - 0.5) * 0.35)) * 0.74;
 	if (cracks > 0.001) {
 		float ca = abs(fract(a / 6.2832 * 9.0 + bn(vec2(r * 3.0, seed)) * 0.35 + seed) - 0.5);
 		float cl = 1.0 - smoothstep(0.0, 0.03 * (1.2 - r), ca);
-		cl *= step(r, edge * (0.6 + 0.6 * cracks)) * step(0.12, r);
+		cl *= ke_ad(r, edge * (0.6 + 0.6 * cracks)) * ke_ad(0.12, r);
 		col = mix(col, vec3(0.05, 0.04, 0.035), cl);
 		col = mix(col, vec3(1.0, 0.62, 0.25), cl * heat);
 		al = max(al, cl * 0.95);
@@ -497,33 +483,106 @@ void vertex() {
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 }
 
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 q = UV * 2.0 - 1.0;
 	float n = bn(q * 2.2 + vec2(sd * 3.1, sd * 1.7));
 	float d = length(q * vec2(1.0, 1.4)) - (0.62 + (n - 0.5) * 0.55);
-	if (d > 0.0) {
-		discard;
-	}
-	if (bn(q * 4.0 + vec2(sd, -sd)) > COLOR.a + 0.04) {
-		discard;
-	}
+	{ hd_k *= (hd_ken((0.0) - (d))); }
+	{ hd_k *= (hd_ken((COLOR.a + 0.04) - (bn(q * 4.0 + vec2(sd, -sd))))); }
 	vec3 c = COLOR.rgb;
 	if (d > -0.14) {
 		c = mix(c * 0.42, vec3(1.0, 0.55, 0.2), ember);
 	} else if (q.y > 0.12 + (n - 0.5) * 0.3) {
 		c *= 0.78;
 	}
-	ALBEDO = pow(c, vec3(2.2)) * (1.0 + ember * step(-0.14, d) * 1.5);
+	ALBEDO = pow(c, vec3(2.2)) * (1.0 + ember * ke_ad(-0.14, d) * 1.5);
+	if (hd_k < 0.5) { discard; }
 }
 """
 
 
 # ================================================================== malzemeler
+## Kama demeti: UV.y = dipten uca, UV.x = en. prog ilerledikçe dipten kopar, ucu en son söner
+const KAMA_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_mix;
+
+instance uniform float seed = 0.0;
+instance uniform float prog = 0.0;
+instance uniform float near = 3.0;
+instance uniform float pal = 0.0;
+
+BNOISE
+BPAL
+
+void fragment() {
+	float t = UV.y;
+	float en = abs(UV.x * 2.0 - 1.0);
+	float lif = bn(vec2(UV.x * 5.0 + COLOR.r * 9.0 + seed, t * 2.6 - TIME * 3.0));
+	vec3 h0;
+	vec3 h1;
+	vec3 h2;
+	vec3 h3;
+	vec3 s0;
+	vec3 s1;
+	vec3 s2;
+	bpal(pal, h0, h1, h2, h3, s0, s1, s2);
+	float ic = 1.10 - t * 0.85 - en * 0.45 + (lif - 0.5) * 0.35 - prog * 0.5;
+	vec3 col = mix(h3, h2, smoothstep(0.0, 0.28, ic));
+	col = mix(col, h1, smoothstep(0.34, 0.62, ic));
+	col = mix(col, h0, smoothstep(0.66, 0.95, ic));
+	float a = (1.0 - smoothstep(0.55, 1.0, en)) * (1.0 - smoothstep(0.80, 1.0, t));
+	a *= smoothstep(prog * 1.3 - 0.30, prog * 1.3 - 0.02, t + (lif - 0.5) * 0.25 + 0.001);
+	ALBEDO = pow(col, vec3(2.2)) * (1.7 - prog * 0.6);
+	ALPHA = clamp(a, 0.0, 1.0) * smoothstep(near * 0.5, near, -VERTEX.z);
+}
+"""
+
+## Yönlü ince ışık diski (kart düzleminde): akkor öz, dışa liflenen kenar
+const DISK_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_mix;
+
+instance uniform float seed = 0.0;
+instance uniform float fade = 1.0;
+instance uniform float near = 2.0;
+
+BNOISE
+
+float ke_ad(float ke_a, float ke_b) {
+	float ke_d = ke_b - ke_a;
+	return clamp(ke_d / max(fwidth(ke_d), 0.00001) + 0.5, 0.0, 1.0);
+}
+
+void fragment() {
+	vec2 q = UV * 2.0 - 1.0;
+	float r = length(q);
+	float a = abs(atan(q.y, q.x)) / 3.14159265;
+	float lif = bn(vec2(a * 26.0 + seed * 5.0, r * 2.0));
+	float R = 0.70 + lif * 0.28;
+	float al = 1.0 - smoothstep(R * 0.80, R, r);
+	vec3 col = mix(vec3(1.0, 0.99, 0.86), vec3(1.0, 0.82, 0.42), smoothstep(0.12, 0.55, r));
+	col = mix(col, vec3(0.90, 0.42, 0.18), smoothstep(0.55, 0.92, r + (lif - 0.5) * 0.2));
+	float bos = (1.0 - fade) * 1.05;          // içten dışa boşalır, geriye ince çember kalır
+	al *= smoothstep(bos - 0.15, bos + 0.10, r + 0.001 + (1.0 - ke_ad(0.001, 1.0 - fade)));
+	ALBEDO = pow(col, vec3(2.2)) * (1.2 + fade);
+	ALPHA = clamp(al, 0.0, 1.0) * smoothstep(near * 0.5, near, -VERTEX.z);
+}
+"""
+
+
 static func _mat(key: String, code: String) -> ShaderMaterial:
 	if _cache.has(key):
 		return _cache[key]
 	var sh = Shader.new()
-	sh.code = code.replace("CLAY_INST", CLAY_INST).replace("BNOISE", BNOISE).replace("BPAL", BPAL).replace("BILL_VERTEX", BILL_VERTEX)
+	sh.code = Game.sh(code.replace("CLAY_INST", CLAY_INST).replace("BNOISE", BNOISE).replace("BPAL", BPAL).replace("BILL_VERTEX", BILL_VERTEX))
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	_cache[key] = m
@@ -565,7 +624,7 @@ static func flake_mat(ember := false) -> ShaderMaterial:
 	if _cache.has(key):
 		return _cache[key]
 	var sh = Shader.new()
-	sh.code = FLAKE_SHADER.replace("BNOISE", BNOISE)
+	sh.code = Game.sh(FLAKE_SHADER.replace("BNOISE", BNOISE))
 	var m = ShaderMaterial.new()
 	m.shader = sh
 	m.set_shader_parameter("ember", 1.0 if ember else 0.0)
@@ -616,6 +675,211 @@ static func _quad() -> QuadMesh:
 		q.size = Vector2(1.0, 1.0)
 		_cache["quad"] = q
 	return _cache["quad"]
+
+
+## Patlama kütlesi: birbirine binen loblardan tek yüzey + aralarından fırlayan sivri, hafif bükük diller
+static func _patlama(v: int) -> ArrayMesh:
+	var ad = "patlama%d" % v
+	if _cache.has(ad):
+		return _cache[ad]
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 71 + v * 19
+	var pv = PackedVector3Array()
+	var pn = PackedVector3Array()
+	var pc = PackedColorArray()
+	var ix = PackedInt32Array()
+	# diller önce: gövde üstlerine çizilir, dipleri görünmez
+	var dn = 11
+	for k in dn:
+		var y = 1.0 - (k + 0.5) / dn * 1.75
+		var a = k * 2.399963 + rng.randf_range(-0.3, 0.3)
+		var d = Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y)).normalized()
+		var s1 = d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
+		var s2 = s1.cross(d).normalized()
+		var buk = (s1 * rng.randf_range(-1, 1) + s2 * rng.randf_range(-1, 1)) * 0.22
+		var boy = rng.randf_range(1.22, 1.62)
+		var en = rng.randf_range(0.17, 0.27)
+		var b0 = pv.size()
+		for i in 6:
+			var t = i / 5.0
+			var o = d * lerpf(0.45, boy, t) + buk * t * t
+			var w = en * pow(1.0 - t, 0.8) + 0.002
+			for j in 6:
+				var an = j * TAU / 6.0
+				var nn = s1 * cos(an) + s2 * sin(an)
+				pv.append(o + (s1 * cos(an) * w + s2 * sin(an) * w * 0.6))
+				pn.append((nn + d * 0.25).normalized())
+				pc.append(Color(t, 0.0, 1.0))
+		for i in 5:
+			for j in 6:
+				var p = b0 + i * 6 + j
+				var q = b0 + i * 6 + (j + 1) % 6
+				ix.append_array([p, q, p + 6, q, q + 6, p + 6])
+	# gövde
+	var lob = []
+	for k in 13:
+		var y = 1.0 - (k + 0.5) / 13.0 * 2.0
+		var a = k * 2.399963 + v
+		lob.append([Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y)) * rng.randf_range(0.46, 0.60), rng.randf_range(0.36, 0.50)])
+	var hs = 34
+	var vs = 18
+	var b1 = pv.size()
+	for i in vs + 1:
+		var th = PI * i / vs
+		for j in hs + 1:
+			var ph = TAU * j / hs
+			var d = Vector3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph))
+			var en1 = 0.34
+			var en2 = 0.0
+			var nn = d
+			for L0 in lob:
+				var c: Vector3 = L0[0]
+				var b = d.dot(c)
+				var disk = b * b - c.length_squared() + L0[1] * L0[1]
+				if disk > 0.0:
+					var r = b + sqrt(disk)
+					if r > en1:
+						en2 = en1
+						en1 = r
+						nn = (d * r - c) / L0[1]
+					elif r > en2:
+						en2 = r
+			pv.append(d * en1)
+			pn.append(nn.lerp(d, 0.25).normalized())
+			pc.append(Color(0.0, 1.0 - smoothstep(0.0, 0.22, en1 - en2), 0.0))
+	for i in vs:
+		for j in hs:
+			var p = b1 + i * (hs + 1) + j
+			ix.append_array([p, p + hs + 1, p + 1, p + 1, p + hs + 1, p + hs + 2])
+	var ar = []
+	ar.resize(Mesh.ARRAY_MAX)
+	ar[Mesh.ARRAY_VERTEX] = pv
+	ar[Mesh.ARRAY_NORMAL] = pn
+	ar[Mesh.ARRAY_COLOR] = pc
+	ar[Mesh.ARRAY_INDEX] = ix
+	var m = ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
+	_cache[ad] = m
+	return m
+
+
+## Sivri kamalar: dirv çevresinde yayilim (0 = tek yön, 1 = yarım küre, 2 = her yön) ile saçılır; dipten kopup söner.
+## o: near, pal, en (0.16), kay (öne kayma m)
+static func kamalar(host: Node, p: Vector3, dirv: Vector3, n: int, boy: float, yayilim: float, life: float, o := {}) -> MeshInstance3D:
+	var d = dirv.normalized() if dirv.length() > 0.01 else Vector3.UP
+	var s1 = d.cross(Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT).normalized()
+	var s2 = s1.cross(d).normalized()
+	var pv = PackedVector3Array()
+	var uv = PackedVector2Array()
+	var pc = PackedColorArray()
+	var ix = PackedInt32Array()
+	var en = float(o.get("en", 0.16)) * boy
+	for k in n:
+		var aci = k * TAU / n + randf_range(-0.25, 0.25)
+		var ac = yayilim * PI * 0.5 * randf_range(0.65, 1.0)
+		var yan = s1 * cos(aci) + s2 * sin(aci)
+		var kd = (d * cos(ac) + yan * sin(ac)).normalized()
+		var kb = boy * randf_range(0.6, 1.0)
+		var y1 = kd.cross(d if absf(kd.dot(d)) < 0.95 else s1).normalized()
+		var y2 = kd.cross(y1).normalized()
+		var buk = y1 * randf_range(-0.12, 0.12) * kb
+		for yy in [y1, y2]:
+			var b0 = pv.size()
+			for i in 5:
+				var t = i / 4.0
+				var w = en * (0.45 + 0.55 * sin(minf(t * 2.4, 1.571))) * pow(1.0 - t, 0.7) + 0.003
+				var c = kd * kb * (0.08 + 0.92 * t) + buk * t * t
+				pv.append(c - yy * w)
+				pv.append(c + yy * w)
+				uv.append(Vector2(0, t))
+				uv.append(Vector2(1, t))
+				pc.append(Color(k / float(n), 0, 0))
+				pc.append(Color(k / float(n), 0, 0))
+			for i in 4:
+				var q = b0 + i * 2
+				ix.append_array([q, q + 2, q + 1, q + 1, q + 2, q + 3])
+	var ar = []
+	ar.resize(Mesh.ARRAY_MAX)
+	ar[Mesh.ARRAY_VERTEX] = pv
+	ar[Mesh.ARRAY_TEX_UV] = uv
+	ar[Mesh.ARRAY_COLOR] = pc
+	ar[Mesh.ARRAY_INDEX] = ix
+	var m = ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
+	var mi = gi(m, _mat("kama", KAMA_SHADER))
+	mi.set_instance_shader_parameter("seed", randf() * 9.0)
+	mi.set_instance_shader_parameter("prog", 0.0)
+	mi.set_instance_shader_parameter("near", float(o.get("near", 3.0)))
+	mi.set_instance_shader_parameter("pal", float(o.get("pal", PAL_CLAY)))
+	put(host, mi, p)
+	mi.scale = Vector3.ONE * 0.25
+	var tw = mi.create_tween().set_parallel()
+	tw.tween_property(mi, "scale", Vector3.ONE, life * 0.35).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mi, "global_position", p + d * float(o.get("kay", boy * 0.25)), life).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_method(pf(mi, "prog"), 0.0, 1.0, life * 0.75).set_delay(life * 0.25)
+	tw.chain().tween_callback(mi.queue_free)
+	return mi
+
+
+## Bükük ışık yayı: noktalar boyunca akan, ucu sivri şerit (dipten kopup söner)
+static func yay(host: Node, pts: Array, w: float, life: float, o := {}) -> MeshInstance3D:
+	var o0: Vector3 = pts[0]
+	var pv = PackedVector3Array()
+	var uv = PackedVector2Array()
+	var pc = PackedColorArray()
+	var ix = PackedInt32Array()
+	var n = pts.size()
+	var yn: Vector3 = (pts[n / 2] - o0).cross(pts[n - 1] - o0)
+	yn = yn.normalized() if yn.length() > 0.001 else Vector3.RIGHT
+	for tur in 2:
+		var b0 = pv.size()
+		for i in n:
+			var t = i / float(n - 1)
+			var tg: Vector3 = (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized()
+			var ya = yn if tur == 0 else tg.cross(yn).normalized()
+			var ww = w * sin(PI * clampf(t * 0.92 + 0.06, 0.0, 1.0)) * (1.0 if tur == 0 else 0.55)
+			pv.append(pts[i] - o0 - ya * ww)
+			pv.append(pts[i] - o0 + ya * ww)
+			uv.append(Vector2(0, t))
+			uv.append(Vector2(1, t))
+			pc.append(Color(tur * 0.5, 0, 0))
+			pc.append(Color(tur * 0.5, 0, 0))
+		for i in n - 1:
+			var q = b0 + i * 2
+			ix.append_array([q, q + 2, q + 1, q + 1, q + 2, q + 3])
+	var ar = []
+	ar.resize(Mesh.ARRAY_MAX)
+	ar[Mesh.ARRAY_VERTEX] = pv
+	ar[Mesh.ARRAY_TEX_UV] = uv
+	ar[Mesh.ARRAY_COLOR] = pc
+	ar[Mesh.ARRAY_INDEX] = ix
+	var m = ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
+	var mi = gi(m, _mat("kama", KAMA_SHADER))
+	mi.set_instance_shader_parameter("seed", randf() * 9.0)
+	mi.set_instance_shader_parameter("prog", 0.0)
+	mi.set_instance_shader_parameter("near", float(o.get("near", 2.0)))
+	mi.set_instance_shader_parameter("pal", float(o.get("pal", PAL_CLAY)))
+	put(host, mi, o0)
+	var tw = mi.create_tween()
+	tw.tween_method(pf(mi, "prog"), 0.0, 1.0, life)
+	tw.tween_callback(mi.queue_free)
+	return mi
+
+
+## İnce ışık diski: nrm'e dik düzlemde patlar, ortası boşalıp ince çembere döner
+static func disk(host: Node, p: Vector3, nrm: Vector3, r: float, life: float, near := 2.0) -> MeshInstance3D:
+	var mi = gi(_quad(), _mat("disk", DISK_SHADER))
+	mi.set_instance_shader_parameter("seed", randf() * 9.0)
+	mi.set_instance_shader_parameter("fade", 1.0)
+	mi.set_instance_shader_parameter("near", near)
+	put(host, mi, p)
+	mi.basis = axis_basis(nrm) * Basis.from_scale(Vector3(r * 0.5, r * 0.5, 1.0))
+	var tw = mi.create_tween().set_parallel()
+	tw.tween_property(mi, "scale", Vector3(r * 2.0, r * 2.0, 1.0), life * 0.4).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_method(pf(mi, "fade"), 1.0, 0.0, life * 0.7).set_delay(life * 0.3)
+	tw.chain().tween_callback(mi.queue_free)
+	return mi
 
 
 static func _sphere() -> SphereMesh:
@@ -1199,21 +1463,27 @@ static func chest_mouth(host: Node, c: Node3D, dur := 1.4, s := 1.0) -> Node3D:
 	var stitches = gi(sb.build(), flat_mat())
 	m.add_child(stitches)
 	host.get_tree().current_scene.add_child(m)
+	var c_kutu := [c]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var m_kutu := [m]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
+	var stitches_kutu := [stitches]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	var follow = func(u: float) -> void:
-		if not is_instance_valid(m) or not is_instance_valid(c):
+		var c_can: Node3D = VFX.canli(c_kutu)
+		var m_can = VFX.canli(m_kutu)
+		var stitches_can = VFX.canli(stitches_kutu)
+		if not is_instance_valid(m_can) or not is_instance_valid(c_can):
 			return
-		var fd: Vector3 = c.face_dir()
+		var fd: Vector3 = c_can.face_dir()
 		var hs = 1.0
-		var md = c.get("model")
+		var md = c_can.get("model")
 		if md and is_instance_valid(md):
 			hs = (md as Node3D).scale.y
-		m.global_position = c.global_position + Vector3.UP * 1.3 * hs + fd * 0.3 * hs
-		m.global_basis = Basis.looking_at(-fd, Vector3.UP) * Basis.from_scale(Vector3.ONE * hs)
+		m_can.global_position = c_can.global_position + Vector3.UP * 1.3 * hs + fd * 0.3 * hs
+		m_can.global_basis = Basis.looking_at(-fd, Vector3.UP) * Basis.from_scale(Vector3.ONE * hs)
 		var op = clampf((u - 0.25) / 0.6, 0.0, 1.0)
 		up.position.y = 0.035 * op * s
 		lo.position.y = -0.035 * op * s
-		if is_instance_valid(stitches):
-			stitches.visible = op < 0.3
+		if is_instance_valid(stitches_can):
+			stitches_can.visible = op < 0.3
 	follow.call(0.0)
 	var tw = m.create_tween()
 	tw.tween_method(follow, 0.0, 1.0, dur)
@@ -1261,7 +1531,7 @@ static func flash(host: Node, p: Vector3, size: float, life: float, o := {}) -> 
 ## o: pal, near (7), lump (1), heat (1.0 başlangıç), rise (m/sn), vel (Vector3), squash (Vector3 yerel ölçek), dir (squash ekseni z),
 ##    grow (büyüme süresinin ömre oranı 0.35), cool (soğuma süresi oranı 0.7)
 static func fireball(host: Node, p: Vector3, r0: float, r1: float, life: float, o := {}) -> MeshInstance3D:
-	var mi = gi(_sphere(), blast_mat())
+	var mi = gi(_patlama(randi() % 3), blast_mat())
 	var heat0 = float(o.get("heat", 1.0))
 	mi.set_instance_shader_parameter("seed", randf() * 10.0)
 	mi.set_instance_shader_parameter("heat", heat0)
@@ -1278,9 +1548,11 @@ static func fireball(host: Node, p: Vector3, r0: float, r1: float, life: float, 
 	mi.basis = bas * Basis.from_scale(sq * ra)
 	var vel: Vector3 = o.get("vel", Vector3.ZERO) + Vector3.UP * float(o.get("rise", 0.8))
 	var tw = mi.create_tween().set_parallel()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(r: float) -> void:
-		if is_instance_valid(mi):
-			mi.basis = bas * Basis.from_scale(sq * r), ra, rb, life * float(o.get("grow", 0.35))).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		var mi_can = VFX.canli(mi_kutu)
+		if is_instance_valid(mi_can):
+			mi_can.basis = bas * Basis.from_scale(sq * r), ra, rb, life * float(o.get("grow", 0.35))).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_method(pf(mi, "heat"), heat0, 0.0, life * float(o.get("cool", 0.7))).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_method(pf(mi, "fade"), 1.0, 0.0, life * 0.45).set_delay(life * 0.55)
 	if vel.length() > 0.001:
@@ -1327,9 +1599,11 @@ static func ring(host: Node, p: Vector3, r0: float, r1: float, life: float, nrm 
 	mi.basis = bas * Basis.from_scale(Vector3(ra * 2.0, ra * 2.0, 1.0))
 	var w0 = float(o.get("w", 0.25))
 	var tw = mi.create_tween().set_parallel()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(r: float) -> void:
-		if is_instance_valid(mi):
-			mi.basis = bas * Basis.from_scale(Vector3(r * 2.0, r * 2.0, 1.0)), ra, rb, life * 0.75).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		var mi_can = VFX.canli(mi_kutu)
+		if is_instance_valid(mi_can):
+			mi_can.basis = bas * Basis.from_scale(Vector3(r * 2.0, r * 2.0, 1.0)), ra, rb, life * 0.75).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.tween_method(pf(mi, "w"), w0, w0 * 0.3, life)
 	tw.tween_method(pf(mi, "fade"), 1.0, 0.0, life * 0.5).set_delay(life * 0.5)
 	tw.chain().tween_callback(mi.queue_free)
@@ -1349,9 +1623,11 @@ static func soot(host: Node, p: Vector3, r: float, life: float, o := {}) -> Mesh
 	put(host, mi, floor_at(p) + Vector3.UP * 0.05)
 	mi.basis = bas * Basis.from_scale(Vector3(rr * 0.8, rr * 0.8, 1.0))
 	var tw = mi.create_tween().set_parallel()
+	var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 	tw.tween_method(func(v: float) -> void:
-		if is_instance_valid(mi):
-			mi.basis = bas * Basis.from_scale(Vector3(v * 2.0, v * 2.0, 1.0)), rr * 0.4, rr, float(o.get("grow", 0.25))).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		var mi_can = VFX.canli(mi_kutu)
+		if is_instance_valid(mi_can):
+			mi_can.basis = bas * Basis.from_scale(Vector3(v * 2.0, v * 2.0, 1.0)), rr * 0.4, rr, float(o.get("grow", 0.25))).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	if h0 > 0.0:
 		tw.tween_method(pf(mi, "heat"), h0, 0.0, life * 0.5)
 	tw.tween_method(pf(mi, "fade"), 1.0, 0.0, life * 0.35).set_delay(life * 0.65)
@@ -1365,16 +1641,18 @@ static func toss(host: Node, n: Node3D, p0: Vector3, v: Vector3, life: float, g 
 	var spin = Vector3(randf_range(-10, 10), randf_range(-10, 10), randf_range(-10, 10))
 	var stt = {"land": false}
 	var tw = n.create_tween()
+	var n_k := [n]   # kutu: kişi ölüp silinirse motor her karede hata basmasın
 	tw.tween_method(func(tm: float) -> void:
-		if not is_instance_valid(n) or stt["land"]:
+		var n_g: Node3D = VFX.canli(n_k)
+		if not is_instance_valid(n_g) or stt["land"]:
 			return
 		var pos = p0 + v * tm + Vector3.DOWN * 0.5 * g * tm * tm
 		var fy = Game.jutsu_floor_at(pos).y + 0.04
 		if pos.y < fy and tm > 0.05:
 			pos.y = fy
 			stt["land"] = true
-		n.global_position = pos
-		n.rotation = spin * tm, 0.0, life, life)
+		n_g.global_position = pos
+		n_g.rotation = spin * tm, 0.0, life, life)
 	tw.tween_property(n, "scale", Vector3.ONE * 0.01, 0.35)
 	tw.tween_callback(n.queue_free)
 
@@ -1524,12 +1802,14 @@ static func converge(host: Node, to: Vector3, t: float, n := 10, r := 1.2, o := 
 		var dly = randf() * t * 0.3
 		var tw = mi.create_tween()
 		tw.tween_interval(dly)
+		var mi_kutu := [mi]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(u: float) -> void:
-			if not is_instance_valid(mi):
+			var mi_can = VFX.canli(mi_kutu)
+			if not is_instance_valid(mi_can):
 				return
 			var a = a0 + u * 3.2
 			var rr = r * (1.0 - u)
-			mi.global_position = to + Vector3(cos(a) * rr, y0 * (1.0 - u), sin(a) * rr), 0.0, 1.0, maxf(0.05, t - dly)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			mi_can.global_position = to + Vector3(cos(a) * rr, y0 * (1.0 - u), sin(a) * rr), 0.0, 1.0, maxf(0.05, t - dly)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_callback(mi.queue_free)
 	var core = orb_mi(0.1, float(o.get("warm", 0.3)), 7.0)
 	put(host, core, to)

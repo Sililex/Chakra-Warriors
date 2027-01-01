@@ -29,12 +29,16 @@ void vertex() {
 	lp = VERTEX;
 	vc = COLOR.rgb;
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
+float hd_sm(float hd_a, float hd_b, float hd_x) { float hd_h = (hd_b - hd_a) * 0.5; return smoothstep(-1.0, 1.0, (hd_x - (hd_a + hd_b) * 0.5) * sign(hd_h) / max(abs(hd_h), fwidth(hd_x) * 0.7)); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	float n = 0.012 * sin(lp.x * 170.0) + 0.009 * sin(lp.x * 310.0 + 1.3);
 	float front = mix(-0.16, 0.16, burn) + n;
-	if (burn > 0.001 && lp.y < front) discard;
-	float e = burn > 0.001 ? 1.0 - smoothstep(0.0, 0.028, lp.y - front) : 0.0;
+	{ hd_k *= ((burn > 0.001) ? hd_ken((lp.y) - (front)) : 1.0); }
+	float e = burn > 0.001 ? 1.0 - hd_sm(0.0, 0.028, lp.y - front) : 0.0;
 	ALBEDO = mix(vc, e > 0.55 ? vec3(1.0, 0.72, 0.18) : vec3(0.1, 0.06, 0.05), e);
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -52,14 +56,17 @@ void vertex() {
 	VERTEX = v.xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float a = atan(p.y, p.x);
 	float e = 0.82 + 0.1 * sin(a * 5.0 + sd * 31.0) - prog * prog * (0.5 + 0.45 * sin(p.x * 6.0 + sd * 19.0) * sin(p.y * 6.0));
-	if (r > e || -VERTEX.z < 0.4) discard;
+	{ hd_k *= (hd_ken((e) - (r))); hd_k *= (hd_ken((-VERTEX.z) - (0.4))); }
 	float h = 1.0 - prog * 1.35 + (0.35 - r * 0.35) + (p.y * 0.18);
-	ALBEDO = h > 0.72 ? vec3(0.98, 0.95, 0.84) : (h > 0.36 ? vec3(0.96, 0.77, 0.36) : (h > 0.05 ? vec3(0.9, 0.42, 0.13) : vec3(0.2, 0.17, 0.16)));
+	ALBEDO = mix(mix(mix(vec3(0.2, 0.17, 0.16), vec3(0.9, 0.42, 0.13), hd_ken((h) - (0.05))), vec3(0.96, 0.77, 0.36), hd_ken((h) - (0.36))), vec3(0.98, 0.95, 0.84), hd_ken((h) - (0.72)));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
@@ -80,25 +87,32 @@ void vertex() {
 	VERTEX = v.xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = abs(UV * 2.0 - 1.0);
 	float b = max(p.x, p.y) + 0.16 * sin(UV.x * 19.0 + sd * 30.0) * sin(UV.y * 15.0);
 	float front = 1.1 - age * 0.95;
-	if (b > front) discard;
-	ALBEDO = b > front - 0.17 ? vec3(1.0, 0.5, 0.12) : (max(p.x, p.y) > 0.76 ? vec3(0.76, 0.27, 0.32) : vec3(0.91, 0.88, 0.76));
+	{ hd_k *= (hd_ken((front) - (b))); }
+	ALBEDO = mix(mix(vec3(0.91, 0.88, 0.76), vec3(0.76, 0.27, 0.32), hd_ken((max(p.x, p.y)) - (0.76))), vec3(1.0, 0.5, 0.12), hd_ken((b) - (front - 0.17)));
+	if (hd_k < 0.5) { discard; }
 }
 """
 
 const MARK_SH := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 instance uniform float fade_k = 1.0;
+float hd_ken(float hd_d) { float hd_w = fwidth(hd_d); return hd_w < 0.000001 ? step(0.0, hd_d) : clamp(hd_d / hd_w + 0.5, 0.0, 1.0); }
 void fragment() {
+	float hd_k = 1.0;   // kenar örtmesi: kesilen kenar pikselin kapladığı kadar çizilir (HD kenar)
 	vec2 p = UV * 2.0 - 1.0;
 	float a = atan(p.y, p.x);
 	float e = 0.68 + 0.13 * sin(a * 7.0 + 0.8) + 0.08 * sin(a * 17.0);
-	if (length(p) > e) discard;
+	{ hd_k *= (hd_ken((e) - (length(p)))); }
 	ALBEDO = vec3(0.07, 0.06, 0.06);
 	ALPHA = fade_k * 0.78;
+	if (hd_k < 0.01) { discard; }
+	ALPHA *= hd_k;
 }
 """
 
@@ -306,7 +320,7 @@ static func player_use(p: Node3D) -> void:
 		return
 	var nm = str(Data.items.get("kibaku_fuda", {"name": "Kibaku Fuda"})["name"])
 	if not c.tool_owned("kibaku_fuda"):
-		Hud.msg("%s sende yok — pazardan bir kez al, sonra sınırsız." % nm, Color(1, 0.6, 0.5))
+		Hud.msg("%s kalmadı: silahçıdan al ya da attıklarını topla." % nm, Color(1, 0.6, 0.5))
 		return
 	if float(c.tool_cd.get("kibaku_fuda", 0.0)) > 0.0:
 		Hud.msg("%s hazır değil: %d sn" % [nm, ceili(float(c.tool_cd["kibaku_fuda"]))], Color(1, 0.75, 0.5))
@@ -326,6 +340,7 @@ static func player_use(p: Node3D) -> void:
 	Sfx.play("th_paper", start, 1.5, 0.5)
 	Mastery.gain(Game.profile, "shurikenjutsu", 0.2)
 	p.set_meta("kf_atis", now)
+	LazyFx.g("Stats").harca("kibaku_fuda")
 	launch(p, start, aim, tgt)
 	if mine.is_empty():
 		Hud.msg("Patlatmak için aleti iki kez at (Sıçan mührü)", Color(0.95, 0.85, 0.65), 2.5)
@@ -388,7 +403,9 @@ static func _explode(s: Dictionary) -> void:
 		sc.global_transform = Transform3D(Basis(xx, nr, xx.cross(nr)).rotated(nr, randf() * TAU), at + nr * 0.03)
 		var tw = sc.create_tween()
 		tw.tween_interval(5.0)
+		var sc_kutu := [sc]   # kişi ölüp silinirse motor her karede hata basmasın (VFX.canli)
 		tw.tween_method(func(v: float):
-			if is_instance_valid(sc):
-				sc.set_instance_shader_parameter("fade_k", v), 1.0, 0.0, 1.6)
+			var sc_can = VFX.canli(sc_kutu)
+			if is_instance_valid(sc_can):
+				sc_can.set_instance_shader_parameter("fade_k", v), 1.0, 0.0, 1.6)
 		tw.tween_callback(sc.queue_free)

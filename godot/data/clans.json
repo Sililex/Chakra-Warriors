@@ -24,11 +24,13 @@
    "yu",
    "shimo",
    "tani"
-  ]
+  ],
+  "reserve": 1.0,
+  "regen": 1.0
  },
  "uchiha": {
   "name": "Uchiha",
-  "desc": "Sharingan: öngörü, teknik kopyalama, genjutsu. Mangekyō en yakınını kaybetmenin acısıyla uyanır; kullandıkça kör eder (Ebedi Mangekyō çözer). Katona yatkın; İzanagi, Susanoo. Konoha'da Naka Tapınağı'nın altında klanın taş tableti durur.",
+  "desc": "Sharingan: öngörü, teknik kopyalama, genjutsu. Mangekyō en yakınını kaybetmenin acısıyla uyanır; kullandıkça kör eder. Katona yatkın; İzanagi, Susanoo. Klanın bu gözlerle ilgili eski sırları vardır.",
   "kg": "Sharingan (dojutsu; evolves 1 -> 2 -> 3 tomoe, rare Mangekyo Sharingan); strong ",
   "eye": [
    0.12,
@@ -37,12 +39,13 @@
   ],
   "dojutsu": "sharingan",
   "bonus": {
-   "jutsu": 0.1,
-   "chakra": 10
+   "jutsu": 0.1
   },
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 1.2,
+  "regen": 1.1
  },
  "nara": {
   "name": "Nara",
@@ -53,12 +56,12 @@
    0.18,
    0.15
   ],
-  "bonus": {
-   "chakra": 20
-  },
+  "bonus": {},
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 0.95,
+  "regen": 1.2
  },
  "akimichi": {
   "name": "Akimichi",
@@ -75,7 +78,9 @@
   },
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 1.3,
+  "regen": 1.0
  },
  "yamanaka": {
   "name": "Yamanaka",
@@ -86,12 +91,12 @@
    0.7,
    0.85
   ],
-  "bonus": {
-   "chakra": 25
-  },
+  "bonus": {},
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 1.0,
+  "regen": 1.2
  },
  "aburame": {
   "name": "Aburame",
@@ -103,12 +108,13 @@
    0.1
   ],
   "bonus": {
-   "chakra": 20,
    "hp": 10
   },
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 1.0,
+  "regen": 1.1
  },
  "inuzuka": {
   "name": "Inuzuka",
@@ -125,11 +131,13 @@
   },
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 0.95,
+  "regen": 1.0
  },
  "senju": {
   "name": "Senju",
-  "desc": "Dev chakra havuzu ve kusursuz chakra kontrolü: chakrası iki kat hızlı dolar; Senju hücresi yaraları da çabuk kapatır. Mokuton yalnız Doton ve Suiton birlikte varsa uyanır — nadir kan.",
+  "desc": "Dev chakra rezervi ve kusursuz chakra kontrolü: chakrası iki kat hızlı dolar; Senju hücresi yaraları da çabuk kapatır. Mokuton yalnız Doton ve Suiton birlikte varsa uyanır — nadir kan.",
   "kg": "Extraordinary chakra/life force; very rare Wood Release (Mokuton) kekkei genkai;",
   "eye": [
    0.3,
@@ -141,16 +149,17 @@
   ],
   "kg_level": 15,
   "bonus": {
-   "hp": 20,
-   "chakra": 60
+   "hp": 20
   },
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 2.0,
+  "regen": 2.0
  },
  "uzumaki": {
   "name": "Uzumaki",
-  "desc": "Olağanüstü yaşam gücü: canı yüksektir, yaraları üç kat hızlı kapanır, chakrası da hızlı dolar. Fūinjutsu ustası; Kongō Fūsa mühür zincirleri ve mühür teknikleri.",
+  "desc": "Bütün klanların en büyük chakra rezervi ve en hızlı chakra dolumu. Yaşam gücü de olağanüstüdür: canı yüksektir, yaraları üç kat hızlı kapanır. Fūinjutsu ustası; Kongō Fūsa mühür zincirleri ve mühür teknikleri.",
   "kg": "Exceptional life force and chakra; master sealing techniques (fuinjutsu); rare A",
   "eye": [
    0.25,
@@ -158,12 +167,13 @@
    0.85
   ],
   "bonus": {
-   "hp": 60,
-   "chakra": 20
+   "hp": 60
   },
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 2.3,
+  "regen": 2.2
  },
  "kaguya": {
   "name": "Kaguya",
@@ -184,7 +194,9 @@
   },
   "villages": [
    "kiri"
-  ]
+  ],
+  "reserve": 1.15,
+  "regen": 1.0
  },
  "yuki": {
   "name": "Yuki",
@@ -200,12 +212,13 @@
   ],
   "kg_level": 1,
   "bonus": {
-   "chakra": 20,
    "jutsu": 0.05
   },
   "villages": [
    "kiri"
-  ]
+  ],
+  "reserve": 1.1,
+  "regen": 1.0
  },
  "hyuga": {
   "name": "Hyūga",
@@ -222,7 +235,9 @@
   },
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 1.0,
+  "regen": 1.25
  },
  "hozuki": {
   "name": "Hōzuki",
@@ -238,12 +253,13 @@
   ],
   "kg_level": 1,
   "bonus": {
-   "hp": 15,
-   "chakra": 15
+   "hp": 15
   },
   "villages": [
    "kiri"
-  ]
+  ],
+  "reserve": 1.0,
+  "regen": 1.0
  },
  "sarutobi": {
   "name": "Sarutobi",
@@ -255,12 +271,13 @@
    0.12
   ],
   "bonus": {
-   "chakra": 25,
    "jutsu": 0.08
   },
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 1.2,
+  "regen": 1.0
  },
  "hatake": {
   "name": "Hatake",
@@ -277,7 +294,9 @@
   },
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 0.85,
+  "regen": 1.2
  },
  "chinoike": {
   "name": "Chinoike",
@@ -290,16 +309,17 @@
   ],
   "dojutsu": "ketsuryugan",
   "bonus": {
-   "chakra": 20,
    "jutsu": 0.05
   },
   "villages": [
    "kumo"
-  ]
+  ],
+  "reserve": 1.05,
+  "regen": 1.0
  },
  "hoshigaki": {
   "name": "Hoshigaki",
-  "desc": "Sis'in köpekbalığı benzeri savaşçıları. Dev chakra deposu, Suiton ustalığı.",
+  "desc": "Sis'in köpekbalığı benzeri savaşçıları. Dev chakra rezervi, Suiton ustalığı.",
   "kg": "Köpekbalığı Soyu",
   "eye": [
    0.85,
@@ -307,12 +327,13 @@
    0.75
   ],
   "bonus": {
-   "chakra": 80,
    "hp": 20
   },
   "villages": [
    "kiri"
-  ]
+  ],
+  "reserve": 2.0,
+  "regen": 1.2
  },
  "kurama": {
   "name": "Kurama",
@@ -323,12 +344,12 @@
    0.3,
    0.55
   ],
-  "bonus": {
-   "chakra": 30
-  },
+  "bonus": {},
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 1.1,
+  "regen": 1.0
  },
  "fuma": {
   "family_arts": [
@@ -350,7 +371,9 @@
   "villages": [
    "konoha",
    "kumo"
-  ]
+  ],
+  "reserve": 0.95,
+  "regen": 1.0
  },
  "kamizuru": {
   "name": "Kamizuru",
@@ -362,12 +385,13 @@
    0.2
   ],
   "bonus": {
-   "hp": 20,
-   "chakra": 20
+   "hp": 20
   },
   "villages": [
    "iwa"
-  ]
+  ],
+  "reserve": 1.05,
+  "regen": 1.0
  },
  "sabaku": {
   "name": "Kazekage Ailesi",
@@ -388,7 +412,9 @@
   },
   "villages": [
    "suna"
-  ]
+  ],
+  "reserve": 1.15,
+  "regen": 1.0
  },
  "shirogane": {
   "name": "Shirogane",
@@ -399,12 +425,12 @@
    0.4,
    0.35
   ],
-  "bonus": {
-   "chakra": 30
-  },
+  "bonus": {},
   "villages": [
    "suna"
-  ]
+  ],
+  "reserve": 1.0,
+  "regen": 1.15
  },
  "terumi": {
   "name": "Terumi",
@@ -421,12 +447,13 @@
   ],
   "kg_level": 8,
   "bonus": {
-   "chakra": 30,
    "jutsu": 0.1
   },
   "villages": [
    "kiri"
-  ]
+  ],
+  "reserve": 1.25,
+  "regen": 1.0
  },
  "karatachi": {
   "name": "Karatachi",
@@ -442,7 +469,9 @@
   },
   "villages": [
    "kiri"
-  ]
+  ],
+  "reserve": 1.15,
+  "regen": 1.0
  },
  "yotsuki": {
   "name": "Yotsuki",
@@ -459,7 +488,9 @@
   },
   "villages": [
    "kumo"
-  ]
+  ],
+  "reserve": 1.35,
+  "regen": 1.0
  },
  "iburi": {
   "name": "Iburi",
@@ -476,7 +507,9 @@
   },
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 1.0,
+  "regen": 1.0
  },
  "shimura": {
   "name": "Shimura",
@@ -488,12 +521,13 @@
    0.22
   ],
   "bonus": {
-   "jutsu": 0.06,
-   "chakra": 10
+   "jutsu": 0.06
   },
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 1.05,
+  "regen": 1.0
  },
  "tsuchigumo": {
   "name": "Tsuchigumo",
@@ -505,12 +539,13 @@
    0.5
   ],
   "bonus": {
-   "hp": 20,
-   "chakra": 10
+   "hp": 20
   },
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 1.05,
+  "regen": 1.0
  },
  "jugo": {
   "name": "Jūgo Soyu",
@@ -527,7 +562,9 @@
   },
   "villages": [
    "iwa"
-  ]
+  ],
+  "reserve": 1.35,
+  "regen": 1.0
  },
  "funato": {
   "name": "Funato",
@@ -539,15 +576,17 @@
    0.6
   ],
   "bonus": {
-   "chakra": 20,
    "speed": 0.03
   },
   "villages": [
    "kiri"
-  ]
+  ],
+  "reserve": 1.05,
+  "regen": 1.0
  },
  "namikaze": {
   "family_arts": [
+   "hiraishin_kunai",
    "hiraishin_no_jutsu",
    "rasengan"
   ],
@@ -565,7 +604,9 @@
   },
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 1.1,
+  "regen": 1.1
  },
  "yuhi": {
   "name": "Yūhi",
@@ -577,12 +618,13 @@
    0.2
   ],
   "bonus": {
-   "jutsu": 0.06,
-   "chakra": 15
+   "jutsu": 0.06
   },
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 0.95,
+  "regen": 1.15
  },
  "gekko": {
   "family_arts": [
@@ -603,7 +645,9 @@
   },
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 0.85,
+  "regen": 1.0
  },
  "mitarashi": {
   "family_arts": [
@@ -625,7 +669,9 @@
   },
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 0.95,
+  "regen": 1.0
  },
  "shiranui": {
   "name": "Shiranui",
@@ -642,7 +688,9 @@
   },
   "villages": [
    "konoha"
-  ]
+  ],
+  "reserve": 0.9,
+  "regen": 1.0
  },
  "momochi": {
   "family_arts": [
@@ -667,7 +715,9 @@
   },
   "villages": [
    "kiri"
-  ]
+  ],
+  "reserve": 1.05,
+  "regen": 1.0
  },
  "kurosuki": {
   "family_arts": [
@@ -689,7 +739,9 @@
   },
   "villages": [
    "kiri"
-  ]
+  ],
+  "reserve": 1.0,
+  "regen": 1.0
  },
  "hagoromo": {
   "name": "Hagoromo",
@@ -706,7 +758,9 @@
   },
   "villages": [
    "kiri"
-  ]
+  ],
+  "reserve": 1.15,
+  "regen": 1.0
  },
  "tenro": {
   "name": "Tenrō",
@@ -718,12 +772,13 @@
    0.18
   ],
   "bonus": {
-   "chakra": 15,
    "jutsu": 0.04
   },
   "villages": [
    "kusa"
-  ]
+  ],
+  "reserve": 1.0,
+  "regen": 1.0
  },
  "suien": {
   "name": "Suien",
@@ -735,11 +790,104 @@
    0.34
   ],
   "bonus": {
-   "chakra": 40,
    "jutsu": 0.03
   },
   "villages": [
    "taki"
-  ]
+  ],
+  "reserve": 1.3,
+  "regen": 1.0
+ },
+ "kosetsu": {
+  "name": "Kōsetsu",
+  "desc": "Shimogakure'nin kar ve kırağı ustaları. Toprağı iğne iğne dondurur, buzda kaydırır, soğuk havanın içinde kaybolurlar. Sabırla yıpratan, alan tutan bir klan. Suiton yatkın.",
+  "kg": "Setton (Kar ve Kırağı)",
+  "eye": [
+   0.55,
+   0.68,
+   0.78
+  ],
+  "bonus": {
+   "jutsu": 0.04
+  },
+  "villages": [
+   "shimo"
+  ],
+  "reserve": 1.0,
+  "regen": 1.0
+ },
+ "hibiki": {
+  "name": "Hibiki",
+  "desc": "Otogakure'nin ses dövüşçüleri. Kollarındaki akortlu bronz bileklikler her darbeyi titreşime çevirir: dengeyi bozar, sersemletir, mühür dizdirmez. Yakın dövüş klanı.",
+  "kg": "Kyōon (Titreşim)",
+  "eye": [
+   0.45,
+   0.3,
+   0.2
+  ],
+  "bonus": {
+   "melee": 0.1,
+   "speed": 0.03
+  },
+  "villages": [
+   "oto"
+  ],
+  "reserve": 1.0,
+  "regen": 1.0
+ },
+ "amadoku": {
+  "name": "Amadoku",
+  "desc": "Amegakure'nin zehircileri. Zehirleri tek vuruşta öldürmez, birikir: beş kademeye kadar ağırlaşır, sonra bir anda patlatılır. Yağmurda büyür, kendi zehirlerine dayanıklıdırlar.",
+  "kg": "Uchidoku (Biriken Zehir)",
+  "eye": [
+   0.5,
+   0.42,
+   0.2
+  ],
+  "bonus": {
+   "poison_resist": 0.35
+  },
+  "villages": [
+   "ame"
+  ],
+  "reserve": 1.0,
+  "regen": 1.0
+ },
+ "yuzen": {
+  "name": "Yūzen",
+  "desc": "Yugakure'nin kaplıca bekçileri. Sıcak suyu ve buharı hem şifa hem silah olarak kullanırlar: yarayı kapatır, rakibi haşlar, buharın içinde kaybolurlar. Suiton yatkın.",
+  "kg": "Tōjisui (Şifalı Kaplıca)",
+  "eye": [
+   0.42,
+   0.33,
+   0.28
+  ],
+  "bonus": {
+   "hp": 25
+  },
+  "villages": [
+   "yu"
+  ],
+  "reserve": 1.1,
+  "regen": 1.0
+ },
+ "kazetsuna": {
+  "name": "Kazetsuna",
+  "desc": "Tanigakure'nin tel ve tuzak ustaları. Vadinin iki yamacına çelik tel gerer, rakibi kendi seçtikleri yere çekerler. Rüzgâr da onlardan yana eser. Fūton yatkın.",
+  "kg": "Tsunajutsu (Tel Sanatı)",
+  "eye": [
+   0.36,
+   0.42,
+   0.34
+  ],
+  "bonus": {
+   "speed": 0.05,
+   "jutsu": 0.03
+  },
+  "villages": [
+   "tani"
+  ],
+  "reserve": 1.0,
+  "regen": 1.0
  }
 }

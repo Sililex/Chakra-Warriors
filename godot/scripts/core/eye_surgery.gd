@@ -276,9 +276,9 @@ static func operate(uid: int, slot: String, kind: String) -> void:
 		CastAnim.play(p, "shousen", OP_TIME)   # kendi elleri kendi gözünde
 	var tw = p.create_tween()
 	for i in int(OP_TIME / 0.5):
-		tw.tween_callback(func():
+		tw.tween_callback(Combat.if_alive([p], func():
 			if is_instance_valid(p):
-				FX.hit_spark(_eye_pos(p), Color(0.45, 1.0, 0.55), 0.12))
+				FX.hit_spark(_eye_pos(p), Color(0.45, 1.0, 0.55), 0.12)))
 		tw.tween_interval(0.5)
 	tw.tween_callback(func():
 		if is_instance_valid(aura):
@@ -571,9 +571,9 @@ static func operate_friend(fid: String, uids: Array, sis: Array, kind: String) -
 	Sfx.play("heal", n.global_position + Vector3.UP)
 	var tw = p.create_tween()
 	for i in int(t / 0.5):
-		tw.tween_callback(func():
+		tw.tween_callback(Combat.if_alive([n], func():
 			if is_instance_valid(n):
-				FX.hit_spark(_eye_pos(n), Color(0.45, 1.0, 0.55), 0.12))
+				FX.hit_spark(_eye_pos(n), Color(0.45, 1.0, 0.55), 0.12)))
 		tw.tween_interval(0.5)
 	tw.tween_callback(func():
 		if is_instance_valid(n):
