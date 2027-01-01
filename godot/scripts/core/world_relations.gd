@@ -287,7 +287,8 @@ static func sway_of(m: String) -> String:
 ## Köyün görevde olmayan, sağlam gerçek ninjaları (rütbe ≥ min_rank)
 static func _people(v: String, min_rank := 0) -> Array:
 	return WorldPeople.all().values().filter(func(p): return String(p["village"]) == v and WorldPeople.alive(p) and not WorldPeople.is_rogue(p) \
-		and not p.has("kage") and int(p["rank"]) >= min_rank and WorldPeople.uygun(p))
+		and not p.has("kage") and int(p["rank"]) >= min_rank and WorldPeople.uygun(p) \
+		and not WorldDay.yakin_tanidik(String(p["id"])))   # tanıdığının başına gelen, yetişebileceğin bir olaydır (Tehlike)
 
 
 static func _event(k: String) -> void:

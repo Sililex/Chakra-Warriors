@@ -41,7 +41,8 @@ func active() -> Dictionary:
 
 ## KURAL: oyuncu bir işin ortasındayken (görev, yol antrenmanı, sınav, boss) dünya araya kimseyi sokmaz —
 ## av-ninjaları, Akatsuki çifti, yol olayları, tanıyan köy takımları, köy baskını bekler
-func quiet() -> bool:
+## haric: bu Bingo hedefinin sahnede olması sayılmaz (Tehlike: dostunu sıkıştıran kaçağın ta kendisi)
+func quiet(haric := -1) -> bool:
 	if Game.has_meta("arena"):
 		return true   # arena deneme sürümü: araya olay / doğuş girmez
 	if Game.has_meta("kamui_space"):
@@ -59,9 +60,9 @@ func quiet() -> bool:
 	if Game.player and Game.player.get("scene_hold") and float(Game.player.input_locked) > 0.0:
 		return true   # ara sahne (miras, son nefes, son düello, tören): ulak / olay araya girmez
 	_bb_prune()   # ölen / silinen hedefin bayat kaydı sessizliği sonsuza dek açık tutmasın (#78/#79)
-	if not _bb_spawned.is_empty():   # Bingo Kitabı hedefi (jinchūriki dahil) sahnede: av sürüyor
+	if _bb_spawned.keys().any(func(k): return int(k) != haric):   # Bingo Kitabı hedefi (jinchūriki dahil) sahnede: av sürüyor
 		return true
-	return Hud.boss != null and is_instance_valid(Hud.boss)
+	return Hud.boss != null and is_instance_valid(Hud.boss) and not (haric >= 0 and Hud.boss in _bb_spawned.get(haric, []))
 
 
 func _vpos(id: String, dx := 0.0, dy := 0.0) -> Vector3:

@@ -548,14 +548,14 @@ static func saldiri(fid: String, body: Node3D) -> bool:
 
 
 ## Tanıdık uzakta, görevde öldü: onu öldüren de dünyada biridir — adı Bingo Kitabı'na yazılır
-static func slain_far(fid: String, what: String) -> void:
+static func slain_far(fid: String, what: String, kim := {}) -> void:
 	if not Friends.all().has(fid):
 		return
 	var f: Dictionary = Friends.all()[fid]
 	f["status"] = "öldü"
 	f["party"] = false
 	f.erase("injury")
-	var e2: Dictionary = katil(f)
+	var e2: Dictionary = kim if not kim.is_empty() else katil(f)
 	e2["kin_victim"] = fid
 	(e2["crimes"] as Array).insert(0, "Öldürdüğü kişi: %s" % String(f["name"]))
 	f["killer"] = int(e2["id"])

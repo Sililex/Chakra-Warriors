@@ -635,6 +635,12 @@ static func regard_node(n: Node) -> Dictionary:
 
 
 # ====================================================================== tanışma (Friends ile köprü)
+## Bağın olan tanıdık (20+): hayatı Friends olaylarından yürür, uzak dünya olayları onu sessizce öldürmez
+static func yakin_tanidik(wid: String) -> bool:
+	var fid := friend_of(wid)
+	return fid != "" and int(LazyFx.g("Friends").all()[fid].get("bond", 0)) >= 20
+
+
 static func friend_of(wid: String) -> String:
 	if wid == "":
 		return ""

@@ -246,7 +246,7 @@ func _bitir(k: String, puan: float) -> void:
 	if _takim():
 		for key in ["m0", "m1", "sensei"]:
 			if F.all().has(LazyFx.g("GeninSquad").fid(key)):
-				F.add_bond(LazyFx.g("GeninSquad").fid(key), 3 if k == "takim" else 1, true)
+				F.add_bond(LazyFx.g("GeninSquad").fid(key), 3 if k == "takim" else 1, true, true)
 				if key != "sensei":
 					F.idman_gelis(LazyFx.g("GeninSquad").fid(key), 0.4)   # takım arkadaşların da aynı sabah çalıştı
 	var s: String = ["Zor bir gündü. Yarın daha iyi olacak; önemli olan gelmen.", "Fena değil. Nerede takıldığını biliyorsun, oraya çalış.", "Çok iyi! Bunu iki kez göstermeme gerek kalmadı."][0 if puan < 0.4 else (1 if puan < 0.8 else 2)]

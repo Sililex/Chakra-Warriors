@@ -287,14 +287,36 @@ static func keep_peak(f: Dictionary) -> void:
 	f["peak"] = maxi(int(f.get("peak", 0)), int(f.get("bond", 0)))
 
 
-static func add_bond(id: String, n: int, quiet := false) -> void:
+## BAĞ DENGESİ (2027-01-01 kullanıcı: "ekibin ile hiç konuşmasan bile 100 oluyor, bağ kurmak aşırı kolay"): eski "en az 5" tabanı
+## takımla gezmenin +1'ini +5 yapıyordu. Şimdi: gündelik kazanç bağ büyüdükçe küçülür (kesri birikir), yan yana durmak / birlikte
+## görev (pasif) PASIF_TAVAN'da durur, üstü seninle konuşmak ister. Büyük olay (12+: hayat kurtarma, öcünü alma) tam işler.
+const PASIF_TAVAN := 40
+const BUYUK_OLAY := 12
+
+
+static func bag_carpan(b: int) -> float:
+	return 1.0 if b < 30 else (0.6 if b < 60 else (0.3 if b < 80 else 0.12))
+
+
+static func add_bond(id: String, n: int, quiet := false, pasif := false) -> void:
 	var f: Dictionary = all().get(id, {})
 	if f.is_empty():
 		return
 	var before = level_name(int(f["bond"]))
 	if n > 0:
-		n = int(round(n * (1.0 + LazyFx.g("Stats").skill(pr(), "charm"))))   # Sosyal: Sohbet Ustası / Karizma
-		n = maxi(n, 5)   # 2026-11-30 kullanıcı: "bağ 1-2 geliyor, çok az; en az 5 yap" (her olumlu kazanım)
+		var b0 := int(f["bond"])
+		if pasif and b0 >= PASIF_TAVAN:
+			return
+		var g: float = n * (1.0 + LazyFx.g("Stats").skill(pr(), "charm"))   # Sosyal: Sohbet Ustası / Karizma
+		if n < BUYUK_OLAY:
+			g = g * bag_carpan(b0) + float(f.get("bond_k", 0.0))
+			f["bond_k"] = g - floorf(g)
+			g = floorf(g)
+		n = int(round(g))
+		if pasif:
+			n = mini(n, PASIF_TAVAN - b0)
+		if n <= 0:
+			return   # kesir birikti, henüz bir puan etmedi
 	keep_peak(f)   # düşmeden önceki yakınlık da sayılır (eskiden yalnız düşmüş değer yazılıyordu)
 	f["bond"] = clampi(int(f["bond"]) + n, -100, 100)
 	f["peak"] = maxi(int(f.get("peak", 0)), int(f["bond"]))   # en yüksek yakınlık (ihanet/kaçış sonrası da hatırlanır: Mangekyō)
@@ -673,6 +695,9 @@ static func _friend_opts(id: String, v: Node) -> Array:
 		opts.append({"label": "Sohbet et...", "cb": func(): _topic_dialog(id)})
 	if now - float(f.get("last_gift", 0.0)) >= GIFT_CD:
 		opts.append_array(LazyFx.g("DostDugun").konusma(id))
+		opts.append_array(LazyFx.g("ClanLead").dost_secenek(id))
+		opts.append_array(LazyFx.g("Kacis").konusma(id))
+		opts.append_array(LazyFx.g("Sinav").konusma(id))
 		opts.append({"label": "Hediye ver...", "cb": func(): _gift_dialog(id)})
 	if b >= 0 and f.get("ninja", true):
 		opts.append({"label": "Silah ver...", "cb": func(): weapon_dialog(String(f["name"]), f, func(): _rearm(id))})
@@ -1556,11 +1581,13 @@ static func on_player_pardon() -> void:
 
 
 ## Ninja dostun savaşçı arketipi: seviye oyuncuya ve rütbesine göre
-static func arch(f: Dictionary) -> Dictionary:
+## taban: kişinin kendi rütbesinin gücü (oyuncudan bağımsız sahnelerde; Tehlike)
+static func arch(f: Dictionary, taban := 0) -> Dictionary:
 	var lv = maxi(5, int(pr().get("level", 1)) - 2 + int(f.get("rank", 0)) * 4 + randi_range(-1, 1))
 	lv += int(float(f.get("idman", 0.0)))   # birlikte idman yaptıkça kazandığı kendi gücü
 	if f.has("pupil_lv"):
 		lv = int(f["pupil_lv"])   # öğrencin: oyuncuya göre değil, kendi gelişimiyle
+	lv = maxi(lv, taban)
 	var c = String(f.get("clan", ""))
 	var a: Dictionary
 	if c != "":
@@ -1805,13 +1832,16 @@ func _life_event() -> void:
 				f["olay_t"] = now   # kaçış, görev, yara, ölüm, yas: aynı kişiye üst üste gelmez
 			match String(o["ad"]):
 				"ihanet": _betrayal_event(id)
-				"kacis": _defect(id)
-				"terfi": _ol_terfi(id)
+				"kacis": LazyFx.g("Kacis").basla(id)
+				"terfi":
+					if not LazyFx.g("Sinav").basla(id):
+						_ol_terfi(id)
 				"evlilik": _ol_evlilik(id)
 				"cocuk": _ol_cocuk(id)
 				"uzun_gorev": _ol_uzun_gorev(id)
 				"yaralanma": _ol_yara(id)
-				"olum": LazyFx.g("KinDrama").slain_far(id, "Bir görevde öldü")
+				"intikam": LazyFx.g("Yas").intikam(id)
+				"saldiri": LazyFx.g("Tehlike").basla(id)   # ölüm zarı yok: saldırıya uğrar, sonucu güçler ya da sen belirlersin
 				"ebeveyn_kaybi": _ol_ebeveyn(id)
 	# köyden kimi zaman tanımadığın ninjalar da kaçar (Bingo Kitabı'na girer)
 	if randf() < 0.03 and not WorldPeople.bingo_from_world(Progress.home()).is_empty():
@@ -1919,10 +1949,10 @@ func _despawn(m: Dictionary) -> void:
 		n.queue_free()
 
 
-func _spawn(id: String) -> Node:
+func _spawn(id: String, taban := 0) -> Node:
 	var f: Dictionary = all()[id]
 	var e = Enemy.new()
-	e.setup(arch(f))
+	e.setup(arch(f, taban))
 	e.team = "player"
 	e.set_meta("teammate", true)
 	e.set_meta("respawn", false)
@@ -2085,6 +2115,10 @@ static func where(id: String) -> Vector3:
 			return Vector3.INF
 		var rp := Vector3(float(rh[0]), float(rh[1]), float(rh[2]))
 		return Vector3.INF if LazyFx.g("Crime")._village_at(rp) != "" else rp
+	if LazyFx.g("Kacis").kapida(f):   # kaçmaya karar vermiş: son gece köy kapısında
+		return LazyFx.g("Kacis").kapi(f)
+	if LazyFx.g("Sinav").alanda(f) and not in_hospital(f):   # sınav günü antrenman alanında
+		return LazyFx.g("Sinav").alan()
 	if in_hospital(f):   # yaralı: köyünün hastanesi işaretlenir (eskiden "hastanede" yazıp köyün ortasını gösteriyordu)
 		return Exams.find_point(["hospital"], String(f.get("village", Progress.home())))
 	if id == HomeLife.host_id() and HomeLife.host_home():   # eşin / annen evde: kapının önü işaretlenir (kendisi içeride)
@@ -2213,10 +2247,7 @@ static func _job_pos(f: Dictionary) -> Vector3:
 	var seed_a = float(hash(String(f.get("name", ""))) % 1000) / 1000.0
 	match job_of(f):
 		"nöbet":
-			var gates: Array = v.get("gates", [180.0])
-			var g = float(gates[int(seed_a * 97.0) % maxi(1, gates.size())])
-			var gp = c + Vector2(sin(deg_to_rad(g)), cos(deg_to_rad(g))) * (r * 0.9) + Vector2(seed_a * 10.0 - 5.0, 0)
-			return Game.from_map(gp)
+			return LazyFx.g("Kacis").kapi(f)
 		"antrenman":
 			return Game.from_map(c + Vector2(cos(seed_a * TAU), sin(seed_a * TAU)) * r * 0.35)
 		"hastane":   # şifacı lakaplı (Epithet.job_for): köyünün hastanesinin önünde
@@ -2730,7 +2761,7 @@ static func on_mission_done(rank: String) -> void:
 		elif r < float(risk[0]) + float(risk[1]):
 			injure(id, "görevde yaralandı")
 			continue
-		add_bond(id, {"D": 2, "C": 3, "B": 4, "A": 6, "S": 8}.get(rank, 3), true)
+		add_bond(id, {"D": 2, "C": 3, "B": 4, "A": 6, "S": 8}.get(rank, 3), true, true)
 		var f: Dictionary = all()[id]
 		f["love"] = mini(100, int(f.get("love", 0)) + 5) if romance_of(id) != "" else int(f.get("love", 0))
 	if not party_ids().is_empty():
@@ -3092,6 +3123,7 @@ func _spar_end(won: bool) -> void:
 	log_event(f, "Antrenman alanında idman yaptınız (%s)" % ("sen kazandın" if won else "o kazandı"))
 	PupilSquad.on_spar(id, won)
 	LazyFx.g("Kin").on_spar(id, won)
+	LazyFx.g("Sinav").calisti(id)
 	idman_gelis(id, IDMAN_KAZANC + (0.2 if won else 0.0))
 	act["stage"] = "done"
 	await get_tree().create_timer(4.0).timeout
@@ -3773,7 +3805,7 @@ static func on_kill() -> void:
 	p["fr_kills"] = int(p.get("fr_kills", 0)) + 1
 	if int(p["fr_kills"]) % 5 == 0:
 		for id in party_ids():
-			add_bond(id, 1, true)
+			add_bond(id, 1, true, true)
 
 
 var _ev_t := 1.0
@@ -3805,6 +3837,11 @@ func _process(dt: float) -> void:
 		if _okul_t <= 0.0:   # akademi noktasını haritada arar: her karede değil
 			_okul_t = 0.5
 			LazyFx.g("DostDugun").adim()
+			LazyFx.g("Tehlike").adim()
+			LazyFx.g("Yas").adim()
+			LazyFx.g("Kacis").adim()
+			LazyFx.g("Sinav").adim()
+			LazyFx.g("GozAvi").adim()
 			LazyFx.g("SchoolVisit").tick()
 		_world_tick(dt)
 		LazyFx.g("MealInvite").tick(dt)   # acıkınca kardeş / yakın dost yemeğe çağırır
@@ -3835,7 +3872,7 @@ func _process(dt: float) -> void:
 		bond_t = 0.0
 		for m in members:
 			if m["node"] != null:
-				add_bond(m["id"], 1, true)
+				add_bond(m["id"], 1, true, true)
 	var pp = Game.player.global_position
 	var i = 0
 	for m in members:

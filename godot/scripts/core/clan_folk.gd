@@ -197,14 +197,14 @@ static var _cnt := {}
 static var _cnt_f := -1
 static func count(vid: String, clan: String) -> int:
 	if OS.get_thread_caller_id() != OS.get_main_thread_id():
-		return members(vid, clan).size() + named(vid, clan).size()
+		return members(vid, clan).size() + named(vid, clan).size() + LazyFx.g("ClanLead").uyeler(vid, clan).size()
 	var f := Engine.get_process_frames()
 	if f != _cnt_f:
 		_cnt.clear()
 		_cnt_f = f
 	var k := vid + "|" + clan
 	if not _cnt.has(k):
-		_cnt[k] = members(vid, clan).size() + named(vid, clan).size()
+		_cnt[k] = members(vid, clan).size() + named(vid, clan).size() + LazyFx.g("ClanLead").uyeler(vid, clan).size()
 	return int(_cnt[k])
 
 
@@ -241,6 +241,8 @@ static func power(vid: String, clan: String) -> float:
 		s += float(RANK_LV[int(p["r"])]) + fb
 	for q in named(vid, clan):
 		s += float(q["level"])
+	for id in LazyFx.g("ClanLead").uyeler(vid, clan):
+		s += float(RANK_LV[clampi(int(Friends.all()[id].get("rank", 0)), 0, 3)])
 	return s
 
 

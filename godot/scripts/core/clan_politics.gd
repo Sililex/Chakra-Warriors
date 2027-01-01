@@ -204,16 +204,34 @@ static func _clan_tick(vid: String, c: String) -> void:
 	LazyFx.g("ClanIssues").scan(vid, c)   # gerçek durumdan doğan klan dertleri (sözcüler makama gelir)
 
 
+## Klanın sesi GERÇEK olaylardan çıkar (2027-01-01): ölen üyesi, kayrılan klan, yükselen ninjası. Sebep yoksa klan susar.
 static func _grievance(vid: String, c: String, kclan: String) -> void:
-	var roll := randf()
-	if c != kclan and kclan != "" and roll < 0.4:
+	var r := rec(vid, c)
+	var olu := 0
+	var terfi := 0
+	for p in WorldPeople.all().values():
+		if String(p.get("clan", "")) != c or String(p["village"]) != vid:
+			continue
+		if not WorldPeople.alive(p):
+			olu += 1
+		elif not WorldPeople.is_rogue(p):
+			terfi += int(p["rank"])
+	var ilk: bool = not r.has("g_olu")
+	var d_olu: int = olu - int(r.get("g_olu", olu))
+	var d_terfi: int = terfi - int(r.get("g_terfi", terfi))
+	r["g_olu"] = olu
+	r["g_terfi"] = terfi
+	if ilk:
+		return
+	if d_olu > 0:
+		change(vid, c, -mini(18, 6 * d_olu))
+		_log(vid, "%s klanından ninjalar öldü; klan görev dağılımını sorguluyor." % cn(c))
+	elif kclan != "" and kayirma(vid, c) and Aging.clock() - float(r.get("g_kayir", -1e9)) > Aging.YEAR * 0.25:
+		r["g_kayir"] = Aging.clock()
 		change(vid, c, -randi_range(6, 14))
 		_log(vid, "%s klanı, Kage'nin %s klanını kayırdığından yakınıyor." % [cn(c), cn(kclan)])
-	elif roll < 0.7:
-		change(vid, c, -randi_range(4, 9))
-		_log(vid, "%s klanından bir ninja tehlikeli bir görevde öldü; klan görev dağılımını sorguluyor." % cn(c))
-	else:
-		change(vid, c, randi_range(5, 10))
+	elif d_terfi > 0 and d_olu == 0:
+		change(vid, c, mini(10, 5 * d_terfi))
 		_log(vid, "%s klanının başarısı köyde anıldı." % cn(c))
 
 
@@ -336,7 +354,7 @@ static func _inform(vid: String, c: String) -> void:
 static func _coup(vid: String, c: String) -> void:
 	var r := rec(vid, c)
 	r["plot"] = 2
-	if player_kage_of(vid):
+	if player_kage_of(vid) or (Progress.home() == vid and not Orgs.is_rogue() and not Missions.quiet()):   # köydeysen darbe önünde olur, Kage olmasan da
 		var at_home: bool = LazyFx.g("VillageFall").vid_at(Game.player.global_position, 1.1) == vid
 		if at_home and not Game.player.is_dead():
 			_live_start(vid, c)
@@ -571,6 +589,7 @@ static func _live_start(vid: String, c: String) -> void:
 			ae.set_meta("coup", c)
 		else:
 			ae.team = "player"
+			ae.set_meta("coup_sadik", true)
 			ae.set_meta("teammate", true)
 		Game.get_tree().current_scene.add_child(ae)
 		var aq: Vector3 = Missions.open_ground(at + Vector3(cos(i * 2.1 + 0.4) * 7.0, 0, sin(i * 2.1 + 0.4) * 7.0), 15.0)
@@ -582,6 +601,9 @@ static func _live_start(vid: String, c: String) -> void:
 			ae.nameplate.modulate = Color(0.55, 0.85, 1.0)
 		if turned:
 			nodes.append(ae)
+	if not player_kage_of(vid):
+		_live_halk(vid, c, nodes, at)
+		return
 	live = {"vid": vid, "clan": c, "nodes": nodes, "t": 0.0}
 	Hud.banner("DARBE!", "%s klanı Kage binasını kuşattı. Makamını savun!" % cn(c), Color(0.95, 0.2, 0.2))
 	if turned:
@@ -593,6 +615,55 @@ static func _live_start(vid: String, c: String) -> void:
 	Sfx.play("roar", null, 0.6, 0.5)
 
 
+## Darbe gecesi köydesin ama Kage değilsin: katıldıysan klanının yanında, katılmadıysan Kage'nin yanında ya da uzakta
+static func _live_halk(vid: String, c: String, nodes: Array, at: Vector3) -> void:
+	var kat: bool = bool(rec(vid, c).get("joined", false))
+	var sadik: Array = Game.get_tree().get_nodes_in_group("fighters").filter(func(e): return e.has_meta("coup_sadik"))
+	# Kage kendi binasını savunur; düşerse makam darbecilerindir
+	var kage: Enemy = Orgs.kage_fighter(vid)
+	kage.set_meta("respawn", false)
+	for m in ["village_guard", "faction", "kage_of"]:   # halefi darbenin sonucu belirler, ayrı ölüm yolu işlemez
+		if kage.has_meta(m):
+			kage.remove_meta(m)
+	kage.set_meta("elite_boss", "S")
+	kage.display_name = Kage.kage_name(vid)
+	kage.global_position = Missions.open_ground(at, 15.0)
+	kage.home = kage.global_position
+	sadik.append(kage)
+	for e in sadik:
+		e.team = "enemy" if kat else "player"
+		if kat:
+			e.remove_meta("teammate")
+		else:
+			e.set_meta("teammate", true)
+	if kat:
+		for e in nodes:
+			e.team = "player"
+			e.set_meta("teammate", true)
+	var karsi: Array = sadik if kat else nodes
+	live = {"vid": vid, "clan": c, "nodes": karsi, "hepsi": nodes + sadik, "kage": kage, "t": 0.0, "halk": true, "kat": kat}
+	Hud.banner("DARBE!", LazyFx.g("Lang").t("%s klanı Kage binasını bastı. Yerin klanının yanı." if kat else "%s klanı Kage binasını bastı. Kage'yi savunabilir ya da uzak durabilirsin.") % cn(c), Color(0.95, 0.2, 0.2))
+	Game.profile["waypoint"] = [at.x, at.y, at.z, "Kage binası"]
+	Game.profile["track"] = "waypoint"
+	Sfx.play("roar", null, 0.6, 0.5)
+
+
+static func _halk_bitir(vid: String, c: String, darbe: int) -> void:
+	for e in live["hepsi"]:
+		if is_instance_valid(e) and not e.is_dead():
+			e.queue_free()
+	live = {}
+	var w = Game.profile.get("waypoint")
+	if w is Array and w.size() > 3 and String(w[3]) == "Kage binası":
+		Game.profile.erase("waypoint")
+	if darbe > 0:
+		_succeed(vid, c)
+	elif darbe < 0:
+		_fail(vid, c)
+	else:
+		_abstract(vid, c)
+
+
 static func _live_tick(dt: float) -> void:
 	live["t"] = float(live["t"]) + dt
 	var alive_n := 0
@@ -601,6 +672,24 @@ static func _live_tick(dt: float) -> void:
 			alive_n += 1
 	var vid := String(live["vid"])
 	var c := String(live["clan"])
+	if live.get("halk", false):
+		live["yakin"] = live.get("yakin", false) or Game.player.global_position.distance_to(LazyFx.g("VillageFall").flag_pos(vid)) < 60.0
+		if Combat.out(live["kage"]):
+			var kw := _kage_person(vid)
+			_halk_bitir(vid, c, 1)
+			if not kw.is_empty() and WorldPeople.alive(kw):
+				WorldPeople._die(kw, "%s klanının darbesinde öldürüldü" % cn(c), true)
+			return
+		if alive_n == 0:
+			var kat: bool = live["kat"]
+			var yakin: bool = live["yakin"]
+			_halk_bitir(vid, c, 1 if kat else -1)
+			if yakin and not kat:
+				Missions._rep(vid, 40)
+				LazyFx.g("Journal").add("%s klanının darbesine karşı Kage'nin yanında dövüştüm." % cn(c), "milestone")
+		elif float(live["t"]) > 240.0 or Game.player.is_dead():
+			_halk_bitir(vid, c, 0)   # sen yokken / düşünce: iki tarafın gücü belirler
+		return
 	if alive_n == 0:
 		live = {}
 		_fail(vid, c)

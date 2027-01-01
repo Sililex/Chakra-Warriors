@@ -21,6 +21,7 @@ const COLS := [["Kiremit", Color(0.72, 0.3, 0.2)], ["Çivit", Color(0.22, 0.32, 
 static var form := false     # Kage izin verdi: Tab > Klan'da kuruluş sayfası açık
 static var _f := {"name": "", "crest": 0, "col": 0}
 static var _rank := 0
+static var _davet := ""   # klan ekranında davet için seçili tanıdık
 static var _yetis := ""   # klan ekranında yetiştirilmek üzere seçili üye
 static var _t := 3.0
 static var _pt := 60.0
@@ -334,7 +335,71 @@ static func dues(vid: String, c: String) -> int:
 	var s := 0
 	for p in CF().ninjas(vid, c):
 		s += int(DUES[clampi(int(p["r"]), 0, 3)])
+	for id in uyeler(vid, c):
+		s += int(DUES[clampi(int(Friends.all()[id].get("rank", 0)), 0, 3)])
 	return s
+
+
+# ------------------------------------------------------------------ aileni ve dostlarını klanına al (2027-01-01 oyuncu isteği)
+## Kurduğun klana katılmış tanıdıkların (ölen, kaçan, köy değiştiren sayılmaz). Kendi kan soyu / klan teknikleri değişmez.
+static func uyeler(vid: String, c: String) -> Array:
+	if c != OWN or Game.profile.is_empty():
+		return []
+	return Friends.all().keys().filter(func(id):
+		var f: Dictionary = Friends.all()[id]
+		return f.get("klan_uye", false) and String(f.get("status", "")) == "" and not f.get("rogue", false) and String(f.get("village", "")) == vid)
+
+
+## Neden gelmez ("" = gelir). Ailen hep gelir; dost bağ 50, başka klandan olan bağ 75 ister
+static func davet_neden(id: String) -> String:
+	var f: Dictionary = Friends.all().get(id, {})
+	if f.is_empty() or String(f.get("status", "")) != "" or f.get("rogue", false) or String(f.get("village", "")) != String(own().get("vid", "-")) or String(f.get("kage", "")) != "":
+		return "-"
+	if f.get("klan_uye", false):
+		return "-"
+	var bag := int(f.get("bond", 0))
+	if LazyFx.g("KinDrama").is_family(id):
+		return "" if bag >= 0 else T("aranız kötü")
+	var gerek := 75 if not String(f.get("clan", "")) in ["", "none"] else 50
+	return "" if bag >= gerek else T("bağ %d/%d") % [bag, gerek]
+
+
+## Davet edilebilecekler: önce ailen, sonra bağı yüksek olan
+static func davetliler() -> Array:
+	var l: Array = Friends.all().keys().filter(func(id): return davet_neden(id) == "")
+	l.sort_custom(func(a, b): return int(Friends.all()[a].get("bond", 0)) + (1000 if LazyFx.g("KinDrama").is_family(a) else 0) > int(Friends.all()[b].get("bond", 0)) + (1000 if LazyFx.g("KinDrama").is_family(b) else 0))
+	return l
+
+
+static func katil(id: String) -> String:
+	if not is_head() or mine() != OWN or davet_neden(id) != "":
+		return T("Şu an klanına katılamaz.")
+	var f: Dictionary = Friends.all()[id]
+	f["klan_uye"] = true
+	var eski := String(f.get("clan", ""))
+	if not LazyFx.g("KinDrama").is_family(id) and eski in CP().clans_of(Progress.home()):
+		CP().change(Progress.home(), eski, -4)   # bir üyesini alman eski klanının gözünden kaçmaz
+	Friends.log_event(f, T("%s klanına katıldı") % String(own()["name"]))
+	f["news"] = T("Artık aynı armanın altındayız.")
+	Friends.add_bond(id, 5)
+	say_add(OWN, 2)
+	Game.save_soon()
+	return T("%s klanına katıldı.") % String(f["name"])
+
+
+## Tanıdıkla konuşma seçeneği
+static func dost_secenek(id: String) -> Array:
+	if not is_head() or mine() != OWN:
+		return []
+	var n := davet_neden(id)
+	if n == "-":
+		return []
+	if n != "":
+		return [{"label": T("Klanıma katıl (henüz değil: %s)") % n, "cb": func(): Hud.msg(T("Ailen davetini geri çevirmez; dostların bağ 50, başka klandan olanlar bağ 75 ister."), Color(1, 0.8, 0.6), 5.0)}]
+	return [{"label": T("Klanıma katıl"), "cb": func():
+		var s := katil(id)
+		Hud.dialog(String(Friends.all()[id]["name"]), T("Senin armanı taşımak mı? Onur duyarım."), [])
+		Hud.msg(s, Color(0.95, 0.88, 0.7), 4.0)}]
 
 
 static func _team(vid: String, c: String, rank: String) -> Array:
@@ -782,6 +847,30 @@ static func lead_card(main: Node, vid: String, c: String) -> Control:
 	v.add_child(U.label(T("Kasa: %d Ryō   •   Mevsimlik aidat: %d Ryō   •   Klanda sözün: %d / 100") % [int(l["cash"]), dues(vid, c), say(c)], 15, U.TEXT))
 	var fr := ninjas_free(vid, c).size()
 	v.add_child(U.label(T("Boşta ninja: %d") % fr, 14, U.MUTED))
+	if c == OWN:   # arma ve renk sonradan da değişir (2027-01-01 oyuncu: "can't change crest")
+		v.add_child(Menus._arrow_row("Arma", CRESTS.map(func(x): return T(x)), int(own()["crest"]), func(i):
+			own()["crest"] = i
+			Game.save_soon()
+			Menus.ninja_menu(main, "clan")))
+		v.add_child(Menus._arrow_row("Renk", COLS.map(func(x): return T(String(x[0]))), int(own()["col"]), func(i):
+			own()["col"] = i
+			Game.save_soon()
+			Menus.ninja_menu(main, "clan")))
+		var uy := uyeler(vid, c)
+		if not uy.is_empty():
+			var ul = U.label(T("Ailen ve dostların: %s") % ", ".join(uy.map(func(x): return String(Friends.all()[x]["name"]))), 14, U.TEXT)
+			ul.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			v.add_child(ul)
+		var dv := davetliler()
+		if dv.is_empty():
+			v.add_child(U.label(T("Klana davet: uygun kimse yok. Ailen hep gelir; dostların bağ 50, başka klandan olanlar bağ 75 ister."), 14, U.MUTED))
+		else:
+			var di := maxi(0, dv.find(_davet))
+			_davet = String(dv[di])
+			v.add_child(Menus._arrow_row("Davet", dv.map(func(x): return String(Friends.all()[x]["name"]) + (" (%s)" % T("ailen") if LazyFx.g("KinDrama").is_family(x) else "")), di, func(i): _davet = String(dv[i])))
+			var db = U.button(T("Klana davet et"), func(): act.call(katil(_davet)), 210)
+			db.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			v.add_child(db)
 	for j in l["jobs"]:
 		var kn: String = T("Sınır nöbeti") if String(j["k"]) == "sinir" else T("%s rütbe iş") % String(j["rank"])
 		v.add_child(U.label("%s: %s" % [kn, T("%d ninja, %d gün kaldı") % [(j["ids"] as Array).size(), maxi(1, int(ceil((float(j["end"]) - Aging.clock()) / (Aging.YEAR / 365.0))))]], 14, U.TEXT))

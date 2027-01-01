@@ -218,7 +218,38 @@ static func step(p: Dictionary) -> void:
 
 
 ## Mangekyō (kanon: en yakınının ölümü). Yakını hayattaysa kendi eliyle öldürür ve köyden kaçar; yas tutuyorsa acısı yeter.
-static func _awaken_ms(p: Dictionary) -> bool:
+## Sahada sonuçlanmayan av (GozAvi): aynı iş, kurbanı belli. kesin: kurban oyuncunun gözü önünde düştü
+static func av_sonuc(p: Dictionary, v: Dictionary, tur: String, kesin := false) -> void:
+	if kesin:
+		match tur:
+			"yakin":
+				p["eye"] = [4, 3]
+			"ems":
+				p["eye"] = [5, 3]
+			"hucre":
+				p["eye"] = [6, 3]
+				p["ems_line"] = true
+			_:
+				p["eye"] = [int(v["eye"][0]), int(v["eye"][1])]
+				p["amb"]["implant"] = true
+		if WorldPeople.alive(v):
+			WorldPeople._die(v, "%s tarafından öldürüldü" % String(p["name"]))
+		_go_rogue(p, "%s'yi öldürdü" % String(v["name"]))
+		_crime(p, "%s'yi öldürdü" % String(v["name"]))
+		WorldPeople._learn(p)
+		return
+	match tur:
+		"yakin":
+			_awaken_ms(p, v)
+		"ems":
+			_take_ems(p, v)
+		"hucre":
+			_take_cells(p, v)
+		_:
+			_steal_eye(p, v)
+
+
+static func _awaken_ms(p: Dictionary, kurban := {}) -> bool:
 	if p.get("grief", false):   # yas tutan en yakınını öldürmeye kalkmaz: kaybın acısı yeter
 		p["eye"] = [4, 3]
 		WorldPeople.log_event(p, "Kaybının acısıyla Mangekyō Sharingan'ı uyandı")
@@ -227,6 +258,8 @@ static func _awaken_ms(p: Dictionary) -> bool:
 		return true
 	var c = WorldPeople.get_p(String(p.get("close", "")))
 	if not c.is_empty() and WorldPeople.alive(c) and String(c.get("kage", "")) == "":
+		if kurban.is_empty() and LazyFx.g("GozAvi").basla(p, c, "yakin"):
+			return true
 		var cn = String(c["name"])
 		p["eye"] = [4, 3]
 		WorldPeople._die(c, "En yakını %s tarafından öldürüldü" % String(p["name"]))
@@ -247,7 +280,7 @@ static func _awaken_ms(p: Dictionary) -> bool:
 ## Ebedi Mangekyō: başka bir Mangekyō sahibinin gözleri (kanon: Madara - Izuna, Sasuke - Itachi)
 ## Oyuncuyla aynı kural (Eyes.transplant): herhangi bir Mangekyō sahibinin gözü Ebedi yapar (2026-11-25 kullanıcı: "sınır olmasın");
 ## akrabalar önce gelir (yakındaki fırsat), yoksa dünyadaki herhangi bir Mangekyō sahibi
-static func _take_ems(p: Dictionary) -> bool:
+static func _take_ems(p: Dictionary, kurban := {}) -> bool:
 	var vs = []
 	for r in WorldKin.relatives(p):
 		var q: Dictionary = r[0]
@@ -261,7 +294,9 @@ static func _take_ems(p: Dictionary) -> bool:
 		if Progress.has_eye("mangekyo"):
 			p["amb"]["want"] = "player_eyes"
 		return false
-	var v: Dictionary = vs.pick_random()
+	var v: Dictionary = vs.pick_random() if kurban.is_empty() else kurban
+	if kurban.is_empty() and LazyFx.g("GozAvi").basla(p, v, "ems"):
+		return true
 	var vn = String(v["name"])
 	if float(p["level"]) * randf_range(0.7, 1.3) < float(v["level"]) * randf_range(0.7, 1.3):
 		WorldPeople.log_event(p, "%s'nin gözleri için saldırdı, püskürtüldü" % vn)
@@ -277,13 +312,15 @@ static func _take_ems(p: Dictionary) -> bool:
 
 
 ## Rinnegan: Ebedi Mangekyō + bir Senju'nun hücreleri (kanon: Madara)
-static func _take_cells(p: Dictionary) -> bool:
+static func _take_cells(p: Dictionary, kurban := {}) -> bool:
 	var vs = WorldPeople.all().values().filter(func(q): return q != p and not WorldAkatsuki.lider_mi(q) and WorldPeople.uygun(q) and String(q.get("clan", "")) == "senju")
 	if vs.is_empty():
 		if String(Game.profile.get("clan", "")) == "senju":
 			p["amb"]["want"] = "player_cells"
 		return false
-	var v: Dictionary = vs.pick_random()
+	var v: Dictionary = vs.pick_random() if kurban.is_empty() else kurban
+	if kurban.is_empty() and LazyFx.g("GozAvi").basla(p, v, "hucre"):
+		return true
 	var vn = String(v["name"])
 	if float(p["level"]) * randf_range(0.7, 1.3) < float(v["level"]) * randf_range(0.6, 1.2):
 		WorldPeople.log_event(p, "Senju %s'nin hücreleri için saldırdı, püskürtüldü" % vn)
@@ -298,14 +335,16 @@ static func _take_cells(p: Dictionary) -> bool:
 
 
 ## Gözü olmayan başkasının gözünü çalıp nakleder (kanon: Danzō, Ao)
-static func _steal_eye(p: Dictionary) -> bool:
+static func _steal_eye(p: Dictionary, kurban := {}) -> bool:
 	# oyuncuyla aynı kanon nakil şartı (EyeSurgery.canon_block): Rinnegan / Tenseigan / Jōgan her bedene tutmaz
 	var pc = String(p.get("clan", ""))
 	var pdna = pc == "senju" or bool(p.get("senju_cells", false))
 	var vs = WorldPeople.all().values().filter(func(q): return q != p and not WorldAkatsuki.lider_mi(q) and WorldPeople.uygun(q) and String(q.get("kage", "")) == "" and not q.has("amb") and ((int(q["eye"][0]) == 1 and int(q["eye"][1]) >= 3) or int(q["eye"][0]) in [2, 3, 6, 7, 8]) and EyeSurgery.canon_block(int(q["eye"][0]), pc, pdna) == "" and float(q["level"]) < float(p["level"]) * 1.1)
 	if vs.is_empty():
 		return false
-	var v: Dictionary = vs.pick_random()
+	var v: Dictionary = vs.pick_random() if kurban.is_empty() else kurban
+	if kurban.is_empty() and LazyFx.g("GozAvi").basla(p, v, "goz"):
+		return true
 	var vn = String(v["name"])
 	var ek = int(v["eye"][0])
 	# oyuncuyla aynı: göz alma ameliyattır; tıbbi teknik bilen ninja çoğunlukla başarır, bilmeyen gözü parçalar (AI eşitliği)

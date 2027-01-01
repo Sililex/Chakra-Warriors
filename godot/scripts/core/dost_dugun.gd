@@ -189,7 +189,7 @@ static func evlendir(k: Dictionary, geldin: bool) -> void:
 ## İtirazın / sözün tutma ihtimali: onu ne kadar tanıyor ve sana ne kadar değer veriyorsa
 static func ikna_sansi(id: String) -> float:
 	var f := _f(id)
-	return clampf((int(f.get("bond", 0)) - 40) / 100.0 + int(f.get("love", 0)) / 160.0, 0.03, 0.75)
+	return clampf((int(f.get("bond", 0)) - 50) / 250.0 + int(f.get("love", 0)) / 400.0, 0.02, 0.4)
 
 
 ## Düğün senin yüzünden bozuldu: vazgeçen (id) rahat ya da kırgın, bırakılan sana düşman

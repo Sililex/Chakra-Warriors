@@ -251,7 +251,7 @@ func _mission_tick() -> void:
 	sq["missions"] = int(sq.get("missions", 0)) + 1
 	for key in ["m0", "m1", "sensei"]:
 		if LazyFx.g("Friends").all().has(fid(key)):
-			LazyFx.g("Friends").add_bond(fid(key), 4, true)   # birlikte görev: bağ güçlenir
+			LazyFx.g("Friends").add_bond(fid(key), 4, true, true)   # birlikte görev: bağ güçlenir
 	Hud.msg("Görev bitti, takım dağıldı. %s: \"İyi iş çıkardınız. Yeni bir iş olunca size haber veririm.\"" % String(sq["sensei"]["name"]), Color(0.6, 1.0, 0.7), 5.0)
 	if int(sq["missions"]) == 2:
 		Hud.msg("Hocan artık C-rank görevler alacak.", Color(1, 0.85, 0.5), 5.0)

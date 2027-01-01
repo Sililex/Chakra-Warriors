@@ -83,7 +83,7 @@ static func plan(id: String) -> bool:
 ## sahne + yol + konuk sıraları ~18x22 m'nin TAMAMI denetlenir — yalnız orta nokta değil:
 ##   düz (yükseklik farkı <= 1.2 m), her ızgara noktası açık zemin (bina / çatı / duvar / kaya / ağaç gövdesi yok), su yok
 static func is_flat(q: Vector3) -> bool:
-	return Missions.site_score(q, 12.0) <= 1.2
+	return Missions.site_score(q, 12.0, 5.0) <= 1.2   # 5 m çevredeki ağaç da sayılır: dallar sahneye giriyordu
 
 
 static func flat_site(base: Vector3) -> Vector3:

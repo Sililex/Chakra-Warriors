@@ -512,7 +512,7 @@ func _mission_end_tick() -> void:
 				var f: Dictionary = LazyFx.g("Friends").all().get(id, {})
 				if _in_team(f):
 					_grow(f, g)
-					LazyFx.g("Friends").add_bond(id, 3, true)
+					LazyFx.g("Friends").add_bond(id, 3, true, true)
 			data()["missions"] = int(data().get("missions", 0)) + 1
 			Hud.msg("Öğrencilerin görevden tecrübeyle döndü.", Color(0.7, 0.95, 0.7), 4.0)
 		_mkey = ""

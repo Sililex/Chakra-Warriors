@@ -64,9 +64,9 @@ static func dost() -> Array:
 	if _dost.is_empty():
 		_dost = [
 			{"ad": "ihanet", "sans": 300.0, "sart": func(k): return not k["hoca"] and not k["yakin"] and k["sadakat"] < 30 and k["bag"] < 70},
-			{"ad": "kacis", "sans": _kacar, "sart": func(k): return not k["nisan"] and not k["hoca"] and not k["yakin"] and not k["takim"] and not k["f"].get("child", false) and k["yas"] >= 13.0 \
+			{"ad": "kacis", "sans": _kacar, "sart": func(k): return not k["nisan"] and not k["f"].has("sinav") and not k["f"].has("kacacak") and Time.get_unix_time_from_system() - float(k["f"].get("kalma_t", 0.0)) > 7200.0 and not k["hoca"] and not k["yakin"] and not k["takim"] and not k["f"].get("child", false) and k["yas"] >= 13.0 \
 				and k["son"] > 600.0 and not _kucuk_cocuk(k["f"]) and not (Orgs.is_rogue() and not Friends.is_rogue(k["f"]))},
-			{"ad": "terfi", "yanda": true, "sans": func(k): return 300.0 * [0.9, 0.6, 0.35][k["rutbe"]], "sart": func(k): return k["rutbe"] < 3 and k["rutbe"] < Friends.yas_rutbe(k["f"]) and k["f"].get("ninja", true) \
+			{"ad": "terfi", "yanda": true, "sans": func(k): return 300.0 * [0.9, 0.6, 0.35][k["rutbe"]], "sart": func(k): return k["rutbe"] < 3 and LazyFx.g("Sinav").girer(k["f"]) and k["rutbe"] < Friends.yas_rutbe(k["f"]) and k["f"].get("ninja", true) \
 				and (not k["f"].get("child", false) or float(k["f"].get("pupil_lv", 6.0)) >= [30.0, 90.0, 150.0][k["rutbe"]])},
 			{"ad": "evlilik", "sans": 12.0, "sart": func(k): return not k["es"] and not k["nisan"] and Time.get_unix_time_from_system() - float(k["f"].get("dugun_bozuk", 0.0)) > 7200.0 and k["rutbe"] >= 1 and not k["ebeveyn"] and not k["f"].get("grief", false) and not k["f"].get("rogue", false) \
 				and Friends.romance_of(k["id"]) == "" and not Friends.likes_you(k["f"]) and LazyFx.g("Lineage").gen_of(k["f"]) == 0 and k["yas"] >= LazyFx.g("Lineage").WED_AGE},
@@ -74,7 +74,8 @@ static func dost() -> Array:
 				and (k["f"].get("family", []) as Array).filter(func(m): return String(m["rel"]) in ["Oğlu", "Kızı"]).size() < 3},
 			{"ad": "uzun_gorev", "sans": 180.0, "sart": func(k): return not k["nisan"] and _sahaci(k) and not k["f"].get("rogue", false)},
 			{"ad": "yaralanma", "sans": 100.0, "sart": func(k): return _sahaci(k) and not k["f"].get("rogue", false)},
-			{"ad": "olum", "sans": 10.0, "sart": func(k): return _sahaci(k) and not k["yakin"] and not k["hoca"]},
+			{"ad": "intikam", "yanda": true, "sans": 500.0, "sart": func(k): return LazyFx.g("Yas").ister(k["f"])},
+			{"ad": "saldiri", "sans": 25.0, "sart": func(k): return not k["nisan"] and _sahaci(k) and not k["yakin"] and not k["hoca"]},
 			{"ad": "ebeveyn_kaybi", "yanda": true, "sans": 25.0, "sart": func(k): return not k["yakin"] and not k["f"].get("grief", false) and k["son"] > 600.0 and not _olen_ebeveyn(k["f"]).is_empty()},
 		]
 	return _dost
