@@ -851,7 +851,7 @@ func _bomb() -> void:
 	var aim_b = giant_aim(from) if (level == 6 and is_instance_valid(rig)) else p.aim_point()
 	var lt = c.lock_target
 	if lt and is_instance_valid(lt) and not lt.is_dead():
-		aim_b = Combat.nisan(lt)   # kilitliyse hedefe (teknikler gibi)
+		aim_b = Combat.nisan(lt, 0.5, p)   # kilitliyse hedefe (teknikler gibi)
 	var dir = (aim_b - from).normalized()
 	var dmg = (40.0 + level * 15.0) * LazyFx.g("Stats").jutsu_mult(Game.profile)
 	if epic:
@@ -872,7 +872,7 @@ func _bomb() -> void:
 			var f2: Vector3 = rig.mouth.global_position if BL.fx_has(beast_id(), "bijudama_shot") else LazyFx.g("BijudamaFX").muzzle(rig.mouth, D * 0.4)
 			var a2 = giant_aim(f2)
 			if lt and is_instance_valid(lt) and not lt.is_dead():
-				a2 = Combat.nisan(lt)
+				a2 = Combat.nisan(lt, 0.5, p)
 			TailedBeasts.fire_ball(p, f2, (a2 - f2).normalized(), D * 0.5, chakra_col(), dmg * 2.2, 85.0, beast_id()))
 		return
 	var delay = 0.9 if level == 6 else 0.4
@@ -945,7 +945,7 @@ func _tech(i: int) -> void:
 	var aim = p.aim_point()
 	var lt = c.lock_target
 	if lt and is_instance_valid(lt) and not lt.is_dead():
-		aim = Combat.nisan(lt)   # kilitliyse hedefe
+		aim = Combat.nisan(lt, 0.5, p)   # kilitliyse hedefe
 	var v = aim - p.global_position
 	p.facing = atan2(-v.x, -v.z)
 	var giant = level == 6 and is_instance_valid(rig)

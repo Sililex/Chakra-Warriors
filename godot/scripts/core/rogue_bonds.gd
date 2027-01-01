@@ -165,7 +165,7 @@ static func spare(e: Enemy) -> void:
 	# köyüne bağlı ninja (seni avlayan av-ninjası, köy muhafızı...) bağışlanınca kaçak olmaz: köyünde yaşayan, sana borçlu bir dost olur
 	var fac = String(e.get_meta("faction", "rogue"))
 	var koy := String(e.get_meta("koy_ninja", ""))
-	var kacti := koy != "" and randf() < kacar_sans()
+	var kacti: bool = koy != "" and LazyFx.g("Zincir").genel("bagis_kacak", kacar_sans())
 	if kacti:
 		lk["band_style"] = "slashed"
 		lk["village"] = koy
@@ -474,7 +474,7 @@ static func tick() -> void:
 		fl["rogue_life_t"] = now
 		for id in Friends.all():
 			var rf0: Dictionary = Friends.all()[id]
-			if rf0.get("rogue", false) and String(rf0.get("status", "")) == "kaçak" and int(rf0["bond"]) < 25 and int(rf0.get("loyalty", 50)) < 50 and not rf0.get("satti", false) and randf() < 0.12:
+			if rf0.get("rogue", false) and String(rf0.get("status", "")) == "kaçak" and int(rf0["bond"]) < 25 and int(rf0.get("loyalty", 50)) < 50 and not rf0.get("satti", false) and LazyFx.g("Zincir").birik(rf0, "ihanet", 0.12):
 				betray(id)
 				break
 	# Kage ültimatomu: üç kez görüldün

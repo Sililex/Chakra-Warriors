@@ -1118,9 +1118,9 @@ func _chase(dt: float) -> void:
 	if target == null:
 		state = "idle"
 		return
-	var v = target.global_position - global_position
+	var v = Combat.hedef_yer(self, target) - global_position
 	v.y = 0
-	var d = v.length() - target.radius - radius
+	var d = v.length() - target.radius - radius if not target.has_method("yakin_yer") else Combat.hedef_bosluk(self, target)
 	facing = lerp_angle(facing, atan2(-v.x, -v.z), minf(1.0, dt * 8.0))
 	# jinchūriki: canavarın kendi teknikleri
 	if arch.has("beast") and d < 30.0 and ranged_cd <= 0.0 and randf() < 0.6:
@@ -1620,9 +1620,9 @@ func _contact_combo() -> bool:
 
 ## Atılma saldırısı: orta mesafeden hedefe chakra adımıyla yaklaşıp kombo başlatır
 func _lunge() -> void:
-	var v = target.global_position - global_position
+	var v = Combat.hedef_yer(self, target) - global_position
 	v.y = 0
-	var to = target.global_position - v.normalized() * (target.radius + radius + (0.3 if _contact_combo() else 1.0))   # temaslı kombo: değeceği yere
+	var to = Combat.hedef_yer(self, target) - v.normalized() * ((float(target.radius) if not target.has_method("yakin_yer") else float(target.rig.govde_pay()) * 0.5) + radius + (0.3 if _contact_combo() else 1.0))   # temaslı kombo: değeceği yere
 	to.y = _floor_y(to.x, to.z)
 	FX.speed_lines(global_position + Vector3.UP, v.normalized())
 	FX.smoke_puff(global_position + Vector3.UP * 0.3, 0.5, 6)

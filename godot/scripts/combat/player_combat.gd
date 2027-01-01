@@ -223,7 +223,7 @@ func toggle_lock() -> void:
 		for b in get_tree().get_nodes_in_group("tailed_beasts"):
 			if not is_instance_valid(b) or b == p or not b.has_method("kilit_noktasi") or b.is_dead() or not Combat.hostile(p, b):
 				continue
-			var v: Vector3 = b.kilit_noktasi() - p.global_position
+			var v: Vector3 = b.kilit_noktasi(p) - p.global_position
 			var d := v.length()
 			if d < en and d < 60.0 + float(b.height) * 4.0 and Vector3(v.x, 0, v.z).normalized().dot(p.cam_forward()) > 0.3:
 				en = d
@@ -234,7 +234,7 @@ func toggle_lock() -> void:
 
 func _auto_target(range_ := 7.0) -> Node3D:
 	if lock_target and is_instance_valid(lock_target) and not lock_target.is_dead():
-		if lock_target.global_position.distance_to(p.global_position) < range_ * 2.0:
+		if Combat.hedef_yer(p, lock_target).distance_to(p.global_position) < range_ * 2.0:
 			return lock_target
 	var d = p.wish_dir()
 	if d.length() < 0.1:
@@ -254,6 +254,10 @@ func _cast_target(jid := "") -> Node3D:
 
 func face_to(target: Node3D) -> void:
 	var v = target.global_position - p.global_position
+	if target.has_method("yakin_yer"):   # kuyruklu canavar: dibindeyken değdiği yere, uzaktayken nişan aldığı parçaya döner
+		v = target.yakin_yer(p) - p.global_position
+		if v.length() > 9.0 or Vector2(v.x, v.z).length() < 0.3:
+			v = Combat.nisan(target, 0.5, p) - p.global_position
 	p.facing = atan2(-v.x, -v.z)
 
 
@@ -309,6 +313,8 @@ func _quick_draw() -> void:
 func _process(_dt: float) -> void:
 	if p and not Game.paused:
 		_slot_sira()
+		if is_instance_valid(lock_target) and lock_target.has_method("parca_sec"):
+			lock_target.parca_sec(p)   # kilitliyken baktığın parça seçilir
 	if p and p.model and p.model.get("wstance") != null:
 		p.model.wstance = WeaponStance.valid(String(Game.profile.get("wstance", "orta")))
 	# ekipman değişip model yeniden kurulunca kın durumu geri gelsin
@@ -418,7 +424,7 @@ func _start_step() -> void:
 	chase = Combat.storm and tgt != null and (step > 0 or branch != "") and tgt == _chase_tgt and "hp" in tgt and float(tgt.hp) < _chase_hp - 0.01
 	_chase_tgt = tgt
 	_chase_hp = float(tgt.hp) if tgt != null and "hp" in tgt else 0.0
-	if tgt and not chase and tgt.global_position.distance_to(p.global_position) > 14.0:
+	if tgt and not chase and Combat.hedef_yer(p, tgt).distance_to(p.global_position) > 14.0:
 		tgt = null
 	if tgt:
 		face_to(tgt)
@@ -783,7 +789,7 @@ func _do_attack(dt: float) -> bool:
 			stand = cst
 			near = cst + 0.05
 		if tgt:
-			var dist = tgt.global_position.distance_to(p.global_position) - tgt.radius - p.radius
+			var dist = Combat.hedef_bosluk(p, tgt)
 			if dist > 5.0 and chase:
 				lunge = minf(80.0, maxf(0.0, dist - stand) / maxf(0.05, c["hit"] - t))   # kombo takibi: savurduğu rakibe yetişir
 			elif dist > 5.0:
@@ -794,7 +800,7 @@ func _do_attack(dt: float) -> bool:
 				lunge = maxf(-5.5, (dist - stand) / maxf(0.05, float(c["hit"]) - t))   # uzun vuruşta (tekme) fazla yakın: yarım adım geri açılır, bacak rakibin içinden geçmez
 			else:
 				lunge = 0.0
-		var rv0: Vector3 = p.model.overlay.root_vel if (tgt == null or tgt.global_position.distance_to(p.global_position) - tgt.radius - p.radius > maxf(0.9, stand)) else Vector3.ZERO   # hedefe değince adım durur (içinden geçmesin)
+		var rv0: Vector3 = p.model.overlay.root_vel if (tgt == null or Combat.hedef_bosluk(p, tgt) > maxf(0.9, stand)) else Vector3.ZERO   # hedefe değince adım durur (içinden geçmesin)
 		var v = p.face_dir() * lunge + rv0 + p.model.overlay.root_vel_m   # adımla ilerleme: basan ayak yerinde kalır (+ ölçülmüş adımın kök izi)
 		p.velocity.x = v.x; p.velocity.z = v.z
 	else:
@@ -1641,7 +1647,7 @@ func throw_tool() -> void:
 	var start = p.global_position + Vector3.UP * 1.4 + p.face_dir() * 0.4
 	if tgt:
 		face_to(tgt)
-		aim = (tgt.global_position + Vector3.UP * tgt.height * 0.55 - start).normalized()
+		aim = (Combat.nisan(tgt, 0.55, p) - start).normalized()
 	else:
 		aim = -p.cam.global_transform.basis.z
 		p.facing = atan2(-aim.x, -aim.z)
@@ -1684,11 +1690,12 @@ func _toward(tgt: Node3D) -> bool:
 	var w: Vector3 = p.wish_dir()
 	if w.length() < 0.1:
 		return true
-	var v: Vector3 = tgt.global_position - p.global_position
+	var v: Vector3 = (Combat.nisan(tgt, 0.5, p) if tgt.has_method("kilit_noktasi") else tgt.global_position) - p.global_position
 	v.y = 0.0
 	return w.normalized().dot(v.normalized()) > 0.7
 
 
+var _dash_hiz := 30.0
 func chakra_dash() -> void:
 	if p.chakra < 8.0:
 		return
@@ -1696,6 +1703,7 @@ func chakra_dash() -> void:
 	action = "chakra_dash"
 	t = 0.0
 	dash_target = lock_target
+	_dash_hiz = clampf(Combat.nisan(dash_target, 0.5, p).distance_to(p.global_position) / 0.85, 30.0, 110.0) if dash_target.has_method("yakin_yer") else 30.0   # dev gövdeye: süresi dolmadan varır
 	p.model.play("run", 0.05, 1.6)
 	p.model.overlay.set_pose("ninja_run", 1.0)
 	aura = FX.aura(p, Color(0.4, 0.75, 1.0), 0.8, Vector3(0, 0.9, 0), 0.0)
@@ -1712,8 +1720,16 @@ func _do_chakra_dash(dt: float) -> bool:
 	face_to(dash_target)
 	var v = dash_target.global_position - p.global_position
 	var d = v.length() - dash_target.radius - p.radius
+	var hiz := 30.0
+	if dash_target.has_method("yakin_yer"):   # kuyruklu canavar: kilitlenen parçaya (başa, kuyruğa) uçar; yolda gövdeye değince orada vurur
+		v = Combat.nisan(dash_target, 0.5, p) - p.global_position - Vector3.UP
+		d = minf(v.length() - dash_target.rig.govde_pay(), Combat.hedef_bosluk(p, dash_target)) - p.radius
+		hiz = _dash_hiz
+		if (t > 0.12 and p.get_real_velocity().length() < hiz * 0.35) or dash_target.hit_test(p.global_position + Vector3.UP + v.normalized() * (0.8 + hiz * dt), 0.3):
+			d = 0.0   # gövdeye dayandı: son adım kol boyuna kadar, vuruş boşa gitmesin
+			p.move_and_collide(v.normalized() * minf(hiz * dt, 2.0))
 	var dir = v.normalized()
-	p.velocity = Vector3(dir.x, maxf(dir.y, -0.5), dir.z) * 30.0
+	p.velocity = Vector3(dir.x, maxf(dir.y, -0.5), dir.z) * hiz
 	if d < 1.4:
 		action = ""
 		p.velocity = Vector3.ZERO

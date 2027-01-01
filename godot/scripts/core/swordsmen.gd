@@ -84,7 +84,7 @@ static func world_tick(dt: float) -> void:
 	if _t > 0.0:
 		return
 	_t = EVENT_T * randf_range(0.7, 1.3)
-	if randf() > 0.35:
+	if not LazyFx.g("Zincir").genel("kilic_ustasi", 0.35):
 		return   # çoğu zaman bir şey olmaz
 	var kiri = []
 	var rogue = []
@@ -93,7 +93,7 @@ static func world_tick(dt: float) -> void:
 			kiri.append(id)
 		elif s[id]["state"] == "rogue" and not Missions.swordsman_spawned(id):
 			rogue.append(id)
-	if not kiri.is_empty() and (rogue.is_empty() or randf() < 0.6):
+	if not kiri.is_empty() and (rogue.is_empty() or LazyFx.g("Zincir").genel("kilic_kacis", 0.6)):
 		var id: String = kiri.pick_random()
 		s[id]["state"] = "rogue"
 		Missions.add_swordsman(id, s[id])

@@ -70,7 +70,7 @@ func _physics_process(dt: float) -> void:
 	if homing and is_instance_valid(homing) and not homing.is_dead() and ((homing is Player and homing.evade_t > 0.0) or (homing is Enemy and homing.state == "dodge")):
 		homing = null   # hedef yana sekti: güdüm kopar, mermi dümdüz geçer (oyuncu ve düşman aynı)
 	if homing and is_instance_valid(homing) and not homing.is_dead():
-		var want: Vector3 = (homing.global_position + Vector3.UP * homing.height * 0.5 - global_position).normalized() * vel.length()
+		var want: Vector3 = (Combat.nisan(homing, 0.5, shooter if is_instance_valid(shooter) and shooter is Node3D else null) - global_position).normalized() * vel.length()
 		vel = vel.lerp(want, minf(1.0, homing_turn * dt))
 	vel.y -= gravity * dt
 	var step = vel * dt

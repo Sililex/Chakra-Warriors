@@ -37,14 +37,14 @@ func _aim(caster: Node3D, target: Node3D) -> Vector3:
 	if caster is Player:
 		var lt = caster.combat.lock_target if caster.combat else null
 		if lt != null and is_instance_valid(lt) and target == lt:
-			return (Combat.nisan(lt) - s).normalized()
+			return (Combat.nisan(lt, 0.5, caster) - s).normalized()
 		# nişangâh düşmanın üstündeyse (HUD'da kırmızı) göğsüne kilitlenir; değilse tam nişangâhın gösterdiği noktaya
 		var soft = soft_target(caster)
 		if soft:
-			return (Combat.nisan(soft, 0.55) - s).normalized()
+			return (Combat.nisan(soft, 0.55, caster) - s).normalized()
 		return (caster.aim_point() - s).normalized()
 	if target and is_instance_valid(target):
-		return (target.global_position + Vector3.UP * target.height * 0.5 - s).normalized()
+		return (Combat.nisan(target, 0.5, caster) - s).normalized()
 	return caster.face_dir()
 
 
@@ -66,6 +66,12 @@ func soft_target(caster: Node3D, koylu := false) -> Node3D:
 		if fp.distance_squared_to(from) > (118.0 + fh) * (118.0 + fh) and fp.distance_squared_to(caster.global_position) > 625.0:
 			continue
 		if f == caster or not Combat.hostile(caster, f) or f.is_dead():
+			continue
+		if f.has_method("parca_sec"):   # kuyruklu canavar: nişangâha en yakın gövde parçası
+			var pk: float = f.parca_sec(caster)
+			if pk > bd:
+				bd = pk
+				best = f
 			continue
 		var c: Vector3 = fp + Vector3.UP * fh * 0.55
 		var v = c - from
@@ -103,6 +109,11 @@ func _aim_ground(caster: Node3D, target: Node3D, dist: float, max_d := 30.0) -> 
 				p = caster.global_position + off.normalized() * max_d
 			return p
 	if target and is_instance_valid(target):
+		if target.has_method("kilit_noktasi"):   # dev gövde: nişan alınan parça yere yakınsa onun altı
+			var kp: Vector3 = Combat.nisan(target, 0.5, caster)
+			var ky: float = Game.ground_height(kp.x, kp.z)
+			if kp.y - ky < float(target.height) * 0.3:
+				return Vector3(kp.x, ky, kp.z)
 		return target.global_position
 	return caster.global_position + caster.face_dir() * dist
 

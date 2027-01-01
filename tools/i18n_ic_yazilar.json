@@ -722,6 +722,7 @@
 "Yōton: Kakazan": "romaji ad (çevrilmez)",
 "Yōton: Kazan-u": "romaji ad (çevrilmez)",
 "Yōton: Yōganryū": "romaji ad (çevrilmez)",
+"Zincir": "iç sınıf adı",
 "Zzz": "uyku sesi, iki dilde aynı",
 "Zzz...": "uyku sesi, iki dilde aynı",
 "][rng.randi() % 5]).split(": "düğüm adı / rastgelelik tohumu",

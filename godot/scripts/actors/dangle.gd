@@ -240,6 +240,7 @@ func step(dt: float, cols: Array) -> void:
 	if ext_root >= 0:
 		xf = xf * (ext_son if ext_son != null else skel.get_bone_global_pose(ext_root)) * ext_rest_inv
 		inv = xf.affine_inverse()
+		_sinv = inv
 	if off:   # sabit görünüm: noktalar dinlenme yerinde, kemikler bir kez (dış iskelet: kalçayı izleyerek her kare) yazılır
 		_p.clear(); _o.clear()
 		for ch in chains:
@@ -536,7 +537,7 @@ func _dinlenme_payi(ch: Dictionary) -> PackedFloat32Array:
 	return out
 
 
-func _disa_it(xf: Transform3D, cols: Array) -> void:
+func _disa_it(xf: Transform3D, cols: Array, ara := false) -> void:
 	# borular bir kez hazırlanır: [baş, uç - baş, boy², yarıçap baş, yarıçap farkı, alt y, üst y, orta, yarı boy]
 	var bac := []
 	for ci in chains.size():
@@ -553,9 +554,11 @@ func _disa_it(xf: Transform3D, cols: Array) -> void:
 						if on != null:
 							fark = (c[0] as Vector3) - (on[0] as Vector3)
 							bac.append(_boru(on[0], fark, on[1], c[1]))
+							bac[-1].append(c.size() > 4)   # ayak mı
 						on = c
-				if on != null:
+				if on != null and on.size() < 5:   # ayağı da verilmişse son boru uzatılmaz
 					bac.append(_boru(on[0], fark, on[1], on[1]))
+					bac[-1].append(false)
 				# dinlenme payı uyluğun açısıyla kalkar: ayakta kumaş kalçaya oturur, koşarken geriye açılan bacak eteği tam iter
 				var pk := 0.0
 				if bac.size() > ilk:
@@ -620,13 +623,65 @@ func _disa_it(xf: Transform3D, cols: Array) -> void:
 					if d2 > rr * rr:
 						it *= clampf(ka / (rr * 0.6), 0.0, 1.0)   # kenardan sıyıran bacak kumaşı bir anda sıçratmasın
 					if not dp.is_empty():
-						it -= dp[k] * float(b[9])
+						it -= dp[k] * float(b[10])
 						if it <= 0.0:
 							continue
 					p[k] = q + yon * minf(it, 0.35)
 					degisti = true
+			if ara and b[9]:   # ekrana giden son itme: iki kumaş noktasının arasından geçen ayak da kumaşı iter
+				for k in range(1, n):
+					for w in [0.33, 0.67]:
+						var it2 := _boru_it(p[k - 1].lerp(p[k], w), b, yon, cr, dp[k] if not dp.is_empty() else 0.0)
+						if it2 > 0.0:
+							p[k] += yon * it2
+							if k > 1:
+								p[k - 1] += yon * it2
+							degisti = true
 		if degisti:
 			_p[ci] = p
+
+
+## Bu karenin son duruşuyla son itme (etek_son.gd). Noktalar kalçayla birlikte bu kareye taşınır, itilir, kemiklere yazılır; _p değişmez
+## Bir noktanın boru dışına itilme payı (0: değmiyor). Bacak her zaman kumaşın içinde sayılır.
+static func _boru_it(q: Vector3, b: Array, yon: Vector3, cr: float, dp: float) -> float:
+	if q.y > float(b[6]) + cr or q.y < float(b[5]) - cr:
+		return 0.0
+	var ab: Vector3 = b[1]
+	var e: float = b[2]
+	var bb := yon.dot(ab)
+	var dn := e - bb * bb
+	var ro := q - (b[0] as Vector3)
+	var f := ab.dot(ro)
+	var s := (bb * f - yon.dot(ro) * e) / dn if dn > e * 0.05 else 0.0
+	var u := clampf((bb * s + f) / e, 0.0, 1.0)
+	var dc := ro - ab * u
+	var rr := float(b[3]) + float(b[4]) * u + cr
+	var t := dc.dot(yon)
+	var d2 := dc.length_squared()
+	var ka := t * t - d2 + rr * rr
+	if ka <= 0.0:
+		return 0.0
+	ka = sqrt(ka)
+	if ka <= t:
+		return 0.0
+	var it := ka - t
+	if d2 > rr * rr:
+		it *= clampf(ka / (rr * 0.6), 0.0, 1.0)
+	return clampf(it - dp * float(b[10]), 0.0, 0.35)
+
+
+var _sinv := Transform3D.IDENTITY
+func son_it(xf: Transform3D, cols: Array) -> void:
+	if off or not _live or _p.size() != chains.size() or not xf.is_finite() or cols.is_empty() or not chains.any(func(c): return c.has("dis")):
+		return
+	var sakla := _p
+	var tasi := xf * _sinv
+	_p = []
+	for q in sakla:
+		_p.append(tasi * (q as PackedVector3Array))
+	_disa_it(xf, cols, true)
+	_write_bones(xf.affine_inverse())
+	_p = sakla
 
 
 static func _boru(a: Vector3, ab: Vector3, r0: float, r1: float) -> Array:

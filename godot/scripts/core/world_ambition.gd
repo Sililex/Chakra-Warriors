@@ -62,7 +62,7 @@ static func score(p: Dictionary) -> float:
 		s += 2.5
 	if WorldDay.dream(p) in ["guc", "intikam", "rakip"]:
 		s += 1.5
-	return s + randf() * 1.5
+	return s + float(absi(hash(String(p["id"]))) % 100) / 100.0   # eşitlikte sabit sıra (zar yok)
 
 
 static func _why(p: Dictionary) -> String:
@@ -95,7 +95,7 @@ static func ensure() -> void:
 	for p in cands.slice(0, (TARGET - cur.size()) if first else 1):
 		p["amb"] = {"t": Aging.clock(), "ctrl": [], "want": ""}
 		WorldPeople.log_event(p, _why(p))
-		if not first and randf() < 0.5:
+		if not first and int(p["level"]) >= 80:   # adı duyulacak kadar güçlüyse söylentisi çıkar
 			WorldNews.headline("Söylenti: %s gücün peşinde tehlikeli yollara sapmış." % String(p["name"]), Color(0.9, 0.6, 0.9))
 
 
@@ -160,7 +160,8 @@ static func world_tick() -> void:
 	cleanup()
 	ensure()
 	for p in people():
-		if not p.get("missing", false) and randf() < 0.35:
+		if not p.get("missing", false) and Aging.clock() - float(p["amb"].get("adim_t", -1e9)) >= Aging.YEAR * 0.1:
+			p["amb"]["adim_t"] = Aging.clock()
 			_work.append(step.bind(p))
 	_work.append(kage_step)
 	_work.append(WorldAssault.world_tick)   # köy yıkacak güce ulaşan biri bir köye yürür
@@ -182,6 +183,27 @@ static func pump() -> void:
 			break
 
 
+const KUYRUK := {"shukaku": 1, "matatabi": 2, "isobu": 3, "son_goku": 4, "kokuo": 5, "saiken": 6, "chomei": 7, "gyuki": 8, "kurama": 9}
+
+
+## Hazırlık (2027-01-01, zar yerine): şart ilk tuttuğunda kişi işe hazırlanmaya başlar (iz sürer, çalışır); süre dolunca dener.
+## Deneme sonucu güçle belli olur; başaramayan baştan hazırlanır
+static func _hazir(d: Dictionary, ne: String, yil: float) -> bool:
+	var k := "hz_" + ne
+	if not d.has(k):
+		d[k] = Aging.clock()
+		return false
+	if Aging.clock() - float(d[k]) < Aging.YEAR * yil:
+		return false
+	d.erase(k)
+	return true
+
+
+## Baskın veren bir adım önde başlar; gerisi güç
+static func _yener(p: Dictionary, v: Dictionary) -> bool:
+	return float(p["level"]) * 1.1 >= float(v["level"])
+
+
 static func step(p: Dictionary) -> void:
 	if not p.has("amb"):
 		return   # adımı sıradayken hırsından vazgeçti (savaşı bıraktı)
@@ -195,23 +217,23 @@ static func step(p: Dictionary) -> void:
 			return
 	# Mangekyō gücün değil acının ürünü (kanon: Shisui, Itachi gençken): yas tutanda Güç şartı düşer, şans yasın ağırlığıyla artar
 	var gw = float(p.get("grief_w", 0.0)) if p.get("grief", false) else 0.0
-	if k == 1 and int(e[1]) >= 3 and ((lv >= 80 and randf() < 0.15) or (gw > 0.0 and lv >= 40 and randf() < 0.15 + 0.35 * gw)) and _awaken_ms(p):
+	if k == 1 and int(e[1]) >= 3 and (lv >= 80 or (gw > 0.0 and lv >= 40)) and _hazir(p["amb"], "ms", lerpf(0.7, 0.2, clampf(gw, 0.0, 1.0))) and _awaken_ms(p):
 		return
-	if k == 4 and lv >= 120 and randf() < 0.12 and _take_ems(p):
+	if k == 4 and lv >= 120 and _hazir(p["amb"], "ems", 0.9) and _take_ems(p):
 		return
-	if k == 5 and lv >= 160 and randf() < 0.1 and _take_cells(p):
+	if k == 5 and lv >= 160 and _hazir(p["amb"], "hucre", 1.0) and _take_cells(p):
 		return
-	if k == 0 and lv >= 100 and randf() < 0.1 and _steal_eye(p):
+	if k == 0 and lv >= 100 and _hazir(p["amb"], "goz", 1.0) and _steal_eye(p):
 		return
 	# canavar avı: Akatsuki üyeleri (lider dahil) kişisel ava çıkmaz, örgüt takımlarıyla avlar (kanon: Pain Ame'de kalır);
 	# tek başına avcı da bir avdan sonra yarım yıl iz sürer (2026-12-02: Akatsuki / heykel çok çabuk doluyordu)
-	if lv >= 150 and randf() < 0.035 and not WorldAkatsuki.is_member(p) and Aging.clock() - float(p["amb"].get("beast_t", -1e9)) >= Aging.YEAR * WorldAkatsuki.HUNT_GAP and _beast(p):
+	if lv >= 150 and not WorldAkatsuki.is_member(p) and Aging.clock() - float(p["amb"].get("beast_t", -1e9)) >= Aging.YEAR * WorldAkatsuki.HUNT_GAP and _hazir(p["amb"], "canavar", 5.0) and _beast(p):
 		p["amb"]["beast_t"] = Aging.clock()
 		return
 	if WorldPeople._try_path(p) or WorldPeople._kinjutsu(p):
 		_sync(p)
 		return
-	if (p["els"] as Array).size() < 2 and lv >= 90 and randf() < 0.3:
+	if (p["els"] as Array).size() < 2 and lv >= 90:
 		WorldPeople._second_element(p)
 	WorldPeople._learn(p)
 	_sync(p)
@@ -298,7 +320,7 @@ static func _take_ems(p: Dictionary, kurban := {}) -> bool:
 	if kurban.is_empty() and LazyFx.g("GozAvi").basla(p, v, "ems"):
 		return true
 	var vn = String(v["name"])
-	if float(p["level"]) * randf_range(0.7, 1.3) < float(v["level"]) * randf_range(0.7, 1.3):
+	if not _yener(p, v):
 		WorldPeople.log_event(p, "%s'nin gözleri için saldırdı, püskürtüldü" % vn)
 		WorldPeople.log_event(v, "Gözlerinin peşindeki %s'yi püskürttü" % String(p["name"]))
 		return true
@@ -322,7 +344,7 @@ static func _take_cells(p: Dictionary, kurban := {}) -> bool:
 	if kurban.is_empty() and LazyFx.g("GozAvi").basla(p, v, "hucre"):
 		return true
 	var vn = String(v["name"])
-	if float(p["level"]) * randf_range(0.7, 1.3) < float(v["level"]) * randf_range(0.6, 1.2):
+	if not _yener(p, v):
 		WorldPeople.log_event(p, "Senju %s'nin hücreleri için saldırdı, püskürtüldü" % vn)
 		return true
 	p["eye"] = [6, 3]
@@ -349,7 +371,10 @@ static func _steal_eye(p: Dictionary, kurban := {}) -> bool:
 	var ek = int(v["eye"][0])
 	# oyuncuyla aynı: göz alma ameliyattır; tıbbi teknik bilen ninja çoğunlukla başarır, bilmeyen gözü parçalar (AI eşitliği)
 	var medic: bool = (p.get("jutsu", []) as Array).any(func(j): return String(Data.jutsu.get(String(j), {}).get("category", "")) == "medical")
-	if randf() > (0.85 if medic else 0.3):
+	if not _yener(p, v):
+		WorldPeople.log_event(p, "%s'nin gözleri için saldırdı, püskürtüldü" % vn)
+		return true
+	if not medic and int(p["level"]) < 170:   # adı büyük kaçak yasak işi yapan bir hekim bulur; öbürü kendi eliyle dener, göz parçalanır
 		v["eye"] = [0, 0]
 		v["eye_lost"] = true
 		WorldPeople.log_event(v, "%s gözünü sökmeye çalıştı; göz parçalandı, artık göremiyor" % String(p["name"]))
@@ -358,7 +383,7 @@ static func _steal_eye(p: Dictionary, kurban := {}) -> bool:
 	p["eye"] = [ek, int(v["eye"][1])]
 	p["amb"]["implant"] = true
 	var en = String(Eyes.KINDS.get(ek, "Göz"))
-	if randf() < 0.5:
+	if WorldDay.temper(p).y < 0.0:   # soğuk olan tanık bırakmaz
 		WorldPeople._die(v, "%s'ı için %s tarafından öldürüldü" % [en, String(p["name"])])
 	else:
 		v["eye"] = [0, 0]
@@ -388,6 +413,9 @@ static func _beast(p: Dictionary) -> bool:
 		if String(b.get("ctrl_by", "")) != "" or (st == "host" and (String(b["host"].get("wp", "")) == String(p["id"]) or Missions.bingo_host_spawned(id))):
 			continue
 		opts.append(id)
+	# bir canavar alınınca bütün köyler kendi jinchūriki'sinin başına nöbetçi diker: iki yıl kimse yaklaşamaz
+	if Aging.clock() - float(WorldPeople.data().get("canavar_alindi", -1e9)) < Aging.YEAR * 2.0:
+		return false
 	if opts.is_empty():
 		if TailedBeasts.player_jinchuriki() != "":
 			p["amb"]["want"] = "player_beast"
@@ -396,9 +424,10 @@ static func _beast(p: Dictionary) -> bool:
 	var b: Dictionary = bs[id]
 	var bn = TailedBeasts._bname(id)
 	var lv = float(p["level"])
-	if randf() > clampf((lv - 110.0) / 150.0, 0.1, 0.8):
+	if lv < 150.0 + 12.0 * float(KUYRUK.get(id, 5)):   # kuyruk sayısı arttıkça daha çok güç ister
 		WorldPeople.log_event(p, "%s ile boy ölçüştü, geri çekilmek zorunda kaldı" % bn)
 		return true
+	WorldPeople.data()["canavar_alindi"] = Aging.clock()
 	claim(p, id)
 	return true
 
@@ -424,7 +453,7 @@ static func claim(p: Dictionary, id: String) -> void:
 		LazyFx.g("BeastTransfer").on_extracted(h, bn, "İçindeki %s, %s tarafından söküldü" % [bn, String(p["name"])])   # dost / köylü taşıyıcı da ölür
 		b.erase("host")
 		b["state"] = "wild"
-	if can_ctrl and (not can_seal or randf() < 0.5):
+	if can_ctrl:
 		b["ctrl_by"] = String(p["id"])
 		(p["amb"]["ctrl"] as Array).append(id)
 		_crime(p, "Gözleriyle kuyruklu canavar %s'yi emrine aldı" % bn)
@@ -447,10 +476,10 @@ static func kage_step() -> void:
 			continue
 		if int(p["level"]) < 200:
 			p["level"] = 200
-		elif int(p["level"]) < 270 and randf() < 0.3:
-			p["level"] = int(p["level"]) + randi_range(1, 3)
+		elif int(p["level"]) < 270 and _hazir(p, "kguc", 0.12):
+			p["level"] = int(p["level"]) + 2
 		var bs = _bs()
-		if beast_of(p) == "" and randf() < 0.01:
+		if beast_of(p) == "" and not WorldRelations.wars_of(vid).is_empty() and WorldDay.temper(p).x > 0.0 and _hazir(p, "kmuhur", 0.5):   # savaştaki atılgan Kage köyünün canavarını kendine mühürler
 			for id in TailedBeasts.LAIRS:
 				var b: Dictionary = bs.get(id, {})
 				if String(TailedBeasts.HOME_VILLAGE.get(id, "")) == vid and String(b.get("state", "wild")) in ["wild", "free"] and String(b.get("ctrl_by", "")) == "" and not TailedBeasts.spawned.has(id):
@@ -460,12 +489,12 @@ static func kage_step() -> void:
 					WorldPeople.log_event(p, "%s'yi kendi bedenine mühürledi" % TailedBeasts._bname(id))
 					TailedBeasts._news("HABER", "%s Kage'si %s, %s'yi kendi bedenine mühürledi." % [WorldPeople.vname(vid), String(p["name"]), TailedBeasts._bname(id)], Color(1.0, 0.75, 0.4))
 					break
-		if randf() < 0.03:
+		if _hazir(p, "kav", 1.2):
 			var rs = people().filter(func(q): return WorldPeople.is_rogue(q) and String(q["village"]) == vid and not q.get("missing", false))
 			if rs.is_empty():
 				continue
 			var r: Dictionary = rs.pick_random()
-			if float(p["level"]) * randf_range(0.7, 1.3) > float(r["level"]) * randf_range(0.7, 1.3):
+			if float(p["level"]) >= float(r["level"]):
 				WorldPeople.log_event(p, "Kaçak %s'nin peşine bizzat düştü ve onu öldürdü" % String(r["name"]))
 				WorldPeople._die(r, "%s Kage'si %s tarafından öldürüldü" % [WorldPeople.vname(vid), String(p["name"])])
 				var be = WorldPeople.bingo_of(r)

@@ -653,7 +653,7 @@ static func _rapor_sizma(m: Dictionary) -> void:
 			CL().say_add(c, 12)
 			CP().change(vid, c, 3)
 			Hud.msg(T("%s klanında sözün arttı (%d / 100).") % [CP().cn(c), CL().say(c)], Color(0.7, 0.95, 0.7), 4.0)
-			if randf() < 0.3:
+			if LazyFx.g("Zincir").genel("anbu_iz", 0.3):
 				suphe(1, T("Makamdaki belgenin bir kopyası klanının evinde bulundu."))
 		else:
 			suphe(-1, "")
@@ -672,7 +672,7 @@ static func _rapor_sizma(m: Dictionary) -> void:
 
 ## Küskün klana gizli davet: kabul ederse gerçekten taşınır (Kage'nin sığınma işleyişiyle aynı sonuç)
 static func _davet(vid: String, f: String, c: String) -> void:
-	if randf() > 0.35 + absf(float(CP().rec(f, c)["rel"])) / 200.0:
+	if LazyFx.g("Zincir").inat(c, "goc_" + vid) > 0.35 + absf(float(CP().rec(f, c)["rel"])) / 200.0:
 		Hud.msg(T("%s klanı mektubu açmadan yaktı. Köylerini bırakmayacaklar.") % CP().cn(c), Color(0.9, 0.85, 0.7), 5.0)
 		return
 	var n: int = CP().pop(f, c)
@@ -725,7 +725,7 @@ static func _rapor_gozetim(m: Dictionary) -> void:
 			Missions._rep(vid, 10)
 			if c == benim:
 				CL().say_add(c, -25)
-			if randf() < 0.4:
+			if LazyFx.g("Zincir").genel("anbu_iz", 0.4):
 				suphe(1, T("%s klanı hakkında uydurduğun rapor ortaya çıktı.") % CP().cn(c))
 			else:
 				Hud.dialog(Kage.kage_name(vid), T("Konseydeki koltuklarını geri alıyorum. Nöbeti iki katına çıkar."), [])})
@@ -736,7 +736,7 @@ static func _rapor_gozetim(m: Dictionary) -> void:
 static func kage_tepki(vid: String, c: String) -> void:
 	var r: Dictionary = CP().rec(vid, c)
 	var yer: bool = Progress.home() == vid
-	if randf() < 0.6:
+	if WR().leader(vid).y > -0.2:   # soğuk Kage konuşmaz, önce davranır
 		r["plot"] = 0
 		r["rel"] = maxi(int(r["rel"]) + 35, CP().CALM + 5)
 		WR()._news(T("%s, %s klanının büyükleriyle sabaha kadar konuştu; klan kılıcını indirdi.") % [Kage.kage_name(vid), CP().cn(c)])
@@ -780,7 +780,7 @@ static func uyar(vid: String, c: String) -> void:
 	CL().say_add(c, 15)
 	CP().change(vid, c, 5)
 	Hud.msg(T("%s klanında sözün arttı (%d / 100).") % [CP().cn(c), CL().say(c)], Color(0.7, 0.95, 0.7), 4.0)
-	if randf() < 0.35:
+	if LazyFx.g("Zincir").genel("anbu_iz", 0.35):
 		suphe(1, T("Gözetimin klanına sızdığı anlaşıldı; çatıdaki nöbeti yalnız sen biliyordun."))
 
 
@@ -833,19 +833,19 @@ static func npc_gozetim(vid: String, r: Dictionary, c: String) -> void:
 		return
 	var rel := int(r["rel"])
 	if not r.get("watch", false):
-		if rel < -20 and c != Kage.kage_clan(vid) and randf() < 0.25:
+		if rel < -20 and c != Kage.kage_clan(vid) and LazyFx.g("Zincir").birik(r, "gozetim", 0.25):
 			r["watch"] = true
 		return
-	if rel > 5 and int(r.get("plot", 0)) == 0 and randf() < 0.35:
+	if rel > 5 and int(r.get("plot", 0)) == 0 and LazyFx.g("Zincir").birik(r, "gozetim_son", 0.35):
 		r["watch"] = false
 		return
-	if int(r.get("plot", 0)) == 1 and randf() < 0.1:
+	if int(r.get("plot", 0)) == 1 and LazyFx.g("Zincir").birik(r, "ifsa", 0.1):
 		kage_tepki_sessiz(vid, c)
 
 
 static func kage_tepki_sessiz(vid: String, c: String) -> void:
 	var r: Dictionary = CP().rec(vid, c)
-	if randf() < 0.6:
+	if WR().leader(vid).y > -0.2:   # soğuk Kage konuşmaz, önce davranır
 		r["plot"] = 0
 		r["rel"] = maxi(int(r["rel"]) + 35, CP().CALM + 5)
 		WR()._news(T("%s, %s klanının büyükleriyle sabaha kadar konuştu; klan kılıcını indirdi.") % [Kage.kage_name(vid), CP().cn(c)])

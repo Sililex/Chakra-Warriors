@@ -1129,7 +1129,7 @@ func fallen(m, n):
 	var id = fid(m["key"])
 	var f = LazyFx.g("Friends").all().get(id, {})
 	m["node"] = null
-	if not f.is_empty() and randf() < (0.03 if m["key"] == "sensei" else 0.05):
+	if not f.is_empty() and LazyFx.g("Zincir").birik(f, "olum", 0.03 if m["key"] == "sensei" else 0.05):
 		if is_instance_valid(n): _bequeath_eye(id, n)
 		LazyFx.g("KinDrama").slain(id, n, [], Game.player.global_position, "Takım görevinde senin yanında öldü")
 		m["down"] = 1000000000.0

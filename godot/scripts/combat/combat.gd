@@ -475,8 +475,22 @@ const BLOCK_PASS := [0.25, 0.3, 0.4, 0.55, 0.75, 0.9]
 ## blok ezilir. Teknikler (tier) kendi blok kuralında kalır. Oyuncu ve yapay zekâ aynı.
 const GIANT_H := 6.0
 ## Nişan noktası: kuyruklu canavarda baş, başkasında gövde ortası
-func nisan(t: Node3D, pay := 0.5) -> Vector3:
-	return t.kilit_noktasi() if t.has_method("kilit_noktasi") else t.global_position + Vector3.UP * float(t.get("height")) * pay
+func nisan(t: Node3D, pay := 0.5, kim: Node3D = null) -> Vector3:
+	return t.kilit_noktasi(kim) if t.has_method("kilit_noktasi") else t.global_position + Vector3.UP * float(t.get("height")) * pay
+
+
+## Yakın dövüşte hedefin yeri: kişide ayağı, kuyruklu canavarda gövdesinin en yakın yeri (ortası değil; kafası 60 m ileride olabilir)
+func hedef_yer(kim: Node3D, t: Node3D) -> Vector3:
+	return t.yakin_yer(kim) if t.has_method("yakin_yer") else t.global_position
+
+
+## İkisinin gövdeleri arasındaki boşluk
+func hedef_bosluk(kim: Node3D, t: Node3D) -> float:
+	if t.has_method("yakin_yer"):
+		var v: Vector3 = t.yakin_yer(kim) - kim.global_position
+		var dy := maxf(0.0, absf(v.y - 1.0) - 1.5)
+		return Vector3(v.x, dy, v.z).length() - t.rig.govde_pay() * 0.5 - float(kim.get("radius"))
+	return t.global_position.distance_to(kim.global_position) - float(t.radius) - float(kim.get("radius"))
 
 
 ## Dev biçimin adımı ve sıçrayışı boyuyla büyür (Susanoo, tam dönüşüm, dev çağrı; oyuncu ve yapay zekâ aynı)
@@ -1851,6 +1865,9 @@ func nearest_enemy(from: Node3D, max_d: float, dir := Vector3.ZERO, cone := -1.0
 			continue
 		var v: Vector3 = f.global_position - origin
 		var d2: float = v.length_squared()
+		if d2 > bd2 and max_d <= 60.0 and f is TailedBeast and d2 < pow(max_d + float(f.height) * 3.0, 2.0):   # dev gövde: ortası uzak ama pençesi / kuyruğu dibinde
+			v = f.yakin_yer(from) - origin
+			d2 = v.length_squared()
 		if d2 > bd2:
 			continue
 		if not hostile(from, f) or f.is_dead():

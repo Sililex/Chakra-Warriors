@@ -1126,7 +1126,7 @@ func gizli_yerler() -> Array:
 	if MAGARA in (p().get("gizli_yer", []) as Array) or (WorldAkatsuki.exists() and (WorldAkatsuki.player_in() or sinav)):
 		out.append({"pos": WorldAkatsuki.cave_pos(), "name": _magara_adi(), "glyph": "◆", "col": Color(0.95, 0.3, 0.3), "important": true, "git": AkatsukiCave.gate_pos()})
 	for pid in LegendPaths.PATHS:   # bulunan ustaların inleri
-		if LegendPaths.state(pid) >= LegendPaths.FOUND and LegendPaths.lairs.has(pid):
+		if (LegendPaths.state(pid) >= LegendPaths.FOUND or p().get("flags", {}).get("hile_yerler", false)) and LegendPaths.lairs.has(pid):   # hile: yalnız haritada açılır, yolun görevi ilerlemez
 			var l: Array = LegendPaths.lairs[pid]
 			var q: Vector3 = Game.from_map(Vector2(float(l[0]), float(l[1])))
 			q.y = Game.ground_height(q.x, q.z)

@@ -670,7 +670,7 @@ func _pisir() -> void:
 		await get_tree().process_frame
 	n.queue_free()
 	inv[tur] = int(inv.get(tur, 0)) - 1
-	if randf() < 0.3 - 0.1 * sv("pisir"):
+	if LazyFx.g("Zincir").genel("yanik", 0.3 - 0.1 * sv("pisir")):
 		Hud.msg(T("Yandı! Ateşe fazla yakın tuttun."), Color(1, 0.6, 0.45))
 		kazan("pisir", 1.5)
 		return
@@ -736,7 +736,7 @@ func _uyu() -> void:
 	if in_ != null:
 		await in_._fade(1.0, 0.9)
 	# ateş yanmıyorsa ya da kamp acemiyse gece bir hayvan kampı basar
-	var baskin := not _gece_olay and randf() < (0.15 if yanik else 0.55) - 0.05 * sv("kamp")
+	var baskin: bool = not _gece_olay and LazyFx.g("Zincir").genel("kamp_baskin", (0.15 if yanik else 0.55) - 0.05 * sv("kamp"))
 	if not _gece_olay and String(kayit().get("sefer", "")) != "" and int(kayit().get("gece", 0)) == 0:
 		baskin = true   # sefer: ilk gece mutlaka bir şey olur
 	if Game.world:

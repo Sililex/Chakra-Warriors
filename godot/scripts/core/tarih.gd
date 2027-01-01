@@ -133,7 +133,7 @@ static func bitti(m: Dictionary, ok: bool) -> void:
 		Hud.msg(L().t("Denedin, ama olmadı. Olay artık sensiz yürüyecek."), Color(1, 0.7, 0.55), 6.0)
 		return
 	var y: Dictionary = o["yol"][clampi(int(m.get("tarih_yol", 0)), 0, 2)]
-	var tam: bool = randf() < sans(o, y)
+	var tam: bool = LazyFx.g("Zincir").inat(String(o["id"]), "tarih") < sans(o, y)
 	var s: String = L().t(String(y["s"]))
 	if not tam:
 		s = L().t("Yarım kaldı: %s Yine de kimse tam istediğini almadı.") % s

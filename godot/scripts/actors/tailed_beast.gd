@@ -46,11 +46,11 @@ func setup(beast_id: String) -> void:
 	# efsanevi canavarlar: Güç 100 (Shukaku) .. 180 (Kurama); can ve güç seviyeyle
 	level = 100 + (num - 1) * 10   # kullanıcı: bijūlar aşırı zayıftı -> en zayıfı (Shukaku) Güç 100, Kurama 180
 	display_name = String(info["name"])   # seviye yazısı yok (ustalık sistemi)
-	max_hp = (9000.0 + num * 4200.0 + (14000.0 if id == "kurama" else 0.0)) * 2.5   # 2026-12-10 kullanıcı: "yeni başlayan Kurama alıyor" -> x2.5 (Shukaku ~14 Güç 100 ninja, Kurama ~30 Kage)
+	max_hp = (9000.0 + num * 4200.0 + (14000.0 if id == "kurama" else 0.0)) * 4.0   # 2026-12-10 x2.5; 2027-01-01 x4: her yerinden vurulabildiği için canı arttı (oyuncu: "vurmak kolaylaşmalı ama canı artmalı")
 	hp = max_hp
 	if id == "jubi":   # dokuzunun toplamı: Kurama'nın (Güç 180) çok üstünde
 		level = 260
-		max_hp = 400000.0   # Kurama (152k) çok üstünde
+		max_hp = 640000.0   # Kurama (243k) çok üstünde
 		hp = max_hp
 	power = LazyFx.g("Stats").npc_power(level) * 1.2   # aynı Güç'teki ninjadan sert (eskiden Shukaku 4.7 < Güç 100 ninja 5.5)
 	poise = 99.0
@@ -115,10 +115,80 @@ func is_dead() -> bool:
 	return dead
 
 
+## KİLİT = GÖVDE PARÇASI. Oyuncu: nişangâhına en yakın parça (kilitliyken başka parçaya bakınca oraya geçer). Yapay zekâ: kendine en yakını.
+var _secim := {}   # kim -> parça sırası
+func kilit_noktasi(kim: Node3D = null) -> Vector3:
+	var P: PackedVector3Array = rig.parcalar() if rig != null and rig.is_inside_tree() else PackedVector3Array()
+	if P.is_empty():
+		return global_position + Vector3.UP * height * 0.6
+	if kim == null:
+		kim = Game.player
+	if kim is Player:
+		return P[clampi(int(_secim.get(kim.get_instance_id(), 0)), 0, P.size() - 1)]
+	if kim == null or not is_instance_valid(kim):
+		return P[0]
+	var en := 0
+	for i in P.size():
+		if P[i].distance_squared_to(kim.global_position) < P[en].distance_squared_to(kim.global_position):
+			en = i
+	return P[en]
+
+
+## Nişangâha göre parça seç; seçili parçanın nişangâha yakınlığını (kosinüs) döndürür. Az farkla gidip gelmez.
+func parca_sec(kim: Player) -> float:
+	var P: PackedVector3Array = rig.parcalar() if rig != null and rig.is_inside_tree() else PackedVector3Array()
+	if P.is_empty() or kim.cam == null:
+		return -1.0
+	var ar: Array = kim.aim_ray()
+	var k := kim.get_instance_id()
+	var eski: int = int(_secim.get(k, -1))
+	var en := 0
+	var ea := 9.0
+	for i in P.size():
+		var a: float = (ar[1] as Vector3).angle_to(P[i] - (ar[0] as Vector3))
+		if i == eski:
+			a = a * 0.75 - 0.01
+		if a < ea:
+			ea = a
+			en = i
+	_secim[k] = en
+	return cos((ar[1] as Vector3).angle_to(P[en] - (ar[0] as Vector3)))
+
+
+func parca_sirasi(kim: Node3D) -> int:
+	return int(_secim.get(kim.get_instance_id(), 0))
+
+
+## Yakın dövüş için gövdenin kim'e en yakın yeri; kilitlediği parça yakınsa ona doğru kayar
+var _yk := {}
+func yakin_yer(kim: Node3D) -> Vector3:
+	var f := Engine.get_physics_frames()
+	var k := kim.get_instance_id()
+	var e: Array = _yk.get(k, [-99, Vector3.ZERO])
+	if f - int(e[0]) < 3:
+		return e[1]
+	var S: PackedVector3Array = rig.seyrek() if rig != null else PackedVector3Array()
+	var c := kim.global_position + Vector3.UP * 1.0
+	var en := global_position + Vector3(c.x - global_position.x, 0, c.z - global_position.z).limit_length(radius)
+	en.y = clampf(c.y, global_position.y, global_position.y + height * 0.8)
+	if not S.is_empty():
+		var sc := kilit_noktasi(kim)
+		var pay: float = 0.3 if sc.distance_to(c) < 14.0 else 0.0
+		var ed := 1e18
+		for q in S:
+			var u := q.distance_to(c) + maxf(0.0, q.y - c.y - 1.5) * 6.0   # uzanamayacağı yükseklik: altına girip boşa vurmasın, ayağa / pençeye gitsin
+			if pay > 0.0:
+				u += q.distance_to(sc) * pay
+			if u < ed:
+				ed = u
+				en = q
+	if _yk.size() > 40:
+		_yk.clear()
+	_yk[k] = [f, en]
+	return en
+
+
 ## İsabet testi: gövde kapsülü + tırmanma kutuları + zayıf noktalar (başa/sırta çıkıp vurmak da sayılır)
-## Kilit nişanı: baş
-func kilit_noktasi() -> Vector3:
-	return rig.head.global_position if rig != null and is_instance_valid(rig.head) else global_position + Vector3.UP * height * 0.6
 
 
 ## Dev savuruşun dilimine giren en yakın gövde noktası (yoksa Vector3.INF)
@@ -147,8 +217,9 @@ func hit_test(point: Vector3, extra: float) -> bool:
 	var base = global_position
 	if point.distance_squared_to(base) > pow(height * 6.0 + extra, 2.0):
 		return false
+	extra = maxf(extra, height * 0.03)   # küçük mermi / dar teknik de dev gövdeyi tutar
 	var g: PackedVector3Array = rig.govde()
-	if not g.is_empty():
+	if not g.is_empty() and rig.govde_kutu().grow(extra + rig.govde_pay()).has_point(point):
 		var l2 := pow(extra + rig.govde_pay(), 2.0)
 		for q in g:
 			if q.distance_squared_to(point) <= l2:
@@ -497,6 +568,8 @@ const KEEP_SPEED := 2.5   # m/sn: 18+ idi, oyuncu ne kadar hızlı koşsa canava
 func _keep_out(pl: Node3D, to: Vector3, dist: float, dt: float) -> void:
 	if pl == null or atk == "leap" or rig == null:
 		return
+	if pl is Player and pl.combat and pl.combat.action in ["attack", "chakra_dash"]:
+		return   # vururken geri çekilmez
 	if pl.global_position.y - Game.ground_height(pl.global_position.x, pl.global_position.z) > 2.5:
 		return
 	var gap := body_gap(pl.global_position + Vector3.UP)

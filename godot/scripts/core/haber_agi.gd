@@ -398,7 +398,7 @@ static func tanik(at: Vector3, haric: Node = null) -> bool:
 		var q := PhysicsRayQueryParameters3D.create(n.global_position + Vector3.UP * 1.6, at + Vector3.UP * 1.2, 1)
 		if sp.intersect_ray(q).is_empty():
 			return true
-	return randf() < ((0.12 if gece else 0.35) if Crime._village_at(at) != "" else 0.0)
+	return Crime._village_at(at) != "" and LazyFx.g("Zincir").genel("tanik", 0.12 if gece else 0.35)
 
 
 ## Tanıksız suç: aynı kurbanın suçları tek dosyada toplanır. agir 0..1: kişinin önemi (sivil 0.15 … Kage 0.9)
@@ -432,7 +432,7 @@ static func _dosyalar() -> void:
 		var ayni: int = int((D().get_or_add("suc_sayi", {}) as Dictionary).get(vid, 0))   # aynı köyde suç biriktikçe ipuçları birleşir
 		var p := clampf(0.12 + float(x["agir"]) * 0.5 + ayni * 0.08 + Crime.heat() * 0.003 - float(LazyFx.g("Stats").skill(Game.profile, "stealth")) * 0.3, 0.05, 0.9)
 		D()["suc_sayi"][vid] = ayni + 1
-		if randf() < p:
+		if LazyFx.g("Zincir").genel("sorusturma", p):   # izler dosyadan dosyaya birikir
 			Hud.news(L().t("SORUŞTURMA SONUÇLANDI"), L().t("%s: izler %s civarında bulundu ve sana çıktı.") % [String(x["kim"]), Game.region_name(at)], Color(1, 0.45, 0.35))
 			soylenti("suc", false)
 			x["bulundu"] = true

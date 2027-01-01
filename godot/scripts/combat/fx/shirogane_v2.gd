@@ -836,15 +836,50 @@ static func shirohigi_jikki_chikamatsu_no_shu(pj, c: Node3D, _t: Node3D) -> void
 
 
 # ================================================================== 283 Doku Kiri
+## c'nin ayakta savaşan kuklası; birden çoksa hedefe en yakını
+static func savas_kuklasi(c: Node3D, t):
+	var en = null
+	var ed := INF
+	var m: Vector3 = t.global_position if t != null and is_instance_valid(t) else c.global_position
+	for u in c.get_tree().get_nodes_in_group("clan_construct"):
+		if u.kind != "puppet" or u.owner_f != c or u.dead or u.limp_t > 0.0 or u.kukla == null or not is_instance_valid(u.kukla):
+			continue
+		var l: float = u.global_position.distance_squared_to(m)
+		if l < ed:
+			ed = l
+			en = u
+	return en
+
+
 static func shirogane_doku_kiri(pj, c: Node3D, t: Node3D) -> void:
 	pj.busy(c, 1.0)
 	var d: Vector3 = pj.fwd(c, t)
 	yonet(pj, c, 2.0)
-	var pup = K.kur(0, 1.0)
-	I.koy(pj, pup, pj.gp(c.global_position + d * 1.8) + UP * 0.12)
-	pup.global_basis = _bak(d)
-	K.belir(pj, pup, 0.20)
-	teller(pj, c, [[1, pup, "bas"], [2, pup, "cene"], [0, pup, "ustR0"], [6, pup, "elL0"], [7, pup, "ustL0"]], 2.2, [0.16, 0.30])
+	# savaşan kuklası varsa zehri O, durduğu yerden üfler (oyuncu bildirimi 2027-01-01: kukla yanıma ışınlanıp önüme atıyor)
+	var sv = savas_kuklasi(c, t)
+	var yer: Vector3 = c.global_position
+	var uz := 6.0
+	var pup
+	if sv != null:
+		pup = sv.kukla
+		yer = sv.global_position
+		var h = t if t != null and is_instance_valid(t) else sv.tgt
+		if h != null and is_instance_valid(h):
+			var fk: Vector3 = h.global_position - yer
+			fk.y = 0.0
+			if fk.length() > 0.3:
+				d = fk.normalized()
+				uz = clampf(fk.length(), 2.5, 6.0)
+		else:
+			d = sv.face_dir()
+		sv.facing = atan2(-d.x, -d.z)
+		sv.cd = maxf(sv.cd, 1.0)   # üflerken vurmaz
+	else:
+		pup = K.kur(0, 1.0)
+		I.koy(pj, pup, pj.gp(c.global_position + d * 1.8) + UP * 0.12)
+		pup.global_basis = _bak(d)
+		K.belir(pj, pup, 0.20)
+		teller(pj, c, [[1, pup, "bas"], [2, pup, "cene"], [0, pup, "ustR0"], [6, pup, "elL0"], [7, pup, "ustL0"]], 2.2, [0.16, 0.30])
 	emir(pj, c, 0.12)
 	emir(pj, c, 0.27)
 	pj.after(0.16, func():   # çene ilk kademe: yarı açılır, durur
@@ -856,8 +891,8 @@ static func shirogane_doku_kiri(pj, c: Node3D, t: Node3D) -> void:
 	var kp := [pup]
 	pj.after(0.3, func():
 		var p = VFX.canli(kp)
-		var ag: Vector3 = (K.p(p, "cene").global_position + d * 0.12) if p != null else c.global_position + UP * 1.6 + d * 1.9
-		var yr: Vector3 = pj.gp(c.global_position + d * 6.0)
+		var ag: Vector3 = (K.p(p, "cene").global_position + d * 0.12) if p != null else yer + UP * 1.6 + d * 1.9
+		var yr: Vector3 = pj.gp(yer + d * uz)
 		for k in 6:
 			pj.after(k * 0.08, func():
 				var q = VFX.canli(kp)
@@ -883,11 +918,17 @@ static func shirogane_doku_kiri(pj, c: Node3D, t: Node3D) -> void:
 		pj.every(3.0, 0.5, func(_i, _k):
 			if VFX.canli(kc) == null:
 				return
-			for e in pj.enemies_near(c, c.global_position + d * 6.0, 5.0):
+			for e in pj.enemies_near(c, yr, 5.0):
 				if is_instance_valid(e) and not e.is_dead():
 					e.take_hit(pj.inf(c, "shirogane_doku_kiri", 0.2, {"knock": 0.0, "kind": "light", "poison": 3.0})), Callable()))
-	pj.after(2.2, func(): K.git(pj, VFX.canli(kp)))
-	Sfx.play("smoke", c.global_position, 0.8)
+	if sv == null:
+		pj.after(2.2, func(): K.git(pj, VFX.canli(kp)))
+	else:
+		pj.after(1.1, func():
+			var q = VFX.canli(kp)
+			if q != null:
+				K.poz(q, K.DUR, 0.2, 0.0))
+	Sfx.play("smoke", yer, 0.8)
 
 
 # ================================================================== 284 Sanbō Kyūkai

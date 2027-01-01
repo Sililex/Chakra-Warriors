@@ -33,7 +33,7 @@ static func add_loot(kind: String, n: int) -> void:
 
 ## Ses getiren iş: av takımı barakanın izini bulabilir (sen uzaktayken basar)
 static func heat(p: float) -> void:
-	if state() == "ok" and randf() < p:
+	if state() == "ok" and LazyFx.g("Zincir").birik(d(), "iz", p):
 		d()["raid"] = true
 
 

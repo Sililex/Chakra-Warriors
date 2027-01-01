@@ -83,7 +83,7 @@ static func nabiz() -> void:
 			var pay := 0.09
 			if D()["kok"].has(vid) or (vid == Progress.home() and uygun()):   # köstebeği kalan köy; jōnini dosya bekleyen köy
 				pay = 0.24
-			if (D()["orgs"] as Array).size() < 4 and randf() < pay:
+			if (D()["orgs"] as Array).size() < 4 and LazyFx.g("Zincir").birik(D(), "kur_" + String(vid), pay):
 				kur(vid)
 	for o in (D()["orgs"] as Array).duplicate():
 		_gun(o)
@@ -192,11 +192,11 @@ static func _gun(o: Dictionary) -> void:
 			_bitir(o, T("%s köyde tutunamadı, izi kesildi.") % String(o["ad"]))
 			return
 		o["kos"] = String(ks.pick_random()["id"])
-	if bugun() - int(o["son"]) >= 3 and randf() < 0.55:
+	if bugun() - int(o["son"]) >= 3 and LazyFx.g("Zincir").birik(o, "is", 0.55):
 		_is(o)
 		if (o["olay"] as Array).size() % 2 == 0:
 			o["guc"] = mini(5, int(o["guc"]) + 1)
-	if int(o["guc"]) >= 5 and randf() < 0.3:   # büyüyen örgüt adam öldürür
+	if int(o["guc"]) >= 5 and LazyFx.g("Zincir").birik(o, "cinayet", 0.3):   # büyüyen örgüt adam öldürür
 		var h: Array = _kisiler(String(o["vid"])).filter(func(p): return int(p["rank"]) <= 2 and String(p["id"]) != String(o["kos"]) and WorldDay.friend_of(String(p["id"])) == "")
 		if not h.is_empty():
 			var q: Dictionary = h.pick_random()
@@ -212,16 +212,16 @@ static func _gun(o: Dictionary) -> void:
 		return
 	# köyün başka jōnini: dosya bir süre sahipsiz kalırsa (senin köyünde sana birkaç gün tanınır)
 	var bekle := 6 if String(o["vid"]) == Progress.home() and uygun() else 3
-	if bugun() - int(o["gun"]) >= bekle and randf() < 0.1:
+	if bugun() - int(o["gun"]) >= bekle and LazyFx.g("Zincir").birik(o, "iz", 0.1):
 		var js: Array = _kisiler(String(o["vid"])).filter(func(p): return int(p["rank"]) >= 2 and String(p["id"]) != String(o["kos"]))
 		if js.is_empty():
 			return
 		var j: Dictionary = js.pick_random()
-		if float(j["level"]) * randf_range(0.7, 1.4) >= float(l["level"]):
+		if float(j["level"]) * 1.05 >= float(l["level"]):
 			WP().log_event(j, "%s örgütünü çökertti" % String(o["ad"]))
 			if _bos(k):
 				_hapse(k, String(o["vid"]))
-			if randf() < 0.5:
+			if float(j["level"]) >= float(l["level"]) * 1.2:   # açık farkla üstünse sağ yakalar
 				LazyFx.g("Capture").npc_jail(l, LazyFx.g("Capture")._npc_where(l, false), "%s yakaladı" % String(j["name"]))
 			_bitir(o, T("%s, %s örgütünü çökertti. İçerideki adam: %s.") % [String(j["name"]), String(o["ad"]), String(k.get("name", "?"))])
 		else:
@@ -451,7 +451,7 @@ static func gorev(o: Dictionary, tur: String, kim := "") -> Dictionary:
 		"baskin":
 			var l: Dictionary = WP().get_p(String(o["lider"]))
 			var dy: Dictionary = o["dosya"]
-			var kacar: bool = int(dy["yuva"]) < 2 and randf() < 0.45
+			var kacar: bool = int(dy["yuva"]) < 2 and int(o["guc"]) >= 3   # yuvanın yeri doğrulanmadı ve örgüt büyük: gözcüsü uyarır
 			var n2 := clampi(2 + int(o["guc"]), 3, 6)
 			if String(dy["son"]) == "cift":
 				n2 = n2 + 2 if dy.get("ihanet", false) else maxi(2, n2 - 2)
@@ -602,7 +602,7 @@ static func _hukum(o: Dictionary, id: String) -> void:
 			var kc := _yanimda(String(p["name"]))
 			if kc != null:
 				kc.line = T("Burada görülmeyelim. Yazacağın varsa yaz, götürürüm.")
-			d["ihanet"] = randf() < (0.12 if fid != "" or int(p.get("loyalty", 60)) >= 45 else 0.4)
+			d["ihanet"] = LazyFx.g("Zincir").inat(String(p["id"]), "ihanet") < (0.12 if fid != "" or int(p.get("loyalty", 60)) >= 45 else 0.4)
 			Hud.dialog(String(p["name"]), T("...Peki. Yuvanın yerini de söylerim, nöbetlerini de. Yeter ki adım taşa yazılmasın."), [{"label": T("Dosyayı aç"), "cb": func(): ac()}])},
 		{"label": T("Bu gece köyden çık. Seni görmedim."), "cb": func():
 			d["son"] = "kac"
@@ -615,7 +615,7 @@ static func _hukum(o: Dictionary, id: String) -> void:
 			if kk != null:
 				kk.line = ""
 				MissionWork.I().walk_off(kk)
-			if randf() < 0.35:
+			if not LazyFx.g("HomeLife").night():   # gündüz: kapıdaki nöbetçi görür
 				Missions._rep(vid, -15)
 				Hud.msg(T("Kapıdaki nöbetçi ikinizi görmüş. Bunu Kage de duydu."), Color(1, 0.65, 0.45), 6.0)
 			Hud.dialog(String(p["name"]), T("Bunu neden yaptığını bilmiyorum. Yuva, kuru derenin ardında. Başka borcum kalmasın."), [{"label": T("Dosyayı aç"), "cb": func(): ac()}])}]
@@ -660,7 +660,7 @@ static func _tutukla(o: Dictionary, p: Dictionary) -> void:
 	var vid := String(o["vid"])
 	d["son"] = "tutuk"
 	d["yuva"] = maxi(1, int(d["yuva"]))
-	if WorldDay.friend_of(String(p["id"])) != "" or int(p.get("loyalty", 60)) >= 45 or randf() < 0.35:
+	if WorldDay.friend_of(String(p["id"])) != "" or int(p.get("loyalty", 60)) >= 45 or LazyFx.g("Zincir").inat(String(p["id"]), "teslim") < 0.35:
 		_hapse(p, vid)
 		Hud.dialog(String(p["name"]), T("Direnmeyeceğim. ...Aileme kendim anlatsaydım keşke."), [{"label": T("Nöbetçiye teslim et"), "cb": func():
 			await _goturuldu(String(p["name"]))
@@ -725,7 +725,7 @@ static func _son(o: Dictionary, m: Dictionary) -> void:
 			Hud.dialog(Kage.kage_name(vid), T("Bunu masamda tutacağım. %s elçisi bir daha gülümsediğinde önüne koyarım.") % WP().vname(al), [])},
 		{"label": T("Defteri alıcısına sat"), "cb": func():
 			Progress.add_ryo(6000)
-			if randf() < 0.4:
+			if LazyFx.g("Zincir").genel("defter", 0.4):
 				Missions._rep(vid, -25)
 				Hud.dialog(Kage.kage_name(vid), T("Defterin ellerinde olduğunu duydum. Bunu ya kaybettin ya sattın. İkisi de aynı kapıya çıkar."), [])
 			else:

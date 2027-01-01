@@ -227,16 +227,19 @@ static func scan(vid: String, c: String) -> void:
 		if not lost.is_empty():
 			_open(vid, c, "goz", {"who": String(lost[0]["id"])})
 	# kanon dertleri (ihtimalli, uzun aralıklı)
-	if vid == "konoha" and c == "uchiha" and not r.get("police", false) and int(r["rel"]) < 25 and not _has(vid, c, "polis") and _cd_ok(r, "polis") and randf() < 0.25:
+	if vid == "konoha" and c == "uchiha" and not r.get("police", false) and int(r["rel"]) < 15 and not _has(vid, c, "polis") and _cd_ok(r, "polis"):
 		_open(vid, c, "polis")
-	if vid == "konoha" and c == "hyuga" and not r.get("seal_off", false) and not _has(vid, c, "muhur") and _cd_ok(r, "muhur") and randf() < 0.15:
+	if vid == "konoha" and c == "hyuga" and not r.get("seal_off", false) and int(r["rel"]) < 20 and not _has(vid, c, "muhur") and _cd_ok(r, "muhur"):
 		_open(vid, c, "muhur")
-	if vid == "kiri" and c in ["yuki", "kaguya"] and int(r["rel"]) < 10 and not r.get("kan_safe", false) and not _has(vid, c, "kan_avi") and _cd_ok(r, "kan_avi") and randf() < 0.25:
+	if vid == "kiri" and c in ["yuki", "kaguya"] and int(r["rel"]) < 10 and not r.get("kan_safe", false) and not _has(vid, c, "kan_avi") and _cd_ok(r, "kan_avi"):
 		_open(vid, c, "kan_avi")
-	if vid == "konoha" and c == "uchiha" and CP().pop(vid, "senju") > 0 and not r.get("cekisme_done", false) and not _has(vid, c, "cekisme") and _cd_ok(r, "cekisme") and randf() < 0.12:
+	if vid == "konoha" and c == "uchiha" and CP().pop(vid, "senju") > 0 and not r.get("cekisme_done", false) and not _has(vid, c, "cekisme") and _cd_ok(r, "cekisme") and (Kage.kage_clan(vid) == "senju" or int(CP().rec(vid, "senju").get("rel", 0)) > int(r["rel"]) + 15):   # Senju kayrılınca eski dava açılır
 		_open(vid, c, "cekisme")
 	# gündelik konular (80+ çeşit, ClanTopics): klan başına aynı anda bir tane, iki yılda bir aynı konu
-	if not _has(vid, c, "konu") and _cd_ok(r, "konu") and randf() < 0.3:
+	if not r.has("konu_t"):   # klanlar aynı gün sıraya girmesin
+		r["konu_t"] = now - YEAR * float(absi(hash(vid + c)) % 50) / 100.0
+	if not _has(vid, c, "konu") and _cd_ok(r, "konu") and now - float(r["konu_t"]) >= YEAR * 0.5:   # klan yarım yılda bir gündelik konusunu getirir
+		r["konu_t"] = now
 		var tid: String = LazyFx.g("ClanTopics").pick(vid, c)
 		if tid != "":
 			_open(vid, c, "konu", {"k": tid})
@@ -245,7 +248,7 @@ static func scan(vid: String, c: String) -> void:
 		if CP().player_kage_of(vid):
 			if now - float(e["since"]) > YEAR * 0.25:   # bir mevsim bekletilen dert
 				CP().change(vid, c, -1, LazyFx.g("Lang").t("Derdi bekletiliyor: %s") % title(vid, c, e))
-		elif randf() < 0.35:
+		elif now - float(e["since"]) > YEAR * 0.1:   # Kage dinler, düşünür, karar verir
 			_npc_decide(vid, c, e)
 
 
@@ -445,14 +448,14 @@ static func _npc_decide(vid: String, c: String, e: Dictionary) -> void:
 	if opts.is_empty():
 		return
 	var kw: Dictionary = CP()._kage_person(vid)
-	var tm: Vector2 = WorldDay.temper(kw) if not kw.is_empty() else Vector2(randf_range(-1, 1), randf_range(-1, 1))
+	var tm: Vector2 = WorldDay.temper(kw) if not kw.is_empty() else LazyFx.g("WorldRelations").leader(vid)
 	var kclan := Kage.kage_clan(vid)
 	var pick: String = String(opts[0][0])
 	if tm.x > 0.3 and tm.y < 0.0:
 		pick = String(opts[opts.size() - 1][0])   # sert: reddet / ava göz yum / mühür kalsın
 	if String(e["t"]) == "cekisme" and kclan in ["uchiha", "senju"]:
 		pick = kclan   # Kage kendi klanını tutar
-	if String(e["t"]) == "sehit" and pick == "toren" and randf() < 0.5:
+	if String(e["t"]) == "sehit" and pick == "toren" and int(e.get("n", 0)) >= 4:   # kaybı büyük klan cepheden çekilir
 		pick = "muaf"
 	resolve(vid, c, int(e["id"]), pick, true)
 

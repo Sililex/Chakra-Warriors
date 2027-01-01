@@ -466,7 +466,7 @@ func _yaprak() -> float:
 			dusme += 1
 			dus = 0.0
 			Sfx.play("poof", alin, 1.6, 0.3)
-			Hud.float_text(T("Düştü! (%d / 3)") % dusme, Color(1, 0.7, 0.5))
+			Hud.float_text(T("Düştü: %d / 3") % dusme, Color(1, 0.7, 0.5))
 	y.queue_free()
 	Hud.objective_progress("")
 	W._clear_pose(pl)

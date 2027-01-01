@@ -97,10 +97,10 @@ static func step() -> void:
 			continue
 		var sp = spouse_entry(f)
 		if sp.is_empty():
-			if Friends.romance_of(id) == "" and randf() < 0.5:
+			if Friends.romance_of(id) == "" and LazyFx.g("Zincir").birik(f, "evlilik", 0.5):
 				marry(id)
 				return
-		elif y < KID_MAX_AGE and kid_entries(f).size() < 3 and randf() < 0.4:
+		elif y < KID_MAX_AGE and kid_entries(f).size() < 3 and LazyFx.g("Zincir").birik(f, "dogum", 0.4):
 			birth(id)
 			return
 

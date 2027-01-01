@@ -165,7 +165,7 @@ static func _resolve(fid: String, choice: String) -> void:
 			Hud.dialog(name, String(sc["refuse"]), [])
 			Friends.add_bond(fid, -6 if not sc["good"] else -2)
 			# reddedilen karanlık plan bazen yine de olur (onsuz)
-			if not sc["good"] and randf() < 0.5:
+			if not sc["good"] and int(f.get("loyalty", 50)) < 50:
 				_outcome(fid, sc, false)
 		"report":
 			Friends.add_bond(fid, -100, true)
@@ -190,7 +190,7 @@ static func _outcome(fid: String, sc: Dictionary, joined: bool) -> void:
 	var lv = int(pr().get("level", 1))
 	match String(sc["kind"]):
 		"coup":
-			var ok = randf() < (0.55 if joined else 0.3) + int(f.get("rank", 0)) * 0.08
+			var ok = Vector2(Combat.power_of(Game.player) if joined else 0.0, [20.0, 45.0, 90.0, 140.0, 160.0][clampi(int(f.get("rank", 0)), 0, 4)]).length() * LazyFx.g("KageZincir").PUSU >= LazyFx.g("KageZincir").savunma(vid)   # ikinizin gücü Kage + muhafızlara yetiyorsa
 			if ok:
 				f["rank"] = 3
 				Kage.force_successor(vid, fid, "%s bir gece darbesiyle iktidarı aldı" % name)
@@ -210,18 +210,18 @@ static func _outcome(fid: String, sc: Dictionary, joined: bool) -> void:
 				Missions._rep(vid, 10)
 				f["kage_bid"] = true
 				f["rank"] = maxi(int(f.get("rank", 0)), 3)
-				if randf() < 0.5:
+				if LazyFx.g("Renown").fame() >= 50:   # sözünün ağırlığı: halk seni tanıyorsa oylar döner
 					Kage.force_successor(vid, fid, "konsey ve halk %s'i yeni lider seçti" % name)
 				else:
 					Hud.msg("%s'in adaylığı güç kazandı; bir sonraki seçimde büyük şansı var." % name, Color(0.6, 1.0, 0.75), 5.0)
 		"crime":
 			if joined:
 				Progress.add_ryo(800 + lv * 60)
-				if randf() < 0.45:
+				if LazyFx.g("Zincir").genel("suc_izi", 0.45):
 					Crime.commit(45, "%s ile birlikte suça karıştın" % name, Game.player.global_position)
 				else:
 					Hud.msg("İş temiz bitti. Kimse fark etmedi... şimdilik.", Color(0.8, 0.8, 0.6))
-			elif randf() < 0.4:
+			elif int(f.get("rank", 0)) <= 1:
 				f["status"] = "hapiste"
 				Friends.log_event(f, "Yakalandı: %s" % sc["title"])
 				Hud.msg("%s, '%s' yüzünden yakalanıp tutuklandı." % [name, sc["title"]], Color(0.9, 0.7, 0.5), 5.0)

@@ -45,7 +45,7 @@ static func infamy() -> int:
 static func foreign_line(v: Node) -> String:
 	var fm := fame()
 	var inf := infamy()
-	if maxi(fm, inf) < 35 or randf() > float(maxi(fm, inf)) / 110.0:
+	if maxi(fm, inf) < 35 or LazyFx.g("Zincir").inat(str(v.get_instance_id()), "taniyor") > float(maxi(fm, inf)) / 110.0:
 		return ""
 	var L = LazyFx.g("Lang")
 	var nm := String(pr().get("name", ""))
@@ -90,9 +90,9 @@ static func tick(dt: float) -> void:
 	var inf := infamy()
 	if in_village:
 		return   # olaylar yolda (köyün içinde olay oyuncunun yanında doğmaz)
-	if (inf >= 30 or fm >= 60) and randf() < float(maxi(inf, fm - 20)) / 150.0:
+	if (inf >= 30 or fm >= 60) and LazyFx.g("Zincir").genel("un_avci", float(maxi(inf, fm - 20)) / 150.0):
 		_hunter()
-	elif fm >= 45 and not Orgs.is_rogue() and randf() < float(fm) / 160.0:
+	elif fm >= 45 and not Orgs.is_rogue() and LazyFx.g("Zincir").genel("un_hayran", float(fm) / 160.0):
 		_admirer()
 
 

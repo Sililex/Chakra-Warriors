@@ -298,7 +298,7 @@ static func _finish(uid: int, slot: String, kind: String) -> void:
 	if g.is_empty() or p == null:
 		return
 	p.hp = maxf(1.0, p.hp - p.max_hp * float(s["hp"]))
-	if randf() > float(s["chance"]):
+	if LazyFx.g("Zincir").genel("ameliyat", 1.0 - float(s["chance"])):   # her nakil bedeni biraz daha yorar
 		# beden reddetti: göz bozuldu (kavanozdan da gider)
 		pr["gear"].erase(g)
 		Buffs.add("nakil", float(s["recover"]) * 0.5, {"speed": 0.85, "melee": 0.85})
@@ -329,7 +329,7 @@ static func _finish_cells(kind: String) -> void:
 	var fl: Dictionary = pr["flags"]
 	fl["senju_jar"] = maxi(0, int(fl.get("senju_jar", 0)) - 1)
 	var chance = clampf(float(s["chance"]) - 0.25, 0.1, 0.9)
-	if randf() > chance:
+	if LazyFx.g("Zincir").genel("ameliyat", 1.0 - chance):
 		p.hp = maxf(1.0, p.hp - p.max_hp * 0.5)
 		Buffs.add("nakil", float(s["recover"]), {"speed": 0.8, "melee": 0.8})
 		Hud.banner("HÜCRE REDDEDİLDİ", "Beden Senju dokusunu reddetti — doku öldü, sen zor kurtuldun", Color(0.8, 0.3, 0.3))
@@ -601,7 +601,7 @@ static func _finish_friend(fid: String, uids: Array, sis: Array, kind: String) -
 		if g.is_empty():
 			continue
 		pr["gear"].erase(g)   # göz kavanozdan çıkar: ya dostun bedenine ya da bozulur
-		if randf() > float(s["chance"]):
+		if LazyFx.g("Zincir").genel("ameliyat_dost", 1.0 - float(s["chance"])):
 			bad_n += 1
 			continue
 		var si = int(sis[i])

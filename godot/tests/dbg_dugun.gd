@@ -11,7 +11,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	main.creator_state = {"slot": 96, "name": "Test", "gender": "m", "clan": "none", "village": "konoha", "element": "katon", "hair_style": "diken", "hair": Color(0.1, 0.1, 0.1), "top": Color(0.15, 0.2, 0.35), "pants": Color(0.15, 0.15, 0.17), "skin": Color(0.96, 0.8, 0.66), "eye": Color(0.2, 0.2, 0.2)}
 	await main._start_new_game()
-	get_tree().create_timer(260.0).timeout.connect(func(): get_tree().quit())
+	get_tree().create_timer(250.0).timeout.connect(func(): get_tree().quit())
 	await _w(2.0)
 	Hud.close_dialog()
 	var pl = main.player
@@ -40,7 +40,7 @@ func _ready() -> void:
 	var DD = LazyFx.g("DostDugun")
 	Combat.quiet = true
 	pl.set_physics_process(true)
-	Engine.time_scale = 4.0
+	Engine.time_scale = 6.0
 	Game.profile["ryo"] = 5000
 	var ids: Array = []
 	for i in 4:
@@ -48,11 +48,17 @@ func _ready() -> void:
 		Aging.set_years(F.all()[id], 26.0)
 		F.all()[id]["bond"] = 60
 		ids.append(id)
+	if OS.get_environment("TUR") == "1":   # ikinci kişi kolay ikna olan biri olsun
+		for z in 60:
+			if LazyFx.g("Zincir").inat(ids[1], "dugun") < 0.3: break
+			ids[1] = F.add_person("Gelin %d" % z, {"gender": "f"}, 1, "patrol", "konoha", pl.global_position, "x")
+			Aging.set_years(F.all()[ids[1]], 26.0)
+			F.all()[ids[1]]["bond"] = 60
 	print("KAN nisan ", DD.nisan(ids[0], ids[1]), " ikinci kez ", DD.nisan(ids[0]))
 	await _w(1.2)
 	print("KAN davet ", Hud.last_dialog, " | ", Hud.last_options.map(func(o): return o["label"]))
 	if not Hud.last_options.is_empty(): Hud.last_options[0]["cb"].call()
-	for tur in [1]:
+	for tur in [int(OS.get_environment("TUR"))]:
 		var k: Dictionary = DD.kaydi(ids[0])
 		if k.is_empty():
 			F.all()[ids[0]]["family"] = []; F.all()[ids[1]]["family"] = []
@@ -63,6 +69,9 @@ func _ready() -> void:
 		k["t"] = Time.get_unix_time_from_system() + 2.0
 		F.all()[ids[0]]["bond"] = 60 if tur == 0 else 100
 		F.all()[ids[0]]["love"] = 0 if tur == 0 else 100
+		F.all()[ids[1]]["bond"] = F.all()[ids[0]]["bond"]
+		F.all()[ids[1]]["love"] = F.all()[ids[0]]["love"]
+		print("KAN ikna ", DD.ikna_sansi(ids[0]), " ", DD.ikna_sansi(ids[1]), " inat ", LazyFx.g("Zincir").inat(ids[0], "dugun"), " ", LazyFx.g("Zincir").inat(ids[1], "dugun"))
 		DD.adim()
 		var s = Wedding.cur
 		print("KAN sahne ", is_instance_valid(s))
@@ -75,8 +84,10 @@ func _ready() -> void:
 		var son := ""
 		var n := 0
 		while is_instance_valid(s) and not s.done and gecen < 75.0:
+			Engine.time_scale = 4.0
 			await _w(0.25)
 			gecen += 0.25
+			if int(gecen * 4) % 20 == 0: pass
 			if Hud.dialog_open() and Hud.last_dialog != son:
 				son = Hud.last_dialog
 				print("KAN t %.1f soru: " % gecen, son)
@@ -85,7 +96,7 @@ func _ready() -> void:
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png("D:/Naruto 3D Game/_tmp/kan/dugun_%d_%d.png" % [tur, n])
 				n += 1
-				var sec := 1 if (tur == 1 and "tiraz" in son) else 0
+				var sec := 1 if "tiraz" in son else 0
 				Hud.last_options[sec]["cb"].call()
 		await RenderingServer.frame_post_draw
 		print("KAN nisan kisiler ", F.all()[ids[1]].get("status"))

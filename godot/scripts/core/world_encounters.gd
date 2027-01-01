@@ -114,11 +114,15 @@ func _ahead(p: Vector3, dmin := 55.0, dmax := 85.0) -> Vector3:
 		var spd := Vector2(Game.player.velocity.x, Game.player.velocity.z).length()
 		var q := p + dir * (randf_range(dmin, dmax) + minf(spd * 4.0, 260.0))
 		q.y = Game.ground_height(q.x, q.z)
-		if Game.terrain_height(q.x, q.z) > -0.5 and absf(q.y - p.y) < 40.0:
+		if Game.terrain_height(q.x, q.z) > -0.5 and absf(q.y - p.y) < 40.0 and _bos(q):
 			return q
-	var q2 := p + Vector3(randf_range(-40, 40), 0, randf_range(-40, 40))
-	q2.y = Game.ground_height(q2.x, q2.z)
-	return q2
+	return Missions.open_ground(p + Vector3(randf_range(-40, 40), 0, randf_range(-40, 40)))
+
+
+## Kaya dağının, duvarın, ağacın, suyun içi değil (görevlerin yer denetimi). Karşılaşma yeri buna hiç bakmıyordu: yaralı ninja
+## dev kayanın içinde doğuyordu (2027-01-01 werasdfwer.png)
+func _bos(q: Vector3) -> bool:
+	return not Game.in_village_wall(q.x, q.z) and Missions._open_ground(q.x, q.z) and Missions._og_ok(q, Game.world.get_world_3d().direct_space_state)
 
 
 ## Olay yeri oyuncunun burnunun dibi değil: 260-420 m ötede, görüş dışında, mümkünse bir yolun üstünde (hangi yöne gittiğine
@@ -133,7 +137,7 @@ func _world_spot(p: Vector3) -> Vector3:
 		if Game.terrain_height(q.x, q.z) < -0.5 or absf(q.y - p.y) > 60.0 or not ClanWorld._village_here(q).is_empty():
 			continue
 		var rdist := Game.road_dist(q.x, q.z)
-		if rdist < best_rd:
+		if rdist < best_rd and _bos(q):
 			best_rd = rdist
 			best = q
 	return best if best != Vector3.INF else _ahead(p, 220.0, 320.0)

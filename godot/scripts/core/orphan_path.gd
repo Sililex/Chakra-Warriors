@@ -479,7 +479,7 @@ static func steal() -> void:
 	pl.model.play("jab", 0.08, 1.4, true)
 	Sfx.play("pickup", pl.global_position, 1.1, 0.6)
 	job["eyes"] = eyes
-	if randf() >= ch:
+	if not LazyFx.g("Zincir").genel("calma_izi", ch):
 		_job_end(true, L().t("Bir somun ekmek ve bir avuç kurutulmuş balık. Kimse görmedi.") if eyes > 0 else L().t("Tezgâh boştu: bir torba pirinç kaptın."))
 		return
 	job["seen"] = true

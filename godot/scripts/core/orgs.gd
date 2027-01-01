@@ -1451,12 +1451,12 @@ func yikim_kage(vid: String) -> Node:
 
 
 ## Köyün gerçek Kage'si savaşçı olarak sahneye (baskında düşman, köy saldırısında savunan); yeri çağıran belirler
-func kage_fighter(vid: String) -> Enemy:
+func kage_fighter(vid: String, savunma := true) -> Enemy:
 	var a = _village_arch(vid, 0, "jonin")
 	a["respawn"] = false
 	# köyün GERÇEK Kage'si (Kage.reign: adı, görünüşü, klanı) — eskiden isimsiz şablondu: 2 temel jutsu, ölünce haber yok
 	var kname = Kage.kage_name(vid)
-	a["name"] = "%s — köyünü koruyor" % kname
+	a["name"] = ("%s — köyünü koruyor" % kname) if savunma else kname
 	var lv = randi_range(185, 215)   # Kage = köyün en güçlüsü: Güç ~200 (eskiden 130-170, Güç 75 oyuncu kıpırdamadan eritiyordu)
 	LazyFx.g("Stats").npc_ninja(a, lv, 2.6)
 	# kopuk kural: rol çarpanı (2.6 = Kage dayanıklılığı) cana olduğu kadar vuruşa da biniyordu -> Güç 200 Kage, Güç ~500 gibi
@@ -1482,7 +1482,7 @@ func kage_fighter(vid: String) -> Enemy:
 		if not r.is_empty() and String(r.get("friend", "")) == "":
 			r["clan"] = kc
 			r["name"] = ClanWorld.person_name(kc, String(r.get("persona", {}).get("gender", "m")) == "f")
-			a["name"] = "%s — köyünü koruyor" % Kage.kage_name(vid)
+			a["name"] = ("%s — köyünü koruyor" % Kage.kage_name(vid)) if savunma else Kage.kage_name(vid)
 	var js: Array = []
 	if kc != "":
 		a["clan"] = kc
@@ -1711,7 +1711,7 @@ func _events_tick() -> void:
 	if not Missions.active().is_empty() or Game.ui_open or Missions.quiet():
 		return
 	# Sınır savaşı: chūnin olduktan bir süre sonra
-	if rank >= 2 and Progress.story() >= LazyFx.g("Journal").FREE and not ev.has("border_war") and randf() < 0.02:
+	if rank >= 2 and Progress.story() >= LazyFx.g("Journal").FREE and not ev.has("border_war") and LazyFx.g("Zincir").genel("sinir", 0.02):
 		ev["border_war"] = "active"
 		_border_war()
 		return
@@ -1720,7 +1720,7 @@ func _events_tick() -> void:
 		_hunt_haber()
 		return
 	# Büyük Ninja Savaşı: Kage zirvesinden sonra
-	if state().get("summit", false) and state().get("war", "none") == "none" and is_hunting() and not is_rogue() and aka_kisi("lider") != "" and randf() < 0.05:
+	if state().get("summit", false) and state().get("war", "none") == "none" and is_hunting() and not is_rogue() and aka_kisi("lider") != "" and LazyFx.g("Zincir").genel("buyuk_savas", 0.05):
 		_great_war_prompt()
 
 
@@ -1745,7 +1745,7 @@ func _border_war() -> void:
 				get_tree().create_timer(90.0).timeout.connect(func():
 					if not Kage.is_kage() or Progress.home() != home:
 						return
-					var ok := randf() < 0.6 + 0.08 * float((Game.profile.get("kage", {}) as Dictionary).get("upg", {}).get("savunma", 0))
+					var ok := int((Game.profile.get("kage", {}) as Dictionary).get("upg", {}).get("savunma", 0)) >= 1   # savunmaya yatırım yapılmış köy dayanır
 					state()["events"]["border_war"] = "won" if ok else "lost"
 					Missions._rep(home, 5 if ok else -8)
 					Hud.msg((LazyFx.g("Lang").t("Jōninlerin %s öncülerini sınırda püskürttü.") if ok else LazyFx.g("Lang").t("Sınır karakolu %s öncülerine düştü; jōninler yaralılarla döndü.")) % rn, Color(0.75, 0.95, 0.75) if ok else Color(1, 0.7, 0.5), 6.0))}])

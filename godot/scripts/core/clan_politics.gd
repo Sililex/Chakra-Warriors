@@ -184,15 +184,20 @@ static func _clan_tick(vid: String, c: String) -> void:
 	# yavaş kayma: Kage'nin klanı ve konseydeki klan yukarı, gözetimdeki aşağı, yoksa nötre (10) doğru. Uzaklıkla orantılı:
 	# eskiden her dakika 2 puan silinirdi, verilen ödenek de kırgınlık da on dakikada iz bırakmadan uçuyordu
 	var fark: int = int(hedef(vid, c)[0]) - int(r["rel"])
-	if randf() < clampf(absf(fark) / 60.0, 0.0, 1.0):
-		r["rel"] = int(r["rel"]) + signi(fark)
+	r["kay"] = float(r.get("kay", 0.0)) + clampf(float(fark) / 60.0, -1.0, 1.0)   # birikir, 1 puanı bulunca işler (zar yok)
+	if absf(float(r["kay"])) >= 1.0:
+		r["rel"] = int(r["rel"]) + signi(int(r["kay"]))
+		r["kay"] = 0.0
 	# olaylar (dünyanın kendi akışı); oyuncunun köyünde yalnız gerçek sebepler (takım görevleri, savaş, kararlar) konuşur
-	if not player_kage_of(vid) and randf() < 0.05:
+	if not player_kage_of(vid):
 		_grievance(vid, c, kclan)
 	_kus_bak(vid, c, r)
 	# NPC Kage iç işleri: bağlılığı düşen klana ödenek / konsey koltuğu (oyuncu Kage ise masadan kendisi yapar)
-	if not player_kage_of(vid) and int(r["rel"]) < -30 and randf() < 0.35:
-		if seats < LazyFx.g("ClanCouncil").SEATS and not r.get("seat", false) and randf() < 0.5:
+	# Sıcak ya da temkinli Kage yarım yılda bir gönül alır; soğuk ve sert olan aldırmaz, klan darbeye kadar gider (zar yok)
+	var km: Vector2 = LazyFx.g("WorldRelations").leader(vid)
+	if not player_kage_of(vid) and int(r["rel"]) < -30 and (km.y > -0.2 or km.x < -0.3) and Aging.clock() - float(r.get("gonul_t", -1e9)) >= Aging.YEAR * 0.5:
+		r["gonul_t"] = Aging.clock()
+		if seats < LazyFx.g("ClanCouncil").SEATS and not r.get("seat", false):
 			r["seat"] = true
 			seats += 1
 			_log(vid, "%s, %s klanına konseyde koltuk verdi." % [Kage.kage_name(vid), cn(c)])
@@ -228,7 +233,7 @@ static func _grievance(vid: String, c: String, kclan: String) -> void:
 		_log(vid, "%s klanından ninjalar öldü; klan görev dağılımını sorguluyor." % cn(c))
 	elif kclan != "" and kayirma(vid, c) and Aging.clock() - float(r.get("g_kayir", -1e9)) > Aging.YEAR * 0.25:
 		r["g_kayir"] = Aging.clock()
-		change(vid, c, -randi_range(6, 14))
+		change(vid, c, -10)
 		_log(vid, "%s klanı, Kage'nin %s klanını kayırdığından yakınıyor." % [cn(c), cn(kclan)])
 	elif d_terfi > 0 and d_olu == 0:
 		change(vid, c, mini(10, 5 * d_terfi))
@@ -259,7 +264,7 @@ static func _plot_tick(vid: String, c: String, r: Dictionary) -> void:
 	var plot := int(r.get("plot", 0))
 	if plot == 0 and int(r["rel"]) <= PLOT_AT and pop(vid, c) >= 10:
 		r["plot"] = 1
-		r["plot_at"] = Aging.clock() + randf_range(PLOT_MIN, PLOT_MAX)
+		r["plot_at"] = Aging.clock() + lerpf(PLOT_MAX, PLOT_MIN, clampf((-float(r["rel"]) - 50.0) / 50.0, 0.0, 1.0))   # ne kadar öfkeliyse o kadar çabuk
 		r["told"] = false
 		if player_kage_of(vid) and r.get("watch", false):
 			_tell_kage(vid, c)
@@ -275,6 +280,10 @@ static func _plot_tick(vid: String, c: String, r: Dictionary) -> void:
 			_tell_kage(vid, c)
 		_anbu_recruit(vid, c, r)
 		if Aging.clock() >= float(r["plot_at"]) and live.is_empty():
+			var gs := sides(vid, c)
+			if float(gs[0]) < float(gs[1]) * 0.85 and int(r["rel"]) > -85:   # gücü yetmeyen klan bekler, müttefik arar; yalnız gözü dönmüş olan yine de kalkışır
+				r["plot_at"] = Aging.clock() + Aging.YEAR * 0.25
+				return
 			if r.get("yalan", false):
 				LazyFx.g("AnbuGizli").yalan_cikti(vid, c)
 			_coup(vid, c)
@@ -411,7 +420,7 @@ static func sides(vid: String, c: String) -> Array:
 ## Uzaktan sonuç: klanın gücü ↔ Kage + sadık ninjalar
 static func _abstract(vid: String, c: String) -> void:
 	var s := sides(vid, c)
-	if float(s[0]) * randf_range(0.8, 1.2) > float(s[1]) * randf_range(0.8, 1.2):
+	if float(s[0]) >= float(s[1]) * 0.9:   # baskın veren bir adım önde; gerisini güç belirler
 		_succeed(vid, c)
 	else:
 		_fail(vid, c)
@@ -452,7 +461,7 @@ static func _succeed(vid: String, c: String) -> void:
 		LazyFx.g("KageGuard").despawn()
 		Hud.banner(LazyFx.g("Lang").t("KÖYDEN KOVULDUN"), LazyFx.g("Lang").t("Yeni %s seni köyden sürdü. Alın bandın çizildi; artık kaçak bir ninjasın.") % title, Color(0.9, 0.25, 0.2))
 		Orgs._defect_apply()
-	elif not old_kw.is_empty() and WorldPeople.alive(old_kw) and randf() < 0.6:
+	elif not old_kw.is_empty() and WorldPeople.alive(old_kw) and LazyFx.g("WorldRelations").leader(vid).y < 0.3:   # yeni Kage yumuşaksa köyde kalmasına izin verir
 		WorldPeople.defect(old_kw, "darbeyle devrilip köyden kovuldu")   # AI eşitliği: devrilen NPC Kage de çoğunlukla sürülür
 	if bool(r.get("joined", false)) and not Kage.is_kage():
 		Missions._rep(vid, 20)
@@ -575,7 +584,7 @@ static func _live_start(vid: String, c: String) -> void:
 	# ANBU (2026-12-10): darbeciler gölge birimi ele geçirdiyse maskeliler onların yanında; yoksa sadık ANBU çatılardan iner
 	var r0 := rec(vid, c)
 	if not r0.has("anbu_side"):
-		r0["anbu_side"] = "coup" if (bool(r0.get("anbu_turned", false)) or randf() < clampf(0.15 - float(r0["rel"]) * 0.004, 0.1, 0.45)) else "kage"
+		r0["anbu_side"] = "coup" if (bool(r0.get("anbu_turned", false)) or int(r0["rel"]) <= -70) else "kage"
 	var turned: bool = String(r0["anbu_side"]) == "coup" and not bool(r0.get("watch", false))   # gözetimdeki klan ANBU'yu devşiremez
 	for i in (2 if turned else 3):
 		var a: Dictionary = Orgs._village_arch(vid, i, "anbu")
@@ -648,6 +657,34 @@ static func _live_halk(vid: String, c: String, nodes: Array, at: Vector3) -> voi
 	Sfx.play("roar", null, 0.6, 0.5)
 
 
+## Canlı darbe sonuna kadar oynanmadıysa: iki tarafın gücü, sahada ayakta kalanların payıyla (düşen ve yaralanan sayılır).
+## Oyuncu Kage ise ve düştüyse kendi gücü artık sayılmaz; kalan sadık klanlar ve ninjalar makamı tutabiliyor mu
+static func _yarim(vid: String, c: String) -> bool:
+	var s := sides(vid, c)
+	var pay := func(l: Array) -> float:
+		var t := 0.0
+		var k := 0.0
+		for e in l:
+			if not is_instance_valid(e):
+				t += 1.0
+				continue
+			t += 1.0
+			if not Combat.out(e):
+				k += clampf(e.hp / maxf(1.0, e.max_hp), 0.0, 1.0)
+		return k / t if t > 0.0 else 1.0
+	var kat: bool = live.get("kat", false)
+	var hepsi: Array = live.get("hepsi", live["nodes"])
+	var karsi: Array = live["nodes"]
+	var oteki: Array = hepsi.filter(func(e): return not e in karsi)
+	var cp: float = float(s[0]) * float(pay.call(oteki if kat else karsi))
+	var kp: float = float(s[1])
+	if live.get("halk", false):
+		kp *= float(pay.call(karsi if kat else oteki))
+	elif player_kage_of(vid):
+		kp -= float(Game.profile.get("level", 1)) * 1.5
+	return cp >= kp * 0.9
+
+
 static func _halk_bitir(vid: String, c: String, darbe: int) -> void:
 	for e in live["hepsi"]:
 		if is_instance_valid(e) and not e.is_dead():
@@ -688,7 +725,7 @@ static func _live_tick(dt: float) -> void:
 				Missions._rep(vid, 40)
 				LazyFx.g("Journal").add("%s klanının darbesine karşı Kage'nin yanında dövüştüm." % cn(c), "milestone")
 		elif float(live["t"]) > 240.0 or Game.player.is_dead():
-			_halk_bitir(vid, c, 0)   # sen yokken / düşünce: iki tarafın gücü belirler
+			_halk_bitir(vid, c, 1 if _yarim(vid, c) else -1)   # sen yokken / düşünce: sahada kalanların gücü belirler
 		return
 	if alive_n == 0:
 		live = {}
@@ -697,11 +734,16 @@ static func _live_tick(dt: float) -> void:
 		LazyFx.g("Journal").add("%s klanının darbesini bizzat bastırdım." % cn(c), "milestone")
 		return
 	if float(live["t"]) > LIVE_MAX or Game.player.is_dead():
+		var aldi := _yarim(vid, c)
 		for e in live["nodes"]:
 			if is_instance_valid(e) and not e.is_dead():
 				e.queue_free()
 		live = {}
-		_succeed(vid, c)
+		if aldi:
+			_succeed(vid, c)
+		else:
+			_fail(vid, c)
+			Hud.banner("DARBE BASTIRILDI", LazyFx.g("Lang").t("Sadık ninjalar %s klanının kalan darbecilerini durdurdu.") % cn(c), Color(0.75, 0.85, 0.95))
 
 
 # ------------------------------------------------------------------ Kage masası (oyuncu Kage): iç işleri

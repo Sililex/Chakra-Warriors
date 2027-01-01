@@ -44,7 +44,7 @@ static func tick(dt: float) -> void:
 	# evden çıkış: ev gözetleniyor muydu?
 	if _was_home and not home_now and float(s.get("visits", 0.0)) > 0.0:
 		var p = clampf(0.1 + 0.12 * (float(s["visits"]) - 1.0), 0.05, 0.6)
-		if randf() < p:
+		if LazyFx.g("Zincir").birik(s, "goz", p):
 			Orgs._hunter_t = Orgs._hunter_next   # köyden çıkar çıkmaz
 			Hud.msg("Sokağın ucunda bir gölge kıpırdadı... Ev gözetleniyordu. Köyden çıkınca peşine düşecekler.", Color(1.0, 0.6, 0.5), 7.0)
 	_was_home = home_now
@@ -65,7 +65,7 @@ static func interrogate(hid: String) -> void:
 	var f: Dictionary = Friends.all()[hid]
 	s["asked"] = int(s.get("asked", 0)) + 1
 	var strong = int(f.get("bond", 0)) >= 50 or int(s.get("care", 0)) > 0
-	var covers = randf() < (0.9 if strong else 0.3)
+	var covers: bool = strong or LazyFx.g("Zincir").inat(hid, "sir") < 0.3
 	s["leak"] = not covers
 	s["care"] = maxi(int(s.get("care", 0)) - 1, 0)
 	Friends.log_event(f, "ANBU seni sordu; " + ("hiçbir şey söylemedi" if covers else "dayanamadı, konuştu"))

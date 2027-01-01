@@ -123,6 +123,7 @@ static func break_treaty(breaker: String, victim: String) -> void:
 	if t == "":
 		return
 	(D()["treaty"] as Dictionary).erase(key(breaker, victim))
+	LazyFx.g("KageZincir").iz("bozdu", breaker, victim)
 	change(breaker, victim, -25)
 	for o in GREAT:
 		if o != breaker and o != victim:
@@ -139,7 +140,7 @@ static func _treaty_blocks(a: String, b: String) -> bool:
 		return false
 	if Progress.home() in [a, b] and not Orgs.is_rogue():
 		return true   # oyuncunun köyüyle antlaşma yalnız oyuncu bozarsa bozulur: antlaşmalı köyden baskın / sınır olayı gelmez
-	if leader(a).x > 0.3 and randf() < 0.2:
+	if leader(a).x > 0.3 and rel(a, b) < 0:   # atılgan Kage, sevmediği köye verdiği sözü çiğner
 		break_treaty(a, b)
 		return false
 	return true
@@ -254,10 +255,7 @@ static func turn() -> void:
 		_war_turn(String(k))
 	# 3) bir ikilide bir olay (gerilimli / dostane olana göre)
 	var ks: Array = (d["pairs"] as Dictionary).keys().filter(func(k): return not d["war"].has(k))
-	ks.shuffle()
-	if randf() < 0.7 and not ks.is_empty():
-		var big = ks.filter(func(x): return not _has_minor(String(x)))
-		_event(String(big[0]) if not big.is_empty() and randf() < 0.65 else String(ks[0]))
+	_siradaki_olay(ks)
 	# 4) savaş ilanı: ilişki eşikte ve Kage'lerden biri atılgan
 	for k in ks:
 		if int(d["pairs"][k]) > WAR_AT or d["war"].has(k):
@@ -265,8 +263,8 @@ static func turn() -> void:
 		var ab = String(k).split("|")
 		if treaty(ab[0], ab[1]) != "":
 			var br: String = ab[0] if leader(ab[0]).x >= leader(ab[1]).x else ab[1]
-			if leader(br).x < 0.45 or randf() > 0.25:
-				continue   # antlaşma savaşı tutar; yalnız çok atılgan Kage çiğner
+			if leader(br).x < 0.45 or Z().hesap(br, other(String(k), br)).is_empty():
+				continue   # antlaşma savaşı tutar; yalnız çok atılgan Kage, soracak hesabı varsa çiğner
 			break_treaty(br, other(String(k), br))
 		if maxf(leader(ab[0]).x, leader(ab[1]).x) > 0.1 or int(d["pairs"][k]) <= -85:
 			declare_war(ab[0], ab[1])
@@ -291,49 +289,80 @@ static func _people(v: String, min_rank := 0) -> Array:
 		and not WorldDay.yakin_tanidik(String(p["id"])))   # tanıdığının başına gelen, yetişebileceğin bir olaydır (Tehlike)
 
 
-static func _event(k: String) -> void:
-	if k == "":
+static func Z():
+	return LazyFx.g("KageZincir")
+
+
+## İki köy arasında sıradaki adım (zar yok, 2027-01-01): ilişki + Kage'lerin mizacı + kapanmamış hesap neyi gerektiriyorsa o.
+## Düşmanlık merdiveni: güvensizlik -> casus -> sırrı çalınan / kanı dökülen misilleme yapar -> soğuk ve atılgan Kage kan soyu kaçırır ->
+## savaş eşiği (turn). Her basamakta sıcak bir Kage elçi göndererek zinciri kırabilir. Dostluk merdiveni: ortak sınav -> ticaret -> ittifak.
+## Döner: [olay, yapan, hedef, aciliyet] / []
+static func sonraki(a0: String, b0: String) -> Array:
+	var r := rel(a0, b0)
+	var en := []
+	for ab in [[a0, b0], [b0, a0]]:
+		var a: String = ab[0]
+		var b: String = ab[1]
+		var la := leader(a)
+		var h: Dictionary = Z().hesap(a, b, ["catisma", "kacirma", "casus", "bozdu", "baskin", "suikast"])   # a'nın b'den soracağı
+		var aday := []
+		var calm := treaty(a, b) != "" or pact(a, b) != ""
+		if r < 0 and la.y > 0.25 and (not h.is_empty() or not Z().hesap(b, a).is_empty() or r <= TENSE_AT) and not _yakin(a, b, "elci"):
+			aday.append(["elci", 60.0 - r])
+		if not calm:
+			if not h.is_empty() and r < 15 and la.y <= 0.25 and not _yakin(a, b, "sinir"):
+				aday.append(["sinir", 50.0 - r + la.x * 20.0])   # misilleme
+			if r < 5 and la.x > 0.3 and la.y < 0.0 and not Z().hesap(a, b, ["catisma", "kacirma", "baskin"]).is_empty() and not _yakin(a, b, "kacirma"):
+				aday.append(["kacirma", 55.0 - r])
+			if r < 0 and la.y < 0.3 and h.is_empty() and not _yakin(a, b, "casus"):
+				aday.append(["casus", 20.0 - r])   # güvenmediği köyü dinler
+		if r >= ALLY_AT and pact(a, b) != "ittifak" and la.y > -0.2:
+			aday.append(["ittifak", 30.0 + r])
+		elif r >= TRADE_AT and pact(a, b) == "":
+			aday.append(["ticaret", 25.0 + r])
+		elif r >= 10 and la.y > 0.0 and a in GREAT and b in GREAT and not _yakin(a, b, "sinav"):
+			aday.append(["sinav", 10.0 + r])
+		for x in aday:
+			if en.is_empty() or float(x[1]) > float(en[3]):
+				en = [x[0], a, b, x[1]]
+	return en
+
+
+const ARA := {"elci": 3.0, "sinir": 0.7, "kacirma": 3.0, "casus": 1.5, "sinav": 2.0}   # aynı köy aynı adımı bu kadar yıl geçmeden yinelemez
+
+
+static func _yakin(a: String, b: String, ev: String) -> bool:
+	return Aging.clock() - float((D().get("adim", {}) as Dictionary).get("%s>%s:%s" % [a, b, ev], -99999.0)) < Aging.YEAR * float(ARA[ev])
+
+
+## Dünya turunda bir adım: en acil ikili. Aynı ikili üst üste iki tur almaz (öbür köylerin de hikâyesi ilerler)
+static func _siradaki_olay(ks: Array) -> void:
+	var en := []
+	for k in ks:
+		if String(k) == String(D().get("son_ikili", "")):
+			continue
+		var ab = String(k).split("|")
+		var x := sonraki(ab[0], ab[1])
+		if not x.is_empty():
+			if _has_minor(String(k)):
+				x[3] = float(x[3]) - 15.0
+			if en.is_empty() or float(x[3]) > float(en[3]):
+				en = x
+	if en.is_empty():
+		D()["son_ikili"] = ""
 		return
-	var ab = String(k).split("|")
-	var a: String = ab[0]
-	var b: String = ab[1]
-	if randf() < 0.5:
-		var t = a
-		a = b
-		b = t
-	var r = rel(a, b)
-	var calm := treaty(a, b) != ""
-	var la = leader(a)
-	var lb = leader(b)
+	D()["son_ikili"] = key(en[1], en[2])
+	_event(en)
+
+
+static func _event(x: Array) -> void:
+	var ev: String = x[0]
+	var a: String = x[1]
+	var b: String = x[2]
 	var home = Progress.home()
-	var opts = []   # [ad, ağırlık]
-	if r < 15:
-		opts.append(["sinir", (0.6 + maxf(0.0, la.x) * 1.5 - r / 50.0) * (0.15 if calm else 1.0)])
-		opts.append(["casus", 0.8 * (0.15 if calm else 1.0)])
-	if r < 25 and la.x > 0.0 and la.y < 0.2:
-		opts.append(["kacirma", (0.5 + la.x) * (0.15 if calm else 1.0)])
-	if r < 0 and (la.y > 0.0 or lb.y > 0.0):
-		opts.append(["elci", 1.0 + maxf(la.y, lb.y)])
-	if r >= 10:
-		opts.append(["sinav", 0.8 + maxf(0.0, la.y)])
-	if r >= TRADE_AT and pact(a, b) == "":
-		opts.append(["ticaret", 1.0])
-	if r >= ALLY_AT and pact(a, b) != "ittifak":
-		opts.append(["ittifak", 0.6 + maxf(0.0, la.y + lb.y)])
-	if opts.is_empty():
-		return
-	var sum = 0.0
-	for o in opts:
-		sum += maxf(0.05, float(o[1]))
-	var x = randf() * sum
-	var ev = String(opts[0][0])
-	for o in opts:
-		x -= maxf(0.05, float(o[1]))
-		if x <= 0.0:
-			ev = String(o[0])
-			break
-	if ev in ["sinir", "casus", "kacirma"] and _treaty_blocks(a, b):
-		return   # antlaşma: düşmanca olay olmaz (bozan çıkmadıysa)
+	if not D().has("adim"):
+		D()["adim"] = {}
+	D()["adim"]["%s>%s:%s" % [a, b, ev]] = Aging.clock()
 	# senin köyün işin içindeyse olay görev panosuna düşer (aynı türden açık ilan varken yenisi asılmaz)
 	if home in [a, b] and (b if a == home else a) in GREAT:
 		var foe = b if a == home else a
@@ -357,8 +386,10 @@ static func _event(k: String) -> void:
 			var spies = _people(a, 1)
 			if spies.is_empty():
 				return
-			var s: Dictionary = spies.pick_random()
-			if randf() < 0.5:
+			spies.sort_custom(func(p, q): return float(p["level"]) > float(q["level"]))
+			var s: Dictionary = spies[mini(2, spies.size() - 1)]   # Kage'sinin gözden çıkarabileceği iyi bir ninja
+			Z().iz("casus", a, b)
+			if float(s["level"]) < _gozcu(b):   # karşı köyün istihbaratı ondan iyi: yakalanır
 				WorldPeople._die(s, "%s'de casuslukla yakalandı ve idam edildi" % vn(b))
 				change(a, b, -10)
 				_news("%s, topraklarında yakaladığı bir %s casusunu (%s) idam etti." % [vn(b), vn(a), String(s["name"])], Color(1, 0.65, 0.55))
@@ -371,7 +402,7 @@ static func _event(k: String) -> void:
 		"kacirma":
 			_kidnap(a, b, false)
 		"elci":
-			_envoy(a, b, randf() < 0.6)
+			_envoy(a, b, leader(b).y > -0.3)   # soğuk Kage elçiyi sağ göndermez
 		"sinav":
 			change(a, b, 8)
 			_news("%s ve %s ortak bir Chūnin Sınavı düzenledi; iki köyün gençleri aynı arenada yarıştı." % [vn(a), vn(b)], Color(0.75, 0.95, 1.0))
@@ -400,9 +431,11 @@ static func _border_clash(a: String, b: String, by_player: bool) -> void:
 		return
 	var x: Dictionary = pa.pick_random()
 	var y: Dictionary = pb.pick_random()
-	var win = x if float(x["level"]) * randf_range(0.7, 1.3) > float(y["level"]) * randf_range(0.7, 1.3) else y
+	var win = x if float(x["level"]) >= float(y["level"]) else y   # kim devriyede = şans, kim kazanır = güç
 	var lose = y if win == x else x
-	if randf() < 0.5:
+	Z().kapat(a, b)   # a hesabını sordu
+	Z().iz("catisma", String(win["village"]), String(lose["village"]))
+	if float(win["level"]) < float(lose["level"]) * 1.35:   # denk güçler: yaralı döner; ezici fark öldürür
 		# yaralı döner (hastanede yatar); kan dökülmediği için gerilim daha az artar
 		lose["hurt_t"] = Aging.clock() + randf_range(400.0, 800.0)
 		WorldPeople.log_event(lose, "%s sınırında %s ninjası %s ile çatıştı; ağır yaralı döndü" % [vn(b), vn(String(win["village"])), String(win["name"])])
@@ -421,9 +454,10 @@ static func _kidnap(a: String, b: String, _by_player: bool) -> void:
 	var kid = _people(a, 2)
 	if vic.is_empty() or kid.is_empty():
 		return
+	LazyFx.g("KageZincir").iz("kacirma", a, b)
 	var v: Dictionary = vic.pick_random()
 	var k: Dictionary = kid.pick_random()
-	if float(v["level"]) + 40.0 > float(k["level"]) * randf_range(0.8, 1.5):
+	if maxf(float(v["level"]), _gozcu(b) * 0.8) + 20.0 > float(k["level"]):   # köyün gözcüleri kaçıranı durdurur
 		WorldPeople._die(k, "%s'de %s kaçırmaya kalkıştı; yakalanıp öldürüldü" % [vn(b), WorldNews.sfx(String(v["name"]), "i")])
 		WorldPeople.log_event(v, "%s ninjası %s onu kaçırmaya kalktı; kurtarıldı" % [vn(a), String(k["name"])])
 		change(a, b, -15)
@@ -442,6 +476,18 @@ static func taken(v: Dictionary, to: String, by: String) -> void:
 	_news("%s ninjası %s kaçırıldı! Kanı artık %s için akacak." % [vn(from), String(v["name"]), vn(to)], Color(1, 0.5, 0.45))
 
 
+## Köyün karşı istihbaratı: jōninlerinin ortalama gücü (oyuncunun köyünde İstihbarat yatırımı artırır)
+static func _gozcu(v: String) -> float:
+	var js := _people(v, 2)
+	if js.is_empty():
+		return 0.0
+	var t := 0.0
+	for p in js:
+		t += float(p["level"])
+	t /= js.size()
+	return t * (1.0 + 0.12 * int(Kage.st()["upg"].get("istihbarat", 0)) if Kage.is_kage() and v == Progress.home() else 1.0)
+
+
 ## Barış elçisi: a'nın elçisi b'ye gider
 static func _envoy(a: String, b: String, ok: bool) -> void:
 	var env = _people(a, 2)
@@ -450,11 +496,14 @@ static func _envoy(a: String, b: String, ok: bool) -> void:
 	var e: Dictionary = env.pick_random()
 	if ok:
 		change(a, b, 15)
+		Z().kapat(a, b)   # konuşuldu: iki tarafın hesabı da kapanır
+		Z().kapat(b, a)
 		WorldPeople.log_event(e, "%s ile barış görüşmesine gitti; görüşme olumlu geçti" % vn(b))
 		_news("%s elçisi %s, %s ile görüştü: iki köy arasında yumuşama." % [vn(a), String(e["name"]), vn(b)], Color(0.75, 0.95, 1.0))
 	else:
 		WorldPeople._die(e, "%s ile barış görüşmesine giderken pusuya düşürüldü" % vn(b))
 		change(a, b, -12)
+		Z().iz("catisma", b, a)
 		_news("%s barış elçisi %s, %s yolunda öldürüldü. Kimin yaptığı belli değil." % [vn(a), String(e["name"]), vn(b)], Color(1, 0.6, 0.5))
 
 
@@ -535,7 +584,9 @@ static func _end_war(k: String, why: String, loser := "") -> void:
 			d["sway"][fr] = winner
 			if was != winner:
 				out.append(Lang.t("%s artık %s hakimiyetinde") % [vn(fr), vn(winner)])
-		if loser in GREAT and not (Kage.is_kage() and loser == home) and randf() < 0.35:
+		if loser in GREAT and winner in GREAT:
+			LazyFx.g("KageZincir").kapat(winner, loser)   # savaş hesabı kapattı
+		if loser in GREAT and not (Kage.is_kage() and loser == home) and LazyFx.g("KageZincir").savas_kaybi(loser):   # savaşı isteyen atılgan Kage bedelini öder
 			Kage.succeed(loser, "savaşı kaybettiği için şapkasını bıraktı")
 	_news(Lang.t("%s ile %s ateşkes imzaladı: %s%s") % [vn(ab[0]), vn(ab[1]), why, (" " + ", ".join(PackedStringArray(out)) + ".") if not out.is_empty() else ""], Color(0.75, 0.95, 0.75))
 	if home in ab and winner == home and loser != "" and Kage.is_kage():
@@ -627,7 +678,8 @@ static func _war_turn(k: String) -> void:
 		_end_war(k, "%s ağır kayıplar verdi ve barış istedi." % vn(a if da >= db else b))
 		return
 	var calm = -minf(leader(a).x, leader(b).x) + maxf(leader(a).y, leader(b).y)
-	if int(w["turns"]) >= 3 and randf() < 0.08 + 0.12 * maxf(0.0, calm):
+	# sakin Kage'ler erken, inatçılar geç oturur (3-12 tur); savaş uzadıkça herkes yorulur
+	if int(w["turns"]) >= clampi(int(round(9.0 - calm * 4.0)), 3, 12):
 		_end_war(k, "Kage'ler masaya oturdu.")
 		return
 	var home = Progress.home()
@@ -662,8 +714,10 @@ static func battle(a: String, b: String, bonus := {}) -> Dictionary:
 		pb += float(p["level"])
 	# Kage'nin gizli operasyonları (KageOrders): casusluk raporu ve sabotaj o köyle savaşta gerçek üstünlük
 	var KO = LazyFx.g("KageOrders")
-	pa *= randf_range(0.75, 1.25) * (1.0 + float(bonus.get(a, 0.0)) + KO.battle_bonus(a, b))
-	pb *= randf_range(0.75, 1.25) * (1.0 + float(bonus.get(b, 0.0)) + KO.battle_bonus(b, a))
+	pa *= 1.0 + float(bonus.get(a, 0.0)) + KO.battle_bonus(a, b)
+	pa *= 1.0 + maxf(0.0, leader(a).x) * 0.1   # atılgan Kage önden saldırır
+	pb *= 1.0 + float(bonus.get(b, 0.0)) + KO.battle_bonus(b, a)
+	pb *= 1.0 + maxf(0.0, leader(b).x) * 0.1
 	var fr0 = String(w.get("front", ""))
 	if fr0 != "" and sway_of(fr0) in [a, b]:
 		# hakim olduğu ülkede savaşan taraf: o ülkenin ninjaları yanında, yolları biliyor
@@ -684,11 +738,12 @@ static func battle(a: String, b: String, bonus := {}) -> Dictionary:
 	var fr = String(w.get("front", ""))
 	var place = vn(fr) if fr != "" else "sınır"
 	var dead = []
-	for i in mini(ls.size(), randi_range(1, 2)):
+	var fark: float = maxf(pa, pb) / maxf(1.0, minf(pa, pb))
+	for i in mini(ls.size(), 2 if fark > 1.25 else 1):   # ezici yenilgi çok can alır
 		WorldPeople._die(ls[i], "%s–%s savaşında, %s cephesinde düştü" % [vn(a), vn(b), place])
 		LazyFx.g("WarHome").on_war_dead(ls[i], lose)   # klanı kırılır, çocukları yetim kalabilir
 		dead.append(String(ls[i]["name"]))
-	if randf() < 0.4:
+	if fark < 1.15:   # başa baş muharebede kazanan da kayıp verir
 		WorldPeople._die(ws[0], "%s–%s savaşında, %s cephesinde düştü" % [vn(a), vn(b), place])
 		LazyFx.g("WarHome").on_war_dead(ws[0], win)
 		_add_dead(k, win, 1)
@@ -698,7 +753,7 @@ static func battle(a: String, b: String, bonus := {}) -> Dictionary:
 			WorldPeople.log_event(p, "%s cephesinde %s ile savaştı" % [place, vn(lose)])
 	_news("%s cephesi: %s üstün geldi. %s kayıpları: %s." % [place, vn(win), vn(lose), ", ".join(dead)], Color(1, 0.55, 0.45))
 	# savaş yabancı bir ülkede: o ülkenin insanları arada kalır (kanon: Ame'nin savaş yetimleri)
-	if fr in MINOR and not fr in [a, b] and randf() < 0.3:
+	if fr in MINOR and not fr in [a, b] and int(w.get("turns", 0)) % 3 == 0:   # savaş uzadıkça cephe halkı ölür
 		var loc = _people(fr, 0)
 		if not loc.is_empty():
 			var vic: Dictionary = loc.pick_random()

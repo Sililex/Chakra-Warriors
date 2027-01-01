@@ -92,7 +92,7 @@ static func _day() -> void:
 		elif not WR().wars_of(g).is_empty():
 			sources.append([g, 0.3])
 	for src in sources:
-		if randf() > float(src[1]):
+		if not LazyFx.g("Zincir").genel("kaynak_" + String(src[0]), float(src[1])):
 			continue
 		var g := String(src[0])
 		var c0: Vector2 = Vector2(float(Game.village(g)["x"]), float(Game.village(g)["y"]))

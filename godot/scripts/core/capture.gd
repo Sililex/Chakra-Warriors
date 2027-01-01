@@ -142,7 +142,7 @@ static func should_capture() -> String:
 			best = f
 	if best == null:
 		return ""
-	if randf() > (0.95 if best.has_meta("tenro") else 0.7):
+	if not LazyFx.g("Zincir").genel("yakalanma", 0.95 if best.has_meta("tenro") else 0.7):
 		return ""   # her zaman değil: bazen ölü sanıp bırakırlar (Tenrō-shū'nun işi yakalamak: neredeyse hep)
 	if best.has_meta("tenro") and Game.KURULU.has("kusa"):
 		return "hozuki"   # Kusa'nın Tenrō-shū'su: doğrudan Hōzuki Kalesi
@@ -707,7 +707,7 @@ static func _guard_try(how: String) -> void:
 		"bribe":
 			var ry := int((Game.profile.get("confiscated", {}) as Dictionary).get("ryo", 0))
 			ch = clampf(0.1 + ry / 40000.0, 0.1, 0.55)
-	if randf() < ch:
+	if LazyFx.g("Zincir").birik(D(), "gardiyan", ch):   # her deneme gardiyanı biraz daha yumuşatır
 		if how == "bribe":   # yozlaşmış subay: kanıt deposundaki paran onun
 			(Game.profile["confiscated"] as Dictionary)["ryo"] = 0
 		var line: String = {"bribe": "\"Depodaki keseni ben alırım. Gece nöbet değişiminde kapı açık kalacak; gerisi seni ilgilendirir.\"", "talk": "\"...Tamam, tamam. Sesini çıkarma; arka kapıdan çık ve beni hiç görmedin.\"", "genjutsu": "Gardiyanın gözleri bulanıklaşıyor. Anahtarı çevirip kenara çekiliyor.", "sharingan": "Gardiyanın gözlerinde tomoe dönüyor. Kapıyı açıp sessizce önünden çekiliyor."}[how]
@@ -718,6 +718,8 @@ static func _guard_try(how: String) -> void:
 		_solitary(L().t("Subay rüşvet teklifini efendiye bildirdi."))
 		return
 	var fail: String = {"bribe": "\"Beni satın alabileceğini mi sandın? Otur yerine.\"", "talk": "\"Yalvarmaya devam et. Belki eğlenirim.\"", "genjutsu": "Gardiyan başını sallayıp kendine geliyor: \"Kai! Bir daha dene de görelim.\"", "sharingan": "Gardiyan gözlerini kapatıp arkasını dönüyor: \"Gözlerine bakmam!\""}[how]
+	if how == "talk" and float(D().get("zb_gardiyan", 0.0)) >= 0.5:
+		fail = "\"...Kes artık. Benim de evde bekleyenim var, anladın mı?\""   # yumuşamaya başladı
 	Hud.dialog(L().t("Gardiyan"), L().t(fail), [])
 
 
@@ -727,7 +729,7 @@ static func escape_try() -> void:
 	var M = LazyFx.g("Mastery")
 	var ch: float = 0.06 + M.get_v(Game.profile, "taijutsu") * 0.002 + M.get_v(Game.profile, "dayaniklilik") * 0.0015
 	ch *= clampf(pl.hp / maxf(1.0, pl.max_hp), 0.3, 1.0)
-	if randf() < ch:
+	if LazyFx.g("Zincir").birik(D(), "parmaklik", ch):   # her zorlama parmaklığı biraz daha gevşetir
 		Hud.banner(L().t("KAÇTIN"), L().t("Parmaklıklar yerinden oynadı; arasından sıyrıldın."), Color(0.6, 0.9, 0.6))
 		escape_out(true)
 		return
@@ -740,7 +742,8 @@ static func escape_try() -> void:
 	if f >= EXHAUST_MAX:
 		_die("hapishaneden kaçmaya çalışırken bitkinlikten öldü")
 		return
-	Hud.msg(L().t("Parmaklıklar yerinden oynamadı. Bitkinlik %d/%d.") % [f, EXHAUST_MAX], Color(1.0, 0.55, 0.45), 5.0)
+	var gevsek := float(D().get("zb_parmaklik", 0.0)) >= 0.5
+	Hud.msg(L().t("Bir çubuk gevşedi; biraz daha zorlarsan çıkacak. Bitkinlik %d/%d." if gevsek else "Parmaklıklar yerinden oynamadı. Bitkinlik %d/%d.") % [f, EXHAUST_MAX], Color(1.0, 0.75, 0.45) if gevsek else Color(1.0, 0.55, 0.45), 5.0)
 
 
 ## Hōzuki-jō 23. Kural (kanon): kaçma girişimi / sorun çıkaran disiplin hücresine; 1. 3 gün, 2. 5 gün, 3. bir hafta, 4. kalıcı.
@@ -885,7 +888,7 @@ static func _place_evidence(vid: String, kiyida := false) -> void:
 static func take_evidence(it: Dictionary) -> void:
 	# devriye görebilir: gece daha az
 	var night: bool = Game.world != null and (Game.world.env.time_of_day < 0.24 or Game.world.env.time_of_day > 0.78)
-	if randf() < (0.15 if night else 0.4) and String(it.get("vid", "")) != "hozuki":
+	if String(it.get("vid", "")) != "hozuki" and LazyFx.g("Zincir").genel("depo_izi", 0.15 if night else 0.4):
 		var cr = LazyFx.g("Crime").inst()
 		if cr != null:
 			cr._pend.append({"vid": String(it.get("vid", "")), "t0": Game.now()})
@@ -1070,7 +1073,7 @@ static func _rescue_roll(day: int) -> void:
 	if id == "":
 		return
 	var f: Dictionary = Friends.all()[id]
-	if randf() > 0.3 + int(f.get("bond", 0)) * 0.004:
+	if LazyFx.g("Zincir").inat(id, "kurtarma") > 0.3 + int(f.get("bond", 0)) * 0.004:
 		return
 	d["rescue"] = id
 	var night: bool = Game.world != null and (Game.world.env.time_of_day < 0.24 or Game.world.env.time_of_day > 0.78)
@@ -1091,10 +1094,10 @@ static func _rescue_roll(day: int) -> void:
 static func _rescue(id: String, how: String) -> void:
 	var f: Dictionary = Friends.all().get(id, {})
 	var nm := String(f.get("name", "?"))
-	var has_gear := randf() < 0.2   # küçük ihtimal: eşyalarını depodan çoktan almış
+	var has_gear := int(f.get("bond", 0)) >= 85   # çok yakın dost: eşyalarını depodan çoktan almış
 	if how == "stealth":
 		escape_out(false)
-		var spotted := randf() < 0.3
+		var spotted: bool = not (Game.world != null and (Game.world.env.time_of_day < 0.24 or Game.world.env.time_of_day > 0.78))   # gündüz kaçış görülür
 		if has_gear:
 			_clear_evidence()
 			restore()
@@ -1173,7 +1176,7 @@ static func npc_capture_where(p: Dictionary, by) -> String:
 	var fac := String(by.get_meta("faction", ""))
 	if not (by.has_meta("hunter_nin") or by.has_meta("tenro") or fac in Combat.LAW):
 		return ""
-	if randf() > (0.95 if by.has_meta("tenro") else 0.7):
+	if not LazyFx.g("Zincir").birik(p, "yakalanma", 0.95 if by.has_meta("tenro") else 0.7):
 		return ""
 	return _npc_where(p, by.has_meta("tenro"))
 
@@ -1230,13 +1233,13 @@ static func npc_tick() -> void:
 		var day := npc_day(q)
 		# kaçış denemesi: güçlü kaçak daha kolay; Hōzuki'de Tenrō damgası yüzünden çok zor (oyuncuda damga 320 m'de yakar)
 		var esc := clampf(0.01 + float(q["level"]) / 4000.0, 0.01, 0.07) * (0.25 if hzk else 1.0)
-		if randf() < esc:
+		if LazyFx.g("Zincir").birik(j, "kacis", esc):
 			_npc_free(q, "Hapisten kaçtı (%d. gün)" % (day + 1))
 			continue
-		j["tries"] = int(j.get("tries", 0)) + (1 if randf() < 0.3 else 0)
+		j["tries"] = int(j.get("tries", 0)) + (1 if LazyFx.g("Zincir").birik(j, "deneme", 0.3) else 0)
 		# Akatsuki ortağı kurtarmaya gelir (oyuncunun kaçak dostu gibi)
 		var mate: String = WorldAkatsuki.partner_of(String(q["id"]))
-		if mate != "" and mate != "player" and day >= 1 and randf() < (0.04 if hzk else 0.1):
+		if mate != "" and mate != "player" and day >= 1 and LazyFx.g("Zincir").birik(j, "ortak", 0.04 if hzk else 0.1):
 			var m: Dictionary = WorldPeople.get_p(mate)
 			if not m.is_empty() and WorldPeople.alive(m) and not m.has("jailed"):
 				_npc_free(q, "%s onu hapisten kurtardı" % String(m["name"]))
@@ -1288,7 +1291,7 @@ static func yard_go() -> void:
 	pl.global_position = c
 	pl.velocity = Vector3.ZERO
 	pl.reset_physics_interpolation()
-	yard = {"t": YARD_T, "riot": false, "riot_t": 0.0, "warn": 0, "joined": false, "plan": false, "riot_at": randf_range(22.0, 40.0) if randf() < 0.25 else -1.0}
+	yard = {"t": YARD_T, "riot": false, "riot_t": 0.0, "warn": 0, "joined": false, "plan": false, "riot_at": randf_range(22.0, 40.0) if LazyFx.g("Zincir").genel("isyan", 0.25) else -1.0}
 	_yard_spawn(c)
 	Hud.banner(L().t("AVLU SAATİ"), L().t("Gardiyanlar ve köpekleri avluyu çeviriyor. Sınırın dışına adım atma."), Color(0.85, 0.75, 0.6))
 
@@ -1470,7 +1473,7 @@ static func _riot_start() -> void:
 	yard_nodes = keep
 	# AI eşitliği: avludaki gerçek kaçaklar da kargaşada kaçmayı dener
 	for q in npc_inmates("hozuki"):
-		if randf() < 0.35:
+		if int(q["level"]) >= 130:
 			_npc_free(q, "Hōzuki-jō isyanında kapıdan kaçtı")
 
 

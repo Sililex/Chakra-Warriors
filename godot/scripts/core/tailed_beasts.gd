@@ -82,7 +82,7 @@ func _new_host(id: String, vid: String, rogue := false) -> Dictionary:
 		nm = "%s %s" % [HOST_FAMILY.pick_random(), HOST_GIVEN.pick_random()]
 	var h := {"name": nm, "village": vid, "rogue": rogue, "level": lv,
 		"gender": ["m", "f"].pick_random(), "will": randf(), "since": Aging.clock(), "ctl_v": 2}
-	h["control"] = randf() < _control_chance(id, lv, float(h["will"]))
+	h["control"] = _control_chance(id, lv, float(h["will"])) >= 0.45
 	return h
 
 
@@ -109,7 +109,7 @@ func _host_train() -> void:
 		if not h.has("bag_t") or by >= 1.0:
 			h["bag_t"] = Aging.clock()
 			if by >= 1.0:
-				h["bag"] = clampf(bg + (2.0 + float(h.get("will", 0.5)) * 7.0 - float(HOSTILE.get(id, 0.0)) * 20.0) * by, 0.0, 100.0)
+				h["bag"] = clampf(bg + (2.0 + float(h.get("will", 0.5)) * 7.0 - float(HOSTILE.get(id, 0.0)) * 20.0 + BijuBag.koy_keyfi(id, String(h.get("village", ""))) * 8.0) * by, 0.0, 100.0)
 				if float(h["bag"]) >= BijuBag.DOST:
 					h["control"] = true
 		if host_controls(id, h):   # eski kayıt dönüşümü (ctl_v) antrenmandan ÖNCE bir kez: kazanılan kontrol yeniden zarlanmaz (#73)
@@ -121,7 +121,7 @@ func _host_train() -> void:
 			continue
 		h["since_try"] = Aging.clock()
 		var w: float = float(h.get("will", 0.5))
-		if randf() < 0.03 + w * 0.07 + (int(h.get("level", 100)) - 100) * 0.002 - float(HOSTILE.get(id, 0.0)) * 0.3:
+		if LazyFx.g("Zincir").birik(h, "kontrol", 0.03 + w * 0.07 + (int(h.get("level", 100)) - 100) * 0.002 - float(HOSTILE.get(id, 0.0)) * 0.3):
 			h["control"] = true
 
 
@@ -288,6 +288,22 @@ func _spawn_freed(id: String, at: Vector3, h: Dictionary) -> void:
 
 
 ## Dünya olayları: köyler canavar yakalar, taşıyıcılar kaçar, kaçaklar avlanır, taşıyıcılar kontrolü kaybeder
+## Kopmaya en yakın canavar: bağı en zayıf, köyünün hâlinden en mutsuz olan (zar yok)
+func _kuskun(id: String) -> float:
+	var h: Dictionary = host_of(id)
+	return 100.0 - host_bond(id, h) - BijuBag.koy_keyfi(id, String(h.get("village", ""))) * 40.0
+
+
+func _en_kuskun(l: Array) -> String:
+	l.sort_custom(func(a, b): return _kuskun(a) > _kuskun(b))
+	return String(l[0])
+
+
+## Küskün canavar mührü daha çabuk zorlar: mutluysa pay yarıya iner, küskünse iki katına çıkar
+func _kopma_payi(l: Array) -> float:
+	return 0.007 * clampf(_kuskun(_en_kuskun(l)) / 70.0, 0.5, 2.0)
+
+
 func _host_events() -> void:
 	var bs = beasts()
 	var wild = []
@@ -300,22 +316,24 @@ func _host_events() -> void:
 			wild.append(id)
 		elif st == "host":
 			(rogue_h if bs[id]["host"].get("rogue", false) else village_h).append(id)
-	var roll = randf()
-	if roll > 0.45:
-		return   # çoğu saat hiçbir şey olmaz
-	roll = randf()
-	if roll < 0.45 and not wild.is_empty():
+	# her olayın kendi birikimi var: sahipsiz canavar köyleri ava, kontrolsüz taşıyıcı felakete yaklaştırır
+	var kontrolsuz: Array = village_h.filter(func(i): return not host_controls(i, bs[i]["host"]))
+	if not wild.is_empty() and LazyFx.g("Zincir").genel("canavar_av", 0.2):
 		var id: String = wild.pick_random()
-		var vid: String = HOME_VILLAGE.get(id, "kumo") if randf() < 0.6 else ["konoha", "suna", "kiri", "kumo", "iwa"].pick_random()
+		var vid: String = HOME_VILLAGE.get(id, "kumo")   # kendi köyü önce davranır; yıkılmışsa ya da zaten taşıyıcısı varsa taşıyıcısız köy
+		if LazyFx.g("VillageFall").down(vid) or village_h.any(func(i): return String(bs[i]["host"].get("village", "")) == vid):
+			var bos: Array = ["konoha", "suna", "kiri", "kumo", "iwa"].filter(func(v): return not LazyFx.g("VillageFall").down(v) and not village_h.any(func(i): return String(bs[i]["host"].get("village", "")) == v))
+			if not bos.is_empty():
+				vid = bos.pick_random()
 		bs[id]["state"] = "host"
 		bs[id]["host"] = _new_host(id, vid)
 		_news("SÖYLENTİ", "%s yakalandı! %s onu yeni jinchūriki'sine mühürledi: %s." % [_bname(id), _vname(vid), bs[id]["host"]["name"]])
-	elif roll < 0.6 and not rogue_candidates().is_empty() and randf() < 0.35:
+	elif not rogue_candidates().is_empty() and LazyFx.g("Zincir").genel("jin_kacis", 0.024):
 		var id: String = rogue_candidates().pick_random()   # Bingo S-rank ile ortak süzgeç: dost / dünya kişisi / dövüşen taşıyıcı kaçmaz (dost kendi dost hayatıyla yaşar)
 		var h: Dictionary = bs[id]["host"]
 		Missions.add_rogue_jinchuriki(id, h)
 		_news("KAÇAK JİNCHŪRİKİ", "%s köyünden %s kaçtı; içinde %s var. Bingo Kitabı'na girdi." % [_vname(String(h["village"])), h["name"], _bname(id)], Color(1, 0.4, 0.3))
-	elif roll < 0.8 and not rogue_h.is_empty() and randf() < 0.3:
+	elif not rogue_h.is_empty() and LazyFx.g("Zincir").genel("jin_av", 0.027):
 		var id: String = rogue_h.pick_random()
 		var h: Dictionary = bs[id]["host"]
 		if Missions.bingo_host_spawned(id):
@@ -325,8 +343,8 @@ func _host_events() -> void:
 		bs[id].erase("host")
 		LazyFx.g("BeastTransfer").on_extracted(h, _bname(id), "Avcı ninjalarca öldürüldü")
 		_news("SÖYLENTİ", "Kaçak jinchūriki %s avcı ninjalarca öldürüldü; %s serbest kalıp inine döndü." % [h["name"], _bname(id)])
-	elif not village_h.filter(func(i): return not host_controls(i, bs[i]["host"])).is_empty() and randf() < 0.08:   # kontrol kaybı: çok nadir; tam kontrollü taşıyıcıda olmaz
-		var id: String = village_h.filter(func(i): return not host_controls(i, bs[i]["host"])).pick_random()
+	elif not kontrolsuz.is_empty() and LazyFx.g("Zincir").genel("jin_kopma", _kopma_payi(kontrolsuz)):   # kontrol kaybı: çok nadir; tam kontrollü taşıyıcıda olmaz
+		var id: String = _en_kuskun(kontrolsuz)
 		var h: Dictionary = bs[id]["host"]
 		bs[id]["state"] = "wild"
 		bs[id].erase("host")

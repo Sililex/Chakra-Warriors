@@ -118,7 +118,7 @@ static func intikam(id: String) -> void:
 			Friends.log_event(f, "%s'in katilinin peşine birlikte düştünüz" % y["ad"])},
 		{"label": "Yapma. Seni de kaybetmeyelim.", "cb": func():
 			y["soruldu"] = true
-			if randf() < clampf(int(f.get("bond", 0)) * 0.004, 0.05, 0.4):
+			if LazyFx.g("Zincir").inat(id, "intikam") < clampf(int(f.get("bond", 0)) * 0.004, 0.05, 0.4):
 				y["vazgecti"] = true
 				Friends.log_event(f, "İntikamdan vazgeçti; onu sen durdurdun")
 				Hud.dialog(String(f["name"]), "...O da bunu söylerdi. Tamam. Ama adını unutmayacağım.", [])

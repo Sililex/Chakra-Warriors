@@ -140,7 +140,7 @@ static func world_tick() -> void:
 		own.append(hb)
 	if not own.is_empty():
 		_into_mazo(p, String(own[0]))
-	elif randf() < 0.5 and not WorldAkatsuki.is_member(p) and Aging.clock() - float(d.get("beast_t", -1e9)) >= Aging.YEAR * WorldAkatsuki.HUNT_GAP:   # örgüt lideri ava kendi çıkmaz, takımları çıkar; tek başına avcı da aylarca iz sürer
+	elif LazyFx.g("Zincir").birik(d, "av", 0.5) and not WorldAkatsuki.is_member(p) and Aging.clock() - float(d.get("beast_t", -1e9)) >= Aging.YEAR * WorldAkatsuki.HUNT_GAP:   # örgüt lideri ava kendi çıkmaz, takımları çıkar; tek başına avcı da aylarca iz sürer
 		d["beast_t"] = Aging.clock()
 		WorldAmbition._beast(p)
 	if (d["mazo"] as Array).size() >= NINE.size():
@@ -434,7 +434,7 @@ static func _strike() -> void:
 	vids.sort_custom(func(a, b): return s.distance_to(Vector2(Game.village(a)["x"], Game.village(a)["y"])) < s.distance_to(Vector2(Game.village(b)["x"], Game.village(b)["y"])))
 	var vid = String(vids[0])
 	var vn = WorldPeople.vname(vid)
-	if randf() < _alliance_p():
+	if LazyFx.g("Zincir").birik(d, "ittifak", _alliance_p()):   # her yıkım beş köyü biraz daha birleştirir
 		_stopped("alliance", "On Kuyruk %s'e yürürken beş köyün birleşik ordusu yolunu kesti." % vn)
 		return
 	var v = Game.village(vid)
@@ -455,7 +455,7 @@ static func _strike() -> void:
 		WorldPeople._die(q, "On Kuyruk %s'e saldırdığında köyünü savunurken öldü" % vn)
 		fallen += 1
 	var kage_dead = false
-	if randf() < 0.6 and not (Kage.is_kage() and vid == Progress.home()):
+	if WorldAssault._kage_lv(vid) < 260.0 and not (Kage.is_kage() and vid == Progress.home()):
 		kage_dead = true
 		Kage.kage_killed(vid, false)
 	d["strikes"] = int(d["strikes"]) + 1
@@ -580,7 +580,7 @@ static func _sync_tree() -> void:
 	# birleşik ordu da ağaca yürür (küçük ihtimal)
 	if Aging.clock() >= float(d.get("ally_t", 0.0)):
 		d["ally_t"] = Aging.clock() + 300.0
-		if dist > GUARD_R * 2.0 and randf() < _alliance_p() * 0.5:
+		if dist > GUARD_R * 2.0 and LazyFx.g("Zincir").birik(d, "ittifak", _alliance_p() * 0.5):
 			_stopped("alliance", "Beş köyün birleşik ordusu Tanrı Ağacı'nı kesti.")
 			return
 	# bekçi

@@ -211,6 +211,8 @@ static func is_on(id: String) -> bool:
 			return LazyFx.g("BijuModes").tier == ["biju_chakra", "biju_link", "biju_baryon"].find(id) + 1
 		"tsukuyomi_mode":
 			return Game.now() < float(m.p.get_meta("tsuku_modu", 0.0))
+		"jugo_ofke":   # iki aşaması ayrı durum
+			return Buffs.has("jugo_senninka") or Buffs.has("jugo_senninka2")
 	var bn := buff_of(id)
 	return bn != "" and Buffs.has(bn)
 
@@ -394,7 +396,7 @@ static func tap() -> void:
 				return
 			BM.start(3)   # 2026-12-08 kullanıcı: "emin misiniz" sorma
 		_:
-			if is_on(id):
+			if is_on(id) and not (id == "jugo_ofke" and not Buffs.has("jugo_senninka2")):   # Senninka: ikinci B 2. aşama
 				Hud.msg("%s zaten açık." % name_of(id), Color(0.85, 0.85, 0.9), 1.5)
 				return
 			Game.player.combat.begin_cast(id)
@@ -618,6 +620,8 @@ static func _close(id: String) -> void:
 				Hud.msg("Baryon durdurulamaz: ateş sönene kadar yanar.", Color(1, 0.5, 0.5), 2.5)
 		_:
 			var bn := buff_of(id)
+			if id == "jugo_ofke" and Buffs.has("jugo_senninka2"):
+				bn = "jugo_senninka2"
 			if id == "barion_modo":
 				Hud.msg("Baryon Modu durdurulamaz: ateş sönene kadar yanar.", Color(1, 0.5, 0.5), 2.5)
 			elif bn != "" and Buffs.has(bn):

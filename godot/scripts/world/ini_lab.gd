@@ -184,7 +184,7 @@ static func dene(b: Dictionary, zorla := -1) -> void:
 		return
 	_mesgul = true
 	pl.chakra -= pl.max_chakra * BEDEL
-	var tuttu: bool = randf() < ihtimal(b) if zorla < 0 else zorla == 1
+	var tuttu: bool = not LazyFx.g("Zincir").genel("ini_deney", 1.0 - ihtimal(b)) if zorla < 0 else zorla == 1
 	(kayit()["beden"] as Array).erase(b)
 	kayit()["n"] = int(kayit()["n"]) + 1
 	_asilar(I)

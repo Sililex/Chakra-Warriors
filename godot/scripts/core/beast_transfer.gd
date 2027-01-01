@@ -159,7 +159,7 @@ static func new_host_rec(bid: String, base: Dictionary) -> Dictionary:
 	h["will"] = randf()
 	h["since"] = Aging.clock()
 	h["ctl_v"] = 2
-	h["control"] = randf() < TB()._control_chance(bid, int(h.get("level", 100)), float(h["will"]))
+	h["control"] = TB()._control_chance(bid, int(h.get("level", 100)), float(h["will"])) >= 0.45
 	return h
 
 

@@ -44,7 +44,7 @@ func _ready() -> void:
 	await _w(4.0)
 	KS.enter_room("konoha")
 	await _w(6.0)
-	print("SM baskın şansı=", KS.raid_chance(), " saldırgan=", KS._raider().get("name", "-"), " oda=", Interiors.inst.inside)
+	print("SM baskın şansı=", KS.raid_due(), " saldırgan=", KS._raider().get("name", "-"), " oda=", Interiors.inst.inside)
 	KS.open_meeting(Interiors.inst.room)
 	var t := 0.0
 	var shots := 0

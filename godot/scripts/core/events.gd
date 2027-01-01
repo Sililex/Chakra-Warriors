@@ -562,15 +562,15 @@ func _field_after() -> void:
 	for team in _field():
 		for r in team:
 			if r.has("wid"):
-				var fin = (String(r["wid"]) in fin_w) if has_fin else randf() < 0.15
-				WorldDay.exam_result(String(r["wid"]), fin and randf() < 0.4, fin, host)
+				var fin = (String(r["wid"]) in fin_w) if has_fin else LazyFx.g("Zincir").birik(WorldPeople.get_p(String(r["wid"])), "final", 0.15)
+				WorldDay.exam_result(String(r["wid"]), fin and LazyFx.g("Zincir").birik(WorldPeople.get_p(String(r["wid"])), "sinav", 0.4), fin, host)
 				continue
 			if not r.has("ref"):
 				continue
 			var person = _person_of(r["ref"])
 			if person.is_empty():
 				continue
-			if r["ref"] in fin_refs and randf() < 0.4:
+			if r["ref"] in fin_refs and LazyFx.g("Zincir").birik(person, "sinav_p", 0.4):
 				person["rank"] = 1
 			elif person.has("exam"):
 				person["exam"]["tries"] = int(person["exam"]["tries"]) + 1

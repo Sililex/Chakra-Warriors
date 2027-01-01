@@ -114,7 +114,7 @@ static func _effects(v: String, k: String) -> void:
 			Kage.add_log(L().t("Savaş yorgunluğu: kulenin önünde protesto (yorgunluk %d).") % int(w))
 		else:
 			WorldRelations._news(L().t("%s'de halk savaşa karşı sokağa döküldü.") % vn, Color(1.0, 0.7, 0.5))
-	if w >= MIGRATE_AT and randf() < 0.5:
+	if w >= MIGRATE_AT and LazyFx.g("Zincir").birik(r, "goc", 0.5):
 		_migrate(v)
 	if w >= VOTE_AT and _losing(k, v) and now - float(r["vote_t"]) > VOTE_GAP:
 		r["vote_t"] = now
@@ -156,12 +156,12 @@ static func _migrate(v: String) -> void:
 
 ## NPC Kage: konsey güveni çekebilir (yerine yeni Kage) ya da barış istemeye zorlar
 static func _npc_vote(v: String, k: String) -> void:
-	var fall := 0.3 + (weary(v) - VOTE_AT) / 100.0
-	if randf() < fall:
+	# bıkkınlık çok büyükse konsey Kage'yi düşürür; değilse savaşçı olmayan Kage barış ister, savaşçı olan direnir
+	if weary(v) >= VOTE_AT + 15.0 and not LazyFx.g("KageZincir").acemi(v):
 		Kage.succeed(v, "savaşı kötü yönettiği için konseyin güven oyunu kaybetti")
 		WorldRelations._news(L().t("%s konseyi Kage'ye güvenini çekti: şapka el değiştirdi.") % WorldPeople.vname(v), Color(1.0, 0.65, 0.45))
 		_add(v, -15.0)
-	elif randf() < 0.45:
+	elif WorldRelations.leader(v).x < 0.3:
 		WorldRelations._end_war(k, L().t("%s halkı ve konseyi barış istedi.") % WorldPeople.vname(v), v)
 		_add(v, -20.0)
 
@@ -216,7 +216,7 @@ static func _persuade(v: String, k: String) -> void:
 	var sway := clampf(0.2 + float(LazyFx.g("Renown").fame()) / 200.0, 0.1, 0.7)
 	for c in CP().clans_of(v):
 		var rl := int(CP().rec(v, c)["rel"])
-		if rl < 0 and rl >= -20 and randf() < sway:
+		if rl < 0 and rl >= -int(20.0 * sway):
 			yes += 1
 			no -= 1
 	var who: String = L().t("Kıdemli Danışman")

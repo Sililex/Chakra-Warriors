@@ -230,12 +230,12 @@ static func konusma(id: String) -> Array:
 	if not k.has("denendi_" + id):
 		o.append({"label": "Bu düğünü yapma.", "cb": func():
 			k["denendi_" + id] = true
-			if randf() < ikna_sansi(id):
+			if LazyFx.g("Zincir").inat(id, "dugun") < ikna_sansi(id):
 				Hud.dialog(String(_f(id)["name"]), "...İçimden bir ses de bunu diyordu. Haklısın. Ona ben anlatırım.", [])
 				bozuldu(k, id)
 			else:
 				Friends.add_bond(id, -12)
-				Hud.dialog(String(_f(id)["name"]), "Bunu duymamış olayım. Kararımı verdim; gelirsen mutlu olurum, gelmezsen de evleneceğim.", [])})
+				Hud.dialog(String(_f(id)["name"]), Lang.t("Bunu duymamış olayım. Kararımı verdim; gelirsen mutlu olurum, gelmezsen de evleneceğim.") + "\n\n" + LazyFx.g("ZincirSoz").neden(_f(id), "dugun"), [])})
 	return o
 
 
@@ -472,7 +472,8 @@ func _hediye() -> void:
 func _itiraz() -> bool:
 	var a := String(e["a"])
 	var b := String(e["b"])
-	var id := a if b == "" or ikna_sansi(a) >= ikna_sansi(b) else b
+	var Zn = LazyFx.g("Zincir")   # sözün hangisine dokunuyorsa o tereddüt eder
+	var id := a if b == "" or ikna_sansi(a) - Zn.inat(a, "dugun") >= ikna_sansi(b) - Zn.inat(b, "dugun") else b
 	var kisi: Node3D = bride if String(_f(id)["look"].get("gender", "m")) == "f" else groom
 	var diger: Node3D = groom if kisi == bride else bride
 	var pp: Vector3 = Game.player.global_position
@@ -482,7 +483,7 @@ func _itiraz() -> bool:
 	await _wait(2.6)
 	if saldiri_oldu:
 		return false
-	if randf() < ikna_sansi(id):
+	if LazyFx.g("Zincir").inat(id, "dugun") < ikna_sansi(id):
 		_say(kisi, "...Haklısın. Özür dilerim. Yapamam.", 4.0)
 		await _wait(3.0)
 		_say(diger, "Bunu unutmayacağım!", 4.0)

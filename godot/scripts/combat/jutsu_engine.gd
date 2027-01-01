@@ -995,6 +995,8 @@ static func _dome(c: Node3D, d: Dictionary) -> void:
 
 ## Menzil hedefin gövde kenarına göre: kuyruklu canavar / dev çağrının merkezi 60 m ötede olsa da gövdesi yanı başında olabilir
 static func edge_dist(c: Node3D, t: Node3D) -> float:
+	if t.has_method("yakin_yer"):
+		return maxf(0.0, Combat.hedef_bosluk(c, t))
 	var r = float(t.get("radius")) if t.get("radius") != null else 0.0
 	return maxf(0.0, t.global_position.distance_to(c.global_position) - (r if r > 1.0 else 0.0))
 

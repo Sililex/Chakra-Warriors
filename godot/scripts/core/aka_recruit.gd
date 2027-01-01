@@ -151,7 +151,7 @@ static func _team_result() -> void:
 	if p.is_empty():
 		_clear()
 		return
-	var ok: bool = randf() < team_chance(pair)
+	var ok: bool = team_chance(pair) >= 0.5
 	var nm := String(p["name"])
 	if ok:
 		_join(p)
@@ -159,7 +159,7 @@ static func _team_result() -> void:
 		return
 	var msg: String = L().t("Takım döndü: %s onları püskürtüp kaçtı.") % nm
 	# zayıf takım bedel öder: biri ağır yaralanır ya da ölür
-	if team_power(pair) < float(p["level"]) and randf() < 0.3:
+	if team_power(pair) < float(p["level"]) * 0.8:
 		var sl: Array = WorldAkatsuki.D()["slots"]
 		var vic := String(sl[pair * 2 + randi() % 2])
 		if WorldAkatsuki._ok(vic):
@@ -186,7 +186,8 @@ static func _join(p: Dictionary) -> void:
 ## Aday kaçtı: yarı yarıya başka yerde yeniden iz sürülür, yoksa sonsuza dek kaybolur
 static func _escape(p: Dictionary) -> void:
 	var s := D()
-	if randf() < 0.5:
+	if not p.has("aka_kacti"):   # ilk kaçışta izi bulunur, ikincisinde iz bırakmaz
+		p["aka_kacti"] = true
 		_place(p)
 		s["next"] = Aging.clock()
 		Hud.msg(L().t("Gedō Mazō %s'nin izini yeniden buldu; başka bir yere geçmiş.") % String(p["name"]), Color(0.9, 0.5, 0.4), 6.0)

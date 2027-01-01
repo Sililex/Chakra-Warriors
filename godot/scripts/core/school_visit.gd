@@ -261,7 +261,7 @@ func _watch(k: Node3D, kid: Dictionary) -> void:
 	for i in 3:
 		if not is_instance_valid(k):
 			break
-		var ok = randf() < clampf(0.4 + KidLife.skill(kid, "shuriken") * 0.12, 0.4, 0.95)
+		var ok = LazyFx.g("Zincir").genel("okul_atis", clampf(0.4 + KidLife.skill(kid, "shuriken") * 0.12, 0.4, 0.95))
 		await _throw(k, ok)
 		if ok:
 			hits += 1

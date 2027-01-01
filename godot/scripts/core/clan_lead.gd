@@ -202,7 +202,7 @@ static func vote(vid: String, c: String) -> Array:
 	var n: int = maxi(3, el.size())
 	var yes := 0
 	for i in n:
-		if randf() < k:
+		if LazyFx.g("Zincir").inat(String(el[i].get("id", "")) if i < el.size() else c + str(i), "oy") < k:
 			yes += 1
 	return [yes, n]
 
@@ -591,7 +591,7 @@ static func _back(vid: String, c: String, j: Dictionary) -> void:
 		if not m.has(id) or m[id].get("d", false):
 			continue
 		m[id].erase("away")
-		if randf() < risk:
+		if LazyFx.g("Zincir").birik(lead(), "risk", risk):
 			lost.append(CF().pname(m[id], c))
 			CF().kill_one(vid, c, m[id], "görevde öldü")
 	if not lost.is_empty():
@@ -601,7 +601,7 @@ static func _back(vid: String, c: String, j: Dictionary) -> void:
 	if String(j["k"]) == "sinir":
 		CP().change(vid, c, 6)
 		Hud.msg(T("Sınıra gönderdiğin ninjalar nöbetini bitirdi (+6 bağlılık).") + dead, Color(0.95, 0.88, 0.7), 5.0)
-	elif randf() < float(j["p"]):
+	elif not LazyFx.g("Zincir").birik(lead(), "acik", 1.0 - float(j["p"])):
 		lead()["cash"] = int(lead()["cash"]) + int(JOBS[String(j["rank"])]["pay"])
 		CP().change(vid, c, 1)
 		Hud.msg(T("Klanın %s rütbe işi bitti: kasaya +%d Ryō.") % [String(j["rank"]), int(JOBS[String(j["rank"])]["pay"])] + dead, Color(0.7, 0.95, 0.7), 5.0)
@@ -770,13 +770,13 @@ static func ask(vid: String, c: String, k: String) -> String:
 
 ## Yapay zekâ eşitliği: Kage aynı emirleri öbür klanlara da verir; bağlı klan yerine getirir, kırgın klan reddeder
 static func npc_order(vid: String, c: String) -> void:
-	if CP().player_kage_of(vid) or leads(vid, c) or randf() > 0.1:
+	if CP().player_kage_of(vid) or leads(vid, c) or not LazyFx.g("Zincir").birik(CP().rec(vid, c), "emir", 0.1):
 		return
 	if int(CP().rec(vid, c)["rel"]) < 0:
 		CP().change(vid, c, -6)
 		return
 	CP().change(vid, c, 4)
-	if randf() < 0.15:
+	if LazyFx.g("Zincir").birik(CP().rec(vid, c), "sehit", 0.15):
 		CF().kill(vid, c, 1, "sınır nöbetinde öldü")
 
 

@@ -9,24 +9,25 @@ static var _dunya: Array = []
 static var _kacak: Array = []
 
 
+## Zar yok: şartı tutan her olay kişide ağırlığı kadar birikir; ilk dolan olur. Şart kalkınca birikim söner.
 static func sec(liste: Array, k: Dictionary) -> Dictionary:
-	var uygun := []
-	var top := 0.0
+	var d: Dictionary = k["f"] if k.get("f") is Dictionary else k
+	var en := {}
+	var en_s := 0.0
 	for o in liste:
 		if k.get("yaninda", false) and not o.get("yanda", false):
 			continue   # yanındayken yalnız yüzüne söyleyebileceği olaylar; göreve gitme, yara, ölüm, kaçış uzaktan yazılmaz
+		var ad := String(o["ad"])
 		if not o["sart"].call(k):
+			d.erase("zb_" + ad)
 			continue
 		var s: float = o["sans"].call(k) if o["sans"] is Callable else float(o["sans"])
-		if s > 0.0:
-			uygun.append([o, s])
-			top += s
-	var r := randf() * maxf(1000.0, top)
-	for u in uygun:
-		r -= u[1]
-		if r < 0.0:
-			return u[0]
-	return {}
+		if s > en_s and LazyFx.g("Zincir").birik(d, ad, s / 1000.0):
+			if not en.is_empty():
+				d["zb_" + String(en["ad"])] = 0.98   # aynı turda iki olay dolduysa öbürü sıradaki turda
+			en = o
+			en_s = s
+	return en
 
 
 # ------------------------------------------------------------------ tanıdıkların

@@ -561,6 +561,8 @@ static func hit(pos: Vector3, reach: float, host: Node) -> void:
 			_cs_used[s.get_instance_id()] = true
 		if senin:
 			g["senin"] = vid
+		if host._atk == Game.player:
+			g["oyuncu"] = true
 		var yol := ""   # çökerken görünecek kendi modeli önceden istenir (dosya okuması kareyi tutmasın)
 		if not (g["yapi"] as Array).is_empty():
 			yol = SAN.model_yolu(String(g["yapi"][0]))
@@ -711,6 +713,9 @@ static func _fall(g: Dictionary, host: Node, darbe := Vector3.ZERO, yol := "") -
 	if g.get("tam", false):
 		return
 	SAN.yikildi(g)
+	if g.get("oyuncu", false) and TailedBeasts.player_jinchuriki() == "shukaku":   # yıkımı sever
+		TailedBeasts.BijuBag.olay("yikim")
+		TailedBeasts.BijuBag.keyiflen("shukaku", 20.0)
 	if g.has("senin"):
 		var s := sayim(root)
 		LazyFx.g("VillageFall").bina_yikildi(String(g["senin"]), s.x, s.y)

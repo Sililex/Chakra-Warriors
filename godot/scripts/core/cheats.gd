@@ -629,6 +629,27 @@ static func places() -> Array:
 	return out
 
 
+## Bütün hızlı seyahat noktaları (oyuncu önerisi 2027-01-01): gidilmemiş köyler + gizli yerler. Yeni açılan sayısı
+static func open_travel() -> int:
+	var pr = Game.profile
+	if pr.is_empty():
+		return 0
+	mark()
+	var once: int = pr.get("visited", []).size() + Progress.gizli_yerler().size()
+	if not pr.has("visited"):
+		pr["visited"] = []
+	for v in Game.world_info.get("villages", []):
+		if not v["id"] in pr["visited"]:
+			pr["visited"].append(v["id"])
+	pr["flags"]["hile_yerler"] = true
+	if not pr.has("gizli_yer"):
+		pr["gizli_yer"] = []
+	if not Progress.MAGARA in pr["gizli_yer"]:
+		pr["gizli_yer"].append(Progress.MAGARA)
+	Game.save_game()
+	return pr["visited"].size() + Progress.gizli_yerler().size() - once
+
+
 static func teleport(i: int) -> void:
 	var pl = places()
 	var m = main_node()
@@ -869,6 +890,7 @@ static func build_tab(body: Control, lw: float, pick: Callable, redraw: Callable
 		_desc_under(ph,
 			"Köyler (keşfedilmemiş olanlar da), haritadaki önemli yerler ve ülkeler.")
 		_btn_row(w, lw, "Işınlan", "Hızlı seyahatle seçili yere gidersin (menü kapanır).", [["Işınlan", "map", func(): teleport(_i("place", places().size()))]])
+	_btn_row(w, lw, "Hızlı seyahat noktaları", "Gidilmemiş köyler ve gizli yerler haritadaki hızlı seyahat listesine eklenir. Görevlerin ilerlemez.", [["Hepsini aç", "map", again.call(func(): Hud.msg(LazyFx.g("Lang").t("%d yeni yer açıldı.") % open_travel(), Color(0.9, 0.85, 0.6)))]])
 	var env = Game.world.get("env") if Game.world else null
 	if env:
 		var tod = float(env.time_of_day)

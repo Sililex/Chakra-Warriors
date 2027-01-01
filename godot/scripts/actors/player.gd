@@ -577,7 +577,7 @@ func _ninja_dash() -> bool:
 	LazyFx.g("Mastery").gain(Game.profile, "hiz", 0.04)   # 2026-12-14 kullanıcı: hız ustalığı yalnız koşudan geliyordu, çok yavaş
 	var d = wish_dir()
 	if combat and is_instance_valid(combat.lock_target):
-		d = combat.lock_target.global_position - global_position
+		d = (Combat.nisan(combat.lock_target, 0.5, self) if combat.lock_target.has_method("kilit_noktasi") else combat.lock_target.global_position) - global_position
 		d.y = 0.0
 	if d.length() < 0.1:
 		d = cam_forward()
@@ -1875,10 +1875,15 @@ func _cam_arkadan(dt: float) -> void:
 	var tg := cam_kilit_hedef()
 	if tg:
 		var d: Vector3 = tg.global_position - global_position
+		var dev: bool = tg.has_method("kilit_noktasi")
+		if dev:   # kuyruklu canavar: kamera kilitli parçaya bakar; fareyle başka parçaya geçerken çekiştirmez
+			if Time.get_ticks_msec() - _cam_mouse_ms < 500:
+				return
+			d = Combat.nisan(tg, 0.5, self) - global_position
 		var hz := Vector2(d.x, d.z).length()
 		if hz > 0.5:
 			yaw = rad_to_deg(lerp_angle(deg_to_rad(yaw), atan2(-d.x, -d.z), minf(1.0, dt * 7.0)))
-			var want_p := clampf(rad_to_deg(atan2(d.y - 0.6, hz)) - 8.0, -30.0, 15.0)   # baş hizasından rakibin göğsüne; düz yerde ≈ -12 (varsayılan bakış)
+			var want_p := clampf(rad_to_deg(atan2(d.y - 0.6, hz)) - 8.0, -30.0, 45.0 if dev else 15.0)   # baş hizasından rakibin göğsüne; düz yerde ≈ -12 (varsayılan bakış)
 			pitch = lerpf(pitch, want_p, minf(1.0, dt * 4.0))
 		return
 	var hv := Vector2(velocity.x, velocity.z)

@@ -10788,7 +10788,14 @@ func _plane_ring_body_scan(p0: Vector3, B: Basis, rmax: float, pad: float, bins 
 
 ## Gövdedeki alın koruyucu (boyun, bel, kol, kuşak): kıyafet tekniğiyle (SurfaceKit) beden kabuğuna DERİLİ bant + plaka + arma;
 ## her köşe en yakın kabuk köşesinin kemik ağırlıklarını taşır -> vücutla birlikte bükülür, kemiğe çakılı katı halka değil
+## Enseyi örten başlık (kapüşon, fukumen, zukin): bandın düğümü ve sarkan uçları kumaşın altında kalır, dışarı delip çıkmaz
+func _ense_ortulu() -> bool:
+	return String(look.get("head_style", "") if look.get("head_style") != null else "") in ["kapuson", "fukumen", "neko_zukin", "sarashi_zukin", "kurbaga", "shudo"]
+
+
 func _band_skinned(p0: Vector3, B: Basis, ring: PackedFloat32Array, bc: Color, h: float, a_half: float, tails := Vector3.ZERO, tail_bone := "") -> void:
+	if tail_bone in ["Head", "Neck"] and _ense_ortulu():
+		tail_bone = ""
 	var src: ArrayMesh = _shell_cache.get(look["gender"])
 	if src == null or not _sk_begin(src):
 		return
@@ -11648,6 +11655,8 @@ func head_cap(cc: Color, edge_y: float, back_drop: float, puff := 0.04, pad := 0
 ## Ortak alın koruyucu kurucusu (kafa/boyun): cen merkezli rad[] halkası üstüne kumaş bant (içe kalın), önde kavisli plaka
 ## (pahlı kenar, perçinler, kazınmış arma), arkada düğüm + iki sarkan uç. tilt: önde aşağı eğim.
 func _hitai(bone: String, cen: Vector3, rad: PackedFloat32Array, bc: Color, bh: float, ph: float, a_half: float, tilt_amt: float, tail_dir: Vector3, plate := true, tail_len := 0.15, tail_w := 0.03, rpad := 0.011, back_drop := 0.0, pb := Basis.IDENTITY) -> void:
+	if bone == "Head" and _ense_ortulu():
+		tail_len = 0.0
 	var bins = rad.size()
 	var r_at = func(ang: float) -> float: return rad[int(floor((wrapf(ang, -PI, PI) + PI) / TAU * bins)) % bins]
 	var tilt = func(ang: float) -> float: return -tilt_amt * maxf(0.0, sin(ang)) - back_drop * (1.0 - sin(ang)) * 0.5   # önde hafif aşağı (+Z = sin); back_drop: arkaya doğru iner (gerçek alın bandı)
@@ -12211,6 +12220,7 @@ func _garment_back_cols(cover: Array) -> Array:
 
 
 var _dcol_req := false
+var etek_yakin := false   # yakın kişi: kumaş her kare hesaplanıyor, son itme de yapılır (etek_son.gd)
 func _dcol_main() -> void:
 	_dcol_req = false
 	if is_inside_tree() and skel != null:
@@ -12346,8 +12356,12 @@ func _dangle_process(dt: float) -> void:
 		if is_instance_valid(d):
 			d.pay = 0.012 * (every - 1)
 			if d.ext_root >= 0:
+				etek_yakin = every == 1
 				if not _son_bagli:
 					_son_bagli = true
+					var es: SkeletonModifier3D = load("res://scripts/actors/etek_son.gd").new()
+					es.model = self
+					skel.add_child.call_deferred(es)   # (yan çekirdekte çalışır, sahneye ana çekirdek ekler) en son değiştirici: duruş katmanlarından sonra
 					skel.skeleton_updated.connect(_son_al)
 				d.ext_son = _son_poz.get(d.ext_root)
 				if d.rest_cols.is_empty():

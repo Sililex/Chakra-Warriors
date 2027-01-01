@@ -47,6 +47,17 @@ const HUY_YAZI := {
 	"chomei": "Sever: gökyüzünü, uğuru, neşeyi.",
 	"gyuki": "Sever: ritmi, dostluğu, öbür canavarlardan haber almayı.",
 }
+const KEYIF_YAZI := {
+	"kurama": "yüksek dağlarda durmak, Sharingan sahiplerini yenmek",
+	"shukaku": "chakrası açıkken düşman yenmek, bina yıkmak",
+	"matatabi": "gece, köylerden uzakta sakince durmak",
+	"isobu": "suyun üstünde sakince durmak",
+	"son_goku": "yüksek dağlarda durmak",
+	"kokuo": "köylerden uzak kırlarda sakince dolaşmak; dövüş keyfini kaçırır",
+	"saiken": "yağmurda ya da suda sakince durmak; dövüş keyfini kaçırır",
+	"chomei": "havada kalmak, yüksek dağlarda durmak",
+	"gyuki": "chakrası açıkken düşman yenmek, öbür canavarların yanında durmak",
+}
 ## Yaşanan: taban puan, aynı dönemde (10 dk) en çok kaç puan, günlükteki adı
 const OLAY := {
 	"dovus": [0.5, 3.0, "Birlikte dövüştünüz"],
@@ -60,7 +71,13 @@ const OLAY := {
 	"yenildi": [-3.0, 99.0, "Zihninde ona yenildin"],
 	"dilek": [9.0, 99.0, "Dileğini yerine getirdin"],
 	"dilek_ret": [-2.0, 99.0, "Dileğini geri çevirdin"],
+	"keyif": [1.5, 1.5, "Sevdiği yerde vakit geçirdiniz"],
+	"yikim": [0.8, 4.0, "Birlikte ortalığı yıktınız"],
+	"sharingan": [2.0, 6.0, "Bir Sharingan sahibini yendiniz"],
 }
+## Huyun ağırlığı: [kazanılan güven x, kaybedilen güven x]. Isobu ağır verir ama geri almaz; Son Gokū aşağılanmayı affetmez
+const AGIR := {"isobu": [0.75, 0.35], "son_goku": [1.0, 1.6], "gyuki": [1.15, 1.0]}
+const KEYIF_SN := 90.0     # sevdiği yerde bu kadar durunca keyfi dolar
 const DONEM := 600.0       # yaşanan sınırlarının dönemi (oyun saati sn)
 const DILEK_ARA := 700.0   # bir dilek bitince sonrakine kadar
 const DILEK_ILK := 150.0
@@ -222,6 +239,8 @@ static func olay(ev: String, n := 1.0, id := "") -> void:
 		s = {"no": don}
 	var al := float(s.get(ev, 0.0))
 	p = signf(p) * minf(absf(p), maxf(0.0, float(o[1]) - al))
+	if AGIR.has(id):
+		p *= float(AGIR[id][0 if p > 0.0 else 1])
 	s[ev] = al + absf(p)
 	b["don"] = s
 	if absf(p) < 0.01:
@@ -258,6 +277,13 @@ static func on_kill(e: Node) -> void:
 	if not modda():
 		return
 	olay("dovus")
+	if id in ["shukaku", "gyuki"]:   # biri kanla, öbürü dövüşün ritmiyle keyiflenir
+		keyiflen(id, 15.0)
+	elif id in ["saiken", "kokuo"]:   # dövüşü sevmeyenin keyfi kaçar
+		kayit(id)["keyif"] = maxf(0.0, keyif(id) - 0.12)
+	if id == "kurama" and ((e.has_meta("eyes") and int((e.get_meta("eyes") as Dictionary).get("kind", 0)) == 1) or (e is Enemy and String((e.arch as Dictionary).get("clan", "")) == "uchiha")):
+		olay("sharingan")
+		keyiflen(id, 45.0)
 	if pl.hp < pl.max_hp * 0.25:
 		olay("donus")
 	if e is Enemy and int((e.arch as Dictionary).get("akatsuki", -1)) >= 0:
@@ -274,6 +300,76 @@ static func on_kill(e: Node) -> void:
 			_vur.append(now)
 			d["n"] = float(_vur.size())
 			ilerle(id, 0.0)
+
+
+# ------------------------------------------------------------------ keyif: huyunda yazan şeyin sürekli karşılığı
+## 0..1. Sevdiği yerde / işte dolar, başka yerde yavaşça söner; dolunca güven verir, doluyken chakrasını cömertçe katar (bedel)
+static func keyif(id: String) -> float:
+	return float(kayit(id).get("keyif", 0.0))
+
+
+static func keyiflen(id: String, sn: float) -> void:
+	var b := kayit(id)
+	if b.is_empty():
+		return
+	var k0 := float(b.get("keyif", 0.0))
+	b["keyif"] = minf(1.0, k0 + sn / KEYIF_SN)
+	if float(b["keyif"]) >= 1.0 and k0 < 1.0:
+		Hud.msg(T("%s keyifli: chakrasını sana daha kolay veriyor.") % ad(id), renk(id), 4.0)
+		olay("keyif", 1.0, id)
+
+
+## Şu an huyuna uyan bir yerde mi
+static func seviyor(id: String, p: Vector3, sakin: bool) -> bool:
+	var pl = Game.player
+	match id:
+		"matatabi":
+			return sakin and HomeLife.night() and _uzakta(p)
+		"isobu":
+			return sakin and (pl.on_water or pl.swimming)
+		"saiken":
+			return sakin and (CanonRules.rainy() or pl.on_water or pl.swimming)
+		"kokuo":
+			return sakin and _uzakta(p) and not _yuksekte(p) and not pl.on_water
+		"son_goku", "kurama":
+			return sakin and _yuksekte(p)
+		"chomei":
+			return not pl.grounded and not pl.swimming or _yuksekte(p)
+		"gyuki":
+			return _kardes_yakin(id)
+	return false
+
+
+## Çevresine tepeden bakan yer: yarım km ötedeki sekiz yönün en az altısı 50 m'den çok aşağıda
+static func _yuksekte(p: Vector3) -> bool:
+	var n := 0
+	for a in 8:
+		if Game.terrain_height(p.x + cos(a * TAU / 8.0) * 500.0, p.z + sin(a * TAU / 8.0) * 500.0) < p.y - 50.0:
+			n += 1
+	return n >= 6
+
+
+## NPC taşıyıcının yılı: canavarın huyu köyünün hâline uyuyorsa bağ büyür, uymuyorsa küser. -1..1
+static func koy_keyfi(id: String, vid: String) -> float:
+	var savas: bool = not LazyFx.g("WorldRelations").wars_of(vid).is_empty()
+	var ev: bool = String(TB().HOME_VILLAGE.get(id, "")) == vid
+	var k := 0.25 if ev else 0.0
+	match id:
+		"shukaku":
+			k += 0.5 if savas else -0.3
+		"kurama":
+			k += 0.2 if savas else 0.0
+		"son_goku", "gyuki":
+			k += 0.1
+		"kokuo", "saiken":
+			k += -0.8 if savas else 0.4
+		"isobu":
+			k += (-0.4 if savas else 0.1) + (0.3 if vid == "kiri" else 0.0)
+		"matatabi":
+			k += -0.5 if savas else 0.2
+		"chomei":
+			k += -0.3 if savas else 0.4
+	return clampf(k, -1.0, 1.0)
 
 
 # ------------------------------------------------------------------ dilekler
@@ -482,6 +578,11 @@ static func tick(dt: float) -> void:
 	var b := kayit(id)
 	if b.is_empty():
 		return
+	var yp: Vector3 = pl.global_position
+	if yp.y < 3000.0 and yp.y > -500.0 and seviyor(id, yp, not Combat.tehdit_var(pl, 40.0)):
+		keyiflen(id, dt)
+	else:
+		b["keyif"] = maxf(0.0, float(b.get("keyif", 0.0)) - dt / (KEYIF_SN * 5.0))
 	if not b.has("dilek"):
 		if not b.has("dilek_t"):
 			b["dilek_t"] = Aging.clock() + DILEK_ILK
@@ -534,7 +635,7 @@ static func tick(dt: float) -> void:
 # ------------------------------------------------------------------ güvenin savaş karşılığı (BeastCloak / Modes okur)
 ## Pelerin / tam dönüşümün chakra bedeli: güvenen canavar kendi chakrasını da katar
 static func bedel(id: String) -> float:
-	return lerpf(1.15, 0.5, deger(id) / TAM)
+	return lerpf(1.15, 0.5, deger(id) / TAM) * lerpf(1.0, 0.75, keyif(id))
 
 
 ## Bu kademedeki canavar zor anda ne kadar verir: [can oranı, chakra oranı, bekleme sn] ya da boş

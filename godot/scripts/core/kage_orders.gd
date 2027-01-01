@@ -232,11 +232,11 @@ static func result(sq: Dictionary, job: Dictionary, ok: bool) -> void:
 	sq["morale"] = maxi(10, int(sq["morale"]) - 20)
 	sq["status"] = "yaralı"
 	sq["busy"] = Kage.DAY_LEN
-	var caught: bool = randf() < float(o["catch"])
+	var caught: bool = LazyFx.g("Zincir").birik(D(), "iz_" + String(tgt), float(o["catch"]))   # aynı köyde her başarısızlık iz bırakır
 	if caught:
 		WR().change(vid, tgt, int(o["rel"]))
 		rep = L().t("Operasyon başarısız ve takımımız yakalandı: %s olanları biliyor (ilişki %d).") % [tn, int(o["rel"])]
-		if (sq["members"] as Array).size() > 2 and randf() < 0.5:
+		if (sq["members"] as Array).size() > 2 and int(sq["morale"]) < 50:
 			var who = (sq["members"] as Array).pop_back()
 			rep += " " + L().t("%s esir düştü, geri dönmedi.") % String(who["name"])
 			sq["power"] = Kage._sum_pow(sq)
@@ -350,7 +350,7 @@ static func tick(dt: float) -> void:
 
 ## Kanma payı: köye bağı zayıf ya da yasta olan kişi teklife daha açık (sadakat 80 üstü kanmaz)
 static func _aka_kanar(p: Dictionary) -> bool:
-	return randf() < clampf((80.0 - float(p.get("loyalty", 50))) / 100.0, 0.0, 0.6) + (0.15 if p.get("grief", false) else 0.0)
+	return LazyFx.g("Zincir").inat(String(p.get("id", "")), "akatsuki") < clampf((80.0 - float(p.get("loyalty", 50))) / 100.0, 0.0, 0.6) + (0.15 if p.get("grief", false) else 0.0)
 
 
 static func _aka_jonin(p: Dictionary) -> void:
@@ -358,16 +358,16 @@ static func _aka_jonin(p: Dictionary) -> void:
 	if not WorldAkatsuki.exists():
 		_aka_rapor(true, L().t("%s döndü: örgüt dağılmış, ortada Akatsuki kalmamış.") % nm)
 		return
-	if randf() < _aka_sans(p):
+	var sans := _aka_sans(p)   # gücü ve istihbarat ofisi: yeterse görünmez, azsa yaralanır, çok azsa ölür
+	if sans >= 0.6:
 		_aka_bilgi(1)
 		_aka_rapor(true, L().t("%s kimseye görünmeden döndü.") % nm + "\n" + aka_rapor_metni())
 		return
-	var r := randf()
-	if r < 0.4 and _aka_kanar(p):
+	if _aka_kanar(p):
 		_aka_don(p)
 		return
-	if r < 0.7:   # pusu: kaçıp yaralı döner, gördüğü kadarını anlatır
-		var gordu := randf() < 0.5
+	if sans >= 0.4:   # pusu: kaçıp yaralı döner, gördüğü kadarını anlatır
+		var gordu := sans >= 0.5
 		if gordu:
 			_aka_bilgi(1)
 		WorldPeople.log_event(p, "Akatsuki'nin pususundan yaralı kurtuldu")
@@ -375,7 +375,7 @@ static func _aka_jonin(p: Dictionary) -> void:
 		return
 	var kim := _aka_uye()
 	WorldPeople._die(p, "Akatsuki'nin izini sürerken %s tarafından öldürüldü" % kim)
-	var not_: bool = randf() < 0.45   # ölmeden önce yolladığı şahin
+	var not_: bool = int(Kage.st()["upg"].get("istihbarat", 0)) >= 1   # ölmeden önce yolladığı şahin
 	if not_:
 		_aka_bilgi(1)
 	_aka_rapor(false, L().t("%s geri dönmeyecek, Kage-sama. %s onu öldürmüş.") % [nm, kim] + ("\n" + L().t("Ölmeden önce şahiniyle bir not yollamış.") + "\n" + aka_rapor_metni() if not_ else ""))
@@ -411,7 +411,7 @@ static func _aka_takim(sq: Dictionary, job: Dictionary, ok: bool) -> void:
 		return
 	if ok:
 		sq["morale"] = mini(100, int(sq["morale"]) + 6)
-		_aka_bilgi(2 if randf() < 0.35 else 1)
+		_aka_bilgi(2 if int(Kage.st()["upg"].get("istihbarat", 0)) >= 2 else 1)
 		_aka_rapor(true, L().t("%s kimseye görünmeden döndü.") % nm + "\n" + aka_rapor_metni())
 		return
 	sq["status"] = "yaralı"
@@ -419,12 +419,12 @@ static func _aka_takim(sq: Dictionary, job: Dictionary, ok: bool) -> void:
 	sq["morale"] = maxi(10, int(sq["morale"]) - 25)
 	var txt: String = L().t("%s pusuya düştü.") % nm
 	var ms: Array = sq["members"]
-	if ms.size() > 2 and randf() < 0.6:
+	if ms.size() > 2 and int(sq["morale"]) < 60:
 		var who: Dictionary = ms.pop_at(randi_range(1, ms.size() - 1))
 		var CF = LazyFx.g("ClanFolk")
 		var vid := Progress.home()
 		var fp: Dictionary = CF.rec(vid, String(who["cid"])).get("m", {}).get(String(who["pid"]), {}) if who.has("pid") else {}
-		if randf() < 0.25 and not fp.is_empty() and Kage.gonul(sq) < 30.0:   # klanı Kage'ye bağlı olan kanmaz
+		if not fp.is_empty() and Kage.gonul(sq) < 0.0:   # klanı Kage'ye bağlı olan kanmaz
 			CF.kill_one(vid, String(who["cid"]), fp, "köyünden kaçtı")
 			var np: Dictionary = WorldPeople.new_person(vid, 3, "" if CF.is_fam(String(who["cid"])) else String(who["cid"]))
 			if np.is_empty():
@@ -445,7 +445,7 @@ static func _aka_takim(sq: Dictionary, job: Dictionary, ok: bool) -> void:
 					CP().change(vid, String(who["cid"]), -6, L().t("%s görevde öldü") % String(who["name"]))
 			txt += " " + L().t("%s öldü.") % String(who["name"])
 		sq["power"] = Kage._sum_pow(sq)
-	if randf() < 0.4:
+	if int(Kage.st()["upg"].get("istihbarat", 0)) >= 1:
 		_aka_bilgi(1)
 		txt += "\n" + L().t("Yine de elleri boş dönmediler.") + "\n" + aka_rapor_metni()
 	_aka_rapor(false, txt)
@@ -648,7 +648,7 @@ static func purge(vid: String, c: String) -> void:
 	var CF = LazyFx.g("ClanFolk")
 	var plot: bool = int(CP().rec(vid, c).get("plot", 0)) >= 1
 	var total: int = CP().pop(vid, c)
-	var spare: int = 1 if randf() < 0.7 else 0   # kanon: biri hep kurtulur
+	var spare: int = 1   # kanon: biri hep kurtulur
 	var dead: int = CF.kill(vid, c, maxi(0, total - spare), "%s katliamında öldü" % CP().cn(c))
 	var surv := ""
 	if spare > 0:
@@ -662,7 +662,7 @@ static func purge(vid: String, c: String) -> void:
 	for c2 in CP().clans_of(vid):
 		if c2 != c:
 			CP().change(vid, c2, -8 if plot else -15)   # korku
-	var leaked: bool = randf() < (0.3 if plot else 0.55)
+	var leaked: bool = not plot or int(Kage.st()["upg"].get("istihbarat", 0)) < 1   # darbe planı yoksa kimse gerekçeye inanmaz
 	if leaked:
 		Missions._rep(vid, -25)
 		for v in WR().GREAT:

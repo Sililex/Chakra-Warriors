@@ -380,7 +380,7 @@ static func _gozler(r: Dictionary) -> void:
 	const ID := {1: "goz_sharingan", 2: "goz_byakugan", 3: "goz_ketsuryugan", 4: "goz_mangekyo", 5: "goz_ems", 6: "goz_rinnegan", 7: "goz_tenseigan", 8: "goz_jogan"}
 	var alinan := 0
 	for g in r.get("goz", []):
-		if ID.has(int(g[0])) and randf() < _goz_sans():
+		if ID.has(int(g[0])) and LazyFx.g("Zincir").genel("goz_al", _goz_sans()):
 			LazyFx.g("Gear").grant(Game.profile, ID[int(g[0])], "", null, null, {"origin": "nakil", "lvl": int(g[1])})
 			alinan += 1
 	LazyFx.g("Mastery").gain(Game.profile, "iryo", 1.6)
@@ -411,7 +411,7 @@ static func _deney(r: Dictionary, juin: bool) -> void:
 	var p: Dictionary = WorldPeople.get_p(String(r.get("wp", "")))
 	# kanon: Orochimaru'nun mührüne on kişiden biri dayanır; usta el ve güçlü beden bu ihtimali yükseltir
 	var olum := clampf(0.7 - _iryo() * 0.004 - int(r.get("level", 40)) * 0.0015, 0.15, 0.8) if juin else clampf(0.12 - _iryo() * 0.001, 0.02, 0.12)
-	if randf() < olum:
+	if LazyFx.g("Zincir").genel("deney_juin" if juin else "deney", olum):
 		(D()["held"] as Array).erase(r)
 		if not p.is_empty() and WorldPeople.alive(p):
 			p["slain_by_player"] = true
@@ -465,7 +465,7 @@ static func _ransoms(dt: float) -> void:
 			continue
 		r.erase("ransom")
 		var vid := String(r["vid"])
-		if randf() < (0.6 if not bool(r["ninja"]) else 0.45) + float(r.get("fiyat_s", 0.0)):
+		if LazyFx.g("Zincir").inat(vid + String(r["name"]), "fidye") < (0.6 if not bool(r["ninja"]) else 0.45) + float(r.get("fiyat_s", 0.0)):
 			Progress.add_ryo(int(r.get("fiyat", _price(r))))
 			Hud.banner(L().t("FİDYE ÖDENDİ"), L().t("%s köyü %d Ryō ödedi; %s serbest bırakıldı.") % [_vn(vid), int(r.get("fiyat", _price(r))), String(r["name"])], Color(1, 0.85, 0.4))
 			_release(r, false)
@@ -616,7 +616,7 @@ static func _persuade(r: Dictionary) -> void:
 	var p: Dictionary = WorldPeople.get_p(String(r.get("wp", "")))
 	if not p.is_empty() and int(p.get("loyalty", 50)) < 45:
 		ch += 0.35
-	if randf() > clampf(ch, 0.05, 0.85):
+	if LazyFx.g("Zincir").inat(nm, "katil") > clampf(ch, 0.05, 0.85):
 		Hud.dialog(nm, L().t("Köyüme ihanet edeceğimi mi sandın? Asla."), [])
 		return
 	(D()["held"] as Array).erase(r)

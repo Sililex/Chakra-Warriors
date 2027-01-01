@@ -388,6 +388,12 @@ func _draw() -> void:
 			draw_circle(p + Vector2(0, -23), 11.0, Color(0.93, 0.3, 0.16), true, -1.0, true)
 			draw_circle(p + Vector2(0, -23), 4.5, Color.WHITE, true, -1.0, true)
 	_gorev_isareti()
+	for tk in Friends.takim_yerleri():
+		var p := px(tk[0])
+		if g.has_point(p):
+			draw_circle(p, 8.5, Color(0.04, 0.08, 0.06, 0.95), true, -1.0, true)
+			draw_circle(p, 6.0, Color(0.5, 0.5, 0.5) if tk[2] else Color(0.35, 0.95, 0.5), true, -1.0, true)
+			_yazi(p + Vector2(0, 22), String(tk[1]), 14, Color(0.7, 1.0, 0.78))
 	if pl:
 		var p := px(pl.global_position)
 		if g.has_point(p):

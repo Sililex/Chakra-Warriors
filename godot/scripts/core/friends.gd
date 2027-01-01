@@ -86,6 +86,25 @@ static func pr() -> Dictionary:
 	return Game.profile
 
 
+## Şu an yanında olan takım (dostlar + genin takımı): [[yer, ad, yerde mi], ...]; küçük ve büyük harita çizer
+static func takim_yerleri() -> Array:
+	var o := []
+	var gor := {}
+	if Game.player == null or not is_instance_valid(Game.player) or Game.player.get_parent() == null:
+		return o
+	var ak: Node = Game.player.get_parent()
+	for g in [Friends.inst(), ak.get_node_or_null("GeninSquad"), ak.get_node_or_null("PupilSquad")]:
+		if g == null:
+			continue
+		for m in g.members:
+			var n = m["node"]
+			if n == null or not is_instance_valid(n) or not n.is_inside_tree() or gor.has(n):
+				continue
+			gor[n] = true
+			o.append([n.global_position, String(n.get("display")), n.is_dead()])
+	return o
+
+
 static func all() -> Dictionary:
 	var p = pr()
 	if p.is_empty():
@@ -688,7 +707,7 @@ static func _friend_opts(id: String, v: Node) -> Array:
 		if can_talk:
 			opts.append({"label": "Özür dile, arayı düzelt", "cb": func():
 				f["last_talk"] = Time.get_unix_time_from_system()
-				var ok = randf() < (0.6 if b > -60 else 0.25)
+				var ok = LazyFx.g("Zincir").birik(f, "ozur", 0.6 if b > -60 else 0.25)   # her özür biraz daha yumuşatır
 				Hud.dialog(String(f["name"]), LazyFx.g("Talk").react(f, "sorry_ok" if ok else "sorry_no"), [])
 				add_bond(id, 8 if ok else 0)})
 	elif can_talk:
@@ -697,6 +716,7 @@ static func _friend_opts(id: String, v: Node) -> Array:
 		opts.append_array(LazyFx.g("DostDugun").konusma(id))
 		opts.append_array(LazyFx.g("ClanLead").dost_secenek(id))
 		opts.append_array(LazyFx.g("Kacis").konusma(id))
+		opts.append_array(LazyFx.g("ZincirSoz").secenek(id))
 		opts.append_array(LazyFx.g("Sinav").konusma(id))
 		opts.append({"label": "Hediye ver...", "cb": func(): _gift_dialog(id)})
 	if b >= 0 and f.get("ninja", true):
@@ -1121,7 +1141,7 @@ static func _romance_opts(id: String) -> Array:
 				need.append(Lang.t("bağ %d/65") % b)
 			if need.is_empty():
 				opts.append({"label": "Çıkma teklif et ♥", "cb": func():
-					if randf() < clampf((love - 40) / 40.0, 0.3, 0.95):
+					if LazyFx.g("Zincir").inat(id, "cikma") < clampf((love - 40) / 40.0, 0.3, 1.0):
 						f["romance"] = "sevgili"
 						f["since"] = Time.get_unix_time_from_system()
 						log_event(f, "Seninle sevgili oldu")
@@ -1129,7 +1149,7 @@ static func _romance_opts(id: String) -> Array:
 						Hud.banner("SEVGİLİ", "%s ile artık birliktesiniz ♥" % f["name"], Color(1, 0.55, 0.7))
 					else:
 						f["love"] = maxi(0, love - 8)
-						Hud.dialog(String(f["name"]), LazyFx.g("Talk").react(f, "date_no"), [])})
+						Hud.dialog(String(f["name"]), String(Lang.t(LazyFx.g("Talk").react(f, "date_no"))) + "\n\n" + LazyFx.g("ZincirSoz").neden(f, "cikma"), [])})
 			else:
 				opts.append({"label": "Çıkma teklifi (henüz değil: %s)" % ", ".join(need), "cb": func():
 					Hud.msg("Önce aranızdaki bağı ve gönlü büyüt: iltifat, gece yürüyüşü, sevdiği hediye, birlikte görev.", Color(1, 0.75, 0.8))})
@@ -1198,8 +1218,8 @@ static func _flirt_stage(id: String) -> void:
 
 static func _marry(id: String) -> void:
 	var f: Dictionary = all()[id]
-	if randf() > clampf((int(f.get("love", 0)) - 70) / 25.0, 0.4, 0.97):
-		Hud.dialog(String(f["name"]), LazyFx.g("Talk").react(f, "propose_no"), [])
+	if LazyFx.g("Zincir").inat(id, "evlilik") > clampf((int(f.get("love", 0)) - 70) / 25.0, 0.4, 1.0):
+		Hud.dialog(String(f["name"]), String(Lang.t(LazyFx.g("Talk").react(f, "propose_no"))) + "\n\n" + LazyFx.g("ZincirSoz").neden(f, "evlilik"), [])
 		return
 	if Wedding.plan(id):
 		# gerçek tören: konuklar toplanır, nikâhı Kage / klan büyüğü kıyar (evlilik törenin sonunda kesinleşir)
@@ -1844,9 +1864,9 @@ func _life_event() -> void:
 				"saldiri": LazyFx.g("Tehlike").basla(id)   # ölüm zarı yok: saldırıya uğrar, sonucu güçler ya da sen belirlersin
 				"ebeveyn_kaybi": _ol_ebeveyn(id)
 	# köyden kimi zaman tanımadığın ninjalar da kaçar (Bingo Kitabı'na girer)
-	if randf() < 0.03 and not WorldPeople.bingo_from_world(Progress.home()).is_empty():
+	if LazyFx.g("Zincir").genel("dunya_kacak", 0.03) and not WorldPeople.bingo_from_world(Progress.home()).is_empty():
 		pass   # dünyadan gerçek biri kaçtı (haber WorldPeople.defect'te)
-	elif randf() < 0.12:
+	elif LazyFx.g("Zincir").genel("kacak", 0.12 if WorldRelations.wars_of(Progress.home()).is_empty() else 0.24):   # savaş kaçağı çoğaltır
 		var e: Dictionary = Missions._bb_new(["C", "B", "B", "A"].pick_random())
 		var hv = Progress.home()
 		e["village"] = hv
@@ -2465,7 +2485,7 @@ func _world_tick(dt: float) -> void:
 func _plot_tick() -> void:
 	var fs = all()
 	var cands = fs.keys().filter(func(k): return String(fs[k].get("status", "")) == "" and not fs[k].has("plot"))
-	if not cands.is_empty() and randf() < 0.35:
+	if not cands.is_empty() and LazyFx.g("Zincir").genel("dost_plani", 0.35):
 		var id = String(cands.pick_random())
 		_ensure_persona(fs[id])
 		LazyFx.g("FriendPlots").start(id)
@@ -2484,14 +2504,18 @@ func _plot_tick() -> void:
 			continue
 		if Time.get_unix_time_from_system() - float(p.get("t", 0.0)) < 600.0:
 			continue
-		var r = randf()
-		if r < 0.35:
+		# rütbesi yükseldikçe izini daha iyi gizler: acemi erken, usta son anda yakalanır, jōnin başarır
+		p["adim"] = int(p.get("adim", 0)) + 1
+		var usta := int(f.get("rank", 0))
+		if int(p["adim"]) < mini(usta, 3):
+			continue
+		if usta <= 1:
 			p["stage"] = "done"
 			_kage_order(id, sc, false)
-		elif r < 0.55:
+		elif usta == 2:
 			p["stage"] = "done"
 			_kage_order(id, sc, true)
-		elif r < 0.72:
+		else:
 			p["stage"] = "done"
 			LazyFx.g("FriendPlots")._outcome(id, sc, false)
 		return
@@ -2525,7 +2549,7 @@ func _kage_order(id: String, sc: Dictionary, urgent: bool) -> void:
 
 func _anbu_handles(id: String, sc: Dictionary, urgent: bool) -> void:
 	var f: Dictionary = all()[id]
-	if urgent and randf() < 0.5:
+	if urgent and int(f.get("rank", 0)) >= 3:
 		LazyFx.g("FriendPlots")._outcome(id, sc, false)   # yetişemediler: plan başarılı oldu (ya da patladı)
 	else:
 		f["status"] = "hapiste"
@@ -2540,7 +2564,7 @@ func order_done(m: Dictionary, ok: bool) -> void:
 	if not ok or not all().has(id):
 		return
 	var f: Dictionary = all()[id]
-	f["status"] = "öldü" if randf() < 0.6 else "hapiste"
+	f["status"] = "öldü" if int(f.get("bond", 0)) < 0 else "hapiste"   # dostun teslim olur, sana düşman olan ölümüne dövüşür
 	f["party"] = false
 	LazyFx.g("Friends").log_event(f, "Kage'nin emriyle onu durdurdun (%s)" % ("öldü" if f["status"] == "öldü" else "tutuklandı"))
 	Missions._rep(String(f.get("village", Progress.home())), 25)
@@ -2640,8 +2664,8 @@ func _fights_tick(dt: float) -> void:
 				add_bond(id, 10)
 				LazyFx.g("Friends").log_event(f, "%s: birlikte kazandınız" % fg["title"])
 				Hud.msg("%s: \"Sen olmasan bitmiştim. Borçluyum.\"" % f["name"], Color(0.6, 1.0, 0.75), 5.0)
-			elif ally_dead or (far and randf() < 0.35):
-				if randf() < 0.15:
+			elif ally_dead or (far and LazyFx.g("Zincir").birik(f, "yalniz", 0.35)):
+				if LazyFx.g("Zincir").birik(f, "olum", 0.15):
 					LazyFx.g("KinDrama").slain(id, al, fg["foes"], fg["at"], "%s sırasında öldü" % fg["title"])
 				else:
 					f["away"] = Time.get_unix_time_from_system() + 600.0
@@ -3500,7 +3524,7 @@ static func injure(id: String, why: String) -> void:
 	f["injury"] = INJURIES.pick_random()
 	f["inj_away"] = f["away"]
 	f["party"] = false
-	if randf() < 0.4:
+	if LazyFx.g("Zincir").birik(f, "goz_yara", 0.4):
 		LazyFx.g("Kin").goz_ilerle(f, "yara")   # Uchiha yakınının gözü ölüm kalım anında açılır
 	log_event(f, "%s (%s), hastaneye kaldırıldı" % [why, f["injury"]])
 	Hud.banner("%s YARALANDI" % String(f["name"]).to_upper(), "%s — hastanede ~%d dk yatacak." % [String(f["injury"]).capitalize(), int(mins)], Color(1, 0.7, 0.45))
@@ -3619,7 +3643,7 @@ func graduation() -> void:
 		var f: Dictionary = all()[id]
 		for m in f.get("family", []):
 			if String(m["rel"]) in ["Oğlu", "Kızı"] and m.get("alive", true) and not m.get("grad", false) \
-					and now - float(m.get("born", now - CHILD_GROW)) >= CHILD_GROW and randf() < 0.5:
+					and now - float(m.get("born", now - CHILD_GROW)) >= CHILD_GROW and LazyFx.g("Zincir").birik(m, "mezun", 0.5):
 				m["grad"] = true
 				var g = _new_grad(vid, m["rel"] == "Kızı", String(f.get("clan", "")), String(m["name"]))
 				g["parent"] = "%s'in %s" % [f["name"], "kızı" if m["rel"] == "Kızı" else "oğlu"]
@@ -3899,7 +3923,7 @@ func _process(dt: float) -> void:
 			m["node"] = null
 			m["down"] = RETURN_T
 			var f: Dictionary = all()[m["id"]]
-			if randf() < DEATH_P:
+			if LazyFx.g("Zincir").birik(f, "olum", DEATH_P):   # ağır yaralar birikir
 				_die_in_battle(m["id"], n)
 			else:
 				injure(m["id"], "savaşta ağır yaralandı")

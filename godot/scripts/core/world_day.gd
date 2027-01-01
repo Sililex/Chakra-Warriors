@@ -286,7 +286,7 @@ static func bond_pass() -> void:
 		if not rv.is_empty() and not _free(rv):
 			p.erase("rival")
 			rv = {}
-		if rv.is_empty() and randf() < 0.25:
+		if rv.is_empty() and LazyFx.g("Zincir").birik(p, "rakip", 0.25):
 			_find_rival(p, koyde[String(p["village"])])
 
 
@@ -1000,13 +1000,21 @@ static func exam_beaten(id: String) -> void:
 
 
 ## Baskına / savunmaya çıkacak gerçek ninjalar (chūnin ve üstü; köyün en çok yarısı gider). En güçlüsü başta: komutan.
-static func war_party(vid: String, n: int, street := true) -> Array:
+## hedef: saldırılan köy (boş = savunma). Saldırıya klanının son üyeleri ve hedef köyde akrabası (klanı) olanlar gönderilmez
+static func war_party(vid: String, n: int, street := true, hedef := "") -> Array:
 	if not WorldPeople.data().get("init", false):
 		return []
 	var pool = WorldPeople.all().values().filter(func(p): return String(p["village"]) == vid and _free(p) and int(p["rank"]) >= 1 and not away(p) and not hurt(p) and (street or staged(String(p["id"])) == null))
 	if not street:   # köy savunması: Kage'ye küskün klanın ninjaları kapıya koşmaz (her köyde)
 		pool = pool.filter(func(p): return not LazyFx.g("ClanPolitics").kuskun(vid, String(p["clan"])))
 	pool = pool.filter(func(p): var on = WorldPeople._active.get(String(p["id"])); return not (on is WeakRef and on.get_ref() != null))
+	if hedef != "":
+		var say := {}
+		for p in pool:
+			var c := String(p["clan"])
+			if c != "" and not say.has(c):
+				say[c] = 99 if not WorldPeople.yerli(c, vid) else WorldPeople.clan_alive(c, vid)
+		pool = pool.filter(func(p): return String(p["clan"]) == "" or (int(say[String(p["clan"])]) > 2 and not (Data.clans.has(String(p["clan"])) and WorldPeople.yerli(String(p["clan"]), hedef) and not WorldPeople.yerli(String(p["clan"]), vid))))
 	pool.shuffle()
 	pool = pool.slice(0, mini(n, int(ceil(pool.size() * 0.5))))
 	pool.sort_custom(func(a, b): return int(a["level"]) > int(b["level"]))
@@ -1023,6 +1031,8 @@ static func kage_candidate(vid: String) -> Dictionary:
 	for p in WorldPeople.all().values():
 		if String(p["village"]) != vid or not _free(p) or int(p["rank"]) < 2 or away(p):
 			continue
+		if Aging.person_years(p) >= 48.0:
+			continue   # şapkayı devralacak kişi yaşlı olmaz (72 yaşında biri emekli olan Kage'nin yerine geçiyordu)
 		var sc = float(p["level"]) + (30.0 if dream(p) == "kage" else 0.0) + (25.0 if String(p["clan"]) in strong else 0.0) + float(int(p.get("loyalty", 60)) - 60) * 0.4
 		if sc > bs:
 			bs = sc
@@ -1128,9 +1138,9 @@ static func dispatch(vid: String, force := false) -> Dictionary:
 	var ri = 0 if avg < 35.0 else (1 if avg < 70.0 else (2 if avg < 110.0 else (3 if avg < 150.0 else 4)))
 	# liderin mizacı / hedefi: atılgan ve hırslı zoru seçer, ailesi olan ve temkinli kolayı
 	var bold = temper(lead).x + (0.5 if dream(lead) in ["kage", "usta", "klan", "rakip", "guc"] else 0.0) - (0.7 if dream(lead) == "aile" else 0.0)
-	if ri > 0 and randf() < clampf(0.3 - bold * 0.3, 0.0, 0.7):
+	if ri > 0 and LazyFx.g("Zincir").birik(lead, "kolay", clampf(0.3 - bold * 0.3, 0.0, 0.7)):
 		ri -= 1
-	elif ri < 4 and bold > 0.6 and randf() < 0.3:
+	elif ri < 4 and bold > 0.6 and LazyFx.g("Zincir").birik(lead, "zor", 0.3):
 		ri += 1
 	var d = D()
 	d["seq"] = int(d["seq"]) + 1

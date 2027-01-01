@@ -636,7 +636,8 @@ func _build_texts() -> void:
 		lock_ret.draw_arc(Vector2.ZERO, 22, 0, TAU, 32, c, 3.0)
 		for k in 4:
 			var a = k * PI * 0.5 + Time.get_ticks_msec() * 0.003
-			lock_ret.draw_line(Vector2(cos(a), sin(a)) * 16, Vector2(cos(a), sin(a)) * 30, c, 3.0))
+			lock_ret.draw_line(Vector2(cos(a), sin(a)) * 16, Vector2(cos(a), sin(a)) * 30, c, 3.0)
+		_kilit_parcalari(c))
 	game_hud.add_child(lock_ret)
 
 
@@ -1636,7 +1637,7 @@ func _process(dt: float) -> void:
 	var lt = comb.lock_target if comb else null
 	if lt and is_instance_valid(lt) and not lt.is_dead():
 		var cam = pl.cam
-		var wp: Vector3 = Combat.nisan(lt, 0.6)
+		var wp: Vector3 = Combat.nisan(lt, 0.6, pl)
 		lock_ret.visible = not cam.is_position_behind(wp)
 		lock_ret.position = cam.unproject_position(wp)
 		lock_ret.queue_redraw()
@@ -1974,6 +1975,14 @@ func _draw_minimap_markers(c: Control) -> void:
 			busy.append(Rect2(q + Vector2(5, -12), Vector2(fnt.get_string_size(lnm, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 8.0, 22)))
 	if not texts.is_empty():
 		flush.call()
+	# takım arkadaşları: simgelerin üstünde; uzaktaki, çemberin kenarında yönünü gösterir
+	var tks: Array = Friends.takim_yerleri()
+	if not tks.is_empty():
+		flush.call()
+	for tk in tks:
+		var tq: Vector2 = Vector2(R, R) + (to_mm.call(tk[0]) - Vector2(R, R)).limit_length(R - 7.0)
+		c.draw_circle(tq, 5.5, Color(0.04, 0.08, 0.06, 0.95))
+		c.draw_circle(tq, 4.0, Color(0.5, 0.5, 0.5) if tk[2] else Color(0.35, 0.95, 0.5))
 	# haberi verilen yol olayı ("güneyde bir çocuk ağlıyor"): uzaktaysa kenarda, işareti ve uzaklığıyla
 	var hy: Dictionary = Encounters.haber_yeri()
 	if not hy.is_empty():
@@ -2014,3 +2023,23 @@ func _draw_minimap_markers(c: Control) -> void:
 	m.circle(npos, 10, Color(0.1, 0.06, 0.04, 0.85))
 	m.draw(c)
 	c.draw_string(ThemeDB.fallback_font, npos + Vector2(-5, 6), "N" if LazyFx.g("Lang").is_en() else "K", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 0.6, 0.3))
+
+
+## Kuyruklu canavara kilitliyken: seçilebilir öbür parçalar küçük halka, seçilinin adı altında
+func _kilit_parcalari(c: Color) -> void:
+	var pl = Game.player
+	var lt = pl.combat.lock_target if pl != null and pl.combat else null
+	if not is_instance_valid(lt) or not lt.has_method("parca_sec") or lt.rig == null:
+		return
+	var P: PackedVector3Array = lt.rig.parcalar()
+	var s: int = lt.parca_sirasi(pl)
+	for i in P.size():
+		if i == s or pl.cam.is_position_behind(P[i]):
+			continue
+		var q: Vector2 = pl.cam.unproject_position(P[i]) - lock_ret.position
+		lock_ret.draw_arc(q, 9, 0, TAU, 20, Color(0, 0, 0, 0.5), 4.0)
+		lock_ret.draw_arc(q, 9, 0, TAU, 20, Color(1, 0.85, 0.7, 0.85), 2.0)
+	var ad: String = LazyFx.g("Lang").t(lt.rig.parca_ad(s))
+	var fnt = LazyFx.g("UI").font(true)
+	lock_ret.draw_string_outline(fnt, Vector2(-100, 52), ad, HORIZONTAL_ALIGNMENT_CENTER, 200, 16, 5, Color(0, 0, 0, 0.85))
+	lock_ret.draw_string(fnt, Vector2(-100, 52), ad, HORIZONTAL_ALIGNMENT_CENTER, 200, 16, c.lerp(Color.WHITE, 0.6))

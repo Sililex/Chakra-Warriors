@@ -1262,7 +1262,7 @@ func board_missions(vid: String, refresh := false) -> Array:
 	gen.shuffle()
 	# keşif seferi: her iki yenilemenin birinde panoda bir tane olur (havuzda onca ilanın arasında kayboluyordu; ölçüm 2026-12-25:
 	# 12 yenilemede 0-3, jōninde hiç)
-	if not sefer.is_empty() and randf() < 0.5 and not gen.any(func(x): return int(x.get("sefer", 0)) > 0):
+	if not sefer.is_empty() and LazyFx.g("Zincir").genel("sefer", 0.5) and not gen.any(func(x): return int(x.get("sefer", 0)) > 0):
 		gen.push_front(sefer.pick_random())
 	# önce sınır uygulanır: garanti kontrolü oyuncunun göreceği liste üzerinde yapılsın (yerel ilanlar sınırı aşabilir)
 	out = out.slice(0, int(lim["max"]))
@@ -3211,9 +3211,9 @@ func complete() -> void:
 	var cap = Data.xp_for_level(plv) * float({"D": 0.3, "C": 0.45, "B": 0.6, "A": 0.85, "S": 1.2}.get(m["rank"], 0.6))
 	Progress.add_xp(int(minf(rw[1] * (1.0 + plv / 20.0), cap)))
 	_rep(m.get("village", Progress.home()), int(REP_GAIN[m["rank"]] * (1.5 if m.get("local", false) else 1.0)))
-	if randf() < GEAR_CHANCE[m["rank"]]:
+	if LazyFx.g("Zincir").genel("ganimet_" + String(m["rank"]), float(GEAR_CHANCE[m["rank"]])):   # emek birikir: her görev bir sonraki ganimeti yaklaştırır
 		var gid = ""
-		if m["rank"] == "S" and randf() < 0.5:
+		if m["rank"] == "S" and LazyFx.g("Zincir").genel("efsane_esya", 0.5):
 			gid = LazyFx.g("Gear").random_legendary()
 		else:
 			gid = LazyFx.g("Gear").random_reward(RANK_IDX[m["rank"]] + 1)
@@ -3469,7 +3469,7 @@ func _talk_replies(npc: QuestNPC, s: Dictionary) -> Array:
 			opts.append({"label": "Ödülü artırırsan hemen giderim.", "cb": func():
 				m["flags"]["haggle"] = true
 				var rep = int(Game.profile.get("rep", {}).get(String(m.get("village", Progress.home())), 0))
-				if randf() < clampf(0.35 + rep / 300.0 + LazyFx.g("Stats").skill(Game.profile, "haggle"), 0.15, 0.97):   # Sosyal: Dil Bilen
+				if LazyFx.g("Zincir").inat(String(npc.display), "pazarlik") < clampf(0.35 + rep / 300.0 + LazyFx.g("Stats").skill(Game.profile, "haggle"), 0.15, 0.97):   # Sosyal: Dil Bilen
 					m["flags"]["haggle_ok"] = true
 					Hud.dialog(npc.display, "Hıh... Peki, biraz daha veririm. Ama işi iyi yap!", _talk_replies(npc, s))
 				else:
@@ -4598,7 +4598,7 @@ func _bb_new(force_rank := "") -> Dictionary:
 	var crimes = BB_CRIMES.duplicate()
 	crimes.shuffle()
 	var lv = randi_range(int(rd[2]), int(rd[3]))
-	if rank == "S" and randf() < 0.15:
+	if rank == "S" and LazyFx.g("Zincir").genel("efsane_kacak", 0.15):
 		lv = randi_range(200, 350)   # efsanevi kaçak: oyuncu gücünden bağımsız, çok güçlü
 	var e = {
 		"id": int(bb["next"]), "name": "%s %s" % [BB_FAMILY.pick_random(), BB_GIVEN.pick_random()], "alias": BB_ALIAS.pick_random(),
@@ -4617,12 +4617,12 @@ func _bb_new(force_rank := "") -> Dictionary:
 	e["look"]["band_style"] = "slashed"
 	# S-rank: bazen içinde kuyruklu canavar taşıyan kaçak jinchūriki (canavarın kendi teknikleriyle savaşır)
 	# (dinamik jinchūriki: canavar gerçekten o kişide — köyünden kaçan taşıyıcı; yenilince canavar serbest kalır)
-	if rank == "S" and force_rank == "" and randf() < 0.35:
+	if rank == "S" and force_rank == "" and LazyFx.g("Zincir").genel("kacak_jin", 0.35):
 		var rh = TailedBeasts.take_rogue_host()
 		if not rh.is_empty():
 			_bb_host(e, String(rh["id"]), rh["host"])
 	ClanWorld.decorate_bingo(e)   # bazen bir klanın kaçağı (gözleri alınabilir)
-	if rank == "S" and not e.has("clan") and not e.has("beast") and randf() < 0.3:
+	if rank == "S" and not e.has("clan") and not e.has("beast") and LazyFx.g("Zincir").genel("efsane_imza", 0.3):
 		ClanWorld.legend_pack(e)   # nadir: efsanevi imza teknikleri (Rinnegan, Jinton, Kuroi Kaminari...)
 	_bb_dress(e)
 	bb["next"] = int(bb["next"]) + 1
@@ -5028,7 +5028,7 @@ func _bingo_killed(boss: Node) -> void:
 				Hud.msg("Akatsuki kasasına %d Ryō (kasa: %d Ryō), sana %d Ryō." % [int(e["bounty"]) - cut, int(ad["funds"]), cut], Color(0.9, 0.4, 0.4))
 			else:
 				Progress.add_ryo(int(e["bounty"]))
-			var gid = LazyFx.g("Gear").random_legendary() if e["rank"] == "S" or (e["rank"] == "A" and randf() < 0.4) else LazyFx.g("Gear").random_reward(RANK_IDX.get(e["rank"], 1) + 1)
+			var gid = LazyFx.g("Gear").random_legendary() if e["rank"] == "S" or (e["rank"] == "A" and LazyFx.g("Zincir").genel("efsane_esya", 0.4)) else LazyFx.g("Gear").random_reward(RANK_IDX.get(e["rank"], 1) + 1)
 			if gid != "" and not LazyFx.g("Gear").item(gid).is_empty():
 				LazyFx.g("Gear").grant(Game.profile, gid)
 				Hud.msg("Ganimet: %s  [Tab > Ekipman]" % LazyFx.g("Gear").item(gid)["name"], Color(0.7, 0.9, 1.0))

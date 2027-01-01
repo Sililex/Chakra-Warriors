@@ -108,7 +108,8 @@ static func _sensiz(k: Dictionary) -> void:
 		f["news"] = "Peşimdeki kaçak ortadan kaybolmuş. Şanslıydım."
 		return
 	var s := ihtimal(f, e)
-	var r := randf()
+	# zar yok: açık farkla güçlü olan kazanır, açık farkla zayıf olan ölür, arası yaralı döner
+	var r := 1.0 if s[0] >= 0.23 else (0.0 if s[1] >= 0.33 else 0.5)
 	if r < s[1]:
 		LazyFx.g("KinDrama").slain_far(id, "İntikam peşinde öldü" if k.get("oc", false) else "Bir görevde öldü", e)
 		return

@@ -200,8 +200,8 @@ static func _kage_lv(vid: String) -> float:
 		return 0.0   # Kage oyuncu ve köyde değil: köy lidersiz savunur
 	for q in WorldPeople.all().values():
 		if String(q.get("kage", "")) == vid and WorldPeople.alive(q):
-			return maxf(200.0, float(q["level"]))
-	return 200.0
+			return maxf(200.0, float(q["level"])) * LazyFx.g("KageZincir").koruma(vid)
+	return 200.0 * LazyFx.g("KageZincir").koruma(vid)
 
 
 static func _gate_dir(vid: String) -> Vector2:
@@ -220,7 +220,7 @@ static func _abstract(p: Dictionary, pl: Dictionary, bonus: float, zone: Diction
 	var dv = _kage_lv(vid)
 	for q in defs:
 		dv += float(q["level"]) * 0.3
-	var ratio = power(p) * randf_range(0.8, 1.2) * bonus / maxf(1.0, dv * randf_range(0.8, 1.2))
+	var ratio = power(p) * bonus / maxf(1.0, dv)   # zar yok: güç, hazırlık ve savunma
 	var vr = float(v["r"])
 	var c = Vector2(v["x"], v["y"])
 	var dir = _gate_dir(vid)
@@ -242,7 +242,7 @@ static func _abstract(p: Dictionary, pl: Dictionary, bonus: float, zone: Diction
 		zone["t"] = Aging.clock()
 	# Pain tarzı tam yıkım (2026-11-28 madde 36: "güçlü NPC'ler köye saldırınca düşük ihtimalle köyü yok edebilsin"):
 	# ezici üstünlükte küçük ihtimal; senin Kage olduğun köy bu yoldan düşmez (orada savaşa sen çıkarsın)
-	var wipe: bool = ratio >= WIPE_RATIO and randf() < WIPE_P and not (Kage.is_kage() and vid == Progress.home()) 		and not LazyFx.g("VillageFall").down(vid) and OS.get_environment("NOWIPE") != "1" or OS.get_environment("WIPE") == "1"
+	var wipe: bool = ratio >= WIPE_RATIO and LazyFx.g("Zincir").birik(p, "yikim", WIPE_P) and not (Kage.is_kage() and vid == Progress.home()) 		and not LazyFx.g("VillageFall").down(vid) and OS.get_environment("NOWIPE") != "1" or OS.get_environment("WIPE") == "1"
 	if wipe:
 		dead_n = defs.size()   # savunmaya çıkan herkes düşer
 		kage_p = 0.0           # Kage'nin ölümü aşağıda: yerine kimse seçilmez (köy yok)
@@ -253,14 +253,14 @@ static func _abstract(p: Dictionary, pl: Dictionary, bonus: float, zone: Diction
 		WorldPeople._die(q, "%s saldırısında köyünü savunurken öldü" % WorldNews.sfx(nm, "in"))
 		fallen.append(String(q["name"]))
 	var kage_dead = false
-	if randf() < kage_p and not (Kage.is_kage() and vid == Progress.home()):
+	if ratio >= 1.0 and kage_p > 0.0 and power(p) * (0.75 if kage_p < 0.5 else 0.95) > _kage_lv(vid) and not (Kage.is_kage() and vid == Progress.home()):
 		kage_dead = true
 		Kage.kage_killed(vid, false)
 	# Kage ölünce köy düşebilir (2026-12-06 Discord): ezici olmasa da üstün saldıran Kage'yi öldürdüyse
-	if not wipe and kage_dead and ratio >= 1.2 and randf() < 0.35 and not LazyFx.g("VillageFall").down(vid) and OS.get_environment("NOWIPE") != "1":
+	if not wipe and kage_dead and ratio >= 1.35 and not LazyFx.g("VillageFall").down(vid) and OS.get_environment("NOWIPE") != "1":
 		wipe = true
 	var txt: String
-	if randf() < die_p and not wipe:
+	if die_p > 0.0 and not kage_dead and power(p) < _kage_lv(vid) * (1.0 if die_p > 0.4 else 0.85) and not wipe:
 		WorldPeople._die(p, "%s saldırısında öldürüldü" % vn)
 		var be = WorldPeople.bingo_of(p)
 		if not be.is_empty():
@@ -623,7 +623,9 @@ static func _live_end(kind: String) -> void:
 		_announce(vid, "KÖY KURTULDU", "%s, %s'e saldırırken savaşı bıraktı. Yıkılan mahalle yeniden inşa edilecek." % [String(p.get("name", "Saldıran")), WorldPeople.vname(vid)])
 		D()["next"] = Aging.clock() + GAP * randf_range(0.8, 1.4)
 		return
+	var can := 1.0   # senin ve köylülerin açtığı yaralar hesaba girer
 	if e != null and is_instance_valid(e):
+		can = lerpf(0.4, 1.0, clampf(e.hp / maxf(1.0, e.max_hp), 0.0, 1.0))
 		e.queue_free()
 	if not p.is_empty() and WorldPeople.alive(p):
-		_abstract(p, lv["plan"], 1.1 if kind == "lost" else 1.0, zone)
+		_abstract(p, lv["plan"], can, zone)

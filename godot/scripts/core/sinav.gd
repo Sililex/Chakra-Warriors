@@ -44,6 +44,13 @@ static func sans(f: Dictionary) -> float:
 	return clampf(0.3 + 0.12 * int(f["sinav"]["calis"]) + float(f.get("idman", 0.0)) / 150.0, 0.3, 0.65)
 
 
+## Maçı sen izlemiyorken: çalışması ve önceki sınavların tecrübesi yetiyorsa geçer
+static func gecer(f: Dictionary) -> bool:
+	var t := float(f.get("sinav_tecrube", 0.0))
+	f["sinav_tecrube"] = t + 0.1
+	return sans(f) + t >= 0.6
+
+
 static func adim() -> void:
 	if not sahne.is_empty():
 		_mac()
@@ -68,7 +75,7 @@ static func adim() -> void:
 		if Game.player != null and not Missions.quiet() and (Interiors.inst == null or Interiors.inst.inside == "") and alan().distance_to(Game.player.global_position) < 70.0:
 			_kur(id)
 		else:
-			_bitti(id, randf() < sans(f), false)
+			_bitti(id, gecer(f), false)
 		return
 
 

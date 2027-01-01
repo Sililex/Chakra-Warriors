@@ -195,6 +195,8 @@ static func _bag_satiri(main: Node, tv: Control, id: String, g: float, col: Colo
 		yaz.call(L.t("Güven %d olunca: %s") % [s, L.t(String(BijuBag.ACILAN.get(s, "")))], U.GOLD)
 	yaz.call(L.t(String(BijuBag.HUY_YAZI.get(id, ""))), U.MUTED)
 	if active:
+		yaz.call(L.t("Keyfi: %%%d. Dolunca güveni artar, chakra bedeli %%25 azalır.") % int(BijuBag.keyif(id) * 100.0), U.TEXT)
+		yaz.call(L.t("Ne keyiflendirir: %s") % L.t(String(BijuBag.KEYIF_YAZI.get(id, ""))), U.MUTED)
 		var dy := BijuBag.dilek_yazi(id)
 		if dy != "":
 			yaz.call(L.t("Dileği: %s") % dy, U.TEXT, 15)
@@ -3082,6 +3084,9 @@ static func _tab_inventory(main: Node, body: Control) -> void:
 		_inv_filter = bolum[k][0]
 		_inv_sel = ""
 		(func(): ninja_menu(main, "inv")).call_deferred()))
+	var ara_kap = LazyFx.g("UI").vbox(6)
+	left.add_child(ara_kap)
+	var ogeler := []
 	var sc = ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -3139,13 +3144,16 @@ static func _tab_inventory(main: Node, body: Control) -> void:
 			bh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			bh.custom_minimum_size = Vector2(maxf(300.0, body.get_viewport_rect().size.x - 720.0), 28)
 			grid.add_child(bh)
+			ogeler.append({"n": bh, "baslik": true})
 		var view = LazyFx.g("Thumbs").gear_view(e["id"], 72) if e["type"] == "gear" else LazyFx.g("Thumbs").item_view(e["id"], 72)
 		var acc = LazyFx.g("UI").RARITY[LazyFx.g("UI").rarity_of_gear(e["id"])] if e["type"] == "gear" else LazyFx.g("UI").RARITY[0]
 		grid.add_child(_tile(view, e["name"], acc, e["id"] == _inv_sel, func():
 			_inv_sel = e["id"]
 			ninja_menu(main, "inv"), 104, "∞" if e.get("unlimited", false) else ("x%d" % e["count"] if e["count"] > 1 else "")))
+		ogeler.append({"n": grid.get_child(-1), "aran": LazyFx.g("EsyaAra").gear_metni(e["id"]) if e["type"] == "gear" else [e["name"], e["desc"]]})
 		if e["id"] == _inv_sel:
 			sel = e
+	LazyFx.g("EsyaAra").kutu(ara_kap, "inv", ogeler)
 	if entries.is_empty():
 		left.add_child(LazyFx.g("UI").label("Bu kategoride eşya yok.", 16, LazyFx.g("UI").MUTED))
 	# sağ: ayrıntı + durum
@@ -3442,6 +3450,9 @@ static func _tab_wardrobe(main: Node, body: Control) -> void:
 	var list = LazyFx.g("Gear").owned_for(pr, _eq_slot)
 	if list.is_empty():
 		dv.add_child(LazyFx.g("UI").label("Bu yuvaya uygun eşyan yok. Dükkânlardan alabilir, görevlerden kazanabilirsin.", 15, LazyFx.g("UI").MUTED))
+	var ara_kap = LazyFx.g("UI").vbox(6)
+	dv.add_child(ara_kap)
+	var ogeler := []
 	var grid = HFlowContainer.new()
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
@@ -3534,6 +3545,9 @@ static func _tab_wardrobe(main: Node, body: Control) -> void:
 		t.tooltip_text = "%s\n%s%s" % [it["name"], LazyFx.g("Gear").stats_text(g["id"]), ("\n" + why) if why != "" else ""]
 		t.mouse_entered.connect(func(): show_detail.call(g))
 		grid.add_child(t)
+		ogeler.append({"n": t, "aran": LazyFx.g("EsyaAra").gear_metni(g["id"])})
+	if list.size() > 8:
+		LazyFx.g("EsyaAra").kutu(ara_kap, "eq_" + _eq_slot, ogeler)
 	dv.add_child(detail)
 	show_detail.call(cur if not cur.is_empty() else (list[0] if not list.is_empty() else {}))
 	# Mangekyō deseni
@@ -5312,7 +5326,12 @@ static func shop_screen(title: String, entries: Array, buy: Callable, sell := Ca
 	var sc = ScrollContainer.new()
 	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	h.add_child(sc)
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var sol = LazyFx.g("UI").vbox(10)
+	sol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(sol)
+	var ogeler := []
+	sol.add_child(sc)
 	var grid = HFlowContainer.new()
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
@@ -5332,8 +5351,14 @@ static func shop_screen(title: String, entries: Array, buy: Callable, sell := Ca
 		if e.get("locked", false):
 			t.modulate = Color(1, 1, 1, 0.55)
 		grid.add_child(t)
+		ogeler.append({"n": t, "aran": [e["name"], e.get("desc", ""), LazyFx.g("UI").RARITY_NAMES[int(e.get("rarity", 0))]]})
 		if e["id"] == _shop_sel:
 			sel = e
+	if entries.size() > 8:
+		var ak = LazyFx.g("UI").vbox(6)
+		sol.add_child(ak)
+		sol.move_child(ak, 0)
+		LazyFx.g("EsyaAra").kutu(ak, "shop_" + title, ogeler)
 	var right = LazyFx.g("UI").card()
 	right.custom_minimum_size = Vector2(440, 0)
 	right.size_flags_vertical = Control.SIZE_SHRINK_BEGIN

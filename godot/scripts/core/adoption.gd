@@ -78,7 +78,7 @@ static func _mark(kid_id: String, what: String) -> void:
 ## Dünya turu (WorldPeople her 90 sn): çocuksuz evli dünya çifti köyünün bir yetimini evlat edinir
 static func world_tick(_dt: float) -> void:
 	for k in WK().D()["kids"].values():
-		if not is_orphan(k) or randf() > 0.04:
+		if not is_orphan(k) or not LazyFx.g("Zincir").birik(k, "evlat", 0.04):
 			continue
 		var vid = String(k.get("village", ""))
 		for p in WorldPeople.all().values():

@@ -172,6 +172,16 @@ static func _pick_motive(m: Dictionary) -> String:
 	return String(m.keys()[0]) if not m.is_empty() else ""
 
 
+static func _dolan(m: Dictionary) -> String:
+	if not pr().has("kd_sebep"):
+		pr()["kd_sebep"] = {}
+	var ne := ""
+	for k in m:
+		if ne == "" and LazyFx.g("Zincir").birik(pr()["kd_sebep"], String(k), float(m[k])):
+			ne = String(k)
+	return ne
+
+
 static func can_start() -> bool:
 	var pl = Game.player
 	if pl == null or Orgs.is_rogue() or Missions.quiet() or is_instance_valid(cur) or is_instance_valid(KinScene.cur):
@@ -190,15 +200,13 @@ static func tick(dt: float) -> void:
 			pr()["kd_wait"] = randf_range(GAP[0], GAP[1]) * 1.4
 		pr()["kd_wait"] = float(pr()["kd_wait"]) - dt
 		if float(pr()["kd_wait"]) <= 0.0 and can_start():
-			# sebep yoksa olay yok; sebep varsa ağırlığı kadar olasılık (hepsi toplansa da en çok %80)
+			# sebep yoksa olay yok; her sebep ağırlığı kadar birikir, ilk dolan sebep olayı doğurur
 			var mo := motives()
-			var tot := 0.0
-			for k in mo:
-				tot += float(mo[k])
-			if mo.is_empty() or randf() >= minf(0.8, tot):
+			var ne := _dolan(mo)
+			if ne == "":
 				pr()["kd_wait"] = randf_range(GAP[0], GAP[1])
 				return
-			begin("", _pick_motive(mo))
+			begin("", ne)
 		return
 	dd["el"] = float(dd.get("el", 0.0)) + dt
 	if is_instance_valid(cur):
@@ -383,7 +391,7 @@ static func _kill(fid: String, node: Node, seen: bool) -> void:
 		f["killer"] = int(e["id"])
 		f["killer_name"] = "«%s» %s" % [e["alias"], e["name"]]
 		var gk := int(ClanWorld.EYE_KIND.get(String(f.get("clan", "")), 0))
-		if gk in [1, 2, 3] and not e.has("calinti") and randf() < 0.4:   # katil gözlerini de aldı: onu bulup geri alabilirsin
+		if gk in [1, 2, 3] and not e.has("calinti") and LazyFx.g("Zincir").inat(String(e["name"]), "goz") < 0.4:   # katil gözlerini de aldı: onu bulup geri alabilirsin
 			e["calinti"] = {"ad": String(f["name"]), "fid": fid, "eye": [gk, 2]}
 			Hud.msg(LazyFx.g("Lang").t("%s gözlerini de aldı. Onu bulursan geri alabilirsin.") % String(f["killer_name"]), Color(1, 0.4, 0.4), 7.0)
 		(e["crimes"] as Array).insert(0, "Öldürdüğü kişi: %s" % String(f["name"]))

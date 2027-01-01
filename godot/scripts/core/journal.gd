@@ -239,7 +239,7 @@ static func _rival_tick(dt: float) -> void:
 	for v in Game.world_info.get("villages", []):
 		if m.distance_to(Vector2(v["x"], v["y"])) < float(v["r"]) + 60.0:
 			return
-	if randf() > 0.03:
+	if not LazyFx.g("Zincir").birik(r, "gelis", 0.03):
 		return
 	# seni çoktan geçmiş biri peşine düşmez: aranız kapanınca çıkar (2027-01-01: yeni oyuncunun rakibi ezici güçteydi)
 	if int(r.get("lv", r.get("level", 6))) > int(float(pr().get("level", 1)) * 1.35) + 10:

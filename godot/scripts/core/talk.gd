@@ -455,6 +455,9 @@ static func stranger(v: Node, base: String) -> String:
 	if dil != "" and randf() < 0.3:
 		return dil
 	var burasi: String = LazyFx.g("VillageFall").vid_at((v as Node3D).global_position)
+	var bir: String = LazyFx.g("ZincirSoz").koy_sozu(burasi)   # köyde birikenler: olay gelmeden konuşulur
+	if bir != "" and randf() < 0.3:
+		return bir
 	var eski: String = LazyFx.g("AtaDefteri").soz(burasi) if randf() < 0.5 else LazyFx.g("Tarih").ani(burasi)   # eski karakterlerin / köyün tarihi
 	if eski != "" and randf() < 0.2:
 		return eski

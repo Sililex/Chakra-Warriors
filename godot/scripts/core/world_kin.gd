@@ -90,9 +90,9 @@ static func life(p: Dictionary) -> void:
 		p["widow"] = true
 		sp = {}
 	if sp.is_empty():
-		if int(p["rank"]) >= 1 and randf() < (0.12 if p.get("widow", false) else 0.5):
+		if int(p["rank"]) >= 1 and LazyFx.g("Zincir").birik(p, "evlilik", 0.12 if p.get("widow", false) else 0.5):
 			_marry(p)
-	elif _ok(sp) and p["female"] and kids_of(p).size() + (p.get("children", []) as Array).size() < 3 and randf() < 0.5:
+	elif _ok(sp) and p["female"] and kids_of(p).size() + (p.get("children", []) as Array).size() < 3 and LazyFx.g("Zincir").birik(p, "dogum", 0.5):
 		_birth(sp, p)
 
 
@@ -193,7 +193,7 @@ static func on_death(p: Dictionary) -> void:
 		# kanon: Uchiha'nın gözü büyük kaybın acısıyla uyanır / güçlenir (yalnız "en yakını" değil, bütün aile)
 		if String(q.get("clan", "")) == "uchiha":
 			var qe: Array = q.get("eye", [0, 0])
-			if int(qe[0]) == 0 and randf() < gw:
+			if int(qe[0]) == 0 and LazyFx.g("Zincir").inat(String(q.get("id", "")), "aci") < gw:
 				q["eye"] = [1, 1]
 				WorldPeople.log_event(q, "%s'nin ölümünün acısıyla Sharingan'ı uyandı" % String(p["name"]))
 				WorldPeople._learn(q)

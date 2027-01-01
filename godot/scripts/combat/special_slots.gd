@@ -269,7 +269,7 @@ static func cast(p: Player, jid: String) -> bool:
 		p.chakra -= float(td[1])
 		sn.tech_cd[i] = float(td[2])
 		var lt = p.combat.lock_target
-		var aim = (Combat.nisan(lt) if lt.has_method("kilit_noktasi") else lt.global_position) if lt and is_instance_valid(lt) and not lt.is_dead() else p.aim_point()
+		var aim = (Combat.nisan(lt, 0.5, p) if lt.has_method("kilit_noktasi") else lt.global_position) if lt and is_instance_valid(lt) and not lt.is_dead() else p.aim_point()
 		sn.tech(p, i, aim)
 		Combat.popup_text(p.global_position + Vector3.UP * Susanoo.TIER_HEIGHT[sn.tier] * 0.9, td[0], sn.color())
 		return true

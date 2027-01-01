@@ -130,11 +130,11 @@ static func _dert(id: String) -> void:
 	Hud.dialog(ad, LazyFx.g("Lang").t(String(NEDEN[String(k["neden"])][0])) + " " + LazyFx.g("Lang").t("Gidiyorum."), [
 		{"label": "Kal. Bu yükü birlikte taşırız.", "cb": func():
 			k["son_denendi" if son else "denendi"] = true
-			if randf() < sans(f):
+			if LazyFx.g("Zincir").inat(id, "kal_" + String(k["neden"])) < sans(f) + (0.08 if son else 0.0):
 				_kaldi(id)
 				Hud.dialog(ad, "...Kahretsin. Gitmeyi kolaylaştırmıyorsun. Tamam. Kalıyorum.", [])
 			else:
-				Hud.dialog(ad, "Sesin güzel, ama kararım karar. Beni unutma." if son else "Keşke o kadar kolay olsaydı. Biraz yalnız kalmam gerek.", [])},
+				Hud.dialog(ad, "Sesin güzel, ama kararım karar. Beni unutma." if son else Lang.t("Keşke o kadar kolay olsaydı. Biraz yalnız kalmam gerek.") + "\n\n" + LazyFx.g("ZincirSoz").neden(f, "kacis"), [])},
 		{"label": "Git. Kimseye söylemem.", "cb": func():
 			k["son_denendi"] = true
 			k["denendi"] = true
@@ -146,7 +146,7 @@ static func _dert(id: String) -> void:
 			k["denendi"] = true
 			Friends.add_bond(id, -45)
 			Friends.log_event(f, "Kaçacağını Kage'ye haber verdin")
-			if randf() < (0.25 if son else 0.5):   # ANBU yetişir: gözetim altında köyde kalır
+			if int(f.get("rank", 0)) < (1 if son else 2):   # usta ninja ANBU'dan sıyrılır;   # ANBU yetişir: gözetim altında köyde kalır
 				f.erase("kacacak")
 				f["kalma_t"] = Time.get_unix_time_from_system()
 				f["loyalty"] = clampi(int(f.get("loyalty", 50)) - 20, 0, 100)

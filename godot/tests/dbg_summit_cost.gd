@@ -34,7 +34,7 @@ func _ready() -> void:
 		var t1 := Time.get_ticks_usec()
 		var items = KS.agenda(ms[0])
 		var t2 := Time.get_ticks_usec()
-		var rc = KS.raid_chance()
+		var rc = KS.raid_due()
 		var t3 := Time.get_ticks_usec()
 		var rd = KS._raider()
 		var t4 := Time.get_ticks_usec()

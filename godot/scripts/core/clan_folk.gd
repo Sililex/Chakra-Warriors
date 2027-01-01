@@ -377,23 +377,23 @@ static func _year(vid: String, clan: String) -> void:
 	for p in ms:
 		var y := years(p)
 		# yaşlılık (70'ten sonra artan ihtimal)
-		if y > 70.0 and rng.randf() < clampf((y - 70.0) / 25.0, 0.02, 0.6):
+		if y > 72.0 + LazyFx.g("Zincir").inat(String(p["id"]), "omur") * 18.0:   # ömrü kendi bedeninden
 			kill_one(vid, clan, p, "yaşlılıktan öldü")
 			continue
 		# akademiden genin, terfiler
 		if int(p["r"]) == 0 and y >= 12.0 and y < 13.0 and String(p.get("j", "")) == "akademi öğrencisi":
 			p["r"] = 1 if rng.randf() < NINJA_SHARE else 0
 			p["j"] = "" if int(p["r"]) > 0 else String((TRADE.get(clan, []) + TRADE_ANY).pick_random())
-		elif int(p["r"]) == 1 and y >= 15.0 and rng.randf() < 0.18:
+		elif int(p["r"]) == 1 and y >= 15.0 + LazyFx.g("Zincir").inat(String(p["id"]), "chunin") * 11.0:
 			p["r"] = 2
-		elif int(p["r"]) == 2 and y >= 21.0 and rng.randf() < 0.07:
+		elif int(p["r"]) == 2 and y >= 21.0 + LazyFx.g("Zincir").inat(String(p["id"]), "jonin") * 28.0:
 			p["r"] = 3
 		elif int(p["r"]) == 0 and y >= 6.0 and y < 7.0 and String(p.get("j", "")) == "":
 			p["j"] = "akademi öğrencisi"
 	# evlilik: klan içi bekâr yetişkinler (klan dışı eş klan adını alır, ayrıca sayılmaz)
 	var singles := members(vid, clan).filter(func(p): return String(p.get("s", "")) == "" and years(p) >= 19.0 and years(p) <= 40.0)
 	for p in singles:
-		if String(p.get("s", "")) != "" or rng.randf() > 0.12:
+		if String(p.get("s", "")) != "" or years(p) < 19.0 + LazyFx.g("Zincir").inat(String(p["id"]), "evlilik") * 16.0:
 			continue
 		var mate := {}
 		for q in singles:
@@ -410,7 +410,7 @@ static func _year(vid: String, clan: String) -> void:
 	for p in members(vid, clan):
 		if not bool(p["f"]) or String(p.get("s", "")) == "" or years(p) < 19.0 or years(p) > 42.0:
 			continue
-		if rng.randf() > 0.22:
+		if not LazyFx.g("Zincir").birik(r, "dogum", 0.22):
 			continue
 		var baby := _new(r, rng, clan, int(p["h"]), 0.0, rng.randf() < 0.5, {})
 		baby["p"] = [String(p["id"]), String(p["s"])]

@@ -427,6 +427,111 @@ func govde() -> PackedVector3Array:
 	return _gv
 
 
+## Gövdenin dünya kutusu (uzaktaki mermi bütün noktaları dolaşmasın)
+var _gv_kutu := AABB()
+var _gk_kare := -1
+func govde_kutu() -> AABB:
+	var g := govde()
+	if _gk_kare != _gv_kare and not g.is_empty():
+		_gk_kare = _gv_kare
+		_gv_kutu = AABB(g[0], Vector3.ZERO)
+		for q in g:
+			_gv_kutu = _gv_kutu.expand(q)
+	return _gv_kutu
+
+
+## KİLİTLENEN GÖVDE PARÇALARI (2027-01-01 oyuncu: "en az 6-7 yerinden kilitlenebilmeli"): baş, gövde, pençeler, ayaklar, kuyruklar.
+## Yerleri bir kez, modelin kendi köşelerinden seçilir; sonra kemiğiyle birlikte gider. [[ad, düğüm | köşe sırası], ...]
+var _parca := []
+var _pk_kare := -1
+var _pk := PackedVector3Array()
+func _parca_kur() -> void:
+	var g := govde()
+	var kok := (get_parent() as Node3D).global_position if get_parent() is Node3D else global_position
+	var sag := global_transform.basis.x.normalized()
+	var aralik: float = float(height_m) * 0.09
+	var koy := func(ad: String, n: Node3D, asagi: float) -> void:
+		if n == null or not is_instance_valid(n):
+			return
+		var np: Vector3 = n.global_position
+		var yer = n
+		var yp := np
+		if not g.is_empty() and asagi >= 0.0:
+			var en := 1e18
+			for i in g.size():
+				var q := g[i]
+				var u := Vector2(q.x - np.x, q.z - np.z).length() + (absf(q.y - np.y) if asagi == 0.0 else (q.y - kok.y) * asagi)
+				if u < en:
+					en = u
+					yer = i
+					yp = q
+		for e in _parca:
+			if (e[2] as Vector3).distance_to(yp) < aralik:
+				return
+		_parca.append([ad, yer, yp])
+	koy.call("Baş", head, -1.0)
+	koy.call("Gövde", chest if chest != null else hips, -1.0)
+	for a in arms:
+		koy.call("Sağ Pençe" if (a["el"].global_position - kok).dot(sag) > 0.0 else "Sol Pençe", a["el"], 0.8)
+	for l in legs:
+		koy.call("Sağ Ayak" if (l["kn"].global_position - kok).dot(sag) > 0.0 else "Sol Ayak", l["kn"], 1.0)
+	var ks := [0, tails.size() / 2, tails.size() - 1] if tails.size() > 2 else range(tails.size())
+	if _parca.size() < 5:   # ufak gövdeli tür (uzuvları bitişik): daha çok kuyruk
+		ks = range(tails.size())
+	for k in ks:
+		var sg: Array = tails[k]
+		if not sg.is_empty():
+			koy.call("Kuyruk", sg[sg.size() / 2], 0.0)
+			if tails.size() == 1:
+				koy.call("Kuyruk Ucu", sg[sg.size() - 1], 0.0)
+
+
+func parca_ad(i: int) -> String:
+	return String(_parca[i][0]) if i >= 0 and i < _parca.size() else ""
+
+
+func parcalar() -> PackedVector3Array:
+	var f := Engine.get_physics_frames()
+	if f == _pk_kare:
+		return _pk
+	if _parca.is_empty():
+		_parca_kur()
+	_pk_kare = f
+	_pk = PackedVector3Array()
+	for e in _parca:
+		if e[1] is int:
+			var k: Array = _govde_kayit[id]
+			_pk.append(bl_sk.global_transform * bl_sk.get_bone_global_pose(k[0][e[1]]) * (k[1][e[1]] as Vector3))
+		else:
+			_pk.append((e[1] as Node3D).global_position if is_instance_valid(e[1]) else global_position)
+	return _pk
+
+
+## Seyrek gövde (en çok ~900 nokta): yakın dövüşte "en yakın yeri neresi" sorusu her karede ucuz olsun
+var _sy := PackedVector3Array()
+var _sy_kare := -1
+func seyrek() -> PackedVector3Array:
+	if bl_sk == null or not is_inside_tree():
+		return PackedVector3Array()
+	var f := Engine.get_physics_frames()
+	if f == _sy_kare:
+		return _sy
+	_sy_kare = f
+	govde_hazirla()
+	var e: Array = _govde_kayit[id]
+	var ks: PackedInt32Array = e[0]
+	var ps: PackedVector3Array = e[1]
+	var kemik := {}
+	var g := bl_sk.global_transform
+	_sy = PackedVector3Array()
+	for i in range(0, ps.size(), maxi(1, ceili(ps.size() / 900.0))):
+		var b := ks[i]
+		if not kemik.has(b):
+			kemik[b] = g * bl_sk.get_bone_global_pose(b)
+		_sy.append((kemik[b] as Transform3D) * ps[i])
+	return _sy
+
+
 ## Noktalar arası açıklığın dünya karşılığı
 func govde_pay() -> float:
 	return float(_govde_kayit[id][2]) * bl_sk.global_transform.basis.get_scale().y * 0.75 if _govde_kayit.has(id) else 1.0

@@ -347,7 +347,7 @@ static func gun(k: String) -> void:
 			g *= 1.0 + un_k * 0.25
 		2:   # pahalı: yalnız saygı duyulan sahibin dükkânı bu fiyata dolar
 			g *= 0.62 + clampf(Missions.rep(vid) / 100.0, 0.0, 1.0) * 0.45 + un_k * 0.5
-			if randf() < 0.5:
+			if LazyFx.g("Zincir").birik(r, "pahali", 0.5):
 				Missions._rep(vid, -1)
 	var yon := String(r["yon"])
 	var kor := String(r["kor"])
@@ -373,19 +373,19 @@ static func gun(k: String) -> void:
 
 ## Hırsız ya da haraççı: korumasız dükkânda sık, korumalıda seyrek (korumanın gücü köyün belalısına yeterse iş orada biter)
 static func _bela(k: String, r: Dictionary, kor: String) -> void:
-	if not (r["dert"] as Dictionary).is_empty() or randf() > (0.13 if kor == "" else 0.07):
+	if not (r["dert"] as Dictionary).is_empty() or not LazyFx.g("Zincir").birik(r, "bela", 0.13 if kor == "" else 0.07):
 		return
 	var lv := randi_range(12, 34) + (10 if String(r["vid"]) in BUYUK else 0)
 	var f: Dictionary = F().all().get(kor, {})
 	if kor != "" and F().available(f):
 		var fark := guc(kor) - lv
-		if randf() < clampf(0.5 + fark * 0.03, 0.15, 0.97):
+		if fark >= 0:
 			yaz(r, T("%s kapıdaki belalıları kovdu") % String(f["name"]), 0)
 			F().add_bond(kor, 1)
 			return
 		F().injure(kor, T("Dükkânını korurken"))
 		yaz(r, T("%s dükkânı korurken yaralandı") % String(f["name"]), 0)
-	if randf() < 0.45:
+	if lv < 24:   # zayıfı gizlice çalar, güçlüsü haraca bağlar
 		var c := int(maxf(int(r["kasa"]) * 0.5, gelir(r) * 0.5))
 		r["kasa"] = maxi(0, int(r["kasa"]) - c)
 		yaz(r, T("Gece hırsız girdi"), -c)
@@ -522,7 +522,7 @@ static func _konus(r: Dictionary) -> void:
 	var ops := [{"label": T("Defolun. Bu dükkân benim."), "cb": func(): _kavga(Game.player)}]
 	if maxi(LazyFx.g("Renown").fame(), LazyFx.g("Renown").infamy()) >= 45:
 		ops.append({"label": T("Karşınızda kimin durduğunu biliyor musunuz?"), "cb": func():
-			if randf() < maxi(LazyFx.g("Renown").fame(), LazyFx.g("Renown").infamy()) / 100.0:
+			if maxi(LazyFx.g("Renown").fame(), LazyFx.g("Renown").infamy()) >= 30 + int((r["dert"] as Dictionary).get("lv", 20)):
 				Hud.msg(T("Seni tanıdılar. Tek kelime etmeden dağıldılar."), Color(0.8, 0.95, 0.7), 5.0)
 				r["dert"] = {}
 				yaz(r, T("Haraççılar adını duyunca kaçtı"), 0)

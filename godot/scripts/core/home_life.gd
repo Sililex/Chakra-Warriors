@@ -1522,7 +1522,7 @@ func _kid_shuriken(k: Node3D, kid: Dictionary) -> void:
 	await _wait(1.3)
 	var skill = LazyFx.g("KidLife").skill(kid, "shuriken")
 	var hits = 0
-	var ok1 = randf() < clampf(0.1 + skill * 0.15, 0.1, 0.85)
+	var ok1 = LazyFx.g("Zincir").genel("cocuk_ilk", clampf(0.1 + skill * 0.15, 0.1, 0.85))
 	await _throw(k, target_pos, "hit" if ok1 else ("short" if skill < 2.0 else "wide"))
 	if ok1:
 		hits += 1
@@ -1546,7 +1546,7 @@ func _kid_shuriken(k: Node3D, kid: Dictionary) -> void:
 	for i in 2:
 		if not is_instance_valid(k):
 			break
-		var ok = randf() < clampf(0.5 + skill * 0.12, 0.5, 0.95)
+		var ok = LazyFx.g("Zincir").genel("cocuk_atis", clampf(0.5 + skill * 0.12, 0.5, 0.95))
 		await _throw(k, target_pos, "hit" if ok else "wide")
 		if ok:
 			hits += 1
@@ -1652,7 +1652,7 @@ func _kid_leaf(k: Node3D, kid: Dictionary) -> void:
 	Sfx.play("chakra", pl.global_position, 0.25)
 	await _wait(2.4)
 	var skill = LazyFx.g("KidLife").skill(kid, "chakra")
-	var good = randf() < clampf(0.15 + skill * 0.18, 0.15, 0.9)
+	var good = LazyFx.g("Zincir").genel("cocuk_chakra", clampf(0.15 + skill * 0.18, 0.15, 0.9))
 	if not good and is_instance_valid(k):
 		lk["mode"] = "fall"
 		lk["t"] = 0.0

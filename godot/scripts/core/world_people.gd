@@ -141,12 +141,18 @@ static func clans_left(vid: String) -> int:
 	return n
 
 
+## Klan bu köyün klanı mı (oyuncunun kurduğu klanlar listede yoktur: kurulduğu köyündür)
+static func yerli(c: String, vid: String) -> bool:
+	return not Data.clans.has(c) or vid in Data.clans[c].get("villages", []) or (LazyFx.g("ClanFolk").POP.get(vid, {}) as Dictionary).has(c)
+
+
 static func _clan_check(p: Dictionary) -> void:
 	var c = String(p.get("clan", ""))
 	var vid = String(p.get("village", ""))
 	if c == "" or vid == "" or clan_extinct(c, vid):
 		return
-	if clan_alive(c, vid) == 0:
+	# klan kendi köyünde yaşıyor: başka köyde büyümüş tek akrabanın ölümü klanı bitirmez (Kiri'deki Kamizuru ölünce "klan yok oldu" çıkıyordu)
+	if clan_alive(c, vid) == 0 and yerli(c, vid):
 		var d = data()
 		if not d.has("extinct"):
 			d["extinct"] = {}
@@ -533,11 +539,11 @@ static func _ol_ogren(p: Dictionary) -> void:
 	# oyuncuyla aynı yol: güçlendikçe yeni doğa (Güç 90 / 130 / 170 / 200), iki doğada ustalaşan onları birleştirir
 	var el_n = (p["els"] as Array).size()
 	var el_max = 1 + int(int(p["level"]) >= 90) + int(int(p["level"]) >= 130) + int(int(p["level"]) >= 170) + int(int(p["level"]) >= 200)
-	if el_n < el_max and randf() < 0.3:
+	if el_n < el_max and LazyFx.g("Zincir").birik(p, "doga", 0.3):
 		_second_element(p)
 		_learn(p)
 		log_event(p, "%s doğasını uyandırdı (%s)" % [["", "İkinci", "Üçüncü", "Dördüncü", "Beşinci"][mini(el_n, 4)], ", ".join(p["els"])])
-	elif int(p["level"]) >= 120 and randf() < 0.12:
+	elif int(p["level"]) >= 120 and LazyFx.g("Zincir").birik(p, "nat", 0.12):
 		for kn in LazyFx.g("KgPaths").RECIPES:
 			var rc: Array = LazyFx.g("KgPaths").RECIPES[kn]
 			if rc[0] in p["els"] and rc[1] in p["els"] and not kn in p.get("nat", []):
@@ -585,10 +591,10 @@ static func _defect_reason(p: Dictionary) -> String:
 ## Sharinganlar, Ao'nun Byakugan'ı. Gözler hırsızın yüzünde gezer; onu yenen kişi geri alır.
 static func _goz_calindi(p: Dictionary) -> void:
 	var g: Array = p.get("eye", [0, 0])
-	if not int(g[0]) in [1, 2, 3, 4, 5] or p.get("slain_by_player", false) or randf() > 0.22:
+	if not int(g[0]) in [1, 2, 3, 4, 5] or p.get("slain_by_player", false):
 		return
-	var ad := all().values().filter(func(q): return q != p and alive(q) and is_rogue(q) and int(q["level"]) >= 25 and int((q.get("eye", [0, 0]) as Array)[0]) == 0)
-	if ad.is_empty():
+	var ad := all().values().filter(func(q): return q != p and alive(q) and is_rogue(q) and int(q["level"]) >= 25 and int((q.get("eye", [0, 0]) as Array)[0]) == 0 and WorldDay.dream(q) == "guc")   # yalnız güç peşindeki kaçak göz çalar
+	if ad.is_empty() or not LazyFx.g("Zincir").genel("goz_hirsizi", 0.22):
 		return
 	var h: Dictionary = ad.pick_random()
 	h["eye"] = [int(g[0]), int(g[1])]
@@ -631,7 +637,7 @@ static func _die(p: Dictionary, why: String, kesin := false) -> void:
 		log_event(c, "%s'nin gözlerini nakletti: Ebedi Mangekyō Sharingan" % String(p["name"]))
 		_learn(c)
 		Hud.msg("Söylenti: bir Uchiha, ölen yakınının gözlerini almış...", Color(0.95, 0.35, 0.35), 6.0)
-	elif int(eye[0]) == 1 and int(eye[1]) >= 3 and randf() < 0.6:
+	elif int(eye[0]) == 1 and int(eye[1]) >= 3 and LazyFx.g("Zincir").inat(String(c.get("id", "")), "aci") < 0.6:   # acıya ne kadar açık: kişinin huyu
 		c["eye"] = [4, 3]
 		log_event(c, "%s'nin ölümüyle Mangekyō Sharingan'ı uyandı" % String(p["name"]))
 		_learn(c)
@@ -717,7 +723,7 @@ static func _try_path(p: Dictionary) -> bool:
 		if not vs.is_empty() and not String(p["village"]) in vs:
 			continue
 		opts.append(k)
-	if opts.is_empty() or randf() > 0.35:
+	if opts.is_empty() or not LazyFx.g("Zincir").birik(p, "yol", 0.35):
 		return false
 	var k = String(opts.pick_random())
 	var cap = Enemy._lv_cap(int(p["level"]))
@@ -739,7 +745,7 @@ static func _try_path(p: Dictionary) -> bool:
 
 ## Kaçak yasak bir parşömen bulur: kinjutsu (Shikabane Bunshin, Sōzō Saisei...)
 static func _kinjutsu(p: Dictionary) -> bool:
-	if not is_rogue(p) or int(p["level"]) < 70 or randf() > 0.4:
+	if not is_rogue(p) or int(p["level"]) < 70 or not LazyFx.g("Zincir").birik(p, "kinjutsu", 0.4):
 		return false
 	var got = _pool(["kinjutsu"], Enemy._lv_cap(int(p["level"]))).filter(func(j): return not j in p["jutsu"])
 	if got.is_empty():
@@ -770,7 +776,7 @@ static func _grow_eye(p: Dictionary) -> bool:
 		log_event(p, "Sharingan'ı %d tomoe oldu" % (int(e[1]) + 1))
 		_learn(p)
 		return true
-	if k == 5 and int(p["level"]) >= 150 and randf() < 0.08:
+	if k == 5 and int(p["level"]) >= 150 and LazyFx.g("Zincir").birik(p, "rinnegan", 0.08):
 		p["eye"] = [6, 3]
 		log_event(p, "Bir Senju'nun hücrelerini edindi: Rinnegan uyandı")
 		_learn(p)

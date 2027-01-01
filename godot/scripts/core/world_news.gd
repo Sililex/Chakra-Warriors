@@ -77,7 +77,14 @@ static func add(kind: String, vid: String, who := "", extra := {}) -> Dictionary
 # ====================================================================== dünyadan gelen olaylar (WorldPeople çağırır)
 ## Görevden dönmedi: hemen ölmez; bir süre kayıptır, kurtarılabilir. true: kayıp olarak işlendi
 static func went_missing(p: Dictionary) -> bool:
-	if int(p["rank"]) > 2 or randf() > 0.6:
+	if int(p["rank"]) > 2:
+		return false
+	# rütbesinin ortalamasından güçlü olan hayatta kalmıştır (kayıp); zayıf olan ölmüştür (zar yok)
+	var emsal: Array = WorldPeople.all().values().filter(func(q): return String(q["village"]) == String(p["village"]) and int(q["rank"]) == int(p["rank"]) and WorldPeople.alive(q))
+	var ort := 0.0
+	for q in emsal:
+		ort += float(q["level"]) / emsal.size()
+	if float(p["level"]) < ort:
 		return false
 	var inc = add("missing", String(p["village"]), String(p["id"]))
 	if inc.is_empty():
@@ -99,7 +106,7 @@ static func on_defect(p: Dictionary) -> void:
 
 
 static func on_death(p: Dictionary, why: String) -> void:
-	if not why.begins_with("Bir görevden dönmedi") or randf() > 0.6:
+	if not why.begins_with("Bir görevden dönmedi"):
 		return
 	var rel = _kin(p)
 	if rel.is_empty():
@@ -165,7 +172,7 @@ static func _resolve(inc: Dictionary) -> void:
 				avg = 0.0
 				for t in team:
 					avg += float(t["level"]) / team.size()
-			if randf() < clampf(0.35 + avg / 300.0, 0.35, 0.8):
+			if avg + 12.0 * team.size() >= float(p["level"]):   # onu alt eden tehlikeyle başa çıkabilecek takım sağ getirir
 				WorldPeople.log_event(p, "Kayıpken %s tarafından kurtarıldı" % _team_text(team))
 				for t in team:
 					WorldPeople.log_event(t, "Kayıp %s kurtardı" % sfx(String(p["name"]), "i"))
@@ -178,7 +185,10 @@ static func _resolve(inc: Dictionary) -> void:
 				return
 			# olay cümlenin içinde sabit: "%s %s" yan yana iki yer tutucu olunca çeviride ad ile olay ayrılamıyordu
 			var what = "%s: %s soyulan kervanın mallarını geri aldı; «%s» izini kaybettirdi." if String(inc["kind"]) == "robbed" else "%s: %s yangını söndürdü; «%s» izini kaybettirdi."
-			if team.is_empty() or randf() < 0.7:
+			var tg := 0.0
+			for t in team:
+				tg += float(t["level"]) / team.size()
+			if team.is_empty() or tg + 12.0 * team.size() >= float(p["level"]):   # kaçak takımdan belirgin güçlüyse pusu kurar
 				for t in team:
 					WorldPeople.log_event(t, "%s yakınında «%s» adlı kaçağın peşine düştü" % [vn, String(p.get("alias", p["name"]))])
 				headline(what % [vn, _team_text(team), String(p.get("alias", p["name"]))])
@@ -199,6 +209,13 @@ static func _resolve(inc: Dictionary) -> void:
 			_resolve_rel(inc, p, team)
 
 
+static func _takim_gucu(team: Array) -> float:
+	var g := 0.0
+	for t in team:
+		g += float(t["level"]) / team.size()
+	return g + 12.0 * team.size()
+
+
 ## Köyler arası ilan (WorldRelations) sen almadan / başaramadan kapandı: köyün takımı gider, sonuç dünyaya yazılır
 static func _resolve_rel(inc: Dictionary, p: Dictionary, team: Array) -> void:
 	var vid = String(inc["vid"])
@@ -211,24 +228,28 @@ static func _resolve_rel(inc: Dictionary, p: Dictionary, team: Array) -> void:
 			var kp = WorldPeople.get_p(String(inc.get("kidnapper", "")))
 			if p.is_empty() or not WorldPeople.alive(p) or String(p["village"]) != vid:
 				return
-			if not kp.is_empty() and WorldPeople.alive(kp) and randf() < 0.45:
+			if not kp.is_empty() and WorldPeople.alive(kp) and _takim_gucu(team) >= float(kp["level"]):
 				WorldPeople._die(kp, "%s kaçırırken %s tarafından yakalanıp öldürüldü" % [sfx(String(p["name"]), "i"), _team_text(team)])
 				WorldPeople.log_event(p, "Kaçırıldı; %s onu sınırda kurtardı" % _team_text(team))
 				W.change(vid, foe, -10)
 				W._news("%s: kaçırılan %s sınırda %s tarafından kurtarıldı. %s her şeyi inkâr ediyor." % [WorldPeople.vname(vid), String(p["name"]), _team_text(team), WorldPeople.vname(foe)], Color(0.8, 1.0, 0.75))
 			else:
+				W.Z().iz("kacirma", foe, vid)
 				W.taken(p, foe, String(kp.get("name", "bir %s ninjası" % WorldPeople.vname(foe))))
 				W.change(vid, foe, -25)
 		"envoy":
 			if p.is_empty() or not WorldPeople.alive(p):
 				return
-			if randf() < 0.55:
+			if W.leader(foe).y > -0.3:   # soğuk Kage elçiyi sağ göndermez
+				W.Z().kapat(vid, foe)
+				W.Z().kapat(foe, vid)
 				W.change(vid, foe, 12)
 				WorldPeople.log_event(p, "%s ile barış görüşmesine gitti; görüşme olumlu geçti" % WorldPeople.vname(foe))
 				W._news("%s elçisi %s, %s ile görüşmeden eli dolu döndü: iki köy arasında yumuşama." % [WorldPeople.vname(vid), String(p["name"]), WorldPeople.vname(foe)], Color(0.75, 0.95, 1.0))
 			else:
 				WorldPeople._die(p, "%s ile barış görüşmesine giderken pusuya düşürüldü" % WorldPeople.vname(foe))
 				W.change(vid, foe, -12)
+				W.Z().iz("catisma", foe, vid)
 				W._news("%s elçisi %s, %s yolunda pusuya düşürülüp öldürüldü." % [WorldPeople.vname(vid), String(p["name"]), WorldPeople.vname(foe)], Color(1, 0.6, 0.5))
 		"front":
 			W.battle(vid, foe)
@@ -239,7 +260,8 @@ static func _resolve_rel(inc: Dictionary, p: Dictionary, team: Array) -> void:
 			if spies.is_empty():
 				return
 			var sp: Dictionary = spies.pick_random()
-			if randf() < 0.5:
+			W.Z().iz("casus", vid, foe)
+			if float(sp["level"]) < W._gozcu(foe):
 				WorldPeople._die(sp, "%s topraklarına casus olarak sızdı; yakalanıp idam edildi" % WorldPeople.vname(foe))
 				W.change(vid, foe, -8)
 				W._news("%s, topraklarında yakaladığı %s casusu %s idam etti." % [WorldPeople.vname(foe), WorldPeople.vname(vid), sfx(String(sp["name"]), "i")], Color(1, 0.6, 0.5))

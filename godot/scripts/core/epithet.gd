@@ -417,7 +417,7 @@ static func _hunt(id: String, f: Dictionary) -> bool:
 	var p: Dictionary = WorldPeople.get_p(String(e.get("person_id", "")))
 	f["job"] = "görev"
 	f["job_until"] = now + 420.0
-	if randf() > clampf(0.55 + float(fp - int(e.get("level", 50))) / 80.0, 0.15, 0.92):
+	if fp < int(e.get("level", 50)):
 		if LazyFx.g("KinDrama").is_family(id):
 			Friends.injure(id, "Kaçak avında %s'ye yenildi" % who)
 		else:
@@ -427,7 +427,7 @@ static func _hunt(id: String, f: Dictionary) -> bool:
 	f["away"] = now + randf_range(180.0, 360.0)   # avdan dönüş yolu
 	f["bounties"] = int(f.get("bounties", 0)) + 1
 	var bounty := int(e.get("bounty", 0))
-	if not p.is_empty() and key == "hunter" and randf() < 0.6:
+	if not p.is_empty() and key == "hunter" and fp >= int(e.get("level", 50)) + 15:
 		# kaçak avcısı canlı yakalar (kanon: av ninjaları), hapishaneye teslim eder
 		var C = LazyFx.g("Capture")
 		C.npc_jail(p, C._npc_where(p, false), "%s yakaladı" % String(f["name"]))
